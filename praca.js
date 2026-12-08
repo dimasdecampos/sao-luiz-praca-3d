@@ -27,7 +27,7 @@ const ARVORES = [
 // a pracinha à esquerda da Matriz (entre as ruas), com dois canteiros elevados de concreto
 export const PRACINHA = [[34, -4.5], [60, 6.6], [62.5, 11], [60, 13], [46, 10.5], [36, 8]];
 // o largo da Matriz, entre a rua e a escadaria: paralelepípedo cinza com peças brancas em fileiras (Street View)
-export const LARGO = [[30.5, 7], [47, 10.6], [36, 34.5], [26.5, 33]];
+export const LARGO = [[30.5, 6], [47, 10], [36, 34.5], [26.5, 33]];
 const CANTEIROS = [{ x: 45, z: 6, r: 2.1 }, { x: 53.5, z: 8.3, r: 2.6 }, { x: 40.8, z: 5.2, r: 1.6 }];
 const BUSTO = { x: -17.8, z: -3.9 }; // Dr. Oswaldo Cruz (OpenStreetMap), de frente para o coreto
 // faixas de pedestre (OpenStreetMap)
@@ -139,7 +139,7 @@ export function praca(cena, sup, d, { celular, aniso }) {
   const sumir = (x, z) => Math.min(1, Math.max(0, Math.min(x - X0, X1 - x, z - Z0, Z1 - z) / BORDA));
   const degrau = (x, z) => {
     if (x < X0 || x > X1 || z < Z0 || z > Z1) return 0;
-    if (dentro(parque, x, z) || dentro(PRACINHA, x, z) || (dentro(LARGO, x, z) && !naRua(x, z))) return DEGRAU * sumir(x, z);
+    if (dentro(parque, x, z) || ((dentro(PRACINHA, x, z) || dentro(LARGO, x, z)) && !naRua(x, z))) return DEGRAU * sumir(x, z);
     const b = beiraRua(x, z);
     return b >= 0 && b < CALCADA + .6 ? DEGRAU * sumir(x, z) : 0;
   };
@@ -157,6 +157,8 @@ export function praca(cena, sup, d, { celular, aniso }) {
   g.save(); traco(g, LARGO, true); g.clip(); g.translate(41.2, 18.4); g.rotate(Math.atan2(-.907, .42)); g.fillStyle = '#e4e1da';
   for (let a = -20; a < 20; a += 2.4) for (let b = -14; b < 10; b += 1.8) if ((Math.floor(a / 2.4) + Math.floor(b / 1.8)) % 3 === 0) g.fillRect(a, b, .9, .45);
   g.restore();
+  // a pracinha: bloquete cinza; o meio-fio dela é pintado de amarelo (como o largo, fica por baixo das ruas)
+  traco(g, PRACINHA, true); g.fillStyle = '#a19c93'; g.fill();
   // calçadas de concreto (cinza claro) e ruas de bloquete (cinza), com a sarjeta mais escura
   for (const r of ruas) linha(g, r.p, r.w + CALCADA * 2, '#b8b2a6');
   for (const r of ruas) linha(g, r.p, r.w + .5, '#77736d');
@@ -173,8 +175,6 @@ export function praca(cena, sup, d, { celular, aniso }) {
   // a praça: bloquete avermelhado, com a faixa cinza na beira
   traco(g, parque, true); g.fillStyle = '#b07d6a'; g.fill();
   g.save(); traco(g, parque, true); g.clip(); traco(g, parque, true); g.lineWidth = 3.6; g.strokeStyle = '#a7a196'; g.stroke(); g.restore();
-  // a pracinha: bloquete cinza; o meio-fio dela é pintado de amarelo
-  traco(g, PRACINHA, true); g.fillStyle = '#a19c93'; g.fill();
   for (const c of CANTEIROS) { g.beginPath(); g.arc(c.x, c.z, c.r + .3, 0, 7); g.fillStyle = '#6d6a64'; g.fill(); }
   // canteiros: o miolo da praça menos o anel do coreto, o caminho em volta e as alamedas
   const cant = document.createElement('canvas'); cant.width = tela.width; cant.height = tela.height;
@@ -206,7 +206,7 @@ export function praca(cena, sup, d, { celular, aniso }) {
   const mascara = k.getImageData(0, 0, cant.width, cant.height).data;
   const canteiro = (x, z) => { const i = Math.round((z - Z0) * e) * cant.width + Math.round((x - X0) * e); return i >= 0 && i * 4 < mascara.length && mascara[i * 4 + 3] > 128; };
 
-  const mapa = new THREE.CanvasTexture(tela); mapa.colorSpace = THREE.SRGBColorSpace; mapa.anisotropy = aniso;
+  const mapa = new THREE.CanvasTexture(tela);mapa.colorSpace = THREE.SRGBColorSpace; mapa.anisotropy = aniso;
   const det = detalhe();
   const material = new THREE.MeshLambertMaterial({ map: mapa, vertexColors: true, transparent: true, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
   material.onBeforeCompile = sh => {
@@ -250,7 +250,7 @@ export function praca(cena, sup, d, { celular, aniso }) {
       const [ax, az] = ilha[i], [bx, bz] = ilha[(i + 1) % ilha.length], n = Math.max(1, Math.round(Math.hypot(bx - ax, bz - az) / 1.5));
       for (let q = 0; q < n; q++) {
         const f0 = q / n, f1 = (q + 1) / n, mx = ax + (bx - ax) * (f0 + f1) / 2, mz = az + (bz - az) * (f0 + f1) / 2;
-        if (beiraRua(mx, mz) > 1.2 || [parque, PRACINHA].some(o => o !== ilha && (dentro(o, mx, mz) || aPoligono(o, mx, mz) < 2))) continue; // meio-fio só na beira da rua
+        if (beiraRua(mx, mz) > 1.2 || naRua(mx, mz, .08) || [parque, PRACINHA].some(o => o !== ilha && (dentro(o, mx, mz) || aPoligono(o, mx, mz) < 2))) continue; // meio-fio só na beira da rua
         pedaco(ax + (bx - ax) * f0, az + (bz - az) * f0, ax + (bx - ax) * f1, az + (bz - az) * f1);
       }
     }
@@ -346,26 +346,44 @@ export function praca(cena, sup, d, { celular, aniso }) {
   // a frente da escada do coreto (virada para a Matriz) fica sem banco nem poste
   const escada = (x, z) => Math.hypot(x - 2.5 - 7 * Math.SQRT1_2, z - 4.5 - 7 * Math.SQRT1_2) < 5.5;
   const livre = (x, z, dist) => !escada(x, z) && [...bancos, ...postes].every(([bx, , bz]) => Math.hypot(bx - x, bz - z) > dist);
+  // encosta o banco na beira do canteiro, paralelo a ela: mede a distância até a grama no meio e nas duas pontas,
+  // seguindo (nx, nz), e gira até ficarem iguais; null onde a beira faz canto
+  const encostar = (x, z, nx2, nz2) => {
+    const ate = u => { for (let v = 0; v < 3; v += .04) if (canteiro(x - nz2 * u + nx2 * v, z + nx2 * u + nz2 * v)) return v; return null; };
+    for (let volta = 0; volta < 5; volta++) {
+      const a = ate(-.8), b = ate(.8); if (a === null || b === null) return null;
+      const s2 = (b - a) / 1.6, mx = nx2 + nz2 * s2, mz = nz2 - nx2 * s2, m = Math.hypot(mx, mz);
+      nx2 = mx / m; nz2 = mz / m;
+    }
+    const a = ate(-.8), b = ate(0), c = ate(.8);
+    if (a === null || b === null || c === null || Math.abs(a - c) > .2 || Math.abs(b - (a + c) / 2) > .2) return null;
+    const v = (a + b + c) / 3 - .55; // o encosto quase tocando a mureta
+    return [x + nx2 * v, z + nz2 * v, Math.atan2(-nx2, -nz2)];
+  };
+  const sentar = (x, z, nx2, nz2, dist) => {
+    const b = encostar(x, z, nx2, nz2);
+    if (b && dentro(parque, b[0], b[1]) && livre(b[0], b[1], dist)) bancos.push([b[0], altura(b[0], b[1]), b[1], b[2]]);
+  };
   for (const c of caminhos) for (let i = 1; i < c.p.length; i++) {
     const [ax, az] = c.p[i - 1], [bx, bz] = c.p[i], l = Math.hypot(bx - ax, bz - az); if (l < 3) continue;
     const ux = (bx - ax) / l, uz = (bz - az) / l;
-    for (let t = 1.5; t < l - 1; t += 3) for (const lado of [1, -1]) {
+    for (let t = 1.5; t < l - 1; t += .5) for (const lado of [1, -1]) {
       const nx2 = -uz * lado, nz2 = ux * lado, x = ax + ux * t + nx2 * 2.1, z = az + uz * t + nz2 * 2.1;
       // o banco fica no piso, com o canteiro logo atrás
-      if (canteiro(x, z) || !canteiro(x + nx2 * 1.1, z + nz2 * 1.1) || !dentro(parque, x, z) || !livre(x, z, 4.5)) continue;
-      bancos.push([x, altura(x, z), z, Math.atan2(-nx2, -nz2)]);
+      if (canteiro(x, z) || !canteiro(x + nx2 * 1.1, z + nz2 * 1.1)) continue;
+      sentar(x, z, nx2, nz2, 4.5);
     }
   }
   // em volta do coreto, olhando para ele
   for (let a = 0; a < 6.28; a += .26) {
     const x = CENTRO.x + Math.cos(a) * 10.9, z = CENTRO.z + Math.sin(a) * 10.9;
-    if (canteiro(x, z) || !canteiro(x + Math.cos(a) * 1.3, z + Math.sin(a) * 1.3) || !livre(x, z, 4)) continue;
-    bancos.push([x, altura(x, z), z, Math.atan2(-Math.cos(a), -Math.sin(a))]);
+    if (canteiro(x, z) || !canteiro(x + Math.cos(a) * 1.3, z + Math.sin(a) * 1.3)) continue;
+    sentar(x, z, Math.cos(a), Math.sin(a), 4);
   }
   instancias(ripas, new THREE.MeshLambertMaterial({ color: '#8b3a2b' }), bancos);
   instancias(pes, new THREE.MeshLambertMaterial({ color: '#2f2d2b' }), bancos);
 
-  // postes coloniais pretos com dois globos, na beira da praça e nas alamedas
+  // postes coloniais pretos com dois globos, na beira da praça
   for (let i = 0; i < parque.length; i++) {
     const [ax, az] = parque[i], [bx, bz] = parque[(i + 1) % parque.length], l = Math.hypot(bx - ax, bz - az);
     for (let t = 0; t < l; t += 2) {
@@ -374,10 +392,6 @@ export function praca(cena, sup, d, { celular, aniso }) {
       const x = x0 + vx / vl * 1.3, z = z0 + vz / vl * 1.3;
       if (!canteiro(x, z) && livre(x, z, 13)) postes.push([x, altura(x, z), z, Math.atan2(vx, vz)]);
     }
-  }
-  for (let a = .4; a < 6.28; a += .9) {
-    const x = CENTRO.x + Math.cos(a) * 9.6, z = CENTRO.z + Math.sin(a) * 9.6;
-    if (!canteiro(x, z) && livre(x, z, 6)) postes.push([x, altura(x, z), z, a]);
   }
   const ferro = mergeGeometries([
     new THREE.CylinderGeometry(.16, .2, .5, 8).translate(0, .25, 0), new THREE.CylinderGeometry(.06, .08, 3.6, 6).translate(0, 2.1, 0),
