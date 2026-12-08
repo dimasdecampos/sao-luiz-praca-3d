@@ -135,11 +135,11 @@ function juntar(g) {
   return g;
 }
 
-// Igreja Matriz São Luís de Tolosa, a partir de fotos da fachada reconstruída: branca com molduras creme, base cinza,
+// Igreja Matriz São Luís de Tolosa, a partir de fotos da fachada reconstruída: toda branca (molduras e pilastras brancas, Street View 2025), base cinza,
 // porta e cinco janelas em arco, duas imagens em nichos, frontão com nicho entre volutas e duas torres com cúpula (relógio na da esquerda).
 function matriz(m) {
   const g = new THREE.Group(), L = m.comp, W = m.larg, e = W / 19; // e: escala em relação à largura medida nas fotos
-  const BRANCO = m.cor, CREME = m.detalhe, SOMBRA = '#e6dfcc', VIDRO = '#2d3532', MADEIRA = '#7a5638', PEDRA = '#77736d', F = L / 2;
+  const BRANCO = m.cor, CREME = m.detalhe, SOMBRA = '#e2e1dc', VIDRO = '#2d3532', MADEIRA = '#7a5638', PEDRA = '#77736d', F = L / 2;
   const H = 10.6, TOPO = 17.4, T = 4.1 * e; // cornija principal, cornija das torres, lado da torre
   const por = (o, x, y, z) => { o.position.set(x, y, z); g.add(o); return o; };
   const bloco = (dx, dy, dz, cor, x, y, z) => por(caixa(dx, dy, dz, cor), x, y, z);

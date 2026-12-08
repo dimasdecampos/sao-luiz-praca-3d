@@ -1,0 +1,63 @@
+// Onde o boneco sobe: a escadaria de pedra da Matriz (com o adro e o embasamento, como no Street View de jul. 2025)
+// e a escada em meia-lua do Coreto Elpídio dos Santos, até o piso dele. altura(x, z) devolve a altura do piso nessas
+// construções (Infinity onde é parede) ou null fora delas; o passeio só aceita passos de até um degrau.
+import * as THREE from 'three';
+
+const DEGRAUS = 11, PISADA = .42, ADRO = 2.6; // escadaria da Matriz
+const SOBE = 2; // altura do adro sobre o pé da escada (alta e funda, como no Street View)
+
+// local(x, z) de um ponto no sistema da construção: centro (cx, cz), eixo u para a frente
+const local = (cx, cz, ux, uz, x, z) => { const dx = x - cx, dz = z - cz; return [dx * ux + dz * uz, -dx * uz + dz * ux]; };
+
+// matriz: { x, y (=z), ux, uy, comp, larg } de data/marcos.json e a escala do desenho; sup(x, z): chão
+export function escadas(cena, sup, matriz, escala, coreto) {
+  const pedra = new THREE.MeshLambertMaterial({ color: '#8f8a80' }), pedraClara = new THREE.MeshLambertMaterial({ color: '#a8a296' });
+  const pecas = new THREE.Group(); cena.add(pecas);
+
+  // ---------- Matriz ----------
+  const { x: cx, y: cz, ux, uy: uz } = matriz, F = matriz.comp / 2 * escala, Wc = matriz.larg * escala, Ws = Wc + 5;
+  const fora = (k, lz = 0) => [cx + ux * k - uz * lz, cz + uz * k + ux * lz]; // ponto a k metros do centro, para a frente
+  const pe = sup(...fora(F + ADRO + DEGRAUS * PISADA + .5)), adro = pe + SOBE, espelho = SOBE / (DEGRAUS + 1);
+  const fundo = Math.min(sup(cx, cz), pe) - 1.5;
+  const bloco = (k0, k1, lz0, lz1, topo, mat) => { // caixa no sistema da igreja: de k0 a k1 para a frente, lz0 a lz1 de lado
+    const o = new THREE.Mesh(new THREE.BoxGeometry(k1 - k0, topo - fundo, lz1 - lz0), mat);
+    const [x, z] = fora((k0 + k1) / 2, (lz0 + lz1) / 2); o.position.set(x, (topo + fundo) / 2, z); o.rotation.y = Math.atan2(-uz, ux);
+    o.castShadow = o.receiveShadow = true; pecas.add(o); return o;
+  };
+  bloco(-F - .5, F, -Wc / 2 - .6, Wc / 2 + .6, adro, pedra); // embasamento sob a igreja
+  bloco(F, F + ADRO, -Ws / 2, Ws / 2, adro, pedraClara); // adro
+  for (let k = 0; k < DEGRAUS; k++) bloco(F + ADRO + k * PISADA, F + ADRO + (k + 1) * PISADA + .02, -Ws / 2, Ws / 2, adro - (k + 1) * espelho, k % 2 ? pedra : pedraClara);
+  const ate = F + ADRO + DEGRAUS * PISADA;
+  const naMatriz = (x, z) => {
+    const [k, lz] = local(cx, cz, ux, uz, x, z);
+    if (Math.abs(lz) <= Wc / 2 + .6 && k > -F - .5 && k < F) return Infinity; // dentro da igreja
+    if (Math.abs(lz) > Ws / 2 || k < F || k > ate) return null;
+    if (k <= F + ADRO) return adro;
+    return adro - Math.ceil((k - F - ADRO) / PISADA) * espelho;
+  };
+
+  // ---------- coreto: base de pedra, escada em meia-lua virada para (cos giro, -sin giro) e o piso ----------
+  const { x: ox, z: oz, raio: R, giro, base: yc } = coreto, PISO = 2.16, n = Math.round(PISO / .31), h = PISO / n;
+  const apoio = R * Math.cos(Math.PI / 8), cg = Math.cos(giro), sg = -Math.sin(giro); // a escada fica para (cg, sg)
+  const raioDegrau = k => R * .19 + (n - 1 - k) * .36;
+  const noCoreto = (x, z) => {
+    const [lx, lz] = local(ox, oz, cg, sg, x, z), r = Math.hypot(lx, lz);
+    if (r <= R * .91 - .35) return yc + PISO; // piso, dentro da grade
+    if (lx >= apoio) { // degraus
+      const d = Math.hypot(lx - apoio, lz);
+      // o terreno sobe para o lado da Matriz: os degraus de baixo ficam sob o piso da praça
+      for (let k = n - 1; k >= 0; k--) if (d <= raioDegrau(k)) return Math.max(yc + h * (k + 1), sup(x, z) + .15);
+    }
+    if (r <= R * 1.06) return lx > 0 && Math.abs(lz) < R * .19 - .15 ? yc + PISO : Infinity; // a abertura da grade; o resto é base
+    return null;
+  };
+
+  // por onde se chega (para o toque num lugar lá em cima): o pé e o alto de cada escada
+  const subidas = [
+    { sobre: (x, z) => noCoreto(x, z) !== null, pe: [ox + cg * (apoio + raioDegrau(0) + .6), oz + sg * (apoio + raioDegrau(0) + .6)], topo: [ox + cg * (apoio - 1.2), oz + sg * (apoio - 1.2)] },
+    { sobre: (x, z) => { const a = naMatriz(x, z); return a !== null && a !== Infinity; }, pe: fora(ate + .8), topo: fora(F + 1.2) },
+  ];
+  // a câmera também não entra na igreja (até o alto das torres)
+  const naIgreja = (x, y, z) => { const [k, lz] = local(cx, cz, ux, uz, x, z); return y < adro + 22 * escala && Math.abs(lz) <= Wc / 2 + .3 && k > -F - .5 && k < F + .3; };
+  return { altura: (x, z) => noCoreto(x, z) ?? naMatriz(x, z), subidas, pecas, alturaIgreja: adro, naIgreja };
+}

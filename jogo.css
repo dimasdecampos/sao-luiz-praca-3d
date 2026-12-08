@@ -18,7 +18,7 @@ button { font: inherit; color: inherit; }
 .vista-barra { position: absolute; left: 50%; bottom: 40px; transform: translateX(-50%); display: flex; gap: 8px; max-width: calc(100% - 20px); }
 .vista-barra a { text-decoration: none; color: inherit; }
 .vista-nota { position: absolute; left: 0; right: 0; bottom: 8px; margin: 0; text-align: center; font-size: .75rem; color: #fff; text-shadow: 0 1px 3px #000; padding: 0 10px; pointer-events: none; }
-.vista-passear { position: absolute; left: 50%; bottom: 100px; transform: translateX(-50%); z-index: 2; white-space: nowrap; box-shadow: var(--sombra); }
+.vista-passear { position: absolute; left: 10px; top: 10px; cursor: default; z-index: 2; white-space: nowrap; box-shadow: var(--sombra); }
 .vista-falar { position: absolute; left: 50%; bottom: 148px; transform: translateX(-50%); z-index: 2; white-space: nowrap; box-shadow: var(--sombra); }
 .vista-frases { position: absolute; left: 50%; bottom: 196px; transform: translateX(-50%); z-index: 3; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; width: min(420px, calc(100% - 20px)); max-height: calc(100% - 210px); overflow-y: auto; }
 .vista-frases .chip { box-shadow: var(--sombra); }
@@ -27,5 +27,5 @@ button { font: inherit; color: inherit; }
 .vista-balao::after { content: ''; position: absolute; left: 50%; top: 100%; margin-left: -6px; border: 6px solid transparent; border-top-color: #fff; border-bottom: 0; }
 .vista-bloco small { display: block; font-size: .85em; font-weight: 600; }
 .vista-nomes .vista-bloco { background: var(--cor); color: #fff; border: 2px solid #fff; }
-.vista-credito { position: absolute; right: 8px; bottom: 3px; font-size: .6rem; color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.75); pointer-events: none; }
+.vista-credito { position: absolute; right: 8px; top: 4px; font-size: .6rem; color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.75); pointer-events: none; }
 @media (max-width: 700px) { .vista-nomes button { font-size: .68rem; padding: 4px 8px; } .vista-barra { bottom: 56px; } }

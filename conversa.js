@@ -36,7 +36,7 @@ export function conversa(area, camada, { onde, dizer }) {
       for (const [id, b] of baloes) {
         const p = onde(id);
         if (!p || performance.now() > b.ate) { apagar(id); continue; }
-        v.copy(p); v.y += 4.2; v.project(camera);
+        v.copy(p); v.y += 2.4; v.project(camera);
         const x = (v.x + 1) / 2 * W, y = (1 - v.y) / 2 * H;
         b.el.hidden = v.z > 1 || x < 0 || x > W || y < 0 || y > H;
         b.el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%)`;
