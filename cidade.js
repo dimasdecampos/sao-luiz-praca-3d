@@ -201,6 +201,7 @@ export async function criarCidade(area) {
 
   const v = new THREE.Vector3(), passo = new THREE.Vector3();
   let antes = 0, distancia = 9;
+  const escolhida = new THREE.Vector3();
   const quadro = t => {
     const dt = Math.min(.1, (t - antes) / 1000); antes = t;
     dtTeclas = dt; if (teclas.size) andarComTeclas();
@@ -213,9 +214,13 @@ export async function criarCidade(area) {
     // a câmera acompanha o boneco
     passo.copy(eu.posicao).setY(eu.posicao.y + OLHOS).sub(controles.target).multiplyScalar(Math.min(1, dt * 6));
     controles.target.add(passo); camera.position.add(passo);
-    camera.position.sub(controles.target).setLength(distancia).add(controles.target); // a distância que a pessoa escolheu
+    // modo drone: olhando para o chão, o scroll sobe até 140 m; voltando para o horizontal, o limite desce aos poucos até 45 m
+    const deCima = THREE.MathUtils.clamp((1.15 - controles.getPolarAngle()) / .55, 0, 1);
+    controles.maxDistance = 45 + 95 * deCima * deCima;
+    cena.fog.near = 110 + distancia; cena.fog.far = 290 + distancia; // a neblina acompanha a altura do drone
     controles.update();
     distancia = camera.position.distanceTo(controles.target);
+    escolhida.copy(camera.position); // onde a pessoa pôs a câmera (as colisões abaixo só valem para este quadro)
     // câmera de terceira pessoa: chega mais perto do boneco em vez de entrar numa copa
     const de = controles.target, dir = v.subVectors(camera.position, de).divideScalar(distancia);
     let livre = distancia;
@@ -236,6 +241,7 @@ export async function criarCidade(area) {
     eu.grupo.visible = camera.position.distanceTo(de) > 1; // muito perto, o boneco some para não tapar a vista
     renderer.render(cena, camera);
     papo.quadro(camera, eu.perto());
+    camera.position.copy(escolhida); // o scroll e o arrasto partem da distância escolhida
   };
   renderer.setAnimationLoop(quadro);
 }
