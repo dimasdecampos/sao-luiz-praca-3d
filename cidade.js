@@ -3,8 +3,6 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { aoMudarVisitantes } from './presenca.js';
-import { folioes } from './folioes.js';
 import { igreja, coreto, cruzeiro, funcaoRelevo } from './modelos.js';
 import { casario } from './casario.js';
 import { passeio, AREA } from './passeio.js';
@@ -142,16 +140,10 @@ export async function criarCidade(area) {
   renderer.shadowMap.needsUpdate = true;
 
   // ---------- o passeio: começa com o boneco na praça ----------
-  const coretoGrande = marcos.find(m => m.nome.startsWith('Coreto Elp'));
-  const turma = folioes(cena, coretoGrande, alt);
-  let visitantes = 1, outros = 0;
+  // cada pessoa na praça aparece só como o boneco do passeio (sala.js)
+  let outros = 0;
   const quantos = novo('span', 'chip vista-passear', area); quantos.hidden = true;
-  // quem está passeando sai da roda de dança em volta do coreto
-  const contar = () => {
-    turma.quantos(visitantes - 1 - outros);
-    quantos.hidden = !outros; quantos.textContent = `👥 ${outros + 1} na praça`;
-  };
-  aoMudarVisitantes(n => { visitantes = n; contar(); });
+  const contar = () => { quantos.hidden = !outros; quantos.textContent = `👥 ${outros + 1} na praça`; };
   const piso = (x, z) => subir.altura(x, z) ?? largo.altura(x, z);
   const eu = passeio(cena, { chao: piso, obstaculos: largo.obstaculos, subidas: subir.subidas }, n => { outros = n; contar(); }, (id, n) => { if (FRASES[n]) papo.falou(id, n); });
   const papo = conversa(area, nomes, { onde: eu.onde, dizer: eu.dizer });
@@ -242,7 +234,6 @@ export async function criarCidade(area) {
     const chao = chaoEm(camera.position.x, camera.position.z);
     if (camera.position.y < chao) camera.position.y = chao;
     eu.grupo.visible = camera.position.distanceTo(de) > 1; // muito perto, o boneco some para não tapar a vista
-    turma.dancar(t, 1);
     renderer.render(cena, camera);
     papo.quadro(camera, eu.perto());
   };
