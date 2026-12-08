@@ -1,0 +1,75 @@
+// A sala do passeio (Supabase Realtime, nada gravado): cada um avisa para onde vai e os outros animam o boneco.
+// O plano grátis entrega até 100 mensagens por segundo e cada aviso conta uma vez por pessoa na sala: por isso as salas
+// são pequenas, os avisos têm um intervalo mínimo e as respostas a quem chega são espalhadas no tempo.
+import { conectar, SUFIXO } from './presenca.js';
+
+const LOTACAO = 15, SALAS = 6; // lotadas todas, quem chega passeia sozinho
+const INTERVALO = 700; // ms entre dois avisos do mesmo aparelho
+const ponto = p => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite);
+
+// estado(): { de, para, roupa } do meu boneco; chegou(id, estado), saiu(id) e falou(id, frase): os dos outros
+export function sala({ estado, chegou, saiu, falou }) {
+  const id = Math.random().toString(36).slice(2, 12); // um por aba, sorteado
+  let canal = null, banco = null, vez = 0, presentes = new Set(), ultimo = 0, marcado = null;
+  const conhecidos = new Set();
+
+  const enviar = () => {
+    marcado = null; ultimo = Date.now();
+    canal?.send({ type: 'broadcast', event: 'ir', payload: { id, ...estado() } });
+  };
+  // junta toques seguidos: vai só o destino mais novo
+  const avisar = (espera = 0) => { if (canal && !marcado) marcado = setTimeout(enviar, Math.max(espera, ultimo + INTERVALO - Date.now())); };
+  const esquecer = quem => { conhecidos.delete(quem); saiu(quem); };
+
+  function fechar() {
+    clearTimeout(marcado); marcado = null;
+    if (canal) banco.removeChannel(canal);
+    canal = null; presentes = new Set();
+    for (const quem of [...conhecidos]) esquecer(quem);
+  }
+
+  function abrir(n, minha) {
+    if (n > SALAS) return;
+    const desde = Date.now(), c = banco.channel(`jogo3d-passeio${SUFIXO}-${n}`, { config: { presence: { key: id } } });
+    let sentado = false;
+    canal = c;
+    c.on('presence', { event: 'sync' }, () => {
+      if (c !== canal || minha !== vez) return;
+      const lista = c.presenceState();
+      if (!sentado) {
+        if (!lista[id]) return;
+        // sala cheia: sobra quem chegou por último, que passa para a próxima
+        const fila = Object.entries(lista).sort(([a, x], [b, y]) => x[0].desde - y[0].desde || a.localeCompare(b));
+        if (fila.findIndex(([k]) => k === id) >= LOTACAO) { fechar(); abrir(n + 1, minha); return; }
+        sentado = true;
+        c.send({ type: 'broadcast', event: 'oi', payload: { id } });
+        avisar();
+      }
+      presentes = new Set(Object.keys(lista));
+      for (const quem of [...conhecidos]) if (!presentes.has(quem)) esquecer(quem);
+    })
+      .on('broadcast', { event: 'oi' }, () => { if (c === canal && sentado) avisar(Math.random() * 2500); })
+      .on('broadcast', { event: 'ir' }, ({ payload: p }) => {
+        // vem de fora: confere antes de usar, e não aceita mais bonecos do que cabem na sala
+        if (c !== canal || !sentado || typeof p?.id !== 'string' || p.id === id || !ponto(p.de) || !ponto(p.para)) return;
+        if (!conhecidos.has(p.id) && (!presentes.has(p.id) && presentes.size >= LOTACAO || conhecidos.size >= LOTACAO)) return;
+        conhecidos.add(p.id); chegou(p.id, p);
+      })
+      .on('broadcast', { event: 'fala' }, ({ payload: p }) => {
+        if (c === canal && conhecidos.has(p?.id) && Number.isInteger(p.n)) falou(p.id, p.n);
+      })
+      // também ao reconectar (celular que apagou a tela): volta a se apresentar
+      .subscribe(situacao => { if (situacao === 'SUBSCRIBED' && c === canal) { sentado = false; c.track({ desde }); } });
+  }
+
+  return {
+    async entrar() {
+      const minha = ++vez;
+      try { banco = await conectar(); } catch (e) { console.warn('Passeio sem as outras pessoas:', e); return; }
+      if (minha === vez) { fechar(); abrir(1, minha); } // saiu enquanto conectava: não abre
+    },
+    sair() { vez++; fechar(); },
+    avisar: () => avisar(),
+    dizer: n => { canal?.send({ type: 'broadcast', event: 'fala', payload: { id, n } }); },
+  };
+}

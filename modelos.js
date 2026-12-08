@@ -1,0 +1,643 @@
+// Construções em 3D por cima do mapa inclinado: as igrejas históricas, os coretos e os trios elétricos dos blocos.
+// O mapa (SVG) é inclinado com CSS (perspective + rotateX); aqui um canvas transparente do three.js desenha
+// os modelos com uma câmera igual à perspectiva do CSS, então cada prédio fica em cima da própria planta.
+import * as THREE from 'three';
+
+const EXAGERO = 1.5; // altura um pouco exagerada para as construções aparecerem no mapa afastado
+
+const mat = (cor, extra = {}) => new THREE.MeshLambertMaterial({ color: cor, flatShading: true, ...extra });
+const caixa = (w, h, d, cor) => new THREE.Mesh(new THREE.BoxGeometry(w, h, d), typeof cor === 'string' ? mat(cor) : cor);
+
+// telhado de duas águas ao longo de x, com os oitões (triângulos das pontas) na cor da parede
+function telhado(L, W, h, corTelha, corParede) {
+  const g = new THREE.Group(), x = L / 2, z = W / 2;
+  const agua = (lado) => {
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute([-x, 0, lado * z, x, 0, lado * z, x, h, 0, -x, 0, lado * z, x, h, 0, -x, h, 0], 3));
+    geo.computeVertexNormals();
+    return new THREE.Mesh(geo, mat(corTelha, { side: THREE.DoubleSide }));
+  };
+  const oitao = (px) => {
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute([px, 0, -z * .96, px, 0, z * .96, px, h * .96, 0], 3));
+    geo.computeVertexNormals();
+    return new THREE.Mesh(geo, mat(corParede, { side: THREE.DoubleSide }));
+  };
+  g.add(agua(1), agua(-1), oitao(x - .05), oitao(-x + .05));
+  return g;
+}
+
+function torre(lado, alt, cor, detalhe) {
+  const g = new THREE.Group();
+  const corpo = caixa(lado, alt, lado, cor); corpo.position.y = alt / 2; g.add(corpo);
+  for (const y of [alt * .62, alt - .4]) { const c = caixa(lado + .5, .7, lado + .5, '#ffffff'); c.position.y = y; g.add(c); } // cornijas
+  const barra = caixa(lado + .2, 1, lado + .2, detalhe); barra.position.y = .5; g.add(barra);
+  for (const [sx, sz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) { const c = caixa(.45, alt, .45, detalhe); c.position.set(sx * lado / 2, alt / 2, sz * lado / 2); g.add(c); } // cunhais
+  for (const rot of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) { // sineiras
+    const s = caixa(lado * .38, lado * .6, .3, '#3b2a20'); s.position.set(Math.cos(rot) * (lado / 2 + .02), alt * .8, Math.sin(rot) * (lado / 2 + .02)); s.rotation.y = -rot + Math.PI / 2; g.add(s);
+  }
+  const ponta = new THREE.Mesh(new THREE.ConeGeometry(lado * .74, lado * 1.3, 4), mat('#8a5a3c')); ponta.rotation.y = Math.PI / 4; ponta.position.y = alt + lado * .65; g.add(ponta);
+  const cruzV = caixa(.25, 2.2, .25, '#5b4a3a'); cruzV.position.y = alt + lado * 1.3 + 1.1; g.add(cruzV);
+  const cruzH = caixa(1.1, .25, .25, '#5b4a3a'); cruzH.position.y = alt + lado * 1.3 + 1.5; g.add(cruzH);
+  return g;
+}
+
+// peça de fachada com o alto em arco (porta, janela ou nicho), de frente para +x; y0 é a base
+function emArco(w, h, flecha, esp, cor) {
+  const f = new THREE.Shape();
+  f.moveTo(-w / 2, 0); f.lineTo(w / 2, 0); f.lineTo(w / 2, h - flecha);
+  f.absellipse(0, h - flecha, w / 2, flecha, 0, Math.PI, false);
+  f.lineTo(-w / 2, 0);
+  const geo = new THREE.ExtrudeGeometry(f, { depth: esp, bevelEnabled: false, curveSegments: 10 }); geo.rotateY(Math.PI / 2);
+  return new THREE.Mesh(geo, mat(cor));
+}
+
+// Capela das Mercês, desenhada a partir de fotos: sem torre, fachada branca com cunhais azuis, frontão com a borda de telhas,
+// porta em arco, duas janelas e um óculo, e à esquerda uma ala menor, com o sino num nicho, sob a continuação do telhado.
+function merces(m) {
+  const g = new THREE.Group(), L = m.comp, W = m.larg, AZUL = m.detalhe, BRANCO = m.cor, TELHA = '#a95535';
+  const por = (o, x, y, z) => { o.position.set(x, y, z); g.add(o); return o; };
+  // z positivo = esquerda de quem olha a fachada
+  const zD = -W / 2, zE = W / 2, zJ = zD + W * .67, zC = (zD + zJ) / 2;
+  const hC = 7.4, hA = hC + (zJ - zC) * .4, hE = hC - (zE - zJ) * .4, F = L / 2;
+  const perfil = new THREE.Shape([[zD, 0], [zD, hC], [zC, hA], [zJ, hC], [zE, hE], [zE, 0]].map(([z, y]) => new THREE.Vector2(-z, y)));
+  const corpo = new THREE.ExtrudeGeometry(perfil, { depth: L, bevelEnabled: false }); corpo.rotateY(Math.PI / 2); corpo.translate(-F, 0, 0);
+  g.add(new THREE.Mesh(corpo, mat(BRANCO)));
+  // um trecho inclinado entre dois pontos (z, y) do perfil: telhado, moldura azul do frontão
+  const aba = (z1, y1, z2, y2, comp, esp, x, cor, sobe) => {
+    const o = caixa(comp, esp, Math.hypot(z2 - z1, y2 - y1), cor); por(o, x, (y1 + y2) / 2 + sobe, (z1 + z2) / 2); o.rotation.x = -Math.atan2(y2 - y1, z2 - z1);
+  };
+  const bordas = [[zD, hC, zC, hA], [zC, hA, zJ, hC], [zJ, hC, zE, hE]];
+  bordas.forEach(([z1, y1, z2, y2], i) => {
+    const beiral = i === 0 ? [zD - .6, y1 - .24] : [z1, y1], fim = i === 2 ? [zE + .6, y2 - .24] : [z2, y2];
+    aba(...beiral, ...fim, L - .3, .22, -.15, TELHA, .16);
+    aba(z1, y1, z2, y2, .4, .34, F + .1, AZUL, .05);
+    const n = Math.round(Math.hypot(z2 - z1, y2 - y1) / .34); // fileira de telhas claras por cima da moldura
+    for (let k = 0; k < n; k++) {
+      const q = (k + .5) / n, t = new THREE.Mesh(new THREE.CylinderGeometry(.13, .13, .55, 7), mat('#cfc9bf'));
+      por(t, F + .1, y1 + (y2 - y1) * q + .32, z1 + (z2 - z1) * q).rotation.z = Math.PI / 2;
+    }
+  });
+  // cunhais com base mais larga e os pináculos em cima
+  for (const [z, h] of [[zD, hC], [zJ, hC], [zE, hE]]) {
+    por(caixa(.42, h, .42, AZUL), F + .02, h / 2, z);
+    por(caixa(.62, .9, .62, AZUL), F + .02, .45, z);
+    por(new THREE.Mesh(new THREE.ConeGeometry(.3, .75, 4), mat(AZUL)), F + .05, h + .8, z).rotation.y = Math.PI / 4;
+    por(caixa(.42, h, .42, AZUL), -F + .02, h / 2, z);
+  }
+  por(caixa(.12, 1.3, .12, '#33302c'), F + .1, hA + 1.05, zC); por(caixa(.12, .12, .75, '#33302c'), F + .1, hA + 1.35, zC); // cruz
+  // porta
+  por(emArco(2.2, 4, .55, .18, AZUL), F - .04, 0, zC);
+  por(emArco(1.6, 3.65, .45, .06, '#231a15'), F + .13, 0, zC);
+  // janelas do coro, com os caixilhos brancos
+  for (const z of [zC - 1.2, zC + 1.2]) {
+    por(emArco(1.25, 1.95, .32, .18, AZUL), F - .04, 4.45, z);
+    por(emArco(.86, 1.6, .24, .05, '#4a6275'), F + .13, 4.63, z);
+    for (const dz of [-.15, .15]) por(caixa(.04, 1.45, .06, '#f4f4f0'), F + .2, 5.38, z + dz);
+    for (const y of [4.98, 5.34, 5.7]) por(caixa(.04, .06, .86, '#f4f4f0'), F + .2, y, z);
+  }
+  // óculo
+  for (const [r, x, cor] of [[.36, .06, AZUL], [.22, .1, '#7d93a6']]) por(new THREE.Mesh(new THREE.CylinderGeometry(r, r, .16, 16), mat(cor)), F + x, 6.98, zC).rotation.z = Math.PI / 2;
+  // nicho do sino, na ala da esquerda
+  const zS = (zJ + zE) / 2;
+  por(emArco(1.15, 1.6, .5, .18, AZUL), F - .04, 4.05, zS);
+  por(emArco(.74, 1.25, .37, .05, '#2a2420'), F + .13, 4.25, zS);
+  por(new THREE.Mesh(new THREE.CylinderGeometry(.1, .26, .45, 10), mat('#9a7b3c')), F + .25, 4.75, zS);
+  // laterais: barrado, beiral e janelas azuis
+  for (const [z, lado] of [[zD, -1], [zE, 1]]) {
+    por(caixa(L, .6, .12, AZUL), 0, .3, z + lado * .03);
+    for (const x of [-L * .27, 0, L * .27]) { por(caixa(1.15, 1.9, .14, AZUL), x, 3.6, z + lado * .03); por(caixa(.78, 1.52, .06, '#4a6275'), x, 3.6, z + lado * .11); }
+  }
+  g.position.set(m.x, 0, m.y);
+  g.rotation.y = Math.atan2(-m.uy, m.ux);
+  return g;
+}
+
+// junta as peças de mesma cor numa malha só: o desenho fica detalhado sem pesar (uma chamada de desenho por cor)
+function juntar(g) {
+  const porCor = new Map();
+  g.updateMatrixWorld(true);
+  g.traverse(o => {
+    if (!o.isMesh) return;
+    const cor = o.material.color.getHex(), lado = o.material.side, chave = `${cor}-${lado}`, geo = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+    geo.applyMatrix4(o.matrixWorld);
+    const l = porCor.get(chave) || porCor.set(chave, { cor, lado, pos: [], nor: [] }).get(chave);
+    for (const v of geo.attributes.position.array) l.pos.push(v);
+    for (const v of geo.attributes.normal.array) l.nor.push(v);
+    geo.dispose(); o.geometry.dispose(); o.material.dispose();
+  });
+  g.clear();
+  for (const l of porCor.values()) {
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(l.pos, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(l.nor, 3));
+    g.add(new THREE.Mesh(geo, mat(l.cor, { side: l.lado })));
+  }
+  return g;
+}
+
+// Igreja Matriz São Luís de Tolosa, a partir de fotos da fachada reconstruída: branca com molduras creme, base cinza,
+// porta e cinco janelas em arco, duas imagens em nichos, frontão com nicho entre volutas e duas torres com cúpula (relógio na da esquerda).
+function matriz(m) {
+  const g = new THREE.Group(), L = m.comp, W = m.larg, e = W / 19; // e: escala em relação à largura medida nas fotos
+  const BRANCO = m.cor, CREME = m.detalhe, SOMBRA = '#e6dfcc', VIDRO = '#2d3532', MADEIRA = '#7a5638', PEDRA = '#77736d', F = L / 2;
+  const H = 10.6, TOPO = 17.4, T = 4.1 * e; // cornija principal, cornija das torres, lado da torre
+  const por = (o, x, y, z) => { o.position.set(x, y, z); g.add(o); return o; };
+  const bloco = (dx, dy, dz, cor, x, y, z) => por(caixa(dx, dy, dz, cor), x, y, z);
+  const disco = (r, esp, cor, x, y, z, n = 14) => { const d = por(new THREE.Mesh(new THREE.CylinderGeometry(r, r, esp, n), mat(cor)), x, y, z); d.rotation.z = Math.PI / 2; return d; };
+  const arco = (w, h, x, y, z, miolo, giro = 0) => { // moldura creme com o vão dentro, virada para giro (0 = frente)
+    const a = new THREE.Group(), fora = emArco(w + .42, h + .24, (w + .42) / 2, .14, CREME), dentro = emArco(w, h, w / 2, .06, miolo);
+    dentro.position.x = .13; a.add(fora, dentro); a.rotation.y = giro; por(a, x, y, z);
+  };
+  const cruz = (x, y, z, h) => { bloco(.13, h, .13, '#5b5348', x, y + h / 2, z); bloco(.13, .13, h * .55, '#5b5348', x, y + h * .68, z); };
+  const imagem = (x, y, z) => { por(new THREE.Mesh(new THREE.CylinderGeometry(.16, .3, 1.15, 7), mat('#cfc8b8')), x, y + .58, z); por(new THREE.Mesh(new THREE.SphereGeometry(.2, 8, 6), mat('#cfc8b8')), x, y + 1.33, z); };
+
+  // nave, telhado, base e cornija
+  bloco(L, H, W, BRANCO, 0, H / 2, 0);
+  const t = telhado(L - 1.2, W + .5, 3.5, '#a84d2c', BRANCO); por(t, -.7, H + .25, 0);
+  bloco(L + .3, 1.05, W + .3, PEDRA, 0, .52, 0);
+  bloco(L + .7, .5, W + .7, CREME, 0, H, 0);
+  bloco(.3, .22, W + .2, CREME, F + .1, H - .75, 0);
+  // pilastras da fachada, com o capitel
+  for (const z of [-9.2, -6.1, -5.2, -2.5, 2.5, 5.2, 6.1, 9.2]) {
+    bloco(.26, H - 1.3, .46 * e, SOMBRA, F + .1, (H - 1.3) / 2 + 1.05, z * e);
+    bloco(.4, .34, .66 * e, CREME, F + .12, H - .5, z * e);
+    bloco(.34, 1.1, .6 * e, PEDRA, F + .14, .55, z * e);
+  }
+  // porta, janelas do coro e nichos com imagens
+  arco(2.1 * e, 4.3, F - .02, 0, 0, '#241a14');
+  arco(1.95 * e, 2.8, F - .02, 5.5, 0, VIDRO);
+  bloco(.05, 2.7, .1, CREME, F + .2, 6.85, 0); bloco(.05, .1, 1.95 * e, CREME, F + .2, 6.9, 0);
+  for (const z of [-7.45, -4, 4, 7.45]) { arco(1.05 * e, 2.4, F - .02, 5.5, z * e, VIDRO); bloco(.05, 2.3, .08, CREME, F + .2, 6.65, z * e); }
+  for (const z of [-4, 4]) { arco(1.05 * e, 2.3, F - .02, 1.9, z * e, '#b9b2a2'); imagem(F + .3, 2.15, z * e); }
+  // laterais: janelas
+  for (const lado of [1, -1]) for (const x of [-L * .3, -L * .1, L * .1, L * .27]) arco(1.1, 2.4, x, 5.4, lado * (W / 2 - .02), VIDRO, -lado * Math.PI / 2);
+
+  // torres
+  for (const lado of [1, -1]) {
+    const z = lado * (W / 2 - T / 2), x = F - T / 2;
+    bloco(T, TOPO - H, T, BRANCO, x, (H + TOPO) / 2, z);
+    for (const [sx, sz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) bloco(.42, TOPO - H, .42, SOMBRA, x + sx * (T / 2 - .12), (H + TOPO) / 2, z + sz * (T / 2 - .12));
+    bloco(T + .7, .45, T + .7, CREME, x, TOPO, z);
+    arco(1.15, 2.2, x + T / 2 - .02, 13.5, z, MADEIRA);                          // sineira da frente
+    arco(1.15, 2.2, x, 13.5, z + lado * (T / 2 - .02), MADEIRA, -lado * Math.PI / 2); // de fora
+    arco(1.15, 2.2, x - T / 2 + .02, 13.5, z, MADEIRA, Math.PI);                   // de trás
+    por(new THREE.Mesh(new THREE.CylinderGeometry(T * .36, T * .4, .55, 8), mat(SOMBRA)), x, TOPO + .5, z);
+    por(new THREE.Mesh(new THREE.SphereGeometry(T * .35, 10, 5, 0, Math.PI * 2, 0, Math.PI / 2), mat('#c4bcaa')), x, TOPO + .75, z);
+    por(new THREE.Mesh(new THREE.CylinderGeometry(.34, .38, 1, 8), mat(BRANCO)), x, TOPO + 2.55, z);
+    por(new THREE.Mesh(new THREE.ConeGeometry(.52, .6, 8), mat('#c4bcaa')), x, TOPO + 3.35, z);
+    cruz(x, TOPO + 3.6, z, 1.7);
+    for (const [sx, sz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) por(new THREE.Mesh(new THREE.ConeGeometry(.2, .75, 6), mat(CREME)), x + sx * T / 2, TOPO + .6, z + sz * T / 2);
+  }
+  // relógio na torre da esquerda de quem olha
+  const zr = W / 2 - T / 2;
+  disco(.68, .14, CREME, F + .05, 12.15, zr); disco(.52, .18, '#fdfcf8', F + .07, 12.15, zr);
+  bloco(.05, .4, .07, '#33302c', F + .18, 12.32, zr); bloco(.05, .07, .3, '#33302c', F + .18, 12.15, zr - .12);
+
+  // corpo central acima da cornija: nicho, volutas e frontão triangular
+  const LC = 5 * e, HC = 14.9;
+  bloco(1.1, HC - H, LC, BRANCO, F - .55, (H + HC) / 2, 0);
+  for (const z of [-LC / 2 + .22, LC / 2 - .22]) bloco(.28, HC - H, .42, SOMBRA, F + .08, (H + HC) / 2, z);
+  bloco(1.4, .36, LC + .6, CREME, F - .55, HC, 0);
+  const triangulo = (w, h, esp, cor, x, y) => {
+    const f = new THREE.Shape([new THREE.Vector2(-w / 2, 0), new THREE.Vector2(w / 2, 0), new THREE.Vector2(0, h)]);
+    const geo = new THREE.ExtrudeGeometry(f, { depth: esp, bevelEnabled: false }); geo.rotateY(Math.PI / 2);
+    por(new THREE.Mesh(geo, mat(cor)), x, y, 0);
+  };
+  triangulo(LC + .7, 2.05, 1.2, CREME, F - 1, HC + .16);
+  triangulo(LC - .5, 1.45, .12, BRANCO, F + .18, HC + .36);
+  cruz(F - .4, HC + 2.15, 0, 1.35);
+  arco(1.2, 2.2, F - .02, 11.75, 0, '#b9b2a2'); imagem(F + .3, 12, 0);
+  const fim = W / 2 - T;
+  for (const lado of [1, -1]) {
+    const f = new THREE.Shape(); // voluta: sobe em curva da torre até o corpo central
+    f.moveTo(LC / 2, 0); f.lineTo(fim, 0); f.lineTo(fim, .75); f.quadraticCurveTo(LC / 2 + .5, .7, LC / 2, 2.9); f.lineTo(LC / 2, 0);
+    const geo = new THREE.ExtrudeGeometry(f, { depth: .55, bevelEnabled: false, curveSegments: 8 }); geo.rotateY(Math.PI / 2);
+    const v = por(new THREE.Mesh(geo, mat(BRANCO)), F - .5, H + .25, 0);
+    if (lado > 0) v.geometry.rotateY(Math.PI), v.geometry.translate(.55, 0, 0);
+    disco(.42, .22, CREME, F + .1, H + .85, lado * (fim - .35), 10);
+    disco(.3, .22, CREME, F + .1, H + 2.7, lado * (LC / 2 + .2), 10);
+  }
+
+  juntar(g);
+  g.position.set(m.x, 0, m.y);
+  g.rotation.y = Math.atan2(-m.uy, m.ux);
+  return g;
+}
+
+// Igreja de Nossa Senhora do Rosário, a partir de fotos: neogótica, azul bem claro com molduras brancas, torre central com
+// agulha dourada cercada de pináculos, grande janela em arco sobre o portal com frontão e janelas com rosácea nas laterais.
+function rosario(m) {
+  const g = new THREE.Group(), L = m.comp, W = m.larg, e = W / 10.1;
+  const AZUL = m.cor, BRANCO = m.detalhe, OURO = '#c7a04c', VIDRO = '#2c3a48', VIDRO_CLARO = '#90a8bd', MADEIRA = '#4a3022', CINZA = '#77767a', F = L / 2;
+  const HL = 7.5, HC = 10, LC = 4.9 * e; // altura das alas, ombros e largura do corpo central
+  const por = (o, x, y, z) => { o.position.set(x, y, z); g.add(o); return o; };
+  const bloco = (dx, dy, dz, cor, x, y, z) => por(caixa(dx, dy, dz, cor), x, y, z);
+  const arco = (w, h, x, y, z, miolo, giro = 0, borda = .22) => {
+    const a = new THREE.Group(), fora = emArco(w + borda * 2, h + borda, (w + borda * 2) / 2, .14, BRANCO), dentro = emArco(w, h, w / 2, .06, miolo);
+    dentro.position.x = .13; a.add(fora, dentro); a.rotation.y = giro; por(a, x, y, z);
+  };
+  const aro = (r, x, y, z) => por(new THREE.Mesh(new THREE.TorusGeometry(r, .07, 5, 14), mat(BRANCO)), x, y, z).rotation.y = Math.PI / 2;
+  const triangulo = (w, h, esp, cor, x, y, z = 0, giro = 0) => {
+    const f = new THREE.Shape([new THREE.Vector2(-w / 2, 0), new THREE.Vector2(w / 2, 0), new THREE.Vector2(0, h)]);
+    const geo = new THREE.ExtrudeGeometry(f, { depth: esp, bevelEnabled: false }); geo.rotateY(Math.PI / 2); geo.translate(-esp / 2, 0, 0);
+    por(new THREE.Mesh(geo, mat(cor)), x, y, z).rotation.y = giro;
+  };
+  // linha inclinada de (z1, y1) a (z2, y2) na fachada
+  const friso = (x, z1, y1, z2, y2, esp, cor) => { por(caixa(.28, esp, Math.hypot(z2 - z1, y2 - y1), cor), x, (y1 + y2) / 2, (z1 + z2) / 2).rotation.x = -Math.atan2(y2 - y1, z2 - z1); };
+  const cone = (r, h, lados, cor, x, y, z) => por(new THREE.Mesh(new THREE.ConeGeometry(r, h, lados), mat(cor)), x, y + h / 2, z);
+  // pináculo: fuste, capitel e ponta dourada
+  const pinaculo = (x, y, z, lado, fuste, ponta) => {
+    bloco(lado, fuste, lado, BRANCO, x, y + fuste / 2, z);
+    bloco(lado * .5, fuste * .6, lado + .04, AZUL, x, y + fuste * .45, z);
+    bloco(lado + .22, .18, lado + .22, BRANCO, x, y + fuste, z);
+    cone(lado * .58, ponta, 6, OURO, x, y + fuste, z);
+    por(new THREE.Mesh(new THREE.SphereGeometry(lado * .16, 6, 5), mat(OURO)), x, y + fuste + ponta, z);
+  };
+
+  // nave e telhado
+  bloco(L, HL, W, AZUL, 0, HL / 2, 0);
+  por(telhado(L - 1.4, W - .2, 2.7, '#a3543a', AZUL), -.8, HL + .15, 0);
+  bloco(L + .3, .8, W + .3, CINZA, 0, .4, 0);
+  bloco(L + .5, .3, W + .5, BRANCO, 0, HL, 0);
+  // alas da fachada: cunhais, platibanda, janela com rosácea e pináculo no canto
+  for (const lado of [1, -1]) {
+    const zc = lado * (W / 2 - .25), zj = lado * (LC / 2 + W / 2) / 2;
+    bloco(.4, HL, .55, BRANCO, F + .08, HL / 2, zc);
+    bloco(.34, .22, (W - LC) / 2, CINZA, F + .05, HL + .5, zj);
+    for (let k = -1; k <= 1; k++) triangulo(.55, .45, .2, BRANCO, F + .12, HL - .65, zj + k * .65);
+    arco(1.35 * e, 3.5, F - .02, 1.3, zj, VIDRO_CLARO);
+    aro(.47 * e, F + .22, 3.95, zj); aro(.17 * e, F + .22, 3.95, zj);
+    bloco(.05, 2.2, .08, BRANCO, F + .2, 2.4, zj); bloco(.05, .08, 1.35 * e, BRANCO, F + .2, 3.35, zj);
+    pinaculo(F - .15, HL, zc, .72, 1.45, 1.4);
+    for (const x of [-L * .28, -L * .07, L * .14, L * .33]) arco(1.05, 3.3, x, 2, lado * (W / 2 - .02), VIDRO, -lado * Math.PI / 2, .16);
+  }
+  // corpo central, um pouco saliente, com a empena
+  bloco(1.3, HC, LC, AZUL, F - .35, HC / 2, 0);
+  const FC = F + .3, HA = 12.3;
+  triangulo(LC, HA - HC, 1.3, AZUL, F - .35, HC);
+  for (const lado of [1, -1]) {
+    friso(FC + .06, lado * (LC / 2 + .15), HC - .05, 0, HA + .08, .24, BRANCO);
+    for (let k = 1; k < 6; k++) bloco(.12, .3, .14, BRANCO, FC + .06, HC - .38 + (HA - HC) * k / 6, lado * (LC / 2) * (1 - k / 6));
+    bloco(.5, HC, .5, BRANCO, FC, HC / 2, lado * (LC / 2 - .05));
+    pinaculo(FC - .05, HC, lado * (LC / 2 - .05), .78, 1.75, 1.75);
+  }
+  // grande janela em arco com a rosácea
+  arco(2.25 * e, 4.1, FC - .02, 5.35, 0, VIDRO, 0, .3);
+  aro(.66 * e, FC + .22, 8.1, 0); aro(.24 * e, FC + .22, 8.1, 0);
+  for (const z of [-.42, .42]) bloco(.05, 2.1, .07, '#8394a3', FC + .19, 6.4, z * e);
+  // portal: arco, tímpano dourado, porta e frontão
+  arco(2.2 * e, 3.75, FC + .12, 0, 0, '#9b7440', 0, .34);
+  bloco(.08, 2.6, 1.9 * e, MADEIRA, FC + .33, 1.3, 0);
+  for (const lado of [1, -1]) {
+    friso(FC + .4, lado * 1.75 * e, 3.55, 0, 5.75, .2, BRANCO);
+    bloco(.4, 3.9, .32, BRANCO, FC + .2, 1.95, lado * 1.65 * e);
+    cone(.17, .8, 6, OURO, FC + .2, 3.9, lado * 1.65 * e);
+  }
+  cone(.2, .55, 6, OURO, FC + .4, 5.75, 0);
+
+  // torre central: sineiras, empenas em cada face, quatro pináculos e a agulha dourada
+  const T = 2.75 * e, xt = FC - T / 2 - .15, TOPO = 15.3;
+  bloco(T, TOPO - HC, T, AZUL, xt, (HC + TOPO) / 2, 0);
+  bloco(T + .35, .26, T + .35, BRANCO, xt, 12.35, 0);
+  bloco(T + .3, .22, T + .3, BRANCO, xt, TOPO, 0);
+  for (const [dx, dz, giro] of [[1, 0, 0], [0, 1, -Math.PI / 2], [0, -1, Math.PI / 2], [-1, 0, Math.PI]]) {
+    arco(.85, 2.3, xt + dx * (T / 2 - .02), 12.6, dz * (T / 2 - .02), VIDRO, giro, .16);
+    triangulo(T, 1.45, .2, BRANCO, xt + dx * T / 2, TOPO, dz * T / 2, giro);
+  }
+  for (const [sx, sz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+    bloco(.34, TOPO - HC, .34, BRANCO, xt + sx * T / 2, (HC + TOPO) / 2, sz * T / 2);
+    pinaculo(xt + sx * T / 2, TOPO, sz * T / 2, .46, .75, 1.15);
+  }
+  cone(T * .43, 5.4, 8, OURO, xt, TOPO + .1, 0);
+  por(new THREE.Mesh(new THREE.CylinderGeometry(T * .24, T * .27, .28, 8), mat(OURO)), xt, 17.6, 0);
+  por(new THREE.Mesh(new THREE.SphereGeometry(.24, 8, 6), mat(OURO)), xt, 20.9, 0);
+  bloco(.13, 1.5, .13, '#4f473c', xt, 21.75, 0); bloco(.13, .13, .8, '#4f473c', xt, 21.95, 0);
+
+  juntar(g);
+  g.position.set(m.x, 0, m.y);
+  g.rotation.y = Math.atan2(-m.uy, m.ux);
+  return g;
+}
+
+export function igreja(m) {
+  if (/ros[aá]rio/i.test(m.nome)) return rosario(m);
+  if (/matriz/i.test(m.nome)) return matriz(m);
+  if (/merc[eê]s/i.test(m.nome)) return merces(m);
+  const g = new THREE.Group(), L = m.comp, W = m.larg, h = m.altura, cor = m.cor, det = m.detalhe;
+  const nave = caixa(L, h, W, cor); nave.position.y = h / 2; g.add(nave);
+  const barrado = caixa(L + .2, 1.1, W + .2, det); barrado.position.y = .55; g.add(barrado);
+  for (const [sx, sz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) { const c = caixa(.6, h, .6, det); c.position.set(sx * L / 2, h / 2, sz * W / 2); g.add(c); }
+  const cimalha = caixa(L + .6, .6, W + .6, '#ffffff'); cimalha.position.y = h; g.add(cimalha);
+  const t = telhado(L + 1, W + 1.2, Math.min(W * .38, 6), '#a84d2c', cor); t.position.y = h + .3; g.add(t);
+  // fachada (+x): porta, janelas do coro e frontão
+  const porta = caixa(.3, Math.min(5, h * .45), Math.min(3, W * .2), '#5a3a26'); porta.position.set(L / 2 + .05, Math.min(5, h * .45) / 2, 0); g.add(porta);
+  for (const z of [-W * .22, W * .22]) { const j = caixa(.3, 2.2, 1.3, '#3b5a78'); j.position.set(L / 2 + .05, h * .7, z); g.add(j); }
+  for (let i = -2; i <= 2; i++) for (const lado of [1, -1]) { const j = caixa(1.2, 2.4, .3, '#3b5a78'); j.position.set(i * L / 6, h * .6, lado * (W / 2 + .05)); g.add(j); } // janelas laterais
+  const ts = Math.max(3.2, Math.min(W * .26, 5));
+  if (m.torres === 2) for (const lado of [1, -1]) { const tw = torre(ts, m.alturaTorre, cor, det); tw.position.set(L / 2 - ts / 2, 0, lado * (W / 2 - ts / 2)); g.add(tw); }
+  else { const tw = torre(ts, m.alturaTorre, cor, det); tw.position.set(L / 2 + ts * .2, 0, 0); g.add(tw); }
+  g.position.set(m.x, 0, m.y);
+  g.rotation.y = Math.atan2(-m.uy, m.ux);
+  return g;
+}
+
+// Coretos da praça, desenhados a partir de fotos. O Elpídio dos Santos é oitavado, com base alta de pedra, escadaria em
+// meia-lua, colunas azuis com anéis laranja, grade e rendilhado claros e lanternas; o Coretinho é sextavado, amarelo e azul.
+// giro: para onde ficam os degraus (os do grande, virados para o lado da Matriz)
+const ELPIDIO = { lados: 8, base: 2, colunas: 4, telhado: 2, giro: -Math.PI / 4, lanternas: true,
+  pedra: '#928b7d', pedras: ['#a39b8b', '#857e72', '#9b9283'], coluna: '#2468bd', anel: '#dd652b', grade: '#f2ead6', corrimao: '#f2ead6', renda: '#f2ead6', beiral: '#f4ecd6', ponta: '#c8472b', forro: '#7e93ad',
+  telhas: ['#a84d2c', '#b85a36', '#8a3d24'] };
+const CORETINHO = { lados: 6, base: 1.1, colunas: 3.3, telhado: 1.5, giro: Math.PI / 2, lanternas: false,
+  pedra: '#625e59', pedras: ['#716c66', '#55524e', '#68635d'], coluna: '#e9ae1c', anel: '#e9ae1c', grade: '#e9ae1c', corrimao: '#25489a', renda: '#25489a', beiral: '#f5f4ee', ponta: '#8f918f', forro: '#4d5f86',
+  telhas: ['#c9c9c3', '#d8d7d1', '#a9a9a3'] };
+
+export function coreto(m) {
+  const E = /coretinho/i.test(m.nome) ? CORETINHO : ELPIDIO, R = m.raio, N = E.lados, meio = Math.PI / N;
+  const g = new THREE.Group();
+  const por = (pai, o, x, y, z) => { o.position.set(x, y, z); pai.add(o); return o; };
+  const cil = (r1, r2, h, c, n = 8) => new THREE.Mesh(new THREE.CylinderGeometry(r1, r2, h, n), mat(c));
+  // prisma com os lados do coreto; um lado fica virado para +x, onde estão os degraus. y é a base
+  const prisma = (r1, r2, h, cor, y) => por(g, new THREE.Mesh(new THREE.CylinderGeometry(r1, r2, h, N, 1, false, Math.PI / 2 - meio), mat(cor)), 0, y + h / 2, 0);
+  const vertice = (i, r, y) => new THREE.Vector3(Math.cos(meio + i * meio * 2) * r, y, Math.sin(meio + i * meio * 2) * r);
+  // um grupo por lado: dentro dele x aponta para fora (a face fica em x = ap) e z corre ao longo da face
+  const faces = (r, fazer) => { for (let i = 0; i < N; i++) { const f = new THREE.Group(); f.rotation.y = -i * meio * 2; g.add(f); fazer(f, r * Math.cos(meio), 2 * r * Math.sin(meio), i); } };
+  const vara = (a, b, r, cor) => { const d = b.clone().sub(a), o = cil(r, r, d.length(), cor, 5); o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); por(g, o, (a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2); };
+
+  // base de pedra: rodapé, blocos em fiadas desencontradas, medalhões e a cornija do piso
+  const HB = E.base, fiadas = Math.round(HB / .45), alt = HB / fiadas;
+  prisma(R * 1.035, R * 1.045, .28, E.pedras[1], 0);
+  prisma(R * .985, R * .985, HB, E.pedra, 0);
+  faces(R * .985, (f, ap, s, i) => {
+    for (let l = 0; l < fiadas; l++) {
+      const n = 4, passo = s / n;
+      for (let k = 0; k <= n; k++) {
+        const z0 = Math.max(-s / 2 + .04, -s / 2 + (k - (l % 2) / 2) * passo), z1 = Math.min(s / 2 - .04, -s / 2 + (k + 1 - (l % 2) / 2) * passo);
+        if (z1 - z0 > .15) por(f, caixa(.08, alt - .07, z1 - z0 - .07, E.pedras[(i + k * 2 + l) % 3]), ap + .01, alt * (l + .5), (z0 + z1) / 2);
+      }
+    }
+    if (i) for (const [r, x, cor] of [[.4, .07, '#b9b09e'], [.25, .1, '#6f685c'], [.09, .13, '#b9b09e']]) por(f, cil(r, r, .1, cor, 6), ap + x, HB * .48, 0).rotation.z = Math.PI / 2;
+  });
+  prisma(R * 1.05, R * 1.02, .22, '#bdb5a4', HB - .1);
+  prisma(R * .97, R * .97, .08, '#d9c7a4', HB + .08);
+  const PISO = HB + .16;
+
+  // escadaria em meia-lua
+  const degraus = Math.round(PISO / .31), apoio = R * Math.cos(meio);
+  for (let k = 0; k < degraus; k++) {
+    const r = R * .19 + (degraus - 1 - k) * .36, h = PISO / degraus;
+    por(g, new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 20, 1, false, 0, Math.PI), mat(E.pedras[k % 2 ? 2 : 0])), apoio, h * (k + .5), 0);
+    por(g, new THREE.Mesh(new THREE.CylinderGeometry(r + .05, r + .05, .07, 20, 1, false, 0, Math.PI), mat('#bdb5a4')), apoio, h * (k + 1) - .03, 0);
+  }
+
+  // colunas finas nos cantos, com a base, os anéis e o capitel; lanternas penduradas por fora
+  const RC = R * .91, TOPO = PISO + E.colunas, esp = .09 + R * .012;
+  for (let i = 0; i < N; i++) {
+    const p = vertice(i, RC, 0), peca = (r1, r2, h, cor, y) => por(g, cil(r1, r2, h, cor), p.x, y, p.z);
+    peca(esp, esp, E.colunas, E.coluna, PISO + E.colunas / 2);
+    peca(esp * 1.5, esp * 1.9, .5, E.anel, PISO + .25);
+    for (const [y, h] of [[1.15, .14], [E.colunas * .7, .3], [E.colunas - .1, .2]]) peca(esp * 1.65, esp * 1.65, h, E.anel, PISO + y);
+    peca(esp * 2.1, esp * 1.3, .22, E.anel, PISO + E.colunas * .7 + .24);
+    if (!E.lanternas) continue;
+    const fora = vertice(i, RC + .55, TOPO - 1);
+    vara(new THREE.Vector3(p.x, TOPO - .65, p.z), new THREE.Vector3(fora.x, TOPO - .65, fora.z), .035, '#3d4148');
+    por(g, cil(.2, .12, .42, '#ffeeb0', 6), fora.x, fora.y, fora.z);
+    por(g, new THREE.Mesh(new THREE.ConeGeometry(.27, .22, 6), mat('#3d4148')), fora.x, fora.y + .31, fora.z);
+  }
+
+  // grade (aberta no alto da escada) e o rendilhado com mãos-francesas sob o telhado
+  faces(RC, (f, ap, s, i) => {
+    const trechos = i ? [[-s / 2, s / 2]] : [[-s / 2, -R * .19], [R * .19, s / 2]];
+    for (const [z0, z1] of trechos) {
+      const w = z1 - z0, zm = (z0 + z1) / 2, n = Math.max(2, Math.round(w / .27));
+      for (const [y, h] of [[1.12, .13], [.84, .06], [.18, .09]]) por(f, caixa(.12, h, w, E.corrimao), ap, PISO + y, zm);
+      for (let k = 1; k < n; k++) por(f, caixa(.06, .92, .06, E.grade), ap, PISO + .64, z0 + w * k / n);
+      for (let k = 0; k < n; k++) por(f, caixa(.05, .15, .15, E.grade), ap, PISO + .51, z0 + w * (k + .5) / n).rotation.x = Math.PI / 4;
+    }
+    const yR = TOPO - .5, n = Math.max(3, Math.round(s / .42));
+    for (const y of [yR, TOPO - .06]) por(f, caixa(.1, .09, s, E.renda), ap, y, 0);
+    for (let k = 0; k < n; k++) por(f, new THREE.Mesh(new THREE.TorusGeometry(.15, .035, 4, 8), mat(E.renda)), ap, yR + .22, -s / 2 + s * (k + .5) / n).rotation.y = Math.PI / 2;
+    for (const lado of [1, -1]) {
+      const arco = new THREE.Mesh(new THREE.TorusGeometry(.7, .05, 4, 8, Math.PI / 2), mat(E.renda)); arco.rotation.y = -lado * Math.PI / 2;
+      por(f, arco, ap, yR - .7, lado * (s / 2 - .75));
+    }
+  });
+
+  // forro com o sol no centro, viga e beiral recortado (lambrequim)
+  const RT = R * 1.13;
+  prisma(R * .96, R * .96, .22, E.beiral, TOPO);
+  prisma(RT * .98, RT * .98, .1, E.forro, TOPO + .2);
+  por(g, cil(R * .46, R * .46, .05, E.anel, 24), 0, TOPO - .02, 0);
+  for (let k = 0; k < 12; k++) por(g, caixa(R * .86, .04, .08, '#f4c542'), 0, TOPO - .06, 0).rotation.y = k * Math.PI / 12;
+  por(g, cil(.3, .3, .2, '#3d4148'), 0, TOPO - .12, 0);
+  prisma(RT, RT, .24, E.beiral, TOPO + .22);
+  faces(RT, (f, ap, s) => {
+    const n = Math.max(4, Math.round(s / .45)), w = s / n, forma = new THREE.Shape();
+    forma.moveTo(-s / 2, 0);
+    for (let k = 0; k < n; k++) { const x = -s / 2 + k * w; forma.lineTo(x + w * .08, -.2); forma.quadraticCurveTo(x + w / 2, -.55, x + w * .92, -.2); forma.lineTo(x + w, -.04); }
+    forma.lineTo(s / 2, 0);
+    const geo = new THREE.ExtrudeGeometry(forma, { depth: .07, bevelEnabled: false, curveSegments: 4 }); geo.rotateY(Math.PI / 2);
+    por(f, new THREE.Mesh(geo, mat(E.beiral)), ap - .05, TOPO + .25, 0);
+  });
+
+  // telhado em dois caimentos (de telha no Elpídio, de zinco no Coretinho), com as arestas marcadas, pontas nos cantos e o pináculo
+  const y0 = TOPO + .46, y1 = y0 + E.telhado * .38, y2 = y0 + E.telhado, RM = RT * .6, RP = R * .09;
+  prisma(RM, RT * 1.01, y1 - y0, E.telhas[0], y0);
+  prisma(RP, RM, y2 - y1, E.telhas[1], y1);
+  for (let i = 0; i < N; i++) {
+    vara(vertice(i, RT * 1.01, y0 + .03), vertice(i, RM, y1 + .03), .08, E.telhas[2]);
+    vara(vertice(i, RM, y1 + .03), vertice(i, RP, y2 + .03), .08, E.telhas[2]);
+    const c = vertice(i, RT, 0);
+    por(g, cil(.13, .13, .4, E.ponta, 6), c.x, y0 - .04, c.z);
+    por(g, new THREE.Mesh(new THREE.SphereGeometry(.17, 8, 6), mat(E.ponta)), c.x, y0 + .26, c.z);
+    por(g, new THREE.Mesh(new THREE.ConeGeometry(.1, .55, 6), mat(E.ponta)), c.x, y0 + .66, c.z);
+  }
+  por(g, cil(R * .06, R * .1, .35, E.beiral), 0, y2 + .15, 0);
+  por(g, new THREE.Mesh(new THREE.SphereGeometry(R * .075, 10, 8), mat(E.ponta)), 0, y2 + .6, 0);
+  por(g, new THREE.Mesh(new THREE.ConeGeometry(R * .028, 1.1, 6), mat(E.ponta)), 0, y2 + .55 + R * .075 + .5, 0);
+
+  juntar(g);
+  g.rotation.y = E.giro;
+  g.position.set(m.x, 0, m.y);
+  return g;
+}
+
+// cruzeiro: cruz alta de madeira sobre base de degraus, no alto do morro
+export function cruzeiro(m) {
+  const g = new THREE.Group();
+  // um pouco maior que o real: é o marco do fundo da vista e precisa aparecer de longe
+  [[8, 1.2], [6, 1.2], [4, 1.6]].reduce((y, [l, h]) => { const d = caixa(l, h, l, '#efe7d6'); d.position.y = y + h / 2; g.add(d); return y + h; }, 0);
+  const haste = caixa(1.6, 20, 1.6, '#6b4a33'); haste.position.y = 4 + 10; g.add(haste);
+  const braco = caixa(11, 1.6, 1.6, '#6b4a33'); braco.position.y = 4 + 15; g.add(braco);
+  g.position.set(m.x, 0, m.y);
+  g.userData.vira = true; // os braços ficam sempre de frente para quem olha (ver desenhar)
+  return g;
+}
+
+// trio elétrico, no jeito do de São Luiz: carroceria forrada de chita com janelas coloniais em arco, deque com grade preta
+// e a banda em cima, cobertura de lona branca e a cabine na cor pedida (frente em +x)
+const COMP_TRIO = 11, ALTURA_TRIO = 12;
+const escalaTrio = k => Math.min(4.5, Math.max(1.2, 64 * k / COMP_TRIO)); // com o mapa afastado cresce para continuar visível
+
+// estampa de chita desenhada na hora; um ladrilho vale 1,8 m e as flores que passam da borda voltam do outro lado
+let estampa = null;
+function chita() {
+  if (estampa) return estampa;
+  const T = 128, cv = document.createElement('canvas'); cv.width = cv.height = T;
+  const c = cv.getContext('2d'); c.fillStyle = '#24708f'; c.fillRect(0, 0, T, T);
+  const oval = (x, y, rx, ry, a, cor) => { c.fillStyle = cor; c.beginPath(); c.ellipse(x, y, rx, ry, a, 0, Math.PI * 2); c.fill(); };
+  const repetir = (x, y, desenho) => { for (const dx of [-T, 0, T]) for (const dy of [-T, 0, T]) desenho(x + dx, y + dy); };
+  [[8, 40], [52, 12], [70, 66], [112, 34], [28, 96], [100, 108], [60, 118], [122, 84]].forEach(([x, y], i) => repetir(x, y, (px, py) => oval(px, py, 13, 5, i * 1.3, i % 2 ? '#3f9e4d' : '#7cc15a')));
+  [[24, 22, '#f08a24'], [86, 20, '#e8452c'], [48, 62, '#f6b026'], [104, 70, '#f08a24'], [10, 76, '#e8452c'], [76, 100, '#f08a24'], [36, 122, '#f6b026']].forEach(([x, y, cor]) => repetir(x, y, (px, py) => {
+    for (let k = 0; k < 5; k++) { const a = k * Math.PI * .4; oval(px + Math.cos(a) * 7, py + Math.sin(a) * 7, 7, 5.5, a, cor); }
+    oval(px, py, 4, 4, 0, '#ffe36b');
+  }));
+  estampa = new THREE.CanvasTexture(cv); estampa.colorSpace = THREE.SRGBColorSpace; estampa.wrapS = estampa.wrapT = THREE.RepeatWrapping; estampa.anisotropy = 4;
+  return estampa;
+}
+// caixa forrada de chita: as coordenadas da textura acompanham o tamanho de cada face
+function forrada(w, h, d) {
+  const geo = new THREE.BoxGeometry(w, h, d), uv = geo.attributes.uv;
+  [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]].forEach(([a, b], f) => { for (let i = f * 4; i < f * 4 + 4; i++) uv.setXY(i, uv.getX(i) * a / 1.8, uv.getY(i) * b / 1.8); });
+  return new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ map: chita() }));
+}
+// janela colonial de frente para +x (y = 0 é a soleira): moldura colorida, bandeira de vidro em leque e cortina
+function janela(w, h, moldura, cortina) {
+  const g = new THREE.Group(), r = w / 2, y = h - r;
+  const por = (o, x, py, z) => { o.position.set(x, py, z); g.add(o); return o; };
+  por(emArco(w + .34, h + .17, r + .17, .08, moldura), 0, 0, 0);
+  por(emArco(w, h - .14, r, .05, '#2f4256'), .06, .14, 0);
+  por(caixa(.05, y - .14, w * .94, cortina), .13, (y + .14) / 2, 0);
+  por(caixa(.03, y - .2, .05, '#1d2a38'), .16, (y + .14) / 2, 0);
+  por(caixa(.05, .09, w, '#f6f4ec'), .14, y, 0);
+  for (const a of [-.9, -.3, .3, .9]) por(caixa(.03, r * .9, .05, '#f6f4ec'), .13, y + Math.cos(a) * r * .45, Math.sin(a) * r * .45).rotation.x = a;
+  return g;
+}
+
+export function trio(cor) {
+  const g = new THREE.Group(), pecas = new THREE.Group(); // pecas: o que é de cor lisa, juntado no fim
+  const por = (obj, x, y, z, pai = pecas) => { obj.position.set(x, y, z); pai.add(obj); return obj; };
+  const cil = (r, h, c, n = 12) => new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, n), mat(c));
+  const bola = (r, c) => new THREE.Mesh(new THREE.SphereGeometry(r, 8, 6), mat(c));
+  const PRETO = '#1c1c1e';
+
+  por(caixa(11, .45, 3.1, '#2b2b2b'), 0, .95, 0); // chassi
+  for (const x of [-4.1, -2.4, 4.1]) for (const z of [-1.65, 1.65]) { por(cil(.75, .5, '#141414', 16), x, .75, z).rotation.x = Math.PI / 2; por(cil(.36, .56, '#b9bcc0'), x, .75, z).rotation.x = Math.PI / 2; por(cil(.12, .62, '#55585c', 8), x, .75, z).rotation.x = Math.PI / 2; }
+  // cabine
+  por(caixa(2.3, 2.6, 3.3, cor), 4.3, 2.45, 0);
+  por(caixa(2.45, .18, 3.4, '#f6f4ec'), 4.3, 3.82, 0);
+  por(caixa(.1, 1, 2.9, '#9fd3f2'), 5.47, 3.05, 0);
+  por(caixa(.12, 1, .08, PRETO), 5.49, 3.05, 0);
+  for (const z of [-1.67, 1.67]) { por(caixa(1.1, .9, .06, '#9fd3f2'), 4.6, 3.05, z); por(caixa(.3, .5, .12, PRETO), 5.35, 2.9, z * 1.1); }
+  por(caixa(.12, .55, 1.7, PRETO), 5.47, 1.95, 0); // grade
+  por(caixa(.35, .3, 3.45, '#b9bcc0'), 5.52, 1.2, 0); // para-choque
+  for (const z of [-1.2, 1.2]) por(caixa(.12, .32, .46, '#ffe27a'), 5.5, 1.95, z); // faróis
+  for (const z of [-1.05, 0, 1.05]) { por(caixa(.9, .75, .95, PRETO), 4.3, 4.3, z); por(cil(.27, .08, '#6d6d70'), 4.77, 4.3, z).rotation.z = Math.PI / 2; } // caixas de som
+
+  // carroceria de chita, com as janelas dos dois lados e atrás
+  por(forrada(8.6, 3.4, 3.5), -1.2, 2.9, 0, g);
+  const MOLDURAS = [['#f6c321', '#2468bd'], ['#ee6c1f', '#1f8a5b'], ['#1f8a5b', '#c23a2b'], ['#c23a2b', '#2468bd']];
+  const abrir = (x, z, giro, [m, c], w, h) => { por(janela(w, h, m, c), x, 1.55, z).rotation.y = giro; };
+  [-4.3, -2.25, -.2, 1.85].forEach((x, i) => { abrir(x, 1.75, -Math.PI / 2, MOLDURAS[i], 1.15, 2.45); abrir(x, -1.75, Math.PI / 2, MOLDURAS[(i + 1) % 4], 1.15, 2.45); });
+  [-.82, .82].forEach((z, i) => abrir(-5.5, z, Math.PI, MOLDURAS[i], .95, 2.3));
+
+  // deque com grade preta
+  const PISO = 4.66;
+  por(caixa(8.8, .16, 3.7, '#4a3a2c'), -1.2, PISO - .06, 0);
+  for (const z of [-1.8, 1.8]) {
+    for (const y of [PISO + .5, PISO + .95]) por(caixa(8.7, .09, .09, PRETO), -1.2, y, z);
+    for (let x = -5.52; x <= 3.12; x += .54) por(caixa(.07, .95, .07, PRETO), x, PISO + .48, z);
+  }
+  for (const x of [-5.55, 3.15]) {
+    for (const y of [PISO + .5, PISO + .95]) por(caixa(.09, .09, 3.6, PRETO), x, y, 0);
+    for (let z = -1.26; z <= 1.3; z += .63) por(caixa(.07, .95, .07, PRETO), x, PISO + .48, z);
+  }
+  por(janela(1.25, 1.75, '#c23a2b', '#1f8a5b'), -5.55, PISO + .9, 0).rotation.y = Math.PI; // arco no alto da traseira
+
+  // lona branca em arco na metade da frente, sobre pilares forrados
+  for (const z of [-1.62, 1.62]) { por(forrada(.55, 2.2, .35), 2.85, PISO + 1.1, z, g); por(caixa(.12, 2.2, .12, PRETO), -1, PISO + 1.1, z); }
+  const lona = new THREE.Mesh(new THREE.CylinderGeometry(1.95, 1.95, 4.5, 14, 1, true, 0, Math.PI), mat('#eeece4', { side: THREE.DoubleSide }));
+  lona.rotation.z = Math.PI / 2; const arco = new THREE.Group(); arco.add(lona); arco.scale.y = .45; por(arco, 1, PISO + 2.15, 0);
+  for (const x of [-1.2, .3, 1.8, 3.2]) { const aro = new THREE.Mesh(new THREE.TorusGeometry(1.96, .05, 4, 14, Math.PI), mat('#b9b7ae')); aro.rotation.y = Math.PI / 2; const a = new THREE.Group(); a.add(aro); a.scale.y = .45; por(a, x, PISO + 2.15, 0); }
+
+  // a banda e quem canta
+  [[-4.5, -.8, '#f6f4ec'], [-3.6, .9, '#1c1c1e'], [-2.5, -.3, '#e5243b'], [-1.7, 1, '#f6c321'], [-.3, -.9, '#22a35a'], [.6, .7, '#1c7ed6'], [1.7, -.4, '#ff5d8f']].forEach(([x, z, c], i) => {
+    for (const dz of [-.13, .13]) por(caixa(.2, .65, .18, '#33405c'), x, PISO + .35, z + dz);
+    por(cil(.27, .75, c, 8), x, PISO + 1.05, z);
+    por(bola(.27, i % 3 ? '#c98d66' : '#8a5a3c'), x, PISO + 1.67, z);
+    if (i % 2) por(cil(.3, .14, i % 3 ? '#f6f4ec' : '#e5243b', 10), x, PISO + 1.93, z); // chapéu
+    const lado = z > 0 ? 1 : -1;
+    if (i === 1 || i === 4) { por(caixa(.42, .5, .14, '#b5622b'), x, PISO + .98, z + lado * .34); por(caixa(.75, .09, .09, '#4a3a2c'), x + .48, PISO + 1.2, z + lado * .34).rotation.z = .35; } // violão
+    if (i === 3) por(cil(.34, .42, '#d9dadd', 14), x + .42, PISO + .85, z); // tambor
+    if (i === 2 || i === 6) { por(caixa(.05, 1.3, .05, PRETO), x + .45, PISO + .65, z); por(bola(.09, PRETO), x + .45, PISO + 1.36, z); } // microfone
+  });
+
+  g.add(juntar(pecas));
+  return g;
+}
+
+// sombra simples: a planta (alongada na direção do sol) em cinza transparente no chão
+function sombra(m) {
+  const forma = new THREE.Shape();
+  if (m.tipo !== 'igreja') forma.absarc(0, 0, m.raio * 1.15, 0, Math.PI * 2);
+  else forma.moveTo(-m.comp / 2, -m.larg / 2), forma.lineTo(m.comp / 2 + 3, -m.larg / 2), forma.lineTo(m.comp / 2 + 3, m.larg / 2), forma.lineTo(-m.comp / 2, m.larg / 2);
+  const s = new THREE.Mesh(new THREE.ShapeGeometry(forma), new THREE.MeshBasicMaterial({ color: 0x2a1d10, transparent: true, opacity: .16, depthWrite: false }));
+  s.rotation.x = -Math.PI / 2;
+  const desvio = m.tipo === 'igreja' ? 3 : m.raio * .5;
+  const p = new THREE.Group(); p.add(s);
+  p.position.set(m.x + desvio, .02, m.y + desvio);
+  if (m.tipo === 'igreja') p.rotation.y = Math.atan2(-m.uy, m.ux);
+  return p;
+}
+
+// ---------- relevo ----------
+// grade de altitudes (data/relevo.json); a altura devolvida é relativa à Praça Dr. Oswaldo Cruz, em metros
+export function funcaoRelevo(R) {
+  const bruto = (x, z) => {
+    const fx = Math.min(Math.max((x - R.x0) / (R.x1 - R.x0), 0), 1) * (R.nx - 1), fz = Math.min(Math.max((z - R.z0) / (R.z1 - R.z0), 0), 1) * (R.ny - 1);
+    const i = Math.min(R.nx - 2, Math.floor(fx)), j = Math.min(R.ny - 2, Math.floor(fz)), u = fx - i, v = fz - j, d = R.data, k = j * R.nx + i;
+    return d[k] * (1 - u) * (1 - v) + d[k + 1] * u * (1 - v) + d[k + R.nx] * (1 - u) * v + d[k + R.nx + 1] * u * v;
+  };
+  const h0 = bruto(0, 0);
+  return (x, z) => bruto(x, z) - h0;
+}
+// luz de noroeste, como nos mapas topográficos; chão plano fica com sombra 1 (a cor do mapa não muda)
+const LUZ = new THREE.Vector3(-.55, .8, -.45).normalize();
+function sombraRelevo(alt, x, z) {
+  const e = 4, n = new THREE.Vector3(-(alt(x + e, z) - alt(x - e, z)) * EXAGERO / (2 * e), 1, -(alt(x, z + e) - alt(x, z - e)) * EXAGERO / (2 * e)).normalize();
+  return Math.min(1.08, Math.max(.5, 1 + 1.3 * (n.dot(LUZ) - LUZ.y)));
+}
+// malha do chão num retângulo [x0, x0+w] × [z0, z0+d], com textura do mapa (uv) e cor = sombra do relevo (+ alfa nas bordas)
+function malhaChao(alt, x0, z0, w, d, passo, { borda = 0, cor = null } = {}) {
+  const nx = Math.max(2, Math.round(w / passo)), nz = Math.max(2, Math.round(d / passo)), pos = [], uv = [], col = [], idx = [];
+  for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
+    const x = x0 + w * i / nx, z = z0 + d * j / nz, h = alt(x, z), s = sombraRelevo(alt, x, z);
+    pos.push(x, h, z); uv.push(i / nx, 1 - j / nz);
+    const a = borda ? Math.min(1, Math.min(x - x0, x0 + w - x, z - z0, z0 + d - z) / borda) : 1;
+    const c = cor ? cor(h) : [1, 1, 1];
+    col.push(c[0] * s, c[1] * s, c[2] * s, a);
+  }
+  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const a = j * (nx + 1) + i, b = a + 1, c = a + nx + 1, e = c + 1; idx.push(a, c, b, b, c, e); }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 4)); g.setIndex(idx);
+  return g;
+}
+// desenha um pedaço do mapa SVG (sem os percursos) num canvas, para virar textura do chão
+async function rasterizar(svg, x, y, w, h, pw, ph, renderer) {
+  const c = svg.cloneNode(true);
+  c.querySelector('#g-percursos')?.remove();
+  Object.entries({ viewBox: `${x} ${y} ${w} ${h}`, width: pw, height: ph, preserveAspectRatio: 'none' }).forEach(([k, v]) => c.setAttribute(k, v));
+  const url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(c)], { type: 'image/svg+xml' }));
+  try {
+    const img = new Image(); img.src = url; await img.decode();
+    const cv = document.createElement('canvas'); cv.width = pw; cv.height = ph; cv.getContext('2d').drawImage(img, 0, 0, pw, ph);
+    const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = renderer.capabilities.getMaxAnisotropy();
+    return t;
+  } finally { URL.revokeObjectURL(url); }
+}
+const misturar = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+const COR = h => { const c = new THREE.Color(h); return [c.r, c.g, c.b]; };
+const PAPEL = COR('#ebe6dc'), PASTO = COR('#cfdcb3'), MATA = COR('#a9bf8c');
+const corMorro = h => (h < 15 ? misturar(PAPEL, PASTO, Math.max(0, h) / 15) : misturar(PASTO, MATA, Math.min(1, (h - 15) / 120)));
+// no desenho do mapa, as encostas ganham o mesmo verde dos morros (multiplicando a cor do papel); o fundo do vale fica igual
+const tintaMapa = h => { const c = corMorro(h); return c.map((v, i) => 1 + (v / PAPEL[i] - 1) * .85); };

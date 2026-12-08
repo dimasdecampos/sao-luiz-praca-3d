@@ -1,0 +1,268 @@
+// Casarões em volta da Praça Dr. Oswaldo Cruz. Cada fachada é desenhada aqui (canvas) a partir do que se vê na rua
+// (2025 e 2026); onde hoje há tapume, a partir das panorâmicas de foto.slparaitinga.com. Larguras aproximadas.
+import * as THREE from 'three';
+
+const ALTURA = 1.2; // um pouco mais altos, para acompanhar a igreja ampliada
+const PX = 64; // pontos da textura por metro
+
+// terreo: um sinal por vão — J janela, P porta de folhas, O porta aberta, R porta de enrolar, G porta com gradil, A porta em arco.
+// arco: vergas curvas; tri: frontões triangulares; sacada: cor do gradil; faixas: cores da cimalha
+const casa = (larg, andares, parede, moldura, barrado, terreo, mais = {}) => ({ larg, andares, parede, moldura, barrado, terreo, ...mais });
+
+// Cada lado: duas pontas (x, z) de uma linha em frente às casas, o recuo até as fachadas e as casas da esquerda para a
+// direita, de quem as olha de frente. de/ate: trecho ocupado, em metros a partir da primeira ponta. Sem parede = rua.
+const LADOS = [
+  { a: [-3.4, -31.9], b: [35.6, -13.7], recuo: 0, de: -5.5, ate: 60, casas: [
+    casa(10, 2, '#f7f4ec', '#8e2a28', '#8e2a28', 'GOO', { cima: 'JJJ', faixas: ['#d9a53c', '#4f7a45', '#8e2a28'], letreiro: { texto: '', fundo: '#e9d9b0', oval: true } }),
+    casa(7, 1, '#ecebdd', '#63b57c', '#7d3a42', 'OJO', { letreiro: { texto: 'Delicious Cake', fundo: '#ecebdd', cor: '#5a2d4a' } }),
+    casa(6, 1, '#e8ac78', '#f1e6d6', '#a9664a', 'JJO', { letreiro: { texto: 'FOTO SÃO LUÍS', fundo: '#33291c', cor: '#f2c63c' } }),
+    casa(9, 1, '#cfe4c1', '#f6f3e8', '#8aa584', 'JJJP'),
+    casa(8, 1, '#f3d481', '#24498f', '#a63f36', 'OO', { letreiro: { texto: 'BAZAR SALLES', fundo: '#5a2b1c', cor: '#f6e7c4' } }),
+    { larg: 6 },
+    casa(13, 1, '#f8f6f0', '#8b6c50', '#b3ada2', 'JJJAJJP', { lampioes: true }),
+    casa(9, 2, '#fbfbf7', '#2d4f9c', '#2d4f9c', 'PPPP', { sacada: '#33405c' }),
+  ] },
+  { a: [6.4, 43.7], b: [-34.0, 24.4], recuo: 0, de: -4, ate: 46.5, casas: [
+    casa(11, 2, '#eef2e5', '#68ab38', '#68ab38', 'PPPP', { sacada: '#5f7a58' }),
+    casa(11, 2, '#f5f2e9', '#94673d', '#a39e92', 'PPPP', { sacada: '#77746c', faixas: ['#94673d', '#d8c9a8', '#94673d'], letreiro: { texto: 'Sol Nascente', fundo: '#4a3a22', cor: '#e8c879', oval: true } }),
+    casa(16, 2, '#fcfbf7', '#da222b', '#aab4b5', 'GGAGG', { sacada: '#da222b', letreiro: { texto: 'Santander', fundo: '#fcfbf7', cor: '#da222b' } }),
+    // hoje tapume: sobrado verde das fotos antigas
+    casa(10, 2, '#ceeac4', '#2f7d46', '#2f7d46', 'PPAPP', { sacada: '#26352c', tri: true }),
+    casa(14, 2, '#f8efe9', '#9a4842', '#b4665e', 'OOAOO', { sacada: '#8d524e', faixas: ['#9a4842', '#d6a79c', '#9a4842'], letreiro: { texto: 'RESTAURANTE · PIZZARIA', fundo: '#2a1c18', cor: '#f1e3c8' } }),
+  ] },
+  { a: [-36.9, 2.6], b: [-22.9, -25.0], recuo: 0, de: -10, ate: 45, casas: [
+    casa(13, 2, '#f3edd8', '#97a8b0', '#aaa598', 'PPAPP', { sacada: '#2f353c', tri: true, bandeiras: true }),
+    casa(11, 2, '#eedbca', '#8c2a25', '#8c2a25', 'AAAA', { arco: true, sacada: '#8c2a25', realce: '#d9962f', faixas: ['#d9962f', '#8c2a25', '#d9962f'] }),
+    casa(10, 1, '#2f64da', '#9ec2ff', '#2448a6', 'POP', { mercado: true, letreiro: { texto: 'SUPERMERCADO CURSINO', fundo: '#b6342c', cor: '#ffe9b8' } }),
+    casa(9, 1, '#f1da94', '#86282b', '#86282b', 'JJJ', { madeira: '#86282b' }),
+    casa(14, 2, '#f1d076', '#3768b2', '#bd8a2e', 'PPAOO', { arco: true, sacada: '#2d4470', estandartes: '#7c2232', friso: true }),
+    casa(11, 1, '#f3dacd', '#852b3a', '#a9525c', 'JJAJ', { faixas: ['#852b3a', '#c98a8e', '#852b3a'] }),
+    casa(9, 2, '#f3ce66', '#2e66a8', '#94453b', 'POP', { sacada: '#2e66a8', estandartes: '#86222c', letreiro: { texto: 'Salles', fundo: '#f3ce66', cor: '#b0302a' } }),
+  ] },
+  // O sobrado de esquina à direita da Matriz: a frente, com as lojas, olha para a praça; a lateral sobe a Rua Cônego Costa Bueno
+  { a: [23.1, 38.6], b: [15.5, 54.9], recuo: 0, de: 0, ate: 18, elevacao: .62, casas: [
+    casa(18, 2, '#ece8de', '#a32f2b', '#b23a30', 'RRORRO', { sacada: '#8f857c', ogiva: true, lateral: 'JJOJ', toldo: '#f4f2ec', letreiro: { texto: 'SMIDI MAGAZINE', fundo: '#f4f2ec', cor: '#4a4440' } }),
+  ] },
+  // rua acima, do mesmo lado: casas térreas brancas de frente para a lateral da igreja
+  { a: [75.7, 63], b: [32.6, 43], recuo: 0, de: 0, ate: 47.5, semVista: true, casas: [
+    casa(14, 1, '#f6f5f1', '#d3d0c8', '#bab6ad', 'JPJ'),
+    casa(12, 1, '#f4f3ee', '#8a6a42', '#bab6ad', 'PPP', { portas: '#b9823f' }),
+    casa(14, 1, '#f7f6f2', '#9d9486', '#bdb9b0', 'JJJJ'),
+  ] },
+];
+
+// ---------- desenho das fachadas ----------
+const tela = (w, h) => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w * PX)); c.height = Math.max(1, Math.round(h * PX)); const g = c.getContext('2d'); g.scale(PX, PX); return [c, g]; };
+const ret = (g, x, y, w, h, cor) => { g.fillStyle = cor; g.fillRect(x, y, w, h); };
+const traco = (g, x1, y1, x2, y2, cor, esp) => { g.strokeStyle = cor; g.lineWidth = esp; g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke(); };
+// vão com topo reto ou em arco (y = alto do trecho reto)
+const forma = (g, x, y, w, h, curvo, cor) => { g.fillStyle = cor; g.beginPath(); g.moveTo(x, y + h); g.lineTo(x, y); if (curvo) g.arc(x + w / 2, y, w / 2, Math.PI, 0); else g.lineTo(x + w, y); g.lineTo(x + w, y + h); g.fill(); };
+
+// bandeira envidraçada em leque, acima do vão
+function leque(g, cx, y, r, cor) {
+  g.save(); g.beginPath(); g.arc(cx, y, r, Math.PI, 0); g.clip(); ret(g, cx - r, y - r, r * 2, r, '#3d5266');
+  for (let i = 1; i < 6; i++) { const a = Math.PI * (1 + i / 6); traco(g, cx, y, cx + Math.cos(a) * r, y + Math.sin(a) * r, cor, .045); }
+  g.strokeStyle = cor; g.lineWidth = .045; for (const k of [.45, .97]) { g.beginPath(); g.arc(cx, y, r * k, Math.PI, 0); g.stroke(); }
+  g.restore(); traco(g, cx - r, y, cx + r, y, cor, .07);
+}
+// vidraça de guilhotina, com caixilho miúdo
+function vidraca(g, x, y, w, h, caixilho) {
+  const ceu = g.createLinearGradient(x, y, x + w, y + h); ceu.addColorStop(0, '#8fa9bd'); ceu.addColorStop(.5, '#41566a'); ceu.addColorStop(1, '#263646');
+  ret(g, x, y, w, h, ceu);
+  for (let i = 1; i < 4; i++) traco(g, x + w * i / 4, y, x + w * i / 4, y + h, caixilho, i === 2 ? .07 : .035);
+  for (let i = 1; i < 6; i++) traco(g, x, y + h * i / 6, x + w, y + h * i / 6, caixilho, i === 3 ? .08 : .035);
+  g.strokeStyle = caixilho; g.lineWidth = .08; g.strokeRect(x + .02, y + .02, w - .04, h - .04);
+}
+// folhas de porta almofadadas
+function folhas(g, x, y, w, h, cor) {
+  ret(g, x, y, w, h, cor);
+  for (const m of [0, 1]) for (const [a, b] of [[.05, .38], [.47, .25], [.76, .19]]) {
+    const px = x + m * w / 2 + w * .08, py = y + h * a, pw = w * .34, ph = h * b;
+    ret(g, px, py, pw, ph, 'rgba(255,255,255,.22)'); ret(g, px + .04, py + .04, pw - .06, ph - .06, 'rgba(0,0,0,.2)');
+  }
+  traco(g, x + w / 2, y, x + w / 2, y + h, 'rgba(0,0,0,.55)', .035);
+}
+// gradil de ferro com volutas
+function gradil(g, x, y, w, h, cor) {
+  g.strokeStyle = cor; g.lineWidth = .035;
+  for (let i = 0; i <= 4; i++) { const px = x + w * i / 4; g.beginPath(); g.moveTo(px, y); g.lineTo(px, y + h); g.stroke(); }
+  for (let i = 0; i < 4; i++) for (let k = 0; k < 4; k++) { g.beginPath(); g.arc(x + w * (i + .5) / 4, y + h * (k + .5) / 4, w / 10, 0, 7); g.stroke(); }
+}
+
+// um vão: cantaria, verga (cornija, frontão ou arco) e o enchimento
+function vao(g, c, tipo, cx, w, topo, base) {
+  const m = c.moldura, curvo = c.arco || tipo === 'A', x = cx - w / 2, y = curvo ? topo + w / 2 : topo, h = base - y;
+  forma(g, x - .16, y, w + .32, h, curvo, m);
+  forma(g, x - .05, y, w + .1, h, curvo, 'rgba(0,0,0,.28)');
+  forma(g, x, y, w, h, curvo, '#2b231f');
+  if (curvo) {
+    g.strokeStyle = c.realce || 'rgba(255,255,255,.5)'; g.lineWidth = .05; g.beginPath(); g.arc(cx, y, w / 2 + .1, Math.PI, 0); g.stroke();
+    leque(g, cx, y, w / 2, c.realce ? m : '#f2efe6');
+    ret(g, cx - .09, topo - .22, .18, .26, m); // fecho do arco
+  } else {
+    ret(g, x - .28, topo - .24, w + .56, .1, m); ret(g, x - .2, topo - .14, w + .4, .06, 'rgba(0,0,0,.25)');
+    if (c.tri) { g.fillStyle = m; g.beginPath(); g.moveTo(x - .24, topo - .24); g.lineTo(cx, topo - .58); g.lineTo(x + w + .24, topo - .24); g.fill(); }
+  }
+  const claro = c.madeira || '#f4f1e8';
+  if (tipo === 'J') {
+    vidraca(g, x + .04, y, w - .08, h - .04, claro);
+    ret(g, x - .24, base, w + .48, .1, m);
+    if (c.ogiva && base < 5) { // bandeira de arcos cruzados
+      ret(g, x + .04, y, w - .08, .6, '#31465a'); g.strokeStyle = claro; g.lineWidth = .05;
+      for (let k = 0; k < 4; k++) { const a = x + k * w / 4; g.beginPath(); g.moveTo(a, y + .6); g.quadraticCurveTo(a, y + .15, a + w / 4, y); g.moveTo(a + w / 4, y + .6); g.quadraticCurveTo(a + w / 4, y + .15, a, y); g.stroke(); }
+      traco(g, x, y + .6, x + w, y + .6, claro, .08);
+    }
+  } else if (tipo === 'O') { // porta aberta: interior na sombra, com prateleiras e balcão
+    ret(g, x, y + .02, w, h, '#241b16');
+    for (let i = 1; i < 4; i++) { ret(g, x + .1, y + h * i / 5, w - .2, .05, '#6b533a'); for (let k = 0; k < 5; k++) ret(g, x + .16 + k * (w - .3) / 5, y + h * i / 5 - .18, .1, .18, ['#c9a45a', '#8f3b32', '#4d7a8a', '#d8d0bc', '#5f7d4a'][(k + i) % 5]); }
+    ret(g, x, base - .85, w, .85, '#3a2a1f'); folhas(g, x, y, w * .16, h, m);
+  } else if (tipo === 'R') {
+    ret(g, x, y, w, h, '#6f7073');
+    for (let k = y + .1; k < y + h; k += .13) traco(g, x, k, x + w, k, 'rgba(0,0,0,.35)', .035);
+  } else {
+    folhas(g, x, y, w, h, tipo === 'G' ? m : c.portas || m);
+    if (tipo === 'G') for (const k of [.1, .56]) { ret(g, x + w * k, y + .25, w * .34, h * .6, '#2e3a44'); gradil(g, x + w * k, y + .25, w * .34, h * .6, '#e9e6dd'); }
+  }
+}
+
+function letreiro(g, l, cx, y, larg) {
+  g.font = '700 .42px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  const w = Math.min(larg, l.texto ? g.measureText(l.texto).width + .5 : 1.3);
+  g.fillStyle = l.fundo; g.beginPath();
+  if (l.oval) g.ellipse(cx, y, w / 2 + .1, .38, 0, 0, 7); else g.rect(cx - w / 2, y - .32, w, .64);
+  g.fill(); g.strokeStyle = l.cor || '#7a5a30'; g.lineWidth = .03; if (l.fundo !== '#f3ce66') g.stroke();
+  g.fillStyle = l.cor || '#7a5a30'; g.fillText(l.texto, cx, y + .02, w - .2);
+}
+
+function pintarFachada(c, L, H) {
+  const [t, g] = tela(L, H), chao = H, sobrado = c.andares === 2;
+  ret(g, 0, 0, L, H, c.parede);
+  // reboco: manchas leves
+  let s = 7; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < L * H * 14; i++) ret(g, r() * L, r() * H, .05 + r() * .12, .04 + r() * .08, r() < .5 ? 'rgba(0,0,0,.035)' : 'rgba(255,255,255,.06)');
+  // barrado de pedra
+  const alto = 1.05; ret(g, 0, chao - alto, L, alto, c.barrado);
+  for (let i = 0; i < L * 45; i++) ret(g, r() * L, chao - alto + r() * alto, .06 + r() * .16, .05 + r() * .09, r() < .5 ? 'rgba(0,0,0,.14)' : 'rgba(255,255,255,.12)');
+  ret(g, 0, chao - alto - .06, L, .09, 'rgba(0,0,0,.22)');
+  // cimalha sob o beiral
+  (c.faixas || [c.moldura, c.parede, c.moldura]).forEach((cor, i) => ret(g, 0, .02 + i * .15, L, .15, cor));
+  for (let x = .1; x < L; x += .22) ret(g, x, .47, .11, .1, c.moldura); // dentículos
+  ret(g, 0, .57, L, .05, 'rgba(0,0,0,.25)');
+  // cunhais
+  for (const x of [0, L - .38]) { ret(g, x, .45, .38, H - .45, c.mercado ? c.barrado : c.moldura); ret(g, x + .09, .7, .2, H - 1.9, 'rgba(255,255,255,.16)'); ret(g, x - .04, chao - 1.2, .46, 1.2, c.barrado); }
+  if (c.friso) { g.strokeStyle = c.moldura; g.lineWidth = .05; g.beginPath(); for (let x = .4; x < L - .4; x += .05) g[x === .4 ? 'moveTo' : 'lineTo'](x, .86 + Math.sin(x * 7) * .09); g.stroke(); }
+
+  const n = c.terreo.length, passo = (L - .8) / n, w = Math.min(1.35, passo * .64), eixo = i => .4 + passo * (i + .5);
+  const piso = sobrado ? H - 4 : 0; // linha do segundo pavimento
+  if (sobrado) { ret(g, 0, piso - .08, L, .2, c.moldura); ret(g, 0, piso + .12, L, .07, 'rgba(0,0,0,.2)'); }
+  for (let i = 0; i < n; i++) {
+    const tipo = c.terreo[i], cx = eixo(i);
+    if (c.mercado && tipo === 'O') { // a entrada larga do mercado
+      ret(g, cx - 1.9, chao - 3, 3.8, 3, '#1f1a18');
+      for (let k = 0; k < 3; k++) for (let j = 0; j < 12; j++) ret(g, cx - 1.75 + j * .29, chao - 2.2 + k * .62, .2, .3, ['#d8b13c', '#c0392b', '#2e86ab', '#eee6d2', '#5b8c3e'][(j * 2 + k) % 5]);
+      vidraca(g, cx - 1.9, chao - 3, 3.8, .55, '#cfe0ff'); continue;
+    }
+    vao(g, c, tipo, cx, w, tipo === 'J' ? chao - 3.05 : chao - 3.25, tipo === 'J' ? chao - 1.25 : chao - .06);
+    if (sobrado) vao(g, c, (c.cima || '')[i] || 'J', cx, w, c.cima ? piso - 2.4 : piso - 2.75, c.cima ? piso - .8 : piso - .12);
+    if (!sobrado && c.parede === '#f1d076') { g.fillStyle = c.moldura; g.beginPath(); g.arc(cx, .95, .14, 0, 7); g.fill(); }
+  }
+  if (c.lampioes) for (let i = 0; i <= n; i++) { const x = .4 + passo * i; if (x < .5 || x > L - .5) continue; ret(g, x - .09, chao - 3.35, .18, .32, '#2b2b2b'); ret(g, x - .05, chao - 3.28, .1, .18, '#f6d98a'); }
+  if (c.letreiro && !c.mercado) letreiro(g, c.letreiro, eixo(Math.floor((n - 1) / 2)) + (n % 2 ? 0 : passo / 2), sobrado ? piso + .42 : H - 3.82, L - 1);
+  return t;
+}
+
+// gradil da sacada (transparente entre os ferros), com o estandarte quando há
+function pintarSacada(w, cor, estandarte) {
+  const [t, g] = tela(w, 1);
+  ret(g, 0, 0, w, .1, cor); ret(g, 0, .9, w, .1, cor);
+  g.strokeStyle = cor; g.lineWidth = .045;
+  for (let x = .03; x < w; x += .17) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, 1); g.stroke(); g.beginPath(); g.arc(x + .085, .5, .075, 0, 7); g.stroke(); }
+  if (estandarte) {
+    g.fillStyle = estandarte; g.beginPath(); g.moveTo(w / 2 - .32, .05); g.lineTo(w / 2 + .32, .05); g.lineTo(w / 2 + .32, .6); g.lineTo(w / 2, .98); g.lineTo(w / 2 - .32, .6); g.fill();
+    g.fillStyle = '#f4efe2'; g.beginPath(); g.ellipse(w / 2, .42, .13, .19, 0, 0, 7); g.fill();
+  }
+  return t;
+}
+
+// telhas: capas e canais
+function pintarTelhas() {
+  const [t, g] = tela(2, 2);
+  ret(g, 0, 0, 2, 2, '#a9583a');
+  for (let x = 0; x < 2; x += .25) { ret(g, x, 0, .1, 2, '#c4754d'); ret(g, x + .17, 0, .06, 2, '#7c3b27'); }
+  let s = 5; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  for (let y = 0; y < 2; y += .25) { ret(g, 0, y, 2, .035, 'rgba(60,25,10,.45)'); for (let x = 0; x < 2; x += .25) ret(g, x, y, .25, .25, r() < .5 ? 'rgba(70,40,20,.18)' : 'rgba(255,205,150,.13)'); }
+  return t;
+}
+// telhado de quatro águas com as telhas na medida certa
+function telhado(w, d, h) {
+  const a = w / 2, b = d / 2, q = Math.max(0, a - b);
+  const A = [-a, 0, -b], B = [a, 0, -b], C = [a, 0, b], E = [-a, 0, b], P = [-q, h, 0], Q = [q, h, 0];
+  const pos = [], uv = [], queda = Math.hypot(b, h);
+  const face = (pts, eixo) => { for (const p of pts) { pos.push(...p); uv.push(p[eixo] / 2, (p[1] / h) * queda / 2); } };
+  face([E, C, Q, E, Q, P], 0); face([B, A, P, B, P, Q], 0); face([C, B, Q], 2); face([A, E, P], 2);
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  geo.computeVertexNormals();
+  return geo;
+}
+
+// alt: altura do terreno. Devolve { lisos: peças de uma cor só (podem ser juntadas), pintados: fachadas, gradis e telhados, frentes }
+export function casario(alt) {
+  const lisos = new THREE.Group(), pintados = new THREE.Group(), material = {};
+  const liso = cor => (material[cor] ||= new THREE.MeshLambertMaterial({ color: cor }));
+  const textura = (c, opcoes = {}) => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return new THREE.MeshLambertMaterial({ map: t, ...opcoes }); };
+  const telhas = textura(pintarTelhas(), { side: THREE.DoubleSide }); telhas.map.wrapS = telhas.map.wrapT = THREE.RepeatWrapping;
+
+  const frentes = []; // para a câmera parar de frente a cada lado: meio das fachadas, direção e largura
+  for (const lado of LADOS) {
+    const [ax, az] = lado.a, comp = Math.hypot(lado.b[0] - ax, lado.b[1] - az);
+    const ux = (lado.b[0] - ax) / comp, uz = (lado.b[1] - az) / comp; // ao longo da rua, para a direita de quem olha
+    const fx = -uz, fz = ux; // para onde as fachadas olham
+    const escala = (lado.ate - lado.de) / lado.casas.reduce((s, c) => s + c.larg, 0);
+    let andado = lado.de;
+    const centro = (lado.de + lado.ate) / 2, mx = ax + ux * centro - fx * lado.recuo, mz = az + uz * centro - fz * lado.recuo;
+    if (!lado.semVista) frentes.push({ x: mx, y: alt(mx, mz) + 5, z: mz, olhar: [fx, lado.elevacao || .24, fz], larg: lado.ate - lado.de });
+    for (const c of lado.casas) {
+      const L = c.larg * escala - .1, meio = andado + (L + .1) / 2; andado += L + .1;
+      if (!c.parede) continue;
+      const F = 5, H = c.andares === 2 ? 8 : 4.6, x = ax + ux * meio - fx * (lado.recuo + F), z = az + uz * meio - fz * (lado.recuo + F), y = alt(x, z);
+      const monta = grupo => { const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = Math.atan2(fx, fz); g.scale.y = ALTURA; grupo.add(g); return g; };
+      const solido = monta(lisos), arte = monta(pintados);
+      const peca = (pai, geo, mat, px, py, pz) => { const o = new THREE.Mesh(geo, mat); o.position.set(px, py, pz); pai.add(o); return o; };
+      const caixa = (w, h, d, cor, px, py, pz) => peca(solido, new THREE.BoxGeometry(w, h, d), liso(cor), px, py, pz);
+
+      caixa(L, 3, F * 2, '#8d877c', 0, -1.5, 0); // alicerce (o terreno é inclinado)
+      caixa(L, H, F * 2, c.parede, 0, H / 2, 0);
+      peca(arte, new THREE.PlaneGeometry(L, H), textura(pintarFachada(c, L, H)), 0, H / 2, F + .03);
+      caixa(L + .1, .14, F * 2 + .9, c.moldura, 0, H + .07, 0); // beiral
+      peca(arte, telhado(L + .1, F * 2 + 1, 2.4), telhas, 0, H + .15, 0);
+
+      if (c.lateral) { // casa de esquina: a lateral esquerda também é fachada
+        const o = peca(arte, new THREE.PlaneGeometry(F * 2, H), textura(pintarFachada({ ...c, terreo: c.lateral, letreiro: null }, F * 2, H)), -L / 2 - .03, H / 2, 0);
+        o.rotation.y = -Math.PI / 2;
+      }
+      if (c.toldo) caixa(L * .94, .07, 1.2, c.toldo, 0, 3.08, F + .55).rotation.x = .3;
+      if (c.platibanda || c.mercado) { // platibanda escalonada e marquise do mercado
+        caixa(L, 1.5, .5, c.parede, 0, H + .75, F - .2); caixa(L * .5, .6, .5, c.parede, 0, H + 1.8, F - .2);
+        const [t, g] = tela(L * .8, 1); letreiro(g, c.letreiro, L * .4, .5, L * .8);
+        peca(arte, new THREE.PlaneGeometry(L * .8, 1), textura(t, { transparent: true, alphaTest: .3 }), 0, H + .85, F + .07);
+        caixa(L * .96, .16, 1.3, c.barrado, 0, 3.55, F + .65);
+      }
+      if (c.sacada) {
+        const n = c.terreo.length, passo = (L - .8) / n, w = Math.min(1.35, passo * .64) + .5;
+        const ferro = textura(pintarSacada(w, c.sacada, c.estandartes), { transparent: true, alphaTest: .4, side: THREE.DoubleSide });
+        for (let i = 0; i < n; i++) {
+          const px = -L / 2 + .4 + passo * (i + .5);
+          caixa(w + .08, .14, .6, '#8d877c', px, 4.02, F + .3);
+          peca(arte, new THREE.PlaneGeometry(w, 1), ferro, px, 4.58, F + .58);
+          for (const lado2 of [-1, 1]) caixa(.05, 1, .56, c.sacada, px + lado2 * w / 2, 4.58, F + .3);
+        }
+      }
+      if (c.bandeiras) for (const [dx, cor, miolo] of [[-.9, '#1f8a43', '#f2c418'], [.5, '#c8202c', '#f4f1e8']]) {
+        caixa(.06, 2.2, .06, '#d8d4c8', dx, 5.9, F + 1).rotation.x = .55;
+        caixa(.9, 1.1, .04, cor, dx + .45, 6.1, F + 1.45); caixa(.36, .36, .06, miolo, dx + .45, 6.1, F + 1.46);
+      }
+    }
+  }
+  return { lisos, pintados, frentes };
+}
