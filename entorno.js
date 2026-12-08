@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { telhado, pintarTelhas } from './casario.js';
 
+const PERTO_DE_ONDE_SE_ANDA = 24; // além disso é casa solta atrás das fileiras (ou na beira do rio)
 const RAIO = 110; // metros em volta do coreto: as casas que se veem da praça e as do lado da Matriz
 const ALTURA = 1.2; // como os casarões da praça
 const BAIA = 6; // uma porta e uma janela a cada 6 m de parede
@@ -194,7 +195,12 @@ export function entorno(cena, sup, casas, ocupado, centro, vistas = null, bloque
     if (ocupado(r.x, r.z) || cantos.filter(([x, z]) => ocupado(x, z)).length > 1) continue;
     postos.push(r);
   }
-  const visiveis = vistas ? primeiraFileira(postos, vistas, bloqueios, ocupado) : postos;
+  // distância até a área de andar (zero dentro dela)
+  const ateAndar = r => dentro(vistas.flat(), r.x, r.z) ? 0 : Math.min(...vistas.map(([ax, az], i) => {
+    const [bx, bz] = vistas[(i + 1) % vistas.length], dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((r.x - ax) * dx + (r.z - az) * dz) / (dx * dx + dz * dz)));
+    return Math.hypot(r.x - ax - dx * t, r.z - az - dz * t);
+  }));
+  const visiveis = vistas ? primeiraFileira(postos, vistas, bloqueios, ocupado).filter(r => ateAndar(r) <= PERTO_DE_ONDE_SE_ANDA) : postos;
   for (const r of visiveis) {
     const cantos = cantosDe(r), longe = r.longe;
     const andares = longe < 80 && r.D > 7 && r.L > 8 && sorte() < .35 ? 2 : 1, H = (andares === 2 ? 8 : 4.6) * ALTURA;

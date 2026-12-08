@@ -17,7 +17,12 @@ export function escadas(cena, sup, matriz, escala, coreto) {
   // ---------- Matriz ----------
   const { x: cx, y: cz, ux, uy: uz } = matriz, F = matriz.comp / 2 * escala, Wc = matriz.larg * escala, Ws = Wc + 5;
   const fora = (k, lz = 0) => [cx + ux * k - uz * lz, cz + uz * k + ux * lz]; // ponto a k metros do centro, para a frente
-  const pe = sup(...fora(F + ADRO + DEGRAUS * PISADA + .5)), adro = pe + SOBE, espelho = SOBE / (DEGRAUS + 1);
+  // o terreno é torto: a escada se apoia acima do canto mais alto, para aparecer inteira, e desce quantos degraus forem
+  // precisos para chegar ao chão do lado baixo
+  const beira = [];
+  for (let lz = -Ws / 2; lz <= Ws / 2; lz += 1) for (const k of [F + ADRO + 2, F + ADRO + DEGRAUS * PISADA + .5]) beira.push(sup(...fora(k, lz)) + .15);
+  const espelho = SOBE / (DEGRAUS + 1), adro = Math.max(...beira) + SOBE * .9;
+  const pe = Math.min(...beira), n0 = Math.min(22, Math.ceil((adro - pe) / espelho));
   const fundo = Math.min(sup(cx, cz), pe) - 1.5;
   const bloco = (k0, k1, lz0, lz1, topo, mat) => { // caixa no sistema da igreja: de k0 a k1 para a frente, lz0 a lz1 de lado
     const o = new THREE.Mesh(new THREE.BoxGeometry(k1 - k0, topo - fundo, lz1 - lz0), mat);
@@ -26,14 +31,15 @@ export function escadas(cena, sup, matriz, escala, coreto) {
   };
   bloco(-F - .5, F, -Wc / 2 - .6, Wc / 2 + .6, adro, pedra); // embasamento sob a igreja
   bloco(F, F + ADRO, -Ws / 2, Ws / 2, adro, pedraClara); // adro
-  for (let k = 0; k < DEGRAUS; k++) bloco(F + ADRO + k * PISADA, F + ADRO + (k + 1) * PISADA + .02, -Ws / 2, Ws / 2, adro - (k + 1) * espelho, k % 2 ? pedra : pedraClara);
-  const ate = F + ADRO + DEGRAUS * PISADA;
+  for (let k = 0; k < n0; k++) bloco(F + ADRO + k * PISADA, F + ADRO + (k + 1) * PISADA + .02, -Ws / 2, Ws / 2, adro - (k + 1) * espelho, k % 2 ? pedra : pedraClara);
+  const ate = F + ADRO + n0 * PISADA;
   const naMatriz = (x, z) => {
     const [k, lz] = local(cx, cz, ux, uz, x, z);
     if (Math.abs(lz) <= Wc / 2 + .6 && k > -F - .5 && k < F) return Infinity; // dentro da igreja
     if (Math.abs(lz) > Ws / 2 || k < F || k > ate) return null;
     if (k <= F + ADRO) return adro;
-    return adro - Math.ceil((k - F - ADRO) / PISADA) * espelho;
+    const degrau = adro - Math.ceil((k - F - ADRO) / PISADA) * espelho;
+    return degrau > sup(x, z) + .15 ? degrau : null; // abaixo do calçamento, anda-se no calçamento
   };
 
   // ---------- coreto: base de pedra, escada em meia-lua virada para (cos giro, -sin giro) e o piso ----------

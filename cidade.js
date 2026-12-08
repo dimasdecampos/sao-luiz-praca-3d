@@ -12,7 +12,7 @@ import { escadas } from './escadas.js';
 import { entorno } from './entorno.js';
 
 const carregar = nome => fetch(`data/${nome}.json`).then(r => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))));
-const PERTO = 120; // metros do coreto: só o que se vê andando na praça é montado em 3D (a Matriz e o Coretinho)
+const PERTO = 120; // metros do coreto: só o que se vê andando na praça é montado em 3D (a Matriz)
 
 // area: elemento com a classe .vista
 export async function criarCidade(area) {
@@ -105,7 +105,7 @@ export async function criarCidade(area) {
   // ---------- construções ----------
   const sombrear = o => { o.traverse(x => { if (x.isMesh) x.castShadow = x.receiveShadow = true; }); cena.add(o); return o; };
   const perto = (x, z) => Math.hypot(x - CENTRO.x, z - CENTRO.z) < PERTO;
-  const marcosPerto = marcos.filter(m => perto(m.x, m.y));
+  const marcosPerto = marcos.filter(m => perto(m.x, m.y) && m.nome !== 'Coretinho'); // o Coretinho fica atrás das casas: não se vê da praça
   // a Matriz fica no alto da escadaria, sobre o adro; dá para subir nela e no coreto (escadas.js)
   const matriz = marcos.find(m => /Matriz/.test(m.nome)), elpidio = marcos.find(m => m.nome.startsWith('Coreto Elp'));
   const subir = escadas(cena, sup, matriz, escalaIgreja(matriz.nome), { x: elpidio.x, z: elpidio.y, raio: elpidio.raio, giro: -Math.PI / 4, base: alt(elpidio.x, elpidio.y) - .3 });

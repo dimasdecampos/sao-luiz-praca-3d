@@ -139,7 +139,7 @@ export function praca(cena, sup, d, { celular, aniso }) {
   const sumir = (x, z) => Math.min(1, Math.max(0, Math.min(x - X0, X1 - x, z - Z0, Z1 - z) / BORDA));
   const degrau = (x, z) => {
     if (x < X0 || x > X1 || z < Z0 || z > Z1) return 0;
-    if (dentro(parque, x, z) || dentro(PRACINHA, x, z) || dentro(LARGO, x, z)) return DEGRAU * sumir(x, z);
+    if (dentro(parque, x, z) || dentro(PRACINHA, x, z) || (dentro(LARGO, x, z) && !naRua(x, z))) return DEGRAU * sumir(x, z);
     const b = beiraRua(x, z);
     return b >= 0 && b < CALCADA + .6 ? DEGRAU * sumir(x, z) : 0;
   };
@@ -152,6 +152,11 @@ export function praca(cena, sup, d, { celular, aniso }) {
   metros(g);
   const traco = (ctx, p, fechar) => { ctx.beginPath(); p.forEach(([x, z], i) => (i ? ctx.lineTo(x, z) : ctx.moveTo(x, z))); if (fechar) ctx.closePath(); };
   const linha = (ctx, p, w, cor) => { traco(ctx, p); ctx.lineWidth = w; ctx.strokeStyle = cor; ctx.lineCap = ctx.lineJoin = 'round'; ctx.stroke(); };
+  // o largo em frente à Matriz vem antes das ruas: onde os dois se cruzam, vale a rua
+  traco(g, LARGO, true); g.fillStyle = '#9a968e'; g.fill();
+  g.save(); traco(g, LARGO, true); g.clip(); g.translate(41.2, 18.4); g.rotate(Math.atan2(-.907, .42)); g.fillStyle = '#e4e1da';
+  for (let a = -20; a < 20; a += 2.4) for (let b = -14; b < 10; b += 1.8) if ((Math.floor(a / 2.4) + Math.floor(b / 1.8)) % 3 === 0) g.fillRect(a, b, .9, .45);
+  g.restore();
   // calçadas de concreto (cinza claro) e ruas de bloquete (cinza), com a sarjeta mais escura
   for (const r of ruas) linha(g, r.p, r.w + CALCADA * 2, '#b8b2a6');
   for (const r of ruas) linha(g, r.p, r.w + .5, '#77736d');
@@ -168,10 +173,6 @@ export function praca(cena, sup, d, { celular, aniso }) {
   // a praça: bloquete avermelhado, com a faixa cinza na beira
   traco(g, parque, true); g.fillStyle = '#b07d6a'; g.fill();
   g.save(); traco(g, parque, true); g.clip(); traco(g, parque, true); g.lineWidth = 3.6; g.strokeStyle = '#a7a196'; g.stroke(); g.restore();
-  traco(g, LARGO, true); g.fillStyle = '#9a968e'; g.fill();
-  g.save(); traco(g, LARGO, true); g.clip(); g.translate(41.2, 18.4); g.rotate(Math.atan2(-.907, .42)); g.fillStyle = '#e4e1da';
-  for (let a = -20; a < 20; a += 2.4) for (let b = -14; b < 10; b += 1.8) if ((Math.floor(a / 2.4) + Math.floor(b / 1.8)) % 3 === 0) g.fillRect(a, b, .9, .45);
-  g.restore();
   // a pracinha: bloquete cinza; o meio-fio dela é pintado de amarelo
   traco(g, PRACINHA, true); g.fillStyle = '#a19c93'; g.fill();
   for (const c of CANTEIROS) { g.beginPath(); g.arc(c.x, c.z, c.r + .3, 0, 7); g.fillStyle = '#6d6a64'; g.fill(); }
@@ -243,13 +244,13 @@ export function praca(cena, sup, d, { celular, aniso }) {
   const fora = (x, z) => sumir(x, z) < .6;
   // em volta da praça
   const fioAmarelo = { p: [] }, fioBranco = fio;
-  for (const ilha of [parque, PRACINHA, LARGO]) {
+  for (const ilha of [parque, PRACINHA]) { // o largo não tem meio-fio próprio: o das ruas já o contorna
     if (ilha === PRACINHA) fio = fioAmarelo; // o pedaco() escreve em fio
     for (let i = 0; i < ilha.length; i++) {
       const [ax, az] = ilha[i], [bx, bz] = ilha[(i + 1) % ilha.length], n = Math.max(1, Math.round(Math.hypot(bx - ax, bz - az) / 1.5));
       for (let q = 0; q < n; q++) {
         const f0 = q / n, f1 = (q + 1) / n, mx = ax + (bx - ax) * (f0 + f1) / 2, mz = az + (bz - az) * (f0 + f1) / 2;
-        if (beiraRua(mx, mz) > 1.2 || [parque, PRACINHA, LARGO].some(o => o !== ilha && (dentro(o, mx, mz) || aPoligono(o, mx, mz) < 2))) continue; // meio-fio só na beira da rua
+        if (beiraRua(mx, mz) > 1.2 || [parque, PRACINHA].some(o => o !== ilha && (dentro(o, mx, mz) || aPoligono(o, mx, mz) < 2))) continue; // meio-fio só na beira da rua
         pedaco(ax + (bx - ax) * f0, az + (bz - az) * f0, ax + (bx - ax) * f1, az + (bz - az) * f1);
       }
     }
@@ -263,7 +264,7 @@ export function praca(cena, sup, d, { celular, aniso }) {
       const ux = (bx - ax) / l, uz = (bz - az) / l, ox = -uz * lado * rua.w / 2, oz = ux * lado * rua.w / 2;
       for (let t = 0; t <= l; t += .9) {
         const x = ax + ux * t + ox, z = az + uz * t + oz;
-        const vale = !fora(x, z) && !naRua(x, z, .08) && ![parque, PRACINHA, LARGO].some(p => dentro(p, x, z) || aPoligono(p, x, z) < .5);
+        const vale = !fora(x, z) && !naRua(x, z, .08) && ![parque, PRACINHA].some(p => dentro(p, x, z) || aPoligono(p, x, z) < .5);
         if (vale && antes) lado > 0 ? pedaco(antes[0], antes[1], x, z) : pedaco(x, z, antes[0], antes[1]);
         antes = vale ? [x, z] : null;
       }
