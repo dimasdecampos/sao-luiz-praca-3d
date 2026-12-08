@@ -162,7 +162,7 @@ export async function criarCidade(area) {
 
   // ---------- câmera: atrás do boneco, dá para girar e aproximar em volta dele ----------
   const controles = new OrbitControls(camera, renderer.domElement);
-  Object.assign(controles, { enableDamping: true, dampingFactor: .08, minDistance: 3.5, maxDistance: 45, enablePan: false, maxPolarAngle: 118 * Math.PI / 180 }); // passa do horizontal: dá para olhar para o alto
+  Object.assign(controles, { enableDamping: true, dampingFactor: .08, minDistance: 3.5, maxDistance: 140, enablePan: false, maxPolarAngle: 118 * Math.PI / 180 }); // passa do horizontal: dá para olhar para o alto
   const OLHOS = 1.5; // a câmera mira a altura do peito do boneco
   // de costas para o lado da Matriz, olhando o boneco com o coreto atrás
   const fora = new THREE.Vector3(eu.posicao.x - CENTRO.x, 0, eu.posicao.z - CENTRO.z).setLength(.9).setY(.38).normalize();
@@ -214,9 +214,9 @@ export async function criarCidade(area) {
     // a câmera acompanha o boneco
     passo.copy(eu.posicao).setY(eu.posicao.y + OLHOS).sub(controles.target).multiplyScalar(Math.min(1, dt * 6));
     controles.target.add(passo); camera.position.add(passo);
-    // modo drone: olhando para o chão, o scroll sobe até 140 m; voltando para o horizontal, o limite desce aos poucos até 45 m
-    const deCima = THREE.MathUtils.clamp((1.15 - controles.getPolarAngle()) / .55, 0, 1);
-    controles.maxDistance = 45 + 95 * deCima * deCima;
+    // modo drone: afastar (pinça ou scroll) sobe até 140 m, e a câmera vai se inclinando para o chão conforme sobe
+    const alto = THREE.MathUtils.clamp((distancia - 15) / 45, 0, 1);
+    controles.maxPolarAngle = THREE.MathUtils.degToRad(118 - 78 * alto);
     cena.fog.near = 110 + distancia; cena.fog.far = 290 + distancia; // a neblina acompanha a altura do drone
     controles.update();
     distancia = camera.position.distanceTo(controles.target);
@@ -224,11 +224,12 @@ export async function criarCidade(area) {
     // câmera de terceira pessoa: chega mais perto do boneco em vez de entrar numa copa
     const de = controles.target, dir = v.subVectors(camera.position, de).divideScalar(distancia);
     let livre = distancia;
-    for (const c of largo.copas) {
+    const perto = distancia < 20; // lá do alto o coreto, as copas e a igreja não puxam a câmera de volta
+    for (const c of perto ? largo.copas : []) {
       const ox = de.x - c.x, oy = de.y - c.y, oz = de.z - c.z, b = ox * dir.x + oy * dir.y + oz * dir.z, cc = ox * ox + oy * oy + oz * oz - c.r * c.r, h = b * b - cc;
       if (h > 0) { const k = -b - Math.sqrt(h); if (k > 0 && k < livre) livre = k; }
     }
-    for (let k = .5; k < livre; k += .5) if (subir.naIgreja(de.x + dir.x * k, de.y + dir.y * k, de.z + dir.z * k)) { livre = k; break; }
+    for (let k = .5; perto && k < livre; k += .5) if (subir.naIgreja(de.x + dir.x * k, de.y + dir.y * k, de.z + dir.z * k)) { livre = k; break; }
     if (livre < distancia) camera.position.copy(de).addScaledVector(dir, Math.max(1.2, livre - .3));
     // não entrar no chão: olhando para o alto, a câmera chega perto do boneco em vez de travar
     const chaoEm = (x, z) => { const h = piso(x, z); return (Number.isFinite(h) ? h : largo.altura(x, z)) + .35; };
