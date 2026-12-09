@@ -46,6 +46,80 @@ function ajustar(x, z) {
   return [x, z];
 }
 
+// ---------- caminho até o ponto tocado: em volta de canteiros, árvores, bancos e postes (A* numa grade de 0,5 m) ----------
+const CEL = .5;
+let grade = null; // montada na primeira vez que precisa (e refeita se os obstáculos mudarem)
+// dá para ficar em (x, z)? folga de um palmo dos obstáculos e dos canteiros
+const livre = (x, z) => dentro(x, z) && !BLOQUEIO(x, z) && !BLOQUEIO(x + .3, z) && !BLOQUEIO(x - .3, z) && !BLOQUEIO(x, z + .3) && !BLOQUEIO(x, z - .3) &&
+  OBSTACULOS.every(o => Math.hypot(x - o.x, z - o.z) > o.r + .1);
+function montarGrade() {
+  const x0 = Math.min(...AREA.map(a => a[0])), z0 = Math.min(...AREA.map(a => a[1])), nx = Math.ceil((Math.max(...AREA.map(a => a[0])) - x0) / CEL) + 1, nz = Math.ceil((Math.max(...AREA.map(a => a[1])) - z0) / CEL) + 1;
+  const ok = new Uint8Array(nx * nz);
+  for (let k = 0; k < nz; k++) for (let i = 0; i < nx; i++) ok[k * nx + i] = livre(x0 + i * CEL, z0 + k * CEL) ? 1 : 0;
+  return { x0, z0, nx, nz, ok };
+}
+// a linha reta de a até b está livre (e sem degrau alto)?
+function visivel(altura, [ax, az], [bx, bz]) {
+  const d = Math.hypot(bx - ax, bz - az), n = Math.ceil(d / .25);
+  let antes = altura(ax, az);
+  for (let s = 1; s < n; s++) {
+    const x = ax + (bx - ax) * s / n, z = az + (bz - az) * s / n, h = altura(x, z);
+    if (!livre(x, z) || !(Math.abs(h - antes) <= .2)) return false;
+    antes = h;
+  }
+  return true;
+}
+// pontos pelos quais passar de a até b (sem incluir a); [b] se a linha reta serve ou se não há caminho
+function caminho(altura, a, b) {
+  if (visivel(altura, a, b)) return [b];
+  const { x0, z0, nx, nz, ok } = grade ||= montarGrade();
+  const cel = ([x, z]) => {
+    const i0 = Math.round((x - x0) / CEL), k0 = Math.round((z - z0) / CEL);
+    for (let r = 0; r <= 6; r++) {
+      let melhor = -1, dm = Infinity;
+      for (let k = k0 - r; k <= k0 + r; k++) for (let i = i0 - r; i <= i0 + r; i++) {
+        if (i < 0 || k < 0 || i >= nx || k >= nz || !ok[k * nx + i]) continue;
+        const d = Math.hypot(x0 + i * CEL - x, z0 + k * CEL - z); if (d < dm) { dm = d; melhor = k * nx + i; }
+      }
+      if (melhor >= 0) return melhor;
+    }
+    return -1;
+  };
+  const s = cel(a), t = cel(b); if (s < 0 || t < 0) return [b];
+  const tx = t % nx, tz = (t / nx) | 0, N = nx * nz, custo = new Float32Array(N).fill(Infinity), pai = new Int32Array(N).fill(-1), fechado = new Uint8Array(N), alt = new Float32Array(N).fill(NaN);
+  const H = n => (alt[n] !== alt[n] ? (alt[n] = altura(x0 + (n % nx) * CEL, z0 + ((n / nx) | 0) * CEL)) : alt[n]);
+  const h = n => { const dx = Math.abs(n % nx - tx), dz = Math.abs(((n / nx) | 0) - tz); return dx + dz + (Math.SQRT2 - 2) * Math.min(dx, dz); };
+  const fila = [[h(s), s]]; custo[s] = 0;
+  const pegar = () => { // menor da fila (heap binário)
+    const topo = fila[0], ultimo = fila.pop();
+    if (fila.length) { fila[0] = ultimo; let i = 0; for (;;) { let m = i; const l = 2 * i + 1, r = l + 1; if (l < fila.length && fila[l][0] < fila[m][0]) m = l; if (r < fila.length && fila[r][0] < fila[m][0]) m = r; if (m === i) break; [fila[i], fila[m]] = [fila[m], fila[i]]; i = m; } }
+    return topo[1];
+  };
+  const por = (f, n) => { fila.push([f, n]); let i = fila.length - 1; while (i > 0) { const pa = (i - 1) >> 1; if (fila[pa][0] <= fila[i][0]) break; [fila[pa], fila[i]] = [fila[i], fila[pa]]; i = pa; } };
+  let achou = false;
+  while (fila.length) {
+    const n = pegar(); if (fechado[n]) continue; fechado[n] = 1;
+    if (n === t) { achou = true; break; }
+    const ni = n % nx, nk = (n / nx) | 0;
+    for (let dk = -1; dk <= 1; dk++) for (let di = -1; di <= 1; di++) {
+      if (!di && !dk) continue;
+      const i = ni + di, k = nk + dk; if (i < 0 || k < 0 || i >= nx || k >= nz) continue;
+      const m = k * nx + i; if (!ok[m] || fechado[m]) continue;
+      if (di && dk && !(ok[nk * nx + i] && ok[k * nx + ni])) continue; // não corta canto
+      if (Math.abs(H(m) - H(n)) > .3) continue; // degrau alto
+      const c = custo[n] + (di && dk ? Math.SQRT2 : 1);
+      if (c < custo[m]) { custo[m] = c; pai[m] = n; por(c + h(m), m); }
+    }
+  }
+  if (!achou) return [b];
+  const pts = [b]; for (let n = t; n !== -1 && n !== s; n = pai[n]) pts.push([x0 + (n % nx) * CEL, z0 + ((n / nx) | 0) * CEL]);
+  pts.push(a); pts.reverse();
+  // puxa o fio: só ficam os cantos onde a linha reta não passa
+  const fora = []; let i = 0;
+  while (i < pts.length - 1) { let j = pts.length - 1; while (j > i + 1 && !visivel(altura, pts[i], pts[j])) j--; fora.push(pts[j]); i = j; }
+  return fora;
+}
+
 // peças iguais para todos os bonecos (uma pessoa de 1,75 m; as juntas giram pela ponta de cima)
 const capsula = (r, l) => new THREE.CapsuleGeometry(r, l, 3, 8);
 const COXA = capsula(.075, .34).translate(0, -.22, 0), CANELA = capsula(.06, .34).translate(0, -.22, 0), PE = new THREE.BoxGeometry(.11, .08, .26).translate(0, -.04, .05);
@@ -149,7 +223,10 @@ export function boneco(cena, chao, perfil) {
         if (!aqui && la && !s.sobre(...s.pe)) rota = [s.pe, s.topo];
         if (aqui && !la) rota = [s.topo, s.pe];
       }
-      rota.push(fim); destino = rota.shift();
+      rota.push(fim);
+      // toque: contorna o que estiver no meio do caminho (o teclado anda reto e para ao bater)
+      if (!direto) { const pts = [[x, z], ...rota], nova = []; for (let i = 1; i < pts.length; i++) nova.push(...caminho(altura, pts[i - 1], pts[i])); rota = nova; }
+      destino = rota.shift();
       return fim;
     },
     // dt em segundos
@@ -187,7 +264,7 @@ export function boneco(cena, chao, perfil) {
 // chao(x, z): altura do piso onde se pisa; obstaculos: círculos { x, z, r }; subidas: escadas (escadas.js)
 // aoFalar(id, n, texto): alguém falou: n = número da frase pronta, ou texto livre (já conferido pela moderação) quando n é null
 export function passeio(cena, { chao, obstaculos, subidas, bloqueio }, perfilInicial, aoMudar, aoFalar) {
-  OBSTACULOS = obstaculos; SUBIDAS = subidas; BLOQUEIO = bloqueio || BLOQUEIO;
+  OBSTACULOS = obstaculos; SUBIDAS = subidas; BLOQUEIO = bloqueio || BLOQUEIO; grade = null;
   let perfil = limparPerfil(perfilInicial), eu = boneco(cena, chao, perfil);
   // cada um começa num ponto do anel, para não nascerem um em cima do outro
   const a = Math.atan2(.42, .9) + 1.25 + (Math.random() - .5) * .5; // em volta do coreto, ao lado da escada (que dá para a Matriz)
