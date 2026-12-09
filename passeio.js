@@ -233,9 +233,12 @@ export function boneco(cena, chao, perfil) {
     andar(dt) {
       const vel = rapido ? CORRIDA : PASSO;
       if (destino) {
-        const dx = destino[0] - x, dz = destino[1] - z, d = Math.hypot(dx, dz), p = vel * dt;
+        // o quadro pode ser longo (celular lento): anda em passos de no máximo 8 cm, para a colisão ser igual em qualquer aparelho
+        const total = vel * dt, n = Math.max(1, Math.ceil(total / .08)), p = total / n;
         const proximo = () => { destino = rota.shift() || null; if (!destino) fim = null; };
-        if (d <= p) { if (pode(...destino)) [x, z] = destino; proximo(); } else {
+        for (let s = 0; s < n && destino; s++) {
+          const dx = destino[0] - x, dz = destino[1] - z, d = Math.hypot(dx, dz);
+          if (d <= p) { if (pode(...destino)) [x, z] = destino; proximo(); continue; }
           const [nx, nz] = ajustar(x + dx / d * p, z + dz / d * p);
           // bateu em algo (obstáculo, canteiro, parede ou desnível): para onde está, em vez de ficar tentando e quicando
           if (Math.hypot(nx - x, nz - z) < p * .3 || !pode(nx, nz)) { destino = fim = null; rota = []; } else { virar = Math.atan2(nx - x, nz - z); x = nx; z = nz; }
