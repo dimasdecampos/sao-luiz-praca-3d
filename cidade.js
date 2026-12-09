@@ -8,7 +8,7 @@ import { casario } from './casario.js';
 import { passeio, AREA } from './passeio.js';
 import { conversa, FRASES } from './conversa.js';
 import { painel } from './painel.js';
-import { guardado, sortear } from './perfil.js';
+import { guardado, guardar, sortear } from './perfil.js';
 import { praca as montarPraca, CENTRO, POLICIA } from './praca.js';
 import { escadas } from './escadas.js';
 import { entorno } from './entorno.js';
@@ -144,10 +144,10 @@ export async function criarCidade(area) {
   entorno(cena, sup, d.casas, ocupado, CENTRO, AREA, bloqueios);
   renderer.shadowMap.needsUpdate = true;
 
-  // ---------- o passeio: ao entrar, a pessoa monta o personagem (painel.js) e só então aparece para os outros ----------
+  // ---------- o passeio: abre direto na praça; o personagem (sorteado na primeira vez, depois o salvo) se muda pelo botão 🧑 (painel.js) ----------
   // cada pessoa na praça aparece só como o boneco do passeio (sala.js)
   const piso = (x, z) => subir.altura(x, z) ?? largo.altura(x, z);
-  const eu = passeio(cena, { chao: piso, obstaculos: largo.obstaculos, subidas: subir.subidas }, guardado() || sortear(), () => ui.listar(),
+  const eu = passeio(cena, { chao: piso, obstaculos: largo.obstaculos, subidas: subir.subidas, bloqueio: largo.bloqueio }, guardado() || sortear(), () => ui.listar(),
     (id, n, texto) => { if (!ui.mudo(id) && (texto || FRASES[n])) papo.falou(id, n, texto); });
   const papo = conversa(area, nomes, { onde: eu.onde, dizer: eu.dizer });
   let editando = false;
@@ -274,7 +274,7 @@ export async function criarCidade(area) {
     camera.position.copy(escolhida); // o scroll e o arrasto partem da distância escolhida
   };
   renderer.setAnimationLoop(quadro);
-  ui.abrirPerfil(true); // ao entrar: escolher o personagem
+  guardar(eu.perfil); eu.entrar(); // abre direto na praça, andando; o botão 🧑 Personagem abre o editor
 }
 
 // junta as peças da mesma cor numa só: a construção vira poucos desenhos por quadro

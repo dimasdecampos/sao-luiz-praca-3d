@@ -8,7 +8,7 @@ import { PELES, CABELOS, limparPerfil } from './perfil.js';
 // e o largo da Matriz com a pracinha à esquerda dela (a igreja e o coreto barram pela altura: escadas.js)
 export const AREA = [[-22, -24], [-4, -29], [32, -13], [37, -8], [60, 3], [66, 11], [56, 30], [40, 42], [22, 36], [16, 40], [6, 40], [-31, 22], [-34, 3]];
 // o que o boneco contorna (coreto, troncos, postes, bancos, busto): { x, z, r }, vem de praca.js
-let OBSTACULOS = [], SUBIDAS = [];
+let OBSTACULOS = [], SUBIDAS = [], BLOQUEIO = () => false;
 const DEGRAU = .45; // o passo sobe ou desce no máximo isso: degrau sim, parede não
 const PASSO = 3.2, CORRIDA = 7; // metros por segundo
 const ALCANCE = 8; // metros: até aqui dá para falar
@@ -29,6 +29,13 @@ function ajustar(x, z) {
       if (d < menor) { menor = d; px = qx; pz = qz; }
     });
     x = px; z = pz;
+  }
+  // canteiros: quem está dentro de um é levado para o ponto livre mais perto
+  if (BLOQUEIO(x, z)) {
+    outro: for (let r = .15; r < 4; r += .15) for (let a = 0; a < 6.28; a += .39) {
+      const qx = x + Math.cos(a) * r, qz = z + Math.sin(a) * r;
+      if (!BLOQUEIO(qx, qz) && dentro(qx, qz)) { x = qx; z = qz; break outro; }
+    }
   }
   for (const o of OBSTACULOS) {
     const d = Math.hypot(x - o.x, z - o.z);
@@ -184,8 +191,8 @@ export function boneco(cena, chao, perfil) {
 // aoMudar(): a lista de pessoas na sala mudou (chegou, saiu ou trocou de visual)
 // chao(x, z): altura do piso onde se pisa; obstaculos: círculos { x, z, r }; subidas: escadas (escadas.js)
 // aoFalar(id, n, texto): alguém falou: n = número da frase pronta, ou texto livre (já conferido pela moderação) quando n é null
-export function passeio(cena, { chao, obstaculos, subidas }, perfilInicial, aoMudar, aoFalar) {
-  OBSTACULOS = obstaculos; SUBIDAS = subidas;
+export function passeio(cena, { chao, obstaculos, subidas, bloqueio }, perfilInicial, aoMudar, aoFalar) {
+  OBSTACULOS = obstaculos; SUBIDAS = subidas; BLOQUEIO = bloqueio || BLOQUEIO;
   let perfil = limparPerfil(perfilInicial), eu = boneco(cena, chao, perfil);
   // cada um começa num ponto do anel, para não nascerem um em cima do outro
   const a = Math.atan2(.42, .9) + 1.25 + (Math.random() - .5) * .5; // em volta do coreto, ao lado da escada (que dá para a Matriz)

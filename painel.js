@@ -1,4 +1,4 @@
-// Os botões e painéis do passeio: editor do personagem (aberto ao entrar), lista de quem está na praça (clicou, vai até a pessoa),
+// Os botões e painéis do passeio: editor do personagem (abre pelo botão 🧑), lista de quem está na praça (clicou, vai até a pessoa),
 // recarregar a página e o apelido flutuando sobre cada boneco.
 import * as THREE from 'three';
 import { PELES, CABELOS, CORES, ESTILOS, CHAPEUS, TEMAS, MAX_NOME, sortear, guardar, conferirNome } from './perfil.js';
@@ -9,7 +9,7 @@ const novo = (tag, classe, pai, texto = '') => { const el = document.createEleme
 // editando(sim): o editor abriu ou fechou (a câmera chega perto do boneco); entrou(): a pessoa escolheu e entrou na praça
 export function painel(area, camada, eu, { editando, entrou }) {
   const mudos = new Set(); // quem eu silenciei (só neste aparelho)
-  let primeira = true; // a primeira vez que o editor fecha é a entrada na praça
+  let primeira = false; // o jogo abre direto na praça; o editor só abre pelo botão
 
   // ---------- botões do canto ----------
   const gente = novo('button', 'chip vista-passear', area, '👥 1 na praça');

@@ -29,7 +29,7 @@ export const PRACINHA = [[34, -4.5], [60, 6.6], [62.5, 11], [60, 13], [46, 10.5]
 // o largo da Matriz, entre a rua e a escadaria: paralelepípedo cinza com peças brancas em fileiras (Street View)
 export const LARGO = [[30.5, 6], [47, 10], [36, 34.5], [26.5, 33]];
 const CANTEIROS = [{ x: 45, z: 6, r: 2.1 }, { x: 53.5, z: 8.3, r: 2.6 }, { x: 40.8, z: 5.2, r: 1.6 }];
-// a beirada da praça voltada para a Matriz (Street View): faixa de canteiro com sebe junto da rua, 4 bancos virados para a praça e correntes
+// a beirada da praça voltada para a Matriz (Street View): faixa de canteiro com sebe junto da rua, 4 bancos virados para a praça
 const FRENTE_IGREJA = { a: [15.7, 29.6], c: [30.2, -.7], dentro: [-.9, -.43] }; // a: ponta sul, c: ponta norte, dentro: para o miolo da praça
 const BUSTO = { x: -17.8, z: -3.9 }; // Dr. Oswaldo Cruz (OpenStreetMap), de frente para o coreto
 // faixas de pedestre (OpenStreetMap)
@@ -373,7 +373,7 @@ export function praca(cena, sup, d, { celular, aniso }) {
     }
     const a = ate(-.8), b = ate(0), c = ate(.8);
     if (a === null || b === null || c === null || Math.abs(a - c) > .2 || Math.abs(b - (a + c) / 2) > .2) return null;
-    const v = (a + b + c) / 3 - .55; // o encosto quase tocando a mureta
+    const v = (a + b + c) / 3 - .8; // o encosto (inclinado) fica um palmo longe do meio-fio
     return [x + nx2 * v, z + nz2 * v, Math.atan2(-nx2, -nz2)];
   };
   const sentar = (x, z, nx2, nz2, dist) => {
@@ -392,7 +392,7 @@ export function praca(cena, sup, d, { celular, aniso }) {
   }
   // os 4 bancos de frente para a igreja, de costas para a sebe, virados para a praça
   { const { a, c, dentro: [ix, iz] } = FRENTE_IGREJA;
-    for (const t of [.14, .34, .66, .86]) sentar(a[0] + (c[0] - a[0]) * t + ix * 3.4, a[1] + (c[1] - a[1]) * t + iz * 3.4, -ix, -iz, 3); }
+    for (const t of [.14, .34, .66, .86]) sentar(a[0] + (c[0] - a[0]) * t + ix * 3.8, a[1] + (c[1] - a[1]) * t + iz * 3.8, -ix, -iz, 3); }
   // em volta do coreto, olhando para ele
   for (let a = 0; a < 6.28; a += .26) {
     const x = CENTRO.x + Math.cos(a) * 10.9, z = CENTRO.z + Math.sin(a) * 10.9;
@@ -432,12 +432,6 @@ export function praca(cena, sup, d, { celular, aniso }) {
       if (!canteiro(px, pz)) continue;
       arbustos.push([px, altura(px, pz) + rr * .4, pz, sorteC() * 6, [rr, rr * .6, rr * 1.1], VERDES[Math.floor(sorteC() * 4)]]);
     }
-    // postes de ferro com duas correntes, na beira da praça (Street View)
-    const postes2 = [], dx = (c[0] - a[0]) / l, dz = (c[1] - a[1]) / l;
-    for (let u = 1; u < l - 1; u += 2.1) { const px = a[0] + dx * u + ix * .35, pz = a[1] + dz * u + iz * .35; postes2.push([px, altura(px, pz), pz, Math.atan2(-dz, dx)]); }
-    const corrente = mergeGeometries([new THREE.CylinderGeometry(.035, .04, .85, 6).translate(0, .42, 0), new THREE.SphereGeometry(.06, 6, 4).translate(0, .88, 0),
-      new THREE.BoxGeometry(2.1, .018, .018).translate(1.05, .7, 0), new THREE.BoxGeometry(2.1, .018, .018).translate(1.05, .45, 0)].map(g2 => g2.index ? g2.toNonIndexed() : g2));
-    instancias(corrente, new THREE.MeshLambertMaterial({ color: '#1f2022' }), postes2);
   }
   instancias(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial(), beira);
   instancias(folhas, new THREE.MeshLambertMaterial({ map: ramagem() }), arbustos);
@@ -477,5 +471,5 @@ export function praca(cena, sup, d, { celular, aniso }) {
   obstaculos.push({ x: BUSTO.x, z: BUSTO.z, r: 1.6 });
 
   esferas.push({ x: 2.5, y: sup(2.5, 4.5) + 4, z: 4.5, r: 7 }); // o coreto também segura a câmera
-  return { chao, altura, obstaculos, copas: esferas };
+  return { chao, altura, obstaculos, copas: esferas, bloqueio: canteiro }; // bloqueio(x, z): dentro de um canteiro (o boneco não entra)
 }
