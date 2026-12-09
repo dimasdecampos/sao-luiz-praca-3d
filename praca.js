@@ -187,11 +187,19 @@ export function praca(cena, sup, d, { celular, aniso }) {
   k.beginPath(); k.arc(CENTRO.x, CENTRO.z, 10.4, 0, 7); k.fill();
   k.beginPath(); k.arc(CENTRO.x, CENTRO.z, 17.2, 0, 7); k.lineWidth = 2.4; k.stroke();
   { // faixa do canteiro de frente para a igreja, a 1,8 m da beira (devolve o que o recorte da borda tirou)
-    const { a, c, dentro: [ix, iz] } = FRENTE_IGREJA, ponta = t => [a[0] + (c[0] - a[0]) * t + ix * 1.8, a[1] + (c[1] - a[1]) * t + iz * 1.8];
+    const { a, c, dentro: [ix, iz] } = FRENTE_IGREJA, ponta = (t, d = 1.8) => [a[0] + (c[0] - a[0]) * t + ix * d, a[1] + (c[1] - a[1]) * t + iz * d];
+    linha(k, [ponta(-.03, 5.9), ponta(1.03, 5.9)], 6.4, '#000'); // o gramado do miolo termina antes: entre a faixa e o coreto é piso, para os bancos
     k.globalCompositeOperation = 'source-over'; linha(k, [ponta(.03), ponta(.97)], 1.7, '#5f8f3c'); k.globalCompositeOperation = 'destination-out';
   }
   for (const c of caminhos) linha(k, c.p, 3.6, '#000');
   k.beginPath(); k.arc(BUSTO.x, BUSTO.z, 3.6, 0, 7); k.fill();
+  // cada árvore da praça nasce dentro de um canteiro com meio-fio (fora do anel do coreto e sem passar da beira da praça)
+  k.save(); traco(k, parque, true); k.clip(); k.globalCompositeOperation = 'source-over'; k.fillStyle = '#5f8f3c';
+  for (const [x, z, , tipo] of ARVORES) {
+    if (!dentro(parque, x, z) || Math.hypot(x - CENTRO.x, z - CENTRO.z) < 12) continue;
+    k.beginPath(); k.arc(x, z, tipo === 'p' ? 1.05 : 1.45, 0, 7); k.fill();
+  }
+  k.restore();
   // grama com manchas, folhas caídas e flores
   k.globalCompositeOperation = 'source-atop';
   let s = 21; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;

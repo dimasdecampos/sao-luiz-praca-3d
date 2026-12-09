@@ -159,14 +159,9 @@ export function boneco(cena, chao, perfil) {
         const dx = destino[0] - x, dz = destino[1] - z, d = Math.hypot(dx, dz), p = vel * dt;
         const proximo = () => { destino = rota.shift() || null; if (!destino) fim = null; };
         if (d <= p) { if (pode(...destino)) [x, z] = destino; proximo(); } else {
-          let [nx, nz] = ajustar(x + dx / d * p, z + dz / d * p);
-          // de frente para um obstáculo (ou um desnível) o passo não anda: desvia pelo lado
-          if (Math.hypot(nx - x, nz - z) < p * .3 || !pode(nx, nz)) {
-            const lados = [[x - dz / d * p, z + dx / d * p], [x + dz / d * p, z - dx / d * p]].map(([a, b]) => ajustar(a, b)).filter(([a, b]) => pode(a, b));
-            [nx, nz] = lados.sort(([a, b], [c, e]) => Math.hypot(destino[0] - a, destino[1] - b) - Math.hypot(destino[0] - c, destino[1] - e))[0] || [x, z];
-          }
-          if (Math.hypot(nx - x, nz - z) < p * .05) proximo();
-          else { virar = Math.atan2(nx - x, nz - z); x = nx; z = nz; }
+          const [nx, nz] = ajustar(x + dx / d * p, z + dz / d * p);
+          // bateu em algo (obstáculo, canteiro, parede ou desnível): para onde está, em vez de ficar tentando e quicando
+          if (Math.hypot(nx - x, nz - z) < p * .3 || !pode(nx, nz)) { destino = fim = null; rota = []; } else { virar = Math.atan2(nx - x, nz - z); x = nx; z = nz; }
         }
         fase += dt * vel * 2.6;
       } else fase = 0;
