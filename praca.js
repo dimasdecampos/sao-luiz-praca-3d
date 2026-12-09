@@ -29,6 +29,8 @@ export const PRACINHA = [[34, -4.5], [60, 6.6], [62.5, 11], [60, 13], [46, 10.5]
 // o largo da Matriz, entre a rua e a escadaria: paralelepípedo cinza com peças brancas em fileiras (Street View)
 export const LARGO = [[30.5, 6], [47, 10], [36, 34.5], [26.5, 33]];
 const CANTEIROS = [{ x: 45, z: 6, r: 2.1 }, { x: 53.5, z: 8.3, r: 2.6 }, { x: 40.8, z: 5.2, r: 1.6 }];
+// a beirada da praça voltada para a Matriz (Street View): faixa de canteiro com sebe junto da rua, 4 bancos virados para a praça e correntes
+const FRENTE_IGREJA = { a: [15.7, 29.6], c: [30.2, -.7], dentro: [-.9, -.43] }; // a: ponta sul, c: ponta norte, dentro: para o miolo da praça
 const BUSTO = { x: -17.8, z: -3.9 }; // Dr. Oswaldo Cruz (OpenStreetMap), de frente para o coreto
 // faixas de pedestre (OpenStreetMap)
 const FAIXAS = [[61.7, 2.8], [15.7, 43], [36.6, -4.6], [-35.4, 10.5], [-17.2, -25.4], [20.7, -15.1], [-9.7, -29.5]];
@@ -184,6 +186,10 @@ export function praca(cena, sup, d, { celular, aniso }) {
   traco(k, parque, true); k.lineWidth = 6.4; k.stroke();
   k.beginPath(); k.arc(CENTRO.x, CENTRO.z, 10.4, 0, 7); k.fill();
   k.beginPath(); k.arc(CENTRO.x, CENTRO.z, 17.2, 0, 7); k.lineWidth = 2.4; k.stroke();
+  { // faixa do canteiro de frente para a igreja, a 1,8 m da beira (devolve o que o recorte da borda tirou)
+    const { a, c, dentro: [ix, iz] } = FRENTE_IGREJA, ponta = t => [a[0] + (c[0] - a[0]) * t + ix * 1.8, a[1] + (c[1] - a[1]) * t + iz * 1.8];
+    k.globalCompositeOperation = 'source-over'; linha(k, [ponta(.03), ponta(.97)], 1.7, '#5f8f3c'); k.globalCompositeOperation = 'destination-out';
+  }
   for (const c of caminhos) linha(k, c.p, 3.6, '#000');
   k.beginPath(); k.arc(BUSTO.x, BUSTO.z, 3.6, 0, 7); k.fill();
   // grama com manchas, folhas caídas e flores
@@ -201,6 +207,12 @@ export function praca(cena, sup, d, { celular, aniso }) {
   }
   // a mureta baixa dos canteiros (contorno escuro) e o canteiro por cima do piso
   g.setTransform(1, 0, 0, 1, 0, 0);
+  // piso ocre em volta dos canteiros (no Street View o bloquete amarelado encosta neles): a máscara espalhada em círculo, pintada de ocre
+  const faixa = document.createElement('canvas'); faixa.width = cant.width; faixa.height = cant.height;
+  const fx = faixa.getContext('2d');
+  for (let a = 0; a < 6.28; a += .52) fx.drawImage(cant, Math.cos(a) * e * 1.1, Math.sin(a) * e * 1.1);
+  fx.globalCompositeOperation = 'source-in'; fx.fillStyle = '#d3b57c'; fx.fillRect(0, 0, faixa.width, faixa.height);
+  g.drawImage(faixa, 0, 0);
   g.filter = `drop-shadow(0 0 ${Math.max(1, e * .12)}px #4a443d)`; g.drawImage(cant, 0, 0); g.filter = 'none';
   metros(g);
   const mascara = k.getImageData(0, 0, cant.width, cant.height).data;
@@ -339,9 +351,13 @@ export function praca(cena, sup, d, { celular, aniso }) {
   palmas.forEach((m, i) => palmeiras.setMatrixAt(i, m)); palmeiras.castShadow = true; cena.add(palmeiras);
 
   // bancos de ripas vermelhas com pés de ferro, de costas para os canteiros
-  const ripas = mergeGeometries([0, 1, 2].map(i => new THREE.BoxGeometry(1.8, .05, .12).translate(0, .45, -.16 + i * .15))
-    .concat([0, 1].map(i => new THREE.BoxGeometry(1.8, .12, .04).translate(0, .62 + i * .17, -.27).rotateX(0))));
-  const pes = mergeGeometries([-.75, .75].flatMap(x => [new THREE.BoxGeometry(.06, .44, .44).translate(x, .22, 0), new THREE.BoxGeometry(.06, .5, .05).translate(x, .65, -.29)]));
+  // banco de praça de São Luiz (Street View): 4 ripas no assento, encosto inclinado de 3 ripas, laterais de ferro com braço
+  const ripas = mergeGeometries([-.18, -.06, .06, .18].map(z => new THREE.BoxGeometry(1.8, .04, .1).translate(0, .46, z))
+    .concat([.62, .75, .88].map(h => new THREE.BoxGeometry(1.8, .1, .03).translate(0, h, 0).rotateX(-.2).translate(0, 0, -.27))));
+  const pes = mergeGeometries([-.82, .82].flatMap(x => [
+    new THREE.BoxGeometry(.05, .44, .05).translate(x, .22, .2), new THREE.BoxGeometry(.05, .98, .05).translate(x, .49, 0).rotateX(-.2).translate(0, 0, -.27),
+    new THREE.BoxGeometry(.05, .05, .55).translate(x, .43, -.04), new THREE.BoxGeometry(.05, .05, .5).translate(x, .68, .02), new THREE.BoxGeometry(.05, .26, .05).translate(x, .56, .22),
+  ]).concat([new THREE.BoxGeometry(1.6, .04, .04).translate(0, .38, -.02)]));
   const bancos = [], postes = [];
   // a frente da escada do coreto (virada para a Matriz) fica sem banco nem poste
   const escada = (x, z) => Math.hypot(x - 2.5 - 7 * Math.SQRT1_2, z - 4.5 - 7 * Math.SQRT1_2) < 5.5;
@@ -374,12 +390,58 @@ export function praca(cena, sup, d, { celular, aniso }) {
       sentar(x, z, nx2, nz2, 4.5);
     }
   }
+  // os 4 bancos de frente para a igreja, de costas para a sebe, virados para a praça
+  { const { a, c, dentro: [ix, iz] } = FRENTE_IGREJA;
+    for (const t of [.14, .34, .66, .86]) sentar(a[0] + (c[0] - a[0]) * t + ix * 3.4, a[1] + (c[1] - a[1]) * t + iz * 3.4, -ix, -iz, 3); }
   // em volta do coreto, olhando para ele
   for (let a = 0; a < 6.28; a += .26) {
     const x = CENTRO.x + Math.cos(a) * 10.9, z = CENTRO.z + Math.sin(a) * 10.9;
     if (canteiro(x, z) || !canteiro(x + Math.cos(a) * 1.3, z + Math.sin(a) * 1.3)) continue;
     sentar(x, z, Math.cos(a), Math.sin(a), 4);
   }
+  // canteiros do miolo da praça (Street View): meio-fio baixo de pedra, arbustos redondos podados e touceiras de flores
+  const beira = [], arbustos = [], flores = [], PASSO_C = .22;
+  const vizinhos = [[1, 0], [-1, 0], [0, 1], [0, -1], [.7, .7], [-.7, .7], [.7, -.7], [-.7, -.7]];
+  for (let z = Z0 + 1; z < Z1 - 1; z += PASSO_C) for (let x = X0 + 1; x < X1 - 1; x += PASSO_C) {
+    if (!canteiro(x, z)) continue;
+    let nx2 = 0, nz2 = 0;
+    for (const [dx, dz] of vizinhos) if (!canteiro(x + dx * PASSO_C * 1.2, z + dz * PASSO_C * 1.2)) { nx2 += dx; nz2 += dz; }
+    if (Math.hypot(nx2, nz2) < .3) continue; // dentro do canteiro (ou ponta isolada)
+    beira.push([x, altura(x, z) + .08, z, Math.atan2(-nx2, -nz2), [.34, .22, .15], '#aaa79f']);
+  }
+  let sc = 33; const sorteC = () => (sc = (sc * 16807) % 2147483647) / 2147483647;
+  const miolo = (x, z, d) => vizinhos.every(([dx, dz]) => canteiro(x + dx * d, z + dz * d));
+  const VERDES = ['#4f7a35', '#5f8f3c', '#3f6b2a', '#78a047'], FLORES = ['#f6f1e6', '#f6f1e6', '#e86a9a', '#f3c93f', '#c5427b'];
+  for (let z = Z0 + 2; z < Z1 - 2; z += 1.3) for (let x = X0 + 2; x < X1 - 2; x += 1.3) {
+    const px = x + (sorteC() - .5) * .9, pz = z + (sorteC() - .5) * .9, t = sorteC();
+    if (t > .62 || !canteiro(px, pz) || !miolo(px, pz, .6) || [...bancos].some(([bx, , bz]) => Math.hypot(bx - px, bz - pz) < 1.3)) continue;
+    const y = altura(px, pz);
+    if (t < .34) { // arbusto redondo
+      const rr = .38 + sorteC() * .26;
+      arbustos.push([px, y + rr * .45, pz, sorteC() * 6, [rr, rr * .72, rr], VERDES[Math.floor(sorteC() * 4)]]);
+    } else { // touceira de flores com folhas
+      const cor = FLORES[Math.floor(sorteC() * FLORES.length)];
+      arbustos.push([px, y + .1, pz, sorteC() * 6, [.5, .2, .5], '#3f6b2a']);
+      for (let j = 0; j < 9; j++) flores.push([px + (sorteC() - .5) * .8, y + .24 + sorteC() * .06, pz + (sorteC() - .5) * .8, 0, .06 + sorteC() * .02, cor]);
+    }
+  }
+  { // sebe baixa e podada ao longo da faixa de frente para a igreja
+    const { a, c, dentro: [ix, iz] } = FRENTE_IGREJA, l = Math.hypot(c[0] - a[0], c[1] - a[1]);
+    for (let u = 1; u < l - 1; u += .6) {
+      const px = a[0] + (c[0] - a[0]) * u / l + ix * 1.8, pz = a[1] + (c[1] - a[1]) * u / l + iz * 1.8, rr = .46 + sorteC() * .1;
+      if (!canteiro(px, pz)) continue;
+      arbustos.push([px, altura(px, pz) + rr * .4, pz, sorteC() * 6, [rr, rr * .6, rr * 1.1], VERDES[Math.floor(sorteC() * 4)]]);
+    }
+    // postes de ferro com duas correntes, na beira da praça (Street View)
+    const postes2 = [], dx = (c[0] - a[0]) / l, dz = (c[1] - a[1]) / l;
+    for (let u = 1; u < l - 1; u += 2.1) { const px = a[0] + dx * u + ix * .35, pz = a[1] + dz * u + iz * .35; postes2.push([px, altura(px, pz), pz, Math.atan2(-dz, dx)]); }
+    const corrente = mergeGeometries([new THREE.CylinderGeometry(.035, .04, .85, 6).translate(0, .42, 0), new THREE.SphereGeometry(.06, 6, 4).translate(0, .88, 0),
+      new THREE.BoxGeometry(2.1, .018, .018).translate(1.05, .7, 0), new THREE.BoxGeometry(2.1, .018, .018).translate(1.05, .45, 0)].map(g2 => g2.index ? g2.toNonIndexed() : g2));
+    instancias(corrente, new THREE.MeshLambertMaterial({ color: '#1f2022' }), postes2);
+  }
+  instancias(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial(), beira);
+  instancias(folhas, new THREE.MeshLambertMaterial({ map: ramagem() }), arbustos);
+  instancias(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshLambertMaterial(), flores, false);
   instancias(ripas, new THREE.MeshLambertMaterial({ color: '#8b3a2b' }), bancos);
   instancias(pes, new THREE.MeshLambertMaterial({ color: '#2f2d2b' }), bancos);
 
