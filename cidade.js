@@ -9,7 +9,7 @@ import { passeio, AREA } from './passeio.js';
 import { conversa, FRASES } from './conversa.js';
 import { painel } from './painel.js';
 import { guardado, guardar, sortear } from './perfil.js';
-import { praca as montarPraca, CENTRO, POLICIA } from './praca.js';
+import { praca as montarPraca, CENTRO, POLICIA, EIXO } from './praca.js';
 import { escadas } from './escadas.js';
 import { entorno } from './entorno.js';
 
@@ -113,7 +113,7 @@ export async function criarCidade(area) {
   const marcosPerto = marcos.filter(m => perto(m.x, m.y) && m.nome !== 'Coretinho'); // o Coretinho fica atrás das casas: não se vê da praça
   // a Matriz fica no alto da escadaria, sobre o adro; dá para subir nela e no coreto (escadas.js)
   const matriz = marcos.find(m => /Matriz/.test(m.nome)), elpidio = marcos.find(m => m.nome.startsWith('Coreto Elp'));
-  const subir = escadas(cena, sup, matriz, escalaIgreja(matriz.nome), { x: elpidio.x, z: elpidio.y, raio: elpidio.raio, giro: -Math.PI / 4, base: alt(elpidio.x, elpidio.y) - .3 });
+  const subir = escadas(cena, sup, matriz, escalaIgreja(matriz.nome), { x: elpidio.x, z: elpidio.y, raio: elpidio.raio, giro: -EIXO, base: alt(elpidio.x, elpidio.y) - .3 });
   const clicaveis = [subir.pecas];
   for (const m of marcosPerto) {
     const o = m.tipo === 'igreja' ? igreja(m) : m.tipo === 'cruzeiro' ? cruzeiro(m) : coreto(m);

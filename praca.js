@@ -9,6 +9,9 @@ import { telhado, pintarTelhas } from './casario.js';
 // recorte detalhado (metros): a praça, os quarteirões em volta e a frente da Matriz
 const X0 = -78, X1 = 92, Z0 = -72, Z1 = 72, BORDA = 12; // na borda o desenho some aos poucos no chão da cidade
 export const CENTRO = { x: 1.5, z: 5 }; // meio do coreto (caminhos em anel)
+// A praça é simétrica em volta do coreto oitavado: 8 alamedas retas de 45 em 45 graus e dois anéis. O OpenStreetMap tem as
+// 8 alamedas um pouco tortas; o ângulo que melhor encaixa nelas é 23° (x para z), e é a alameda que aponta para a Matriz.
+export const EIXO = 23 * Math.PI / 180, ANEL = 17.2;
 const CALCADA = 2.1, DEGRAU = .15; // largura e altura das calçadas
 
 // árvores, medidas na foto de satélite (x, z, raio da copa, tipo): f folhagem, i ipê-rosa, s semidesfolhada (inverno)
@@ -124,7 +127,12 @@ function policia(y) {
 export function praca(cena, sup, d, { celular, aniso }) {
   const parque = d.verdes.filter(v => v.t === 'park').map(v => v.p).find(p => dentro(p, 0, 0));
   const ruas = d.ruas.filter(r => r.w > 2 && r.p.some(([x, z]) => x > X0 - 30 && x < X1 + 30 && z > Z0 - 30 && z < Z1 + 30));
-  const caminhos = d.ruas.filter(r => r.w <= 2 && r.p.every(([x, z]) => Math.hypot(x - CENTRO.x, z - CENTRO.z) < 60));
+  // as alamedas (do anel do coreto até passar da beira) e o anel de fora, regulares
+  const raio = (a, r) => [CENTRO.x + Math.cos(a) * r, CENTRO.z + Math.sin(a) * r];
+  const caminhos = [
+    ...Array.from({ length: 8 }, (_, k) => ({ p: [raio(EIXO + k * Math.PI / 4, 9.5), raio(EIXO + k * Math.PI / 4, 70)] })),
+    { p: Array.from({ length: 33 }, (_, i) => raio(EIXO + i / 32 * Math.PI * 2, ANEL)) },
+  ];
   // trechos de rua numa grade de 8 m, para achar depressa a rua mais perto de um ponto
   const CEL = 8, grade = new Map(), chave = (i, j) => i * 10007 + j;
   for (const r of ruas) for (let i = 1; i < r.p.length; i++) {
@@ -185,7 +193,7 @@ export function praca(cena, sup, d, { celular, aniso }) {
   k.globalCompositeOperation = 'destination-out';
   traco(k, parque, true); k.lineWidth = 6.4; k.stroke();
   k.beginPath(); k.arc(CENTRO.x, CENTRO.z, 10.4, 0, 7); k.fill();
-  k.beginPath(); k.arc(CENTRO.x, CENTRO.z, 17.2, 0, 7); k.lineWidth = 2.4; k.stroke();
+  k.beginPath(); k.arc(CENTRO.x, CENTRO.z, ANEL, 0, 7); k.lineWidth = 2.4; k.stroke();
   { // faixa do canteiro de frente para a igreja, a 1,8 m da beira (devolve o que o recorte da borda tirou)
     const { a, c, dentro: [ix, iz] } = FRENTE_IGREJA, ponta = (t, d = 1.8) => [a[0] + (c[0] - a[0]) * t + ix * d, a[1] + (c[1] - a[1]) * t + iz * d];
     linha(k, [ponta(-.03, 5.9), ponta(1.03, 5.9)], 6.4, '#000'); // o gramado do miolo termina antes: entre a faixa e o coreto é piso, para os bancos
@@ -196,7 +204,7 @@ export function praca(cena, sup, d, { celular, aniso }) {
   // cada árvore da praça nasce dentro de um canteiro com meio-fio (fora do anel do coreto e sem passar da beira da praça)
   k.save(); traco(k, parque, true); k.clip(); k.globalCompositeOperation = 'source-over'; k.fillStyle = '#5f8f3c';
   for (const [x, z, , tipo] of ARVORES) {
-    if (!dentro(parque, x, z) || Math.hypot(x - CENTRO.x, z - CENTRO.z) < 12) continue;
+    if (!dentro(parque, x, z) || Math.hypot(x - CENTRO.x, z - CENTRO.z) < 12 || caminhos.some(c => aLinha(c.p, x, z)[0] < 2.6)) continue; // árvore na alameda fica no piso
     k.beginPath(); k.arc(x, z, tipo === 'p' ? 1.05 : 1.45, 0, 7); k.fill();
   }
   k.restore();
@@ -368,7 +376,7 @@ export function praca(cena, sup, d, { celular, aniso }) {
   ]).concat([new THREE.BoxGeometry(1.6, .04, .04).translate(0, .38, -.02)]));
   const bancos = [], postes = [];
   // a frente da escada do coreto (virada para a Matriz) fica sem banco nem poste
-  const escada = (x, z) => Math.hypot(x - 2.5 - 7 * Math.SQRT1_2, z - 4.5 - 7 * Math.SQRT1_2) < 5.5;
+  const escada = (x, z) => Math.hypot(x - 2.5 - 7 * Math.cos(EIXO), z - 4.5 - 7 * Math.sin(EIXO)) < 5.5;
   const livre = (x, z, dist) => !escada(x, z) && [...bancos, ...postes].every(([bx, , bz]) => Math.hypot(bx - x, bz - z) > dist);
   // encosta o banco na beira do canteiro, paralelo a ela: mede a distância até a grama no meio e nas duas pontas,
   // seguindo (nx, nz), e gira até ficarem iguais; null onde a beira faz canto

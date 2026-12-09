@@ -343,8 +343,8 @@ export function igreja(m) {
 
 // Coretos da praça, desenhados a partir de fotos. O Elpídio dos Santos é oitavado, com base alta de pedra, escadaria em
 // meia-lua, colunas azuis com anéis laranja, grade e rendilhado claros e lanternas; o Coretinho é sextavado, amarelo e azul.
-// giro: para onde ficam os degraus (os do grande, virados para o lado da Matriz)
-const ELPIDIO = { lados: 8, base: 2, colunas: 4, telhado: 2, giro: -Math.PI / 4, lanternas: true,
+// giro: para onde ficam os degraus (os do grande, de frente para a alameda que vai à Matriz, a 23°: ver EIXO em praca.js)
+const ELPIDIO = { lados: 8, base: 2, colunas: 4, telhado: 2, giro: -23 * Math.PI / 180, lanternas: true,
   pedra: '#928b7d', pedras: ['#a39b8b', '#857e72', '#9b9283'], coluna: '#2468bd', anel: '#dd652b', grade: '#f2ead6', corrimao: '#f2ead6', renda: '#f2ead6', beiral: '#f4ecd6', ponta: '#c8472b', forro: '#7e93ad',
   telhas: ['#a84d2c', '#b85a36', '#8a3d24'] };
 const CORETINHO = { lados: 6, base: 1.1, colunas: 3.3, telhado: 1.5, giro: Math.PI / 2, lanternas: false,
