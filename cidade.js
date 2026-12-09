@@ -7,6 +7,8 @@ import { igreja, coreto, cruzeiro, funcaoRelevo } from './modelos.js';
 import { casario } from './casario.js';
 import { passeio, AREA } from './passeio.js';
 import { conversa, FRASES } from './conversa.js';
+import { painel } from './painel.js';
+import { guardado, sortear } from './perfil.js';
 import { praca as montarPraca, CENTRO, POLICIA } from './praca.js';
 import { escadas } from './escadas.js';
 import { entorno } from './entorno.js';
@@ -139,21 +141,21 @@ export async function criarCidade(area) {
   entorno(cena, sup, d.casas, ocupado, CENTRO, AREA, bloqueios);
   renderer.shadowMap.needsUpdate = true;
 
-  // ---------- o passeio: começa com o boneco na praça ----------
+  // ---------- o passeio: ao entrar, a pessoa monta o personagem (painel.js) e só então aparece para os outros ----------
   // cada pessoa na praça aparece só como o boneco do passeio (sala.js)
-  let outros = 0;
-  const quantos = novo('span', 'chip vista-passear', area); quantos.hidden = true;
-  const contar = () => { quantos.hidden = !outros; quantos.textContent = `👥 ${outros + 1} na praça`; };
   const piso = (x, z) => subir.altura(x, z) ?? largo.altura(x, z);
-  const eu = passeio(cena, { chao: piso, obstaculos: largo.obstaculos, subidas: subir.subidas }, n => { outros = n; contar(); }, (id, n) => { if (FRASES[n]) papo.falou(id, n); });
+  const eu = passeio(cena, { chao: piso, obstaculos: largo.obstaculos, subidas: subir.subidas }, guardado() || sortear(), () => ui.listar(),
+    (id, n, texto) => { if (!ui.mudo(id) && (texto || FRASES[n])) papo.falou(id, n, texto); });
   const papo = conversa(area, nomes, { onde: eu.onde, dizer: eu.dizer });
+  let editando = false;
+  const ui = painel(area, nomes, eu, { editando: sim => editar(sim), entrou: () => eu.entrar() });
   eu.mostrar(true);
 
   // toque sem arrastar: o boneco vai até lá
   let apertou = null;
   renderer.domElement.addEventListener('pointerdown', e => { apertou = e.isPrimary ? [e.clientX, e.clientY] : null; });
   renderer.domElement.addEventListener('pointerup', e => {
-    if (!apertou || Math.hypot(e.clientX - apertou[0], e.clientY - apertou[1]) > 6) return;
+    if (editando || !apertou || Math.hypot(e.clientX - apertou[0], e.clientY - apertou[1]) > 6) return;
     const r = renderer.domElement.getBoundingClientRect(), mira = new THREE.Raycaster();
     mira.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2), camera);
     const [toque] = mira.intersectObjects([...clicaveis, largo.chao, chaoCidade], true);
@@ -171,8 +173,21 @@ export async function criarCidade(area) {
 
   const medir = () => {
     const r = area.getBoundingClientRect(); if (!r.width) return;
-    renderer.setSize(r.width, r.height); camera.aspect = r.width / r.height; camera.updateProjectionMatrix();
+    renderer.setSize(r.width, r.height); camera.aspect = r.width / r.height; ajustarVista();
   };
+  // com o editor aberto o boneco aparece no meio do que sobra da tela (painel ao lado, ou embaixo no celular)
+  function ajustarVista() {
+    const w = area.clientWidth, h = area.clientHeight;
+    if (editando && w) camera.setViewOffset(w, h, w >= 700 ? -190 : 0, w >= 700 ? 0 : h * .27, w, h); else camera.clearViewOffset();
+    camera.updateProjectionMatrix();
+  }
+  // editando o personagem: a câmera chega perto, de frente, e fica girando devagar em volta
+  function editar(sim) {
+    editando = sim; teclas.clear();
+    controles.autoRotate = sim; controles.autoRotateSpeed = 1.6;
+    if (sim) { camera.position.copy(controles.target).add(new THREE.Vector3(Math.sin(eu.rumo) * 4.6, .35, Math.cos(eu.rumo) * 4.6)); distancia = 4.6; }
+    ajustarVista();
+  }
   new ResizeObserver(() => { if (area.clientWidth) medir(); }).observe(area); medir();
 
   // depois de arrastar a câmera, ela espera um pouco antes de voltar para trás do boneco
@@ -182,9 +197,10 @@ export async function criarCidade(area) {
   const eixoY = new THREE.Vector3(0, 1, 0), girar = a => camera.position.sub(controles.target).applyAxisAngle(eixoY, a).add(controles.target);
 
   // teclado: ↑/W anda para a frente, ↓/S para trás, ←/A e →/D viram (Shift corre)
-  const teclas = new Set(), MAPA = { ArrowUp: 'f', KeyW: 'f', ArrowDown: 't', KeyS: 't', ArrowLeft: 'e', KeyA: 'e', ArrowRight: 'd', KeyD: 'd' };
+  const MAPA = { ArrowUp: 'f', KeyW: 'f', ArrowDown: 't', KeyS: 't', ArrowLeft: 'e', KeyA: 'e', ArrowRight: 'd', KeyD: 'd' };
+  const teclas = new Set();
   addEventListener('keydown', ev => {
-    if (!MAPA[ev.code] || ev.target.closest?.('input, textarea')) return;
+    if (editando || !MAPA[ev.code] || ev.target.closest?.('input, textarea')) return;
     teclas.add(MAPA[ev.code]); if (ev.shiftKey) teclas.add('correr'); ev.preventDefault();
   });
   addEventListener('keyup', ev => { if (MAPA[ev.code]) teclas.delete(MAPA[ev.code]); if (ev.key === 'Shift') teclas.delete('correr'); if (![...teclas].some(t => t !== 'correr')) teclas.clear(); });
@@ -241,10 +257,11 @@ export async function criarCidade(area) {
     if (camera.position.y < chao) camera.position.y = chao;
     eu.grupo.visible = camera.position.distanceTo(de) > 1; // muito perto, o boneco some para não tapar a vista
     renderer.render(cena, camera);
-    papo.quadro(camera, eu.perto());
+    papo.quadro(camera, eu.perto()); ui.quadro(camera);
     camera.position.copy(escolhida); // o scroll e o arrasto partem da distância escolhida
   };
   renderer.setAnimationLoop(quadro);
+  ui.abrirPerfil(true); // ao entrar: escolher o personagem
 }
 
 // junta as peças da mesma cor numa só: a construção vira poucos desenhos por quadro

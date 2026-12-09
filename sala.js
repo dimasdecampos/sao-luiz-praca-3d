@@ -2,12 +2,13 @@
 // O plano grátis entrega até 100 mensagens por segundo e cada aviso conta uma vez por pessoa na sala: por isso as salas
 // são pequenas, os avisos têm um intervalo mínimo e as respostas a quem chega são espalhadas no tempo.
 import { conectar, SUFIXO } from './presenca.js';
+import { receber, MAX_FALA } from './moderacao.js';
 
 const LOTACAO = 15, SALAS = 6; // lotadas todas, quem chega passeia sozinho
 const INTERVALO = 700; // ms entre dois avisos do mesmo aparelho
 const ponto = p => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite);
 
-// estado(): { de, para, roupa } do meu boneco; chegou(id, estado), saiu(id) e falou(id, frase): os dos outros
+// estado(): { de, para, perfil } do meu boneco; chegou(id, estado), saiu(id) e falou(id, frase, texto): os dos outros
 export function sala({ estado, chegou, saiu, falou }) {
   const id = Math.random().toString(36).slice(2, 12); // um por aba, sorteado
   let canal = null, banco = null, vez = 0, presentes = new Set(), ultimo = 0, marcado = null;
@@ -56,7 +57,9 @@ export function sala({ estado, chegou, saiu, falou }) {
         conhecidos.add(p.id); chegou(p.id, p);
       })
       .on('broadcast', { event: 'fala' }, ({ payload: p }) => {
-        if (c === canal && conhecidos.has(p?.id) && Number.isInteger(p.n)) falou(p.id, p.n);
+        if (c !== canal || !conhecidos.has(p?.id)) return;
+        if (Number.isInteger(p.n)) falou(p.id, p.n);
+        else if (typeof p.t === 'string') { const texto = receber(p.t, MAX_FALA); if (texto) falou(p.id, null, texto); } // texto livre: confere de novo aqui, sem confiar em quem mandou
       })
       // também ao reconectar (celular que apagou a tela): volta a se apresentar
       .subscribe(situacao => { if (situacao === 'SUBSCRIBED' && c === canal) { sentado = false; c.track({ desde }); } });
@@ -70,6 +73,7 @@ export function sala({ estado, chegou, saiu, falou }) {
     },
     sair() { vez++; fechar(); },
     avisar: () => avisar(),
-    dizer: n => { canal?.send({ type: 'broadcast', event: 'fala', payload: { id, n } }); },
+    // n: número da frase pronta, ou texto livre (já conferido por quem escreveu)
+    dizer: (n, t) => { canal?.send({ type: 'broadcast', event: 'fala', payload: t ? { id, t } : { id, n } }); },
   };
 }

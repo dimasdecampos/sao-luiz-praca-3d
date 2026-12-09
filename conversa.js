@@ -1,6 +1,8 @@
 // Conversa no passeio: chegando perto de alguém aparece "💬 Falar", e a frase escolhida sai num balão sobre o boneco.
-// Só frases prontas: pela rede vai o número da frase, nunca um texto.
+// Frases prontas (pela rede vai só o número) ou texto livre, que passa pela moderação (moderacao.js) antes de sair
+// e de novo quando chega (sala.js).
 import * as THREE from 'three';
+import { conferir, MAX_FALA } from './moderacao.js';
 
 export const FRASES = ['Oi! 👋', 'Bora pro bloco?', 'Cadê o Juca Teles?', 'Vamos pro coreto?', 'Adorei a fantasia!', 'Me segue!', 'Que calor! 🥵', 'Tchau! 👋', '🎉', '💃', '🎺', '❤️', '😂', '👍'];
 const DURA = 5000, INTERVALO = 1500; // ms: quanto o balão fica, e o mínimo entre duas falas
@@ -9,22 +11,42 @@ const DURA = 5000, INTERVALO = 1500; // ms: quanto o balão fica, e o mínimo en
 export function conversa(area, camada, { onde, dizer }) {
   const novo = (tag, classe, pai, texto = '') => { const el = document.createElement(tag); el.className = classe; el.textContent = texto; if (tag === 'button') el.type = 'button'; pai.append(el); return el; };
   const abrir = novo('button', 'chip vista-falar', area, '💬 Falar'), menu = novo('div', 'vista-frases', area);
-  const mostrarMenu = sim => { menu.hidden = !sim; abrir.setAttribute('aria-expanded', sim); };
+  // texto livre: uma linha, com aviso se a moderação barrar
+  const livre = novo('form', 'vista-livre', menu), campo = novo('input', 'vista-campo', livre), aviso = novo('p', 'vista-aviso', menu);
+  campo.type = 'text'; campo.maxLength = MAX_FALA; campo.placeholder = 'Escreva uma mensagem…'; campo.autocomplete = 'off'; campo.enterKeyHint = 'send'; campo.setAttribute('aria-label', 'Mensagem');
+  novo('button', 'chip vista-enviar', livre, 'Enviar').type = 'submit';
+  aviso.hidden = true; aviso.setAttribute('role', 'alert');
+  const avisar = msg => { aviso.textContent = msg; aviso.hidden = !msg; };
+  const mostrarMenu = sim => { menu.hidden = !sim; abrir.setAttribute('aria-expanded', sim); if (!sim) avisar(''); };
   abrir.hidden = true; mostrarMenu(false);
   abrir.addEventListener('click', () => mostrarMenu(menu.hidden));
   const baloes = new Map(); // id → { el, ate }
   const apagar = id => { baloes.get(id)?.el.remove(); baloes.delete(id); };
   let ultima = 0;
 
-  function falou(id, n) {
+  // frase pronta (n) ou texto livre; o balão de texto livre fica um pouco mais, para dar tempo de ler
+  function falou(id, n, texto) {
     apagar(id);
-    baloes.set(id, { el: novo('div', 'vista-balao', camada, FRASES[n]), ate: performance.now() + DURA });
+    const t = texto || FRASES[n];
+    if (!t) return;
+    const el = novo('div', 'vista-balao', camada, t);
+    baloes.set(id, { el, ate: performance.now() + DURA + (texto ? Math.min(6000, texto.length * 60) : 0) });
   }
+  const pode = () => performance.now() - ultima >= INTERVALO;
   FRASES.forEach((frase, n) => novo('button', 'chip', menu, frase).addEventListener('click', () => {
     mostrarMenu(false);
-    if (performance.now() - ultima < INTERVALO) return;
+    if (!pode()) return;
     ultima = performance.now(); falou(null, n); dizer(n);
   }));
+  livre.addEventListener('submit', ev => {
+    ev.preventDefault();
+    const r = conferir(campo.value, MAX_FALA);
+    if (r.erro !== undefined && !r.texto) { avisar(r.erro); return; }
+    if (!pode()) { avisar('Calma! Espere um segundinho para falar de novo.'); return; }
+    campo.value = ''; mostrarMenu(false);
+    ultima = performance.now(); falou(null, null, r.texto); dizer(null, r.texto);
+  });
+  campo.addEventListener('input', () => avisar(''));
 
   const v = new THREE.Vector3();
   return {
@@ -39,7 +61,7 @@ export function conversa(area, camada, { onde, dizer }) {
         v.copy(p); v.y += 2.4; v.project(camera);
         const x = (v.x + 1) / 2 * W, y = (1 - v.y) / 2 * H;
         b.el.hidden = v.z > 1 || x < 0 || x > W || y < 0 || y > H;
-        b.el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%)`;
+        b.el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%) translateY(-22px)`;
       }
     },
     fechar() { abrir.hidden = true; mostrarMenu(false); for (const id of [...baloes.keys()]) apagar(id); },
