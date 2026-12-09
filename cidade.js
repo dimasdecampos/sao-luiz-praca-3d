@@ -29,8 +29,11 @@ export async function criarCidade(area) {
   let s = 3; const sorte = () => (s = (s * 16807) % 2147483647) / 2147483647;
   const um = l => l[Math.floor(sorte() * l.length)];
 
-  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' }); // notebook com duas placas: usa a boa
+  // resolução adaptativa: se o computador não dá conta, a imagem perde um pouco de nitidez em vez de travar
+  const ESCALA_MAX = Math.min(devicePixelRatio, 2), ESCALAS = [ESCALA_MAX, 1.5, 1.25, 1, .85, .7].filter((e, i, l) => e <= ESCALA_MAX && l.indexOf(e) === i);
+  let nivel = 0, somaDt = 0, quadros = 0, calmo = 0;
+  renderer.setPixelRatio(ESCALAS[0]);
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.shadowMap.autoUpdate = false; // os monumentos não se mexem: as sombras são calculadas uma vez só
   area.prepend(renderer.domElement);
@@ -219,7 +222,17 @@ export async function criarCidade(area) {
   let antes = 0, distancia = 9;
   const escolhida = new THREE.Vector3();
   const quadro = t => {
-    const dt = Math.min(.1, (t - antes) / 1000); antes = t;
+    const bruto = t - antes, dt = Math.min(.1, bruto / 1000); antes = t;
+    // a cada 45 quadros: lento (< 38 fps) baixa a resolução; muito folgado (> 58 fps) por uns 10 s sobe de volta
+    if (!document.hidden && bruto < 500) {
+      somaDt += bruto; quadros++;
+      if (quadros === 45) {
+        const media = somaDt / quadros; somaDt = quadros = 0;
+        if (media > 26 && nivel < ESCALAS.length - 1) { nivel++; calmo = 0; renderer.setPixelRatio(ESCALAS[nivel]); medir(); }
+        else if (media < 17.5 && nivel > 0 && ++calmo >= 10) { nivel--; calmo = 0; renderer.setPixelRatio(ESCALAS[nivel]); medir(); }
+        else if (media >= 17.5) calmo = 0;
+      }
+    }
     dtTeclas = dt; if (teclas.size) andarComTeclas();
     eu.andar(dt);
     // andando, a câmera vai sozinha para trás do boneco, olhando para onde ele vai (menos andando de ré)
