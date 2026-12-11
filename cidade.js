@@ -14,6 +14,8 @@ import { escadas } from './escadas.js';
 import { entorno } from './entorno.js';
 
 const carregar = nome => fetch(`data/${nome}.json`).then(r => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))));
+const FILME = new URLSearchParams(location.search).has('filme'); // ?filme: a gravação do vídeo (filme/gravar.py) leva o jogo quadro a quadro
+if (FILME) { let a = 20261211; Math.random = () => ((a = (a * 1664525 + 1013904223) >>> 0) / 4294967296); } // o filme sai igual a cada gravação
 const PERTO = 120; // metros do coreto: só o que se vê andando na praça é montado em 3D (a Matriz)
 
 // area: elemento com a classe .vista
@@ -268,7 +270,7 @@ export async function criarCidade(area) {
   const quadro = t => {
     const bruto = t - antes, dt = Math.min(.1, bruto / 1000); antes = t;
     // a cada 45 quadros: lento (< 38 fps) baixa a resolução; muito folgado (> 58 fps) por uns 10 s sobe de volta
-    if (!document.hidden && bruto < 500) {
+    if (!FILME && !document.hidden && bruto < 500) {
       somaDt += bruto; quadros++;
       if (quadros === 45) {
         const media = somaDt / quadros; somaDt = quadros = 0;
@@ -279,6 +281,9 @@ export async function criarCidade(area) {
     }
     dtTeclas = dt; if (teclas.size) andarComTeclas();
     eu.andar(dt); igrejaQuadro(dt);
+    if (FILME && filme.livre) { // câmera do roteiro do filme, sem a de seguir o boneco
+      filme.livre(camera); eu.grupo.visible = filme.boneco !== false; renderer.render(cena, camera); papo.quadro(camera, false); ui.quadro(camera); return;
+    }
     // andando, a câmera vai sozinha para trás do boneco, olhando para onde ele vai (menos andando de ré)
     if (eu.movendo && !teclas.has('t') && !arrastando && t - soltou > 1500) {
       const az = Math.atan2(camera.position.x - controles.target.x, camera.position.z - controles.target.z), quer = eu.rumo + Math.PI;
@@ -319,8 +324,17 @@ export async function criarCidade(area) {
     papo.quadro(camera, eu.perto()); ui.quadro(camera);
     camera.position.copy(escolhida); // o scroll e o arrasto partem da distância escolhida
   };
-  renderer.setAnimationLoop(quadro);
-  guardar(eu.perfil); eu.entrar(); // abre direto na praça, andando; o botão 🧑 Personagem abre o editor
+  // filme: ninguém entra na sala nem grava o perfil; quem manda nos quadros é o roteiro (filme/roteiro.js), com o tempo de cada um
+  const filme = {};
+  if (FILME) {
+    document.body.classList.add('filme');
+    let relogio = 0;
+    Object.assign(filme, { THREE, eu, camera, controles, papo, largo, piso, PORTA, girar, passo: dt => { relogio += dt * 1000; quadro(relogio); }, perfil: p => eu.vestir(p) });
+    window.__filme = filme;
+  } else {
+    renderer.setAnimationLoop(quadro);
+    guardar(eu.perfil); eu.entrar(); // abre direto na praça, andando; o botão 🧑 Personagem abre o editor
+  }
 }
 
 // junta as peças da mesma cor numa só: a construção vira poucos desenhos por quadro

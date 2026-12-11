@@ -12,3 +12,4 @@ Testar: `python servidor.py` e abrir http://localhost:8123 (no celular, o IP do 
 - `passeio.js`: o boneco e a área onde se pode andar. `sala.js`: as outras pessoas (Supabase Realtime, nada gravado, salas próprias `jogo3d-`). `conversa.js`: balões com frases prontas.
 - `presenca.js`: a conexão com o Supabase usada pela sala.
 - `data/`: ruas, rio, matas e contorno das casas (`vista.json`), monumentos (`marcos.json`) e relevo (`relevo.json`). Construções: Microsoft Building Footprints (ODbL).
+- `filme/`: o vídeo da praça. Com `python servidor.py` rodando, `python filme/gravar.py [largura altura] [saida.mp4]` abre o jogo com `?filme`, anda o roteiro (`roteiro.js`: caminhada, olhar em volta, conversa, sentar, sobrevoo) quadro a quadro e monta o mp4 (precisa de Chrome, `playwright` e `imageio-ffmpeg`). O mp4 sai em `filme/video/` (fora do git).

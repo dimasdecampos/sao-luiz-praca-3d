@@ -75,3 +75,6 @@ button:focus-visible, input:focus-visible, .perfil-cor-livre:focus-within { outl
   .vista-lista { top: 48px; }
 }
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
+
+/* ?filme (gravação do vídeo): sem botões e avisos por cima da imagem */
+.filme .vista-topo, .filme .vista-passear, .filme .vista-credito, .filme .vista-nota, .filme .vista-falar, .filme .vista-frases { display: none !important; }

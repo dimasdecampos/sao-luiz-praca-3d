@@ -348,7 +348,7 @@ export function boneco(cena, chao, perfil) {
       const amplo = rapido ? 1 : .6, b = Math.sin(fase) * amplo;
       pernas.forEach(({ quadril, joelho }, i) => {
         const s = i ? -b : b; quadril.rotation.x = s * .75;
-        joelho.rotation.x = Math.max(0, -Math.sin(fase + (i ? Math.PI : 0) - .9)) * amplo * 1.1; // dobra o joelho ao levantar o pé
+        joelho.rotation.x = destino || fila.length ? Math.max(0, -Math.sin(fase + (i ? Math.PI : 0) - .9)) * amplo * 1.1 : 0; // dobra o joelho ao levantar o pé (parado, de pé: pernas retas)
       });
       bracos.forEach(({ ombro, cotovelo }, i) => { ombro.rotation.x = (i ? b : -b) * .7; cotovelo.rotation.x = -.25 - (rapido ? .9 : .1); });
       corpo.rotation.x = rapido && destino ? .15 : 0;
