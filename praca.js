@@ -487,5 +487,17 @@ export function praca(cena, sup, d, { celular, aniso }) {
   obstaculos.push({ x: BUSTO.x, z: BUSTO.z, r: 1.6 });
 
   esferas.push({ x: 2.5, y: sup(2.5, 4.5) + 4, z: 4.5, r: 7 }); // o coreto também segura a câmera
-  return { chao, altura, obstaculos, copas: esferas, bloqueio: canteiro }; // bloqueio(x, z): dentro de um canteiro (o boneco não entra)
+  // onde dá para sentar (passeio.js): o meio do banco, o eixo ao longo dele e a frente; assento(u) leva até a frente do banco,
+  // a u metros do meio, e dali um passo para trás até o assento (4 ripas a 46 cm do chão)
+  const sentaveis = bancos.map(([x, y, z, giro]) => {
+    const frente = [Math.sin(giro), Math.cos(giro)], eixo = [Math.cos(giro), -Math.sin(giro)];
+    return {
+      c: [x, z], eixo, frente, y: y + .48, meia: .9, uso: .6,
+      assento(u) {
+        const sx = x + eixo[0] * u - frente[0] * .04, sz = z + eixo[1] * u - frente[1] * .04, cx = sx + frente[0] * .8, cz = sz + frente[1] * .8;
+        return { trilho: [[cx, cz], [sx, sz]], y: y + .48, giro, chao: altura(cx, cz) };
+      },
+    };
+  });
+  return { chao, altura, obstaculos, copas: esferas, bloqueio: canteiro, bancos: sentaveis }; // bloqueio(x, z): dentro de um canteiro (o boneco não entra)
 }

@@ -9,6 +9,8 @@ const PERTO_DE_ONDE_SE_ANDA = 24; // além disso é casa solta atrás das fileir
 const RAIO = 110; // metros em volta do coreto: as casas que se veem da praça e as do lado da Matriz
 const ALTURA = 1.2; // como os casarões da praça
 const BAIA = 6; // uma porta e uma janela a cada 6 m de parede
+// casas que ficavam soltas nas pontas das fileiras (pedido em dez. 2026): um ponto dentro de cada uma, (x, z)
+const TIRADAS = [[0.3, 55], [-42.7, 30], [4.1, -48.4], [55.5, -17.3], [18.3, 63.7]];
 // as cores das casas do centro (Street View): caiadas, amarelas, verdes, azuis, rosadas
 const CORES = ['#f7f4ec', '#f7f4ec', '#fbfaf5', '#f3d481', '#f1da94', '#cfe4c1', '#d5e6f4', '#f3dacd', '#eedbca', '#e8ac78', '#f6f5f1', '#e9eef0', '#f3ce66', '#bfd9e8'];
 const MOLDURAS = ['#2d4f9c', '#8e2a28', '#2f7d46', '#94673d', '#3768b2', '#86282b', '#5b3a26'];
@@ -200,7 +202,8 @@ export function entorno(cena, sup, casas, ocupado, centro, vistas = null, bloque
     const [bx, bz] = vistas[(i + 1) % vistas.length], dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((r.x - ax) * dx + (r.z - az) * dz) / (dx * dx + dz * dz)));
     return Math.hypot(r.x - ax - dx * t, r.z - az - dz * t);
   }));
-  const visiveis = vistas ? primeiraFileira(postos, vistas, bloqueios, ocupado).filter(r => ateAndar(r) <= PERTO_DE_ONDE_SE_ANDA) : postos;
+  const tirada = r => TIRADAS.some(([x, z]) => { const dx = x - r.x, dz = z - r.z; return Math.abs(dx * r.ux + dz * r.uz) < r.L / 2 && Math.abs(-dx * r.uz + dz * r.ux) < r.D / 2; });
+  const visiveis = (vistas ? primeiraFileira(postos, vistas, bloqueios, ocupado).filter(r => ateAndar(r) <= PERTO_DE_ONDE_SE_ANDA) : postos).filter(r => !tirada(r));
   for (const r of visiveis) {
     const cantos = cantosDe(r), longe = r.longe;
     const andares = longe < 80 && r.D > 7 && r.L > 8 && sorte() < .35 ? 2 : 1, H = (andares === 2 ? 8 : 4.6) * ALTURA;

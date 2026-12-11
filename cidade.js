@@ -188,9 +188,24 @@ export async function criarCidade(area) {
     if (editando || !apertou || Math.hypot(e.clientX - apertou[0], e.clientY - apertou[1]) > 6) return;
     const r = renderer.domElement.getBoundingClientRect(), mira = new THREE.Raycaster();
     mira.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2), camera);
-    const [toque] = mira.intersectObjects([...clicaveis, largo.chao, chaoCidade, ...(dentro && naIgreja(eu.posicao) ? [dentro.grupo] : [])], true);
-    if (toque) eu.ir(toque.point.x, toque.point.z);
+    const laDentro = dentro && naIgreja(eu.posicao);
+    const [toque] = mira.intersectObjects([...clicaveis, largo.chao, chaoCidade, ...(laDentro ? [dentro.grupo] : [])], true);
+    const banco = acharBanco(mira.ray, toque ? toque.distance + .5 : 300, laDentro ? [...largo.bancos, ...dentro.bancos] : largo.bancos);
+    if (banco) eu.sentar(banco.b, banco.u);
+    else if (toque) eu.ir(toque.point.x, toque.point.z);
   });
+  // o toque pegou num banco? olha onde o raio passa na altura do assento e na do encosto; o mais perto antes de limite
+  function acharBanco(raio, limite, bancos) {
+    const { origin: o, direction: d } = raio; let melhor = null;
+    if (Math.abs(d.y) < 1e-4) return null;
+    for (const b of bancos) for (const alto of [b.y + .02, b.y + .4]) {
+      const t = (alto - o.y) / d.y; if (t <= 0 || t >= limite) continue;
+      const px = o.x + d.x * t - b.c[0], pz = o.z + d.z * t - b.c[1];
+      const u = px * b.eixo[0] + pz * b.eixo[1], f = px * b.frente[0] + pz * b.frente[1];
+      if (Math.abs(u) <= b.meia + .05 && f > -.45 && f < .3) { limite = t; melhor = { b, u }; }
+    }
+    return melhor;
+  }
 
   // ---------- câmera: atrás do boneco, dá para girar e aproximar em volta dele ----------
   const controles = new OrbitControls(camera, renderer.domElement);

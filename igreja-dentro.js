@@ -224,7 +224,21 @@ export function montarInterior(igreja, escala) {
     }
     return h < (a < NV ? TOPO - .2 : FORRO - .2);
   };
-  return { grupo, altura, area, naNave, piso: chao, abrir(sim) { aberta = sim; } };
+  // onde dá para sentar (passeio.js): cada banco, virado para o altar. Entra-se pelo corredor (o do meio, ou o lateral
+  // para os bancos de fora), anda de lado no vão até o lugar e senta de costas para o encosto
+  const bancos = [];
+  for (const k of FILEIRAS) for (const [l0, l1] of BANCOS) for (const s of [1, -1]) {
+    const lc = s * (l0 + l1) / 2, [cx, cz] = igreja.fora(k, lc), unir = ([x, z]) => { const m = Math.hypot(x - cx, z - cz); return [(x - cx) / m, (z - cz) / m]; };
+    const frente = unir(igreja.fora(k - 1, lc)), eixo = unir(igreja.fora(k, lc + 1)), corredor = s * (l0 < 2 ? l0 - .55 : l1 + .5);
+    bancos.push({
+      c: [cx, cz], eixo, frente, y: igreja.adro + .47, meia: (l1 - l0) / 2, uso: (l1 - l0) / 2 - .3,
+      assento: u => ({
+        trilho: [igreja.fora(k - .48, corredor), igreja.fora(k - .48, lc + u), igreja.fora(k + .05, lc + u)],
+        y: igreja.adro + .47, giro: Math.atan2(frente[0], frente[1]), chao: igreja.adro,
+      }),
+    });
+  }
+  return { grupo, altura, area, naNave, piso: chao, bancos, abrir(sim) { aberta = sim; } };
 }
 
 // ---------- pinturas (canvas) ----------

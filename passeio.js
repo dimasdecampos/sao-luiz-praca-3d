@@ -247,22 +247,39 @@ export function boneco(cena, chao, perfil) {
 
   const altura = (x, z) => chao(x, z);
   let x = 0, z = 0, destino = null, fase = 0, rapido = false, virar = 0, rota = [], fim = null, refez = true, toque = false;
+  // banco: querSentar é o banco para onde está indo; assento, o banco em que está (modo: entrando, sentado ou saindo).
+  // fila: pontos andados sem colisão, para entrar no banco ou sair dele; etapa: quantos pontos do trilho já passou; sente: 0 em pé, 1 sentado
+  let querSentar = null, assento = null, modo = '', fila = [], etapa = 0, sente = 0;
   // um passo de (x, z) para (nx, nz) só vale sem desnível maior que um degrau
   const pode = (nx, nz) => Math.abs(altura(nx, nz) - altura(x, z)) <= DEGRAU;
   const posicao = new THREE.Vector3();
-  const por = () => { posicao.set(x, altura(x, z), z); g.position.copy(posicao); };
+  const por = () => { posicao.set(x, assento ? assento.chao : altura(x, z), z); g.position.copy(posicao); };
 
   return {
     posicao, grupo: g, altura, perfil: p,
     get destino() { return fim || destino || [x, z]; },
-    get movendo() { return !!destino; },
+    get movendo() { return !!destino || fila.length > 0; },
+    get banco() { return modo === 'saindo' ? null : assento || querSentar; }, // para os outros verem
+    get sentado() { return modo === 'entrando' || modo === 'sentado'; },
+    get origem() { return modo === 'saindo' ? assento.trilho[0] : [x, z]; }, // de onde sai andando (levantando: da frente do banco)
     olhar(a) { virar = a; }, // vira parado (teclado)
-    colocar(px, pz) { [x, z] = ajustar(px, pz); destino = fim = null; rota = []; por(); },
+    colocar(px, pz) { [x, z] = ajustar(px, pz); destino = fim = querSentar = assento = null; rota = fila = []; modo = ''; sente = 0; por(); },
+    // vai até a frente do banco e senta; devolve onde vai parar antes de sentar
+    sentar(a) { this.ir(...a.trilho[0]); querSentar = a; return a.trilho[0]; },
+    // já sentado (quem chega na sala e vê alguém sentado)
+    sentarJa(a) {
+      destino = fim = querSentar = null; rota = fila = []; assento = a; modo = 'sentado'; sente = 1; etapa = a.trilho.length;
+      [x, z] = a.trilho[a.trilho.length - 1]; virar = g.rotation.y = a.giro; por();
+    },
     // toque: vai pelo caminho mais curto, contornando o que estiver no meio e subindo ou descendo as escadas por onde der
     // (o teclado anda reto e para ao bater)
     ir(px, pz, correr = false, direto = false) {
+      querSentar = null;
+      // sentado: levanta e sai do banco pelo mesmo caminho por onde entrou; o resto do caminho começa na frente do banco
+      if (assento && modo !== 'saindo') { fila = assento.trilho.slice(0, etapa).reverse(); modo = 'saindo'; }
+      const de = assento ? assento.trilho[0] : [x, z];
       fim = ajustar(px, pz); rapido = correr; refez = direto; toque = !direto;
-      rota = direto ? [fim] : caminho(altura, [x, z], fim) || [fim];
+      rota = direto ? [fim] : caminho(altura, de, fim) || [fim];
       fim = rota[rota.length - 1]; // tocou numa parede: o anel fica onde ele vai parar
       destino = rota.shift();
       return fim;
@@ -270,7 +287,22 @@ export function boneco(cena, chao, perfil) {
     // dt em segundos
     andar(dt) {
       const vel = rapido ? CORRIDA : PASSO;
-      if (destino) {
+      const meta = modo === 'sentado' ? 1 : 0;
+      if (sente !== meta) sente = meta > sente ? Math.min(1, sente + dt * 2.2) : Math.max(0, sente - dt * 2.2);
+      if (fila.length) {
+        // entrando no banco ou saindo dele (sem colisão: passa rente ao banco); para sair, antes levanta
+        if (modo === 'entrando' || sente === 0) {
+          let resta = PASSO * .7 * dt;
+          while (resta > 0 && fila.length) {
+            const [tx, tz] = fila[0], dx = tx - x, dz = tz - z, d = Math.hypot(dx, dz);
+            if (modo === 'entrando' && d <= .8) virar = assento.giro; // o último passo é de costas para o assento
+            else if (d > .01) virar = Math.atan2(dx, dz);
+            if (d <= resta) { x = tx; z = tz; resta -= d; fila.shift(); etapa++; } else { x += dx / d * resta; z += dz / d * resta; resta = 0; }
+          }
+          if (!fila.length) { if (modo === 'entrando') modo = 'sentado'; else { modo = ''; assento = null; } }
+          fase += dt * PASSO * 2.6;
+        }
+      } else if (destino) {
         // o quadro pode ser longo (celular lento): anda em passos de no máximo 8 cm, para a colisão ser igual em qualquer aparelho
         const total = vel * dt, n = Math.max(1, Math.ceil(total / .08)), p = total / n;
         const proximo = () => { destino = rota.shift() || null; if (!destino) fim = null; };
@@ -293,6 +325,13 @@ export function boneco(cena, chao, perfil) {
         }
         fase += dt * vel * 2.6;
       } else fase = 0;
+      // chegou na frente do banco: entra
+      if (querSentar && !destino && !fila.length) {
+        const [cx, cz] = querSentar.trilho[0];
+        if (Math.hypot(cx - x, cz - z) < .6) { assento = querSentar; modo = 'entrando'; fila = assento.trilho.slice(1); etapa = 1; }
+        querSentar = null;
+      }
+      if (modo === 'sentado') virar = assento.giro;
       // vira devagar, pelo caminho mais curto
       const giro = Math.atan2(Math.sin(virar - g.rotation.y), Math.cos(virar - g.rotation.y));
       g.rotation.y += giro * Math.min(1, dt * 12);
@@ -303,11 +342,28 @@ export function boneco(cena, chao, perfil) {
       });
       bracos.forEach(({ ombro, cotovelo }, i) => { ombro.rotation.x = (i ? b : -b) * .7; cotovelo.rotation.x = -.25 - (rapido ? .9 : .1); });
       corpo.rotation.x = rapido && destino ? .15 : 0;
-      corpo.position.y = destino ? Math.abs(Math.cos(fase)) * .05 * amplo - .02 : 0;
+      corpo.position.y = destino || fila.length ? Math.abs(Math.cos(fase)) * .05 * amplo - .02 : 0;
+      // sentado: coxas para a frente, canelas para baixo, mãos nas coxas e o quadril na altura do assento
+      if (sente > 0 && assento) {
+        const e = sente * sente * (3 - 2 * sente), quadril = (assento.y - assento.chao) / g.scale.y + .075 - .93;
+        const ir = (o, alvo) => { o.rotation.x += (alvo - o.rotation.x) * e; };
+        pernas.forEach(({ quadril: q, joelho }) => { ir(q, -Math.PI / 2); ir(joelho, Math.PI / 2); });
+        bracos.forEach(({ ombro, cotovelo }) => { ir(ombro, -.45); ir(cotovelo, -.75); });
+        corpo.position.y += (quadril - corpo.position.y) * e;
+      }
       por();
     },
     remover() { cena.remove(g); },
   };
+}
+
+// o banco que veio de outra pessoa: confere antes de usar (trilho curto, números de verdade)
+const numero = v => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) < 1e4;
+function bancoValido(b) {
+  if (!b || !Array.isArray(b.trilho) || b.trilho.length < 2 || b.trilho.length > 4 || ![b.y, b.giro, b.chao].every(numero)) return null;
+  if (!b.trilho.every(q => Array.isArray(q) && q.length === 2 && q.every(numero))) return null;
+  if (b.trilho.some((q, i) => i && Math.hypot(q[0] - b.trilho[i - 1][0], q[1] - b.trilho[i - 1][1]) > 12) || Math.abs(b.y - b.chao) > 2) return null;
+  return { trilho: b.trilho.map(([x, z]) => [x, z]), y: b.y, giro: b.giro, chao: b.chao };
 }
 
 // o passeio: o meu boneco (com o anel amarelo) e os das outras pessoas que estão passeando (sala.js)
@@ -328,14 +384,17 @@ export function passeio(cena, { chao, obstaculos, bloqueio }, perfilInicial, aoM
     b.grupo.visible = velho.grupo.visible; velho.remover(); return b;
   };
   const rede = sala({
-    estado: () => ({ de: [eu.posicao.x, eu.posicao.z], para: eu.destino, perfil }),
+    estado: () => ({ de: eu.origem, para: eu.destino, perfil, banco: eu.banco, sentado: eu.sentado }),
     chegou(id, e) {
       const novo = limparPerfil(e.perfil);
       let p = gente.get(id), mudou = false;
       if (!p) { p = boneco(cena, chao, novo); gente.set(id, p); mudou = true; }
       else if (visual(p.perfil) !== visual(novo)) { p = refazer(p, novo); gente.set(id, p); mudou = true; }
       else if (p.perfil.nome !== novo.nome) { p.perfil.nome = novo.nome; mudou = true; }
-      p.colocar(...e.de); p.ir(...e.para, Math.hypot(e.para[0] - e.de[0], e.para[1] - e.de[1]) > 12);
+      const banco = bancoValido(e.banco);
+      if (banco && e.sentado === true) p.sentarJa(banco);
+      else if (banco) { p.colocar(...e.de); p.sentar(banco); }
+      else { if (!p.banco) p.colocar(...e.de); p.ir(...e.para, Math.hypot(e.para[0] - e.de[0], e.para[1] - e.de[1]) > 12); } // sentado: levanta e sai
       if (mudou) aoMudar();
     },
     falou: aoFalar,
@@ -374,6 +433,12 @@ export function passeio(cena, { chao, obstaculos, bloqueio }, perfilInicial, aoM
       const dx = p.posicao.x - eu.posicao.x, dz = p.posicao.z - eu.posicao.z, d = Math.hypot(dx, dz) || 1, parar = Math.min(1.6, d);
       this.ir(p.posicao.x - dx / d * parar, p.posicao.z - dz / d * parar, { correr: d > 25 });
       return true;
+    },
+    // tocou num banco (praça ou igreja): vai até a frente dele, a u metros do meio, e senta
+    sentar(b, u) {
+      const a = b.assento(Math.max(-b.uso, Math.min(b.uso, u))), [cx, cz] = eu.sentar(a);
+      alvo.position.set(cx, a.chao + .05, cz); alvo.visible = true;
+      rede.avisar();
     },
     // teclado: sem o anel do destino (ele muda a cada passo)
     ir(px, pz, { teclado = false, correr = false } = {}) {
