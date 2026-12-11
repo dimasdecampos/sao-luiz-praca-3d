@@ -27,6 +27,8 @@ button { font: inherit; color: inherit; }
 .vista-balao::after { content: ''; position: absolute; left: 50%; top: 100%; margin-left: -6px; border: 6px solid transparent; border-top-color: #fff; border-bottom: 0; }
 .vista-bloco small { display: block; font-size: .85em; font-weight: 600; }
 .vista-nomes .vista-bloco { background: var(--cor); color: #fff; border: 2px solid #fff; }
+.vista-aviso-igreja { position: absolute; left: 50%; top: 64px; transform: translateX(-50%); z-index: 4; padding: 6px 14px; border-radius: 999px; background: rgba(0,0,0,.6); color: #fff; font-size: .8rem; pointer-events: none; white-space: nowrap; }
+.vista-aviso-igreja[hidden] { display: none; }
 .vista-credito { position: absolute; left: 8px; bottom: 44px; font-size: .6rem; color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.75); pointer-events: none; }
 @media (max-width: 700px) { .vista-nomes button { font-size: .68rem; padding: 4px 8px; } .vista-barra { bottom: 56px; } }
 

@@ -151,10 +151,25 @@ function matriz(m) {
   const cruz = (x, y, z, h) => { bloco(.13, h, .13, '#5b5348', x, y + h / 2, z); bloco(.13, .13, h * .55, '#5b5348', x, y + h * .68, z); };
   const imagem = (x, y, z) => { por(new THREE.Mesh(new THREE.CylinderGeometry(.16, .3, 1.15, 7), mat('#cfc8b8')), x, y + .58, z); por(new THREE.Mesh(new THREE.SphereGeometry(.2, 8, 6), mat('#cfc8b8')), x, y + 1.33, z); };
 
-  // nave, telhado, base e cornija
-  bloco(L, H, W, BRANCO, 0, H / 2, 0);
+  // nave, telhado, base e cornija; a frente é uma parede à parte, com o vão da porta aberto (dá para entrar: igreja-dentro.js)
+  const PW = 2.1 * e, PH = 4.3; // vão da porta
+  // caixa sem a face +x (e sem a de cima: a da base de pedra apareceria lá dentro, por cima do piso)
+  const semFrente = (w, h, d, cor, x, y, z, semTopo = false) => {
+    const b = bloco(w, h, d, cor, x, y, z), i = [...b.geometry.index.array];
+    b.geometry.setIndex(semTopo ? [...i.slice(6, 12), ...i.slice(18)] : i.slice(6)); return b;
+  };
+  semFrente(L, H, W, BRANCO, 0, H / 2, 0);
+  const arcoForma = (w, h, f = new THREE.Path()) => { f.moveTo(-w / 2, 0); f.lineTo(w / 2, 0); f.lineTo(w / 2, h - w / 2); f.absarc(0, h - w / 2, w / 2, 0, Math.PI, false); f.lineTo(-w / 2, 0); return f; };
+  const comVao = (esp, cor, x, y, contorno) => { // peça plana de frente para +x com o vão da porta
+    contorno.holes.push(arcoForma(PW, PH));
+    const geo = new THREE.ExtrudeGeometry(contorno, { depth: esp, bevelEnabled: false, curveSegments: 12 }); geo.rotateY(Math.PI / 2);
+    return por(new THREE.Mesh(geo, mat(cor)), x, y, 0);
+  };
+  { const f = new THREE.Shape(); f.moveTo(-W / 2, 0); f.lineTo(W / 2, 0); f.lineTo(W / 2, H); f.lineTo(-W / 2, H); f.lineTo(-W / 2, 0); comVao(.6, BRANCO, F - .6, 0, f); }
+  comVao(.14, CREME, F - .02, 0, arcoForma(PW + .42, PH + .24, new THREE.Shape())); // moldura da porta
   const t = telhado(L - 1.2, W + .5, 3.5, '#a84d2c', BRANCO); por(t, -.7, H + .25, 0);
-  bloco(L + .3, 1.05, W + .3, PEDRA, 0, .52, 0);
+  semFrente(L + .3, 1.05, W + .3, PEDRA, 0, .52, 0, true);
+  for (const lado of [1, -1]) { const a = PW / 2 + .21, b = (W + .3) / 2; bloco(.3, 1.05, b - a, PEDRA, F, .52, lado * (a + b) / 2); } // a base da frente, dos lados da porta
   bloco(L + .7, .5, W + .7, CREME, 0, H, 0);
   bloco(.3, .22, W + .2, CREME, F + .1, H - .75, 0);
   // pilastras da fachada, com o capitel
@@ -163,8 +178,7 @@ function matriz(m) {
     bloco(.4, .34, .66 * e, CREME, F + .12, H - .5, z * e);
     bloco(.34, 1.1, .6 * e, PEDRA, F + .14, .55, z * e);
   }
-  // porta, janelas do coro e nichos com imagens
-  arco(2.1 * e, 4.3, F - .02, 0, 0, '#241a14');
+  // janelas do coro e nichos com imagens
   arco(1.95 * e, 2.8, F - .02, 5.5, 0, VIDRO);
   bloco(.05, 2.7, .1, CREME, F + .2, 6.85, 0); bloco(.05, .1, 1.95 * e, CREME, F + .2, 6.9, 0);
   for (const z of [-7.45, -4, 4, 7.45]) { arco(1.05 * e, 2.4, F - .02, 5.5, z * e, VIDRO); bloco(.05, 2.3, .08, CREME, F + .2, 6.65, z * e); }
@@ -219,6 +233,21 @@ function matriz(m) {
   }
 
   juntar(g);
+  // as duas folhas da porta, de madeira avermelhada (Street View), presas nos lados do vão: abrem para dentro
+  // g.userData.porta(t): t = 0 fechada, 1 aberta
+  const folha = new THREE.Shape(), r = PW / 2;
+  folha.moveTo(0, 0); folha.lineTo(r - .01, 0); // de 0 (dobradiça) até o meio do vão; o alto acompanha o arco
+  for (let i = 0; i <= 10; i++) { const a = i / 10 * Math.PI / 2; folha.lineTo(Math.min(r - .01, r - Math.sin(a) * r), PH - r + Math.cos(a) * r); }
+  folha.lineTo(0, 0);
+  const geoFolha = new THREE.ExtrudeGeometry(folha, { depth: .1, bevelEnabled: false }); geoFolha.rotateY(-Math.PI / 2);
+  const madeira = mat('#7a3b24', { side: THREE.DoubleSide }), friso = mat('#5e2c1a', { side: THREE.DoubleSide });
+  const folhas = [-1, 1].map(s => {
+    const eixo = new THREE.Group(); eixo.position.set(F - .22, 0, s * r);
+    const f = new THREE.Mesh(geoFolha, madeira); f.scale.z = -s; eixo.add(f);
+    for (const y of [1.1, 2.6]) { const p = caixa(.03, 1.1, r * .62, friso); p.position.set(.01, y, -s * r * .5); eixo.add(p); } // almofadas
+    g.add(eixo); return { eixo, s };
+  });
+  g.userData.porta = t => { for (const { eixo, s } of folhas) eixo.rotation.y = s * t * 1.75; };
   g.position.set(m.x, 0, m.y);
   g.rotation.y = Math.atan2(-m.uy, m.ux);
   return g;

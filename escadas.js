@@ -33,9 +33,10 @@ export function escadas(cena, sup, matriz, escala, coreto) {
   bloco(F, F + ADRO, -Ws / 2, Ws / 2, adro, pedraClara); // adro
   for (let k = 0; k < n0; k++) bloco(F + ADRO + k * PISADA, F + ADRO + (k + 1) * PISADA + .02, -Ws / 2, Ws / 2, adro - (k + 1) * espelho, k % 2 ? pedra : pedraClara);
   const ate = F + ADRO + n0 * PISADA;
+  let dentro = null; // o piso de dentro da igreja (igreja-dentro.js), depois que ele é carregado
   const naMatriz = (x, z) => {
     const [k, lz] = local(cx, cz, ux, uz, x, z);
-    if (Math.abs(lz) <= Wc / 2 + .6 && k > -F - .5 && k < F) return Infinity; // dentro da igreja
+    if (Math.abs(lz) <= Wc / 2 + .6 && k > -F - .5 && k < F) return dentro ? adro + dentro(k, lz) : Infinity; // dentro da igreja
     if (Math.abs(lz) > Ws / 2 || k < F || k > ate) return null;
     if (k <= F + ADRO) return adro;
     const degrau = adro - Math.ceil((k - F - ADRO) / PISADA) * espelho;
@@ -65,5 +66,11 @@ export function escadas(cena, sup, matriz, escala, coreto) {
   ];
   // a câmera também não entra na igreja (até o alto das torres)
   const naIgreja = (x, y, z) => { const [k, lz] = local(cx, cz, ux, uz, x, z); return y < adro + 22 * escala && Math.abs(lz) <= Wc / 2 + .3 && k > -F - .5 && k < F + .3; };
-  return { altura: (x, z) => noCoreto(x, z) ?? naMatriz(x, z), subidas, pecas, alturaIgreja: adro, naIgreja };
+  // o sistema da Matriz, para montar o interior: k para a frente (a porta fica em k = F), lz para o lado, piso no adro
+  const igreja = {
+    F, W: Wc, adro, x: cx, z: cz, giro: Math.atan2(-uz, ux), fora, local: (x, z) => local(cx, cz, ux, uz, x, z),
+    // altura(k, lz): altura do piso de dentro sobre o adro (Infinity: parede, banco, altar)
+    abrir(altura) { dentro = altura; },
+  };
+  return { altura: (x, z) => noCoreto(x, z) ?? naMatriz(x, z), subidas, pecas, alturaIgreja: adro, naIgreja, igreja };
 }

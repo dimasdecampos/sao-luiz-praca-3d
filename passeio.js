@@ -13,17 +13,22 @@ const DEGRAU = .45; // o passo sobe ou desce no máximo isso: degrau sim, parede
 const PASSO = 3.2, CORRIDA = 7; // metros por segundo
 const ALCANCE = 8; // metros: até aqui dá para falar
 
-const dentro = (x, z) => AREA.reduce((d, [ax, az], i) => {
-  const [bx, bz] = AREA[(i + 1) % AREA.length];
+// as áreas por onde se anda: a praça e, depois que a porta abre, o interior da Matriz (ampliar)
+const AREAS = [AREA];
+const noPoligono = (pol, x, z) => pol.reduce((d, [ax, az], i) => {
+  const [bx, bz] = pol[(i + 1) % pol.length];
   return (az > z) !== (bz > z) && x < ax + (z - az) / (bz - az) * (bx - ax) ? !d : d;
 }, false);
+const dentro = (x, z) => AREAS.some(p => noPoligono(p, x, z));
+// mais uma área para andar (o interior da igreja): o caminho é refeito com ela
+export function ampliar(pol) { AREAS.push(pol); grade = null; }
 
 // leva o ponto para onde dá para pisar
 function ajustar(x, z) {
   if (!dentro(x, z)) {
     let menor = Infinity, px = x, pz = z;
-    AREA.forEach(([ax, az], i) => {
-      const [bx, bz] = AREA[(i + 1) % AREA.length], dx = bx - ax, dz = bz - az;
+    for (const pol of AREAS) pol.forEach(([ax, az], i) => {
+      const [bx, bz] = pol[(i + 1) % pol.length], dx = bx - ax, dz = bz - az;
       const f = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)));
       const qx = ax + dx * f, qz = az + dz * f, d = Math.hypot(x - qx, z - qz);
       if (d < menor) { menor = d; px = qx; pz = qz; }
@@ -53,7 +58,8 @@ let grade = null; // montada na primeira vez que precisa (e refeita se os obstá
 const livre = (x, z) => dentro(x, z) && !BLOQUEIO(x, z) && !BLOQUEIO(x + .3, z) && !BLOQUEIO(x - .3, z) && !BLOQUEIO(x, z + .3) && !BLOQUEIO(x, z - .3) &&
   OBSTACULOS.every(o => Math.hypot(x - o.x, z - o.z) > o.r + .1);
 function montarGrade() {
-  const x0 = Math.min(...AREA.map(a => a[0])), z0 = Math.min(...AREA.map(a => a[1])), nx = Math.ceil((Math.max(...AREA.map(a => a[0])) - x0) / CEL) + 1, nz = Math.ceil((Math.max(...AREA.map(a => a[1])) - z0) / CEL) + 1;
+  const todos = AREAS.flat();
+  const x0 = Math.min(...todos.map(a => a[0])), z0 = Math.min(...todos.map(a => a[1])), nx = Math.ceil((Math.max(...todos.map(a => a[0])) - x0) / CEL) + 1, nz = Math.ceil((Math.max(...todos.map(a => a[1])) - z0) / CEL) + 1;
   const ok = new Uint8Array(nx * nz);
   for (let k = 0; k < nz; k++) for (let i = 0; i < nx; i++) ok[k * nx + i] = livre(x0 + i * CEL, z0 + k * CEL) ? 1 : 0;
   return { x0, z0, nx, nz, ok };
@@ -79,7 +85,8 @@ function caminho(altura, a, b) {
       let melhor = -1, dm = Infinity;
       for (let k = k0 - r; k <= k0 + r; k++) for (let i = i0 - r; i <= i0 + r; i++) {
         if (i < 0 || k < 0 || i >= nx || k >= nz || !ok[k * nx + i]) continue;
-        const d = Math.hypot(x0 + i * CEL - x, z0 + k * CEL - z); if (d < dm) { dm = d; melhor = k * nx + i; }
+        const cx = x0 + i * CEL, cz = z0 + k * CEL, d = Math.hypot(cx - x, cz - z);
+        if (d < dm && Number.isFinite(altura(cx, cz))) { dm = d; melhor = k * nx + i; } // não começa nem termina numa parede ou num banco
       }
       if (melhor >= 0) return melhor;
     }

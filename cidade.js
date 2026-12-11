@@ -5,7 +5,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { igreja, coreto, cruzeiro, funcaoRelevo } from './modelos.js';
 import { casario } from './casario.js';
-import { passeio, AREA } from './passeio.js';
+import { passeio, AREA, ampliar } from './passeio.js';
 import { conversa, FRASES } from './conversa.js';
 import { painel } from './painel.js';
 import { guardado, guardar, sortear } from './perfil.js';
@@ -115,11 +115,13 @@ export async function criarCidade(area) {
   const matriz = marcos.find(m => /Matriz/.test(m.nome)), elpidio = marcos.find(m => m.nome.startsWith('Coreto Elp'));
   const subir = escadas(cena, sup, matriz, escalaIgreja(matriz.nome), { x: elpidio.x, z: elpidio.y, raio: elpidio.raio, giro: -EIXO, base: alt(elpidio.x, elpidio.y) - .3 });
   const clicaveis = [subir.pecas];
+  let fachada = null; // a Matriz de fora (com as folhas da porta)
   for (const m of marcosPerto) {
     const o = m.tipo === 'igreja' ? igreja(m) : m.tipo === 'cruzeiro' ? cruzeiro(m) : coreto(m);
     o.position.y = m === matriz ? subir.alturaIgreja : alt(m.x, m.y) - .3;
     if (m.tipo === 'igreja') o.scale.setScalar(escalaIgreja(m.nome));
     if (m === elpidio) clicaveis.push(o);
+    if (m === matriz) fachada = o;
     sombrear(o);
   }
   // casarões em volta da praça: as peças lisas são juntadas por cor (cada casa é um grupo); as fachadas têm textura própria
@@ -154,6 +156,31 @@ export async function criarCidade(area) {
   const ui = painel(area, nomes, eu, { editando: sim => editar(sim), entrou: () => eu.entrar() });
   eu.mostrar(true);
 
+  // ---------- dentro da Matriz: chegando perto da porta, o interior é baixado (igreja-dentro.js) e a porta abre ----------
+  const ig = subir.igreja, PORTA = ig.fora(ig.F + 1.5, 0);
+  let dentro = null, baixando = false, porta = 0;
+  const aviso = novo('div', 'vista-aviso-igreja', area, 'Abrindo a porta da Matriz…'); aviso.hidden = true;
+  const naIgreja = p => { const [k, lz] = ig.local(p.x, p.z); return k < ig.F && k > -ig.F && Math.abs(lz) < ig.W / 2; };
+  const pertoDaPorta = p => Math.hypot(p.x - PORTA[0], p.z - PORTA[1]) < 7 || naIgreja(p);
+  function baixar() {
+    baixando = true; aviso.hidden = false;
+    import('./igreja-dentro.js').then(({ montarInterior }) => {
+      dentro = montarInterior(ig, escalaIgreja(matriz.nome));
+      cena.add(dentro.grupo); ig.abrir(dentro.altura); ampliar(dentro.area);
+    }).catch(erro => { console.error(erro); baixando = false; }).finally(() => { aviso.hidden = true; });
+  }
+  function igrejaQuadro(dt) {
+    const gente = [eu.posicao, ...eu.pessoas().map(p => eu.onde(p.id)).filter(Boolean)];
+    const alguem = gente.some(pertoDaPorta);
+    if (!dentro && !baixando && (alguem || Math.hypot(eu.posicao.x - PORTA[0], eu.posicao.z - PORTA[1]) < 14)) baixar();
+    if (!dentro) return;
+    // a porta abre devagar com alguém perto ou lá dentro, e fecha quando todos saem
+    const quer = alguem ? 1 : 0;
+    if (porta !== quer) { porta = quer > porta ? Math.min(1, porta + dt * .9) : Math.max(0, porta - dt * .9); fachada.userData.porta(porta * porta * (3 - 2 * porta)); }
+    dentro.abrir(porta > .7);
+    dentro.grupo.visible = Math.hypot(eu.posicao.x - ig.x, eu.posicao.z - ig.z) < 90;
+  }
+
   // toque sem arrastar: o boneco vai até lá
   let apertou = null;
   renderer.domElement.addEventListener('pointerdown', e => { apertou = e.isPrimary ? [e.clientX, e.clientY] : null; });
@@ -161,7 +188,7 @@ export async function criarCidade(area) {
     if (editando || !apertou || Math.hypot(e.clientX - apertou[0], e.clientY - apertou[1]) > 6) return;
     const r = renderer.domElement.getBoundingClientRect(), mira = new THREE.Raycaster();
     mira.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2), camera);
-    const [toque] = mira.intersectObjects([...clicaveis, largo.chao, chaoCidade], true);
+    const [toque] = mira.intersectObjects([...clicaveis, largo.chao, chaoCidade, ...(dentro && naIgreja(eu.posicao) ? [dentro.grupo] : [])], true);
     if (toque) eu.ir(toque.point.x, toque.point.z);
   });
 
@@ -234,7 +261,7 @@ export async function criarCidade(area) {
       }
     }
     dtTeclas = dt; if (teclas.size) andarComTeclas();
-    eu.andar(dt);
+    eu.andar(dt); igrejaQuadro(dt);
     // andando, a câmera vai sozinha para trás do boneco, olhando para onde ele vai (menos andando de ré)
     if (eu.movendo && !teclas.has('t') && !arrastando && t - soltou > 1500) {
       const az = Math.atan2(camera.position.x - controles.target.x, camera.position.z - controles.target.z), quer = eu.rumo + Math.PI;
@@ -253,13 +280,15 @@ export async function criarCidade(area) {
     // câmera de terceira pessoa: chega mais perto do boneco em vez de entrar numa copa
     const de = controles.target, dir = v.subVectors(camera.position, de).divideScalar(distancia);
     let livre = distancia;
-    const perto = distancia < 20; // lá do alto o coreto, as copas e a igreja não puxam a câmera de volta
+    const naNave = dentro && dentro.naNave(de.x, de.y, de.z); // dentro da igreja: a câmera fica entre as paredes e debaixo da abóbada
+    const perto = distancia < 20 && !naNave; // lá do alto o coreto, as copas e a igreja não puxam a câmera de volta
     for (const c of perto ? largo.copas : []) {
       const ox = de.x - c.x, oy = de.y - c.y, oz = de.z - c.z, b = ox * dir.x + oy * dir.y + oz * dir.z, cc = ox * ox + oy * oy + oz * oz - c.r * c.r, h = b * b - cc;
       if (h > 0) { const k = -b - Math.sqrt(h); if (k > 0 && k < livre) livre = k; }
     }
     for (let k = .5; perto && k < livre; k += .5) if (subir.naIgreja(de.x + dir.x * k, de.y + dir.y * k, de.z + dir.z * k)) { livre = k; break; }
-    if (livre < distancia) camera.position.copy(de).addScaledVector(dir, Math.max(1.2, livre - .3));
+    if (naNave) for (let k = .25; k < livre; k += .25) if (!dentro.naNave(de.x + dir.x * k, de.y + dir.y * k, de.z + dir.z * k)) { livre = k; break; }
+    if (livre < distancia) camera.position.copy(de).addScaledVector(dir, naNave ? Math.max(.4, livre - .2) : Math.max(1.2, livre - .3));
     // não entrar no chão: olhando para o alto, a câmera chega perto do boneco em vez de travar
     const chaoEm = (x, z) => { const h = piso(x, z); return (Number.isFinite(h) ? h : largo.altura(x, z)) + .35; };
     if (camera.position.y < chaoEm(camera.position.x, camera.position.z) && dir.y < 0) {
