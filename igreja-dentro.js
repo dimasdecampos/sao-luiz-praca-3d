@@ -204,8 +204,8 @@ export function montarInterior(igreja, escala) {
       return ALTO;
     }
     if (a > WI - .95 && ALTARES.some(c => Math.abs(k - c) < 1.15)) return Infinity;
-    const f = FILEIRAS.find(c => k > c - .5 && k < c + .35);
-    if (f !== undefined && BANCOS.some(([l0, l1]) => a > l0 - .2 && a < l1 + .2)) return Infinity;
+    // os bancos contam como um bloco só: o vão entre duas fileiras (20 cm) é estreito demais para o boneco
+    if (k > FILEIRAS[0] - .5 && k < FILEIRAS[FILEIRAS.length - 1] + .35 && BANCOS.some(([l0, l1]) => a > l0 - .2 && a < l1 + .2)) return Infinity;
     return 0;
   };
   // por onde se anda lá dentro (para o passeio): o retângulo da igreja, da porta ao fundo

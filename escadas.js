@@ -59,11 +59,6 @@ export function escadas(cena, sup, matriz, escala, coreto) {
     return null;
   };
 
-  // por onde se chega (para o toque num lugar lá em cima): o pé e o alto de cada escada
-  const subidas = [
-    { sobre: (x, z) => noCoreto(x, z) !== null, pe: [ox + cg * (apoio + raioDegrau(0) + .6), oz + sg * (apoio + raioDegrau(0) + .6)], topo: [ox + cg * (apoio - 1.2), oz + sg * (apoio - 1.2)] },
-    { sobre: (x, z) => { const a = naMatriz(x, z); return a !== null && a !== Infinity; }, pe: fora(ate + .8), topo: fora(F + 1.2) },
-  ];
   // a câmera também não entra na igreja (até o alto das torres)
   const naIgreja = (x, y, z) => { const [k, lz] = local(cx, cz, ux, uz, x, z); return y < adro + 22 * escala && Math.abs(lz) <= Wc / 2 + .3 && k > -F - .5 && k < F + .3; };
   // o sistema da Matriz, para montar o interior: k para a frente (a porta fica em k = F), lz para o lado, piso no adro
@@ -72,5 +67,5 @@ export function escadas(cena, sup, matriz, escala, coreto) {
     // altura(k, lz): altura do piso de dentro sobre o adro (Infinity: parede, banco, altar)
     abrir(altura) { dentro = altura; },
   };
-  return { altura: (x, z) => noCoreto(x, z) ?? naMatriz(x, z), subidas, pecas, alturaIgreja: adro, naIgreja, igreja };
+  return { altura: (x, z) => noCoreto(x, z) ?? naMatriz(x, z), pecas, alturaIgreja: adro, naIgreja, igreja };
 }

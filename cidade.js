@@ -5,7 +5,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { igreja, coreto, cruzeiro, funcaoRelevo } from './modelos.js';
 import { casario } from './casario.js';
-import { passeio, AREA, ampliar } from './passeio.js';
+import { passeio, AREA, ampliar, mudouChao } from './passeio.js';
 import { conversa, FRASES } from './conversa.js';
 import { painel } from './painel.js';
 import { guardado, guardar, sortear } from './perfil.js';
@@ -149,7 +149,7 @@ export async function criarCidade(area) {
   // ---------- o passeio: abre direto na praça; o personagem (sorteado na primeira vez, depois o salvo) se muda pelo botão 🧑 (painel.js) ----------
   // cada pessoa na praça aparece só como o boneco do passeio (sala.js)
   const piso = (x, z) => subir.altura(x, z) ?? largo.altura(x, z);
-  const eu = passeio(cena, { chao: piso, obstaculos: largo.obstaculos, subidas: subir.subidas, bloqueio: largo.bloqueio }, guardado() || sortear(), () => ui.listar(),
+  const eu = passeio(cena, { chao: piso, obstaculos: largo.obstaculos, bloqueio: largo.bloqueio }, guardado() || sortear(), () => ui.listar(),
     (id, n, texto) => { if (!ui.mudo(id) && (texto || FRASES[n])) papo.falou(id, n, texto); });
   const papo = conversa(area, nomes, { onde: eu.onde, dizer: eu.dizer });
   let editando = false;
@@ -158,7 +158,7 @@ export async function criarCidade(area) {
 
   // ---------- dentro da Matriz: chegando perto da porta, o interior é baixado (igreja-dentro.js) e a porta abre ----------
   const ig = subir.igreja, PORTA = ig.fora(ig.F + 1.5, 0);
-  let dentro = null, baixando = false, porta = 0;
+  let dentro = null, baixando = false, porta = 0, aberta = null;
   const aviso = novo('div', 'vista-aviso-igreja', area, 'Abrindo a porta da Matriz…'); aviso.hidden = true;
   const naIgreja = p => { const [k, lz] = ig.local(p.x, p.z); return k < ig.F && k > -ig.F && Math.abs(lz) < ig.W / 2; };
   const pertoDaPorta = p => Math.hypot(p.x - PORTA[0], p.z - PORTA[1]) < 7 || naIgreja(p);
@@ -177,7 +177,7 @@ export async function criarCidade(area) {
     // a porta abre devagar com alguém perto ou lá dentro, e fecha quando todos saem
     const quer = alguem ? 1 : 0;
     if (porta !== quer) { porta = quer > porta ? Math.min(1, porta + dt * .9) : Math.max(0, porta - dt * .9); fachada.userData.porta(porta * porta * (3 - 2 * porta)); }
-    dentro.abrir(porta > .7);
+    if (aberta !== porta > .7) { aberta = porta > .7; dentro.abrir(aberta); mudouChao(...ig.fora(ig.F, 0), ig.W / 2); } // o caminho passa (ou não) pela porta
     dentro.grupo.visible = Math.hypot(eu.posicao.x - ig.x, eu.posicao.z - ig.z) < 90;
   }
 
