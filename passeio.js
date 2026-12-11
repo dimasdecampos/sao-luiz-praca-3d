@@ -9,6 +9,7 @@ import { PELES, CABELOS, limparPerfil } from './perfil.js';
 export const AREA = [[-22, -24], [-4, -29], [32, -13], [37, -8], [60, 3], [66, 11], [56, 30], [40, 42], [22, 36], [16, 40], [6, 40], [-31, 22], [-34, 3]];
 // o que o boneco contorna (coreto, troncos, postes, bancos, busto): { x, z, r }, vem de praca.js
 let OBSTACULOS = [], BLOQUEIO = () => false;
+const PESSOAS = new Set(), PESSOA = .6; // quem está em cena: ninguém entra dentro de ninguém (metros entre os centros)
 const DEGRAU = .45; // o passo sobe ou desce no máximo isso: degrau sim, parede não
 const PASSO = 3.2, CORRIDA = 7; // metros por segundo
 const ALCANCE = 8; // metros: até aqui dá para falar
@@ -24,7 +25,7 @@ const dentro = (x, z) => AREAS.some(p => noPoligono(p, x, z));
 export function ampliar(pol) { AREAS.push(pol); grade = null; }
 
 // leva o ponto para onde dá para pisar
-function ajustar(x, z) {
+function ajustar(x, z, quem) {
   if (!dentro(x, z)) {
     let menor = Infinity, px = x, pz = z;
     for (const pol of AREAS) pol.forEach(([ax, az], i) => {
@@ -41,6 +42,14 @@ function ajustar(x, z) {
       const qx = x + Math.cos(a) * r, qz = z + Math.sin(a) * r;
       if (!BLOQUEIO(qx, qz) && dentro(qx, qz)) { x = qx; z = qz; break outro; }
     }
+  }
+  // os outros bonecos (menos os sentados, que já estão no banco): empurra para fora, como um tronco
+  for (const o of PESSOAS) {
+    if (o.posicao === quem || o.banco || !o.grupo.visible) continue;
+    const d = Math.hypot(x - o.posicao.x, z - o.posicao.z);
+    if (d >= PESSOA) continue;
+    const ux = d ? (x - o.posicao.x) / d : 1, uz = d ? (z - o.posicao.z) / d : 0;
+    x = o.posicao.x + ux * PESSOA; z = o.posicao.z + uz * PESSOA;
   }
   for (const o of OBSTACULOS) {
     const d = Math.hypot(x - o.x, z - o.z);
@@ -255,7 +264,8 @@ export function boneco(cena, chao, perfil) {
   const posicao = new THREE.Vector3();
   const por = () => { posicao.set(x, assento ? assento.chao : altura(x, z), z); g.position.copy(posicao); };
 
-  return {
+  const aj = (px, pz) => ajustar(px, pz, posicao);
+  const eu = {
     posicao, grupo: g, altura, perfil: p,
     get destino() { return fim || destino || [x, z]; },
     get movendo() { return !!destino || fila.length > 0; },
@@ -263,7 +273,7 @@ export function boneco(cena, chao, perfil) {
     get sentado() { return modo === 'entrando' || modo === 'sentado'; },
     get origem() { return modo === 'saindo' ? assento.trilho[0] : [x, z]; }, // de onde sai andando (levantando: da frente do banco)
     olhar(a) { virar = a; }, // vira parado (teclado)
-    colocar(px, pz) { [x, z] = ajustar(px, pz); destino = fim = querSentar = assento = null; rota = fila = []; modo = ''; sente = 0; por(); },
+    colocar(px, pz) { [x, z] = aj(px, pz); destino = fim = querSentar = assento = null; rota = fila = []; modo = ''; sente = 0; por(); },
     // vai até a frente do banco e senta; devolve onde vai parar antes de sentar
     sentar(a) { this.ir(...a.trilho[0]); querSentar = a; return a.trilho[0]; },
     // já sentado (quem chega na sala e vê alguém sentado)
@@ -278,7 +288,7 @@ export function boneco(cena, chao, perfil) {
       // sentado: levanta e sai do banco pelo mesmo caminho por onde entrou; o resto do caminho começa na frente do banco
       if (assento && modo !== 'saindo') { fila = assento.trilho.slice(0, etapa).reverse(); modo = 'saindo'; }
       const de = assento ? assento.trilho[0] : [x, z];
-      fim = ajustar(px, pz); rapido = correr; refez = direto; toque = !direto;
+      fim = aj(px, pz); rapido = correr; refez = direto; toque = !direto;
       rota = direto ? [fim] : caminho(altura, de, fim) || [fim];
       fim = rota[rota.length - 1]; // tocou numa parede: o anel fica onde ele vai parar
       destino = rota.shift();
@@ -311,11 +321,11 @@ export function boneco(cena, chao, perfil) {
           if (d <= p) { if (pode(...destino)) [x, z] = destino; proximo(); continue; }
           // um passo virado de ang (radianos) da direção do destino; null se bate
           const passo = ang => {
-            const c = Math.cos(ang), sn = Math.sin(ang), [qx, qz] = ajustar(x + (dx * c - dz * sn) / d * p, z + (dx * sn + dz * c) / d * p);
+            const c = Math.cos(ang), sn = Math.sin(ang), [qx, qz] = aj(x + (dx * c - dz * sn) / d * p, z + (dx * sn + dz * c) / d * p);
             return Math.hypot(qx - x, qz - z) >= p * .3 && pode(qx, qz) && Math.hypot(destino[0] - qx, destino[1] - qz) < d ? [qx, qz] : null;
           };
           // no toque, raspando numa quina (banco, parede): escorrega de lado em vez de parar
-          let [nx, nz] = ajustar(x + dx / d * p, z + dz / d * p);
+          let [nx, nz] = aj(x + dx / d * p, z + dz / d * p);
           if (toque && (Math.hypot(nx - x, nz - z) < p * .3 || !pode(nx, nz))) { const q = passo(.5) || passo(-.5) || passo(1) || passo(-1); if (q) [nx, nz] = q; }
           // bateu em algo (obstáculo, canteiro, parede ou desnível): no toque refaz o caminho dali uma vez;
           // senão para onde está, em vez de ficar tentando e quicando
@@ -353,8 +363,10 @@ export function boneco(cena, chao, perfil) {
       }
       por();
     },
-    remover() { cena.remove(g); },
+    remover() { cena.remove(g); PESSOAS.delete(eu); },
   };
+  PESSOAS.add(eu);
+  return eu;
 }
 
 // o banco que veio de outra pessoa: confere antes de usar (trilho curto, números de verdade)
@@ -380,8 +392,9 @@ export function passeio(cena, { chao, obstaculos, bloqueio }, perfilInicial, aoM
   const gente = new Map(); // id → boneco
   // troca o boneco por outro com o visual novo, no mesmo lugar e virado para o mesmo lado
   const refazer = (velho, novo) => {
-    const b = boneco(cena, chao, novo); b.colocar(velho.posicao.x, velho.posicao.z); b.grupo.rotation.y = velho.grupo.rotation.y; b.olhar(velho.grupo.rotation.y);
-    b.grupo.visible = velho.grupo.visible; velho.remover(); return b;
+    const b = boneco(cena, chao, novo); velho.remover(); // o velho sai antes, para o novo não ser empurrado por ele
+    b.colocar(velho.posicao.x, velho.posicao.z); b.grupo.rotation.y = velho.grupo.rotation.y; b.olhar(velho.grupo.rotation.y);
+    b.grupo.visible = velho.grupo.visible; return b;
   };
   const rede = sala({
     estado: () => ({ de: eu.origem, para: eu.destino, perfil, banco: eu.banco, sentado: eu.sentado }),
