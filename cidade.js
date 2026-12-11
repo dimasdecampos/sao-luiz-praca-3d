@@ -211,10 +211,12 @@ export async function criarCidade(area) {
   const controles = new OrbitControls(camera, renderer.domElement);
   Object.assign(controles, { enableDamping: true, dampingFactor: .08, minDistance: 3.5, maxDistance: 140, enablePan: false, maxPolarAngle: 118 * Math.PI / 180 }); // passa do horizontal: dá para olhar para o alto
   const OLHOS = 1.5; // a câmera mira a altura do peito do boneco
-  // de costas para o lado da Matriz, olhando o boneco com o coreto atrás
-  const fora = new THREE.Vector3(eu.posicao.x - CENTRO.x, 0, eu.posicao.z - CENTRO.z).setLength(.9).setY(.38).normalize();
+  // abre com o boneco virado para a Matriz e a câmera atrás dele, mais afastada (vê-se a igreja de frente)
+  const paraIgreja = Math.atan2(PORTA[0] - eu.posicao.x, PORTA[1] - eu.posicao.z);
+  eu.olhar(paraIgreja); eu.grupo.rotation.y = paraIgreja;
+  const fora = new THREE.Vector3(-Math.sin(paraIgreja), 0, -Math.cos(paraIgreja)).setLength(.9).setY(.38).normalize();
   controles.target.copy(eu.posicao).setY(eu.posicao.y + OLHOS);
-  camera.position.copy(controles.target).addScaledVector(fora, 9);
+  camera.position.copy(controles.target).addScaledVector(fora, 15);
 
   const medir = () => {
     const r = area.getBoundingClientRect(); if (!r.width) return;
