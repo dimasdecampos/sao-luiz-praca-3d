@@ -25,6 +25,8 @@ const ARVORES = [
   // em volta da casa da Polícia Militar
   [88, 15, 5, 'f'], [74, 2, 0, 'p'], [77.5, -1.5, 0, 'p'],
   [16.8, 45.6, 0, 'p'], // na calçada da Smidi Magazine
+  // no canteiro de frente para a Matriz, junto do meio-fio (Street View): árvores entre os bancos; o 5º valor dispensa a folga de 1,7 m (a faixa é estreita)
+  [17.6, 21.5, 3.2, 'f', 1], [21.3, 13.7, 3.6, 'f', 1], [25.1, 5.8, 3.2, 's', 1],
   // Largo do Coretinho (OpenStreetMap)
   [13.2, 68.9, 3.5, 'f'], [18.3, 69.7, 3.5, 'f'], [22.4, 72.9, 3.2, 'i'], [6.6, 81.8, 3.5, 'f'], [11.2, 86.4, 3.5, 'f'], [15.8, 86.5, 3.2, 'f'],
 ];
@@ -331,9 +333,9 @@ export function praca(cena, sup, d, { celular, aniso }) {
   const noCanteiro = (x, z) => CANTEIROS.some(c => noQuadrado(c, x, z)) ||
     [[0, 0], ...Array.from({ length: 8 }, (_, i) => [Math.cos(i * Math.PI / 4) * 1.7, Math.sin(i * Math.PI / 4) * 1.7])].every(([dx, dz]) => canteiro(x + dx, z + dz));
   const plantadas = [];
-  for (const [x0, z0, R, tipo] of ARVORES) {
+  for (const [x0, z0, R, tipo, naFaixa] of ARVORES) {
     let x = x0, z = z0;
-    if (!noCanteiro(x, z)) {
+    if (!naFaixa && !noCanteiro(x, z)) {
       if (!dentro(parque, x0, z0)) continue;
       let achou = false;
       for (let r = .5; r < 9 && !achou; r += .5) for (let a = 0; a < 6.28 && !achou; a += .3) {
