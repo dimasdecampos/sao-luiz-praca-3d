@@ -26,7 +26,7 @@ const ARVORES = [
   [88, 15, 5, 'f'], [74, 2, 0, 'p'], [77.5, -1.5, 0, 'p'],
   [16.8, 45.6, 0, 'p'], // na calçada da Smidi Magazine
   // no canteiro de frente para a Matriz, junto do meio-fio (Street View): árvores entre os bancos; o 5º valor dispensa a folga de 1,7 m (a faixa é estreita)
-  [17.6, 21.5, 3.2, 'f', 1], [21.3, 13.7, 3.6, 'f', 1], [25.1, 5.8, 3.2, 's', 1],
+  [17.6, 21.5, 3.2, 'f', 1], [25.1, 5.8, 3.2, 's', 1],
   // Largo do Coretinho (OpenStreetMap)
   [13.2, 68.9, 3.5, 'f'], [18.3, 69.7, 3.5, 'f'], [22.4, 72.9, 3.2, 'i'], [6.6, 81.8, 3.5, 'f'], [11.2, 86.4, 3.5, 'f'], [15.8, 86.5, 3.2, 'f'],
 ];
