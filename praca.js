@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { telhado, pintarTelhas } from './casario.js';
+import { fundir } from './leve.js';
 
 // recorte detalhado (metros): a praça, os quarteirões em volta e a frente da Matriz
 const X0 = -78, X1 = 92, Z0 = -72, Z1 = 72, BORDA = 12; // na borda o desenho some aos poucos no chão da cidade
@@ -44,32 +45,35 @@ const BUSTO = { x: -17.8, z: -3.9 }; // Dr. Oswaldo Cruz (OpenStreetMap), de fre
 const FAIXAS = [[61.7, 2.8], [15.7, 43], [36.6, -4.6], [-35.4, 10.5], [-17.2, -25.4], [20.7, -15.1], [-9.7, -29.5]];
 
 // ---------- geometria ----------
-const dentro = (pol, x, z) => pol.reduce((d, [ax, az], i) => {
-  const [bx, bz] = pol[(i + 1) % pol.length];
-  return (az > z) !== (bz > z) && x < ax + (z - az) / (bz - az) * (bx - ax) ? !d : d;
-}, false);
+function dentro(pol, x, z) {
+  let d = false;
+  for (let i = 0, n = pol.length, b = pol[0]; i < n; i++) { const a = b; b = pol[i + 1 < n ? i + 1 : 0]; if ((a[1] > z) !== (b[1] > z) && x < a[0] + (z - a[1]) / (b[1] - a[1]) * (b[0] - a[0])) d = !d; }
+  return d;
+}
 // distância de (x, z) a uma linha quebrada; devolve [distância, direção do trecho mais perto]
 function aLinha(p, x, z) {
   let menor = Infinity, ux = 1, uz = 0;
   for (let i = 1; i < p.length; i++) {
-    const [ax, az] = p[i - 1], [bx, bz] = p[i], dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz || 1;
-    const f = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / l2)), d = Math.hypot(x - ax - dx * f, z - az - dz * f);
+    const ax = p[i - 1][0], az = p[i - 1][1], dx = p[i][0] - ax, dz = p[i][1] - az, l2 = dx * dx + dz * dz || 1;
+    const f = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / l2)), ex = x - ax - dx * f, ez = z - az - dz * f, d = ex * ex + ez * ez;
     if (d < menor) { menor = d; const l = Math.sqrt(l2); ux = dx / l; uz = dz / l; }
   }
-  return [menor, ux, uz];
+  return [Math.sqrt(menor), ux, uz];
 }
-const aPoligono = (pol, x, z) => aLinha([...pol, pol[0]], x, z)[0];
+const fechados = new Map(), fechar = pol => fechados.get(pol) || fechados.set(pol, [...pol, pol[0]]).get(pol);
+const aPoligono = (pol, x, z) => aLinha(fechar(pol), x, z)[0];
 
 // o contorno liso das manchas de um desenho (canteiros): reduz para uma grade de 25 cm, desfoca e segue a linha do meio (marching squares).
 // Devolve voltas fechadas [[x, z], ...]; as pontinhas e sobras com menos de 5 m² ficam de fora
 function contornar(desenho) {
   const Q = .25, w = Math.round((X1 - X0) / Q), h = Math.round((Z1 - Z0) / Q), c = document.createElement('canvas'); c.width = w; c.height = h;
   const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(desenho, 0, 0, w, h);
-  let f = Float32Array.from({ length: w * h }, () => 0); { const d = g.getImageData(0, 0, w, h).data; for (let i = 0; i < f.length; i++) f[i] = d[i * 4 + 3] / 255; }
+  let f = new Float32Array(w * h); { const d = g.getImageData(0, 0, w, h).data; for (let i = 0; i < f.length; i++) f[i] = d[i * 4 + 3] / 255; }
   for (let v = 0; v < 4; v++) { const n = new Float32Array(w * h), p = v % 2 ? 1 : w; for (let i = 2 * w; i < w * (h - 2); i++) n[i] = (f[i - 2 * p] + f[i - p] + f[i] + f[i + p] + f[i + 2 * p]) / 5; f = n; }
   const segue = new Map(), ponto = new Map();
   for (let j = 0; j < h - 1; j++) for (let i = 0; i < w - 1; i++) {
-    const q = [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]], v = q.map(([a, b]) => f[b * w + a]); if (v.every(a => a < .5) || v.every(a => a >= .5)) continue;
+    const n0 = j * w + i, cheio = f[n0] >= .5; if (cheio === f[n0 + 1] >= .5 && cheio === f[n0 + w] >= .5 && cheio === f[n0 + w + 1] >= .5) continue; // longe da beira
+    const q = [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]], v = q.map(([a, b]) => f[b * w + a]);
     const entra = [], sai = [];
     for (let l = 0; l < 4; l++) {
       const m = (l + 1) % 4, A = v[l] >= .5, B = v[m] >= .5; if (A === B) continue;
@@ -166,7 +170,7 @@ function policia(y) {
   // totem cinza com a faixa vermelha
   caixa(.9, 5, .35, '#4a4e54', -L / 2 - .2, 2.5, z + .6); caixa(.92, 1.1, .37, '#c8202c', -L / 2 - .2, 4.3, z + .6);
   g.position.set(POLICIA.x, y, POLICIA.z); g.rotation.y = Math.atan2(POLICIA.fx, POLICIA.fz);
-  return g;
+  return fundir(g);
 }
 
 // cena, sup(x, z): altura da malha do terreno; d: data/vista.json

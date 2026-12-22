@@ -2,6 +2,7 @@
 // O mapa (SVG) é inclinado com CSS (perspective + rotateX); aqui um canvas transparente do three.js desenha
 // os modelos com uma câmera igual à perspectiva do CSS, então cada prédio fica em cima da própria planta.
 import * as THREE from 'three';
+import { fundir as juntar } from './leve.js';
 
 const EXAGERO = 1.5; // altura um pouco exagerada para as construções aparecerem no mapa afastado
 
@@ -113,27 +114,6 @@ function merces(m) {
   return g;
 }
 
-// junta as peças de mesma cor numa malha só: o desenho fica detalhado sem pesar (uma chamada de desenho por cor)
-function juntar(g) {
-  const porCor = new Map();
-  g.updateMatrixWorld(true);
-  g.traverse(o => {
-    if (!o.isMesh) return;
-    const cor = o.material.color.getHex(), lado = o.material.side, chave = `${cor}-${lado}`, geo = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
-    geo.applyMatrix4(o.matrixWorld);
-    const l = porCor.get(chave) || porCor.set(chave, { cor, lado, pos: [], nor: [] }).get(chave);
-    for (const v of geo.attributes.position.array) l.pos.push(v);
-    for (const v of geo.attributes.normal.array) l.nor.push(v);
-    geo.dispose(); o.geometry.dispose(); o.material.dispose();
-  });
-  g.clear();
-  for (const l of porCor.values()) {
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.Float32BufferAttribute(l.pos, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(l.nor, 3));
-    g.add(new THREE.Mesh(geo, mat(l.cor, { side: l.lado })));
-  }
-  return g;
-}
 
 // Igreja Matriz São Luís de Tolosa, a partir de fotos da fachada reconstruída: toda branca (molduras e pilastras brancas, Street View 2025), base cinza,
 // porta e cinco janelas em arco, duas imagens em nichos, frontão com nicho entre volutas e duas torres com cúpula (relógio na da esquerda).
@@ -419,7 +399,7 @@ function gradil(cor) {
 const FORRO = 1.12, FORRO_MEIO = .66; // FORRO_MEIO: o octógono plano do centro
 function pintarForro(N) {
   const c = document.createElement('canvas'); c.width = c.height = 1024;
-  const p = c.getContext('2d'), e = 512 / FORRO, a = Math.PI / N, CEU = '#8fb6c4', AZUL = '#263f78', LARANJA = '#ee5f1d', AMARELO = '#f8b91c';
+  const p = c.getContext('2d'), e = 512 / FORRO, a = Math.PI / N, CEU = '#86bdd2', AZUL = '#1f3f8c', LARANJA = '#fb5a12', AMARELO = '#ffc010';
   p.fillStyle = CEU; p.fillRect(0, 0, 1024, 1024); p.translate(512, 512); p.scale(e, e);
   const lados = r => { p.beginPath(); for (let i = 0; i < N; i++) p.lineTo(Math.cos(a + i * a * 2) * r, Math.sin(a + i * a * 2) * r); p.closePath(); };
   const disco = (r, cor, x = 0, y = 0) => { p.fillStyle = cor; p.beginPath(); p.arc(x, y, r, 0, 7); p.fill(); };
@@ -431,7 +411,7 @@ function pintarForro(N) {
   for (let k = 0; k < 64; k++) { const g = k * Math.PI / 32, m = .036; p.fillStyle = k % 2 ? LARANJA : AMARELO; p.beginPath(); p.moveTo(0, 0); p.arc(0, 0, .514, g - m, g + m); p.fill(); }
   disco(.085, AZUL); disco(.066, CEU); disco(.054, AZUL); disco(.03, '#f3ead6');
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
-  return new THREE.MeshLambertMaterial({ map: t, emissive: '#ffffff', emissiveMap: t, emissiveIntensity: .55 }); // um pouco de luz própria: virado para baixo, ficaria escuro
+  return new THREE.MeshLambertMaterial({ map: t, emissive: '#ffffff', emissiveMap: t, emissiveIntensity: .85 }); // um pouco de luz própria: virado para baixo, ficaria escuro
 }
 
 export function coreto(m) {
@@ -562,12 +542,13 @@ export function coreto(m) {
     for (let k = 0; k < 3; k++) for (let i = 0; i < N; i++) for (const v of [aneis[k](i), aneis[k](i + 1), aneis[k + 1](i), aneis[k + 1](i), aneis[k](i + 1), aneis[k + 1](i + 1)]) { pos.push(v.x, v.y, v.z); uvs.push(v.x / R / FORRO / 2 + .5, v.z / R / FORRO / 2 + .5); }
     const forro = new THREE.BufferGeometry(); forro.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); forro.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2)); forro.computeVertexNormals();
     g.add(new THREE.Mesh(forro, pintarForro(N)));
-    const ferro = gradil(E.metal);
+    const ferro = gradil(E.metal), grades = new THREE.Group(); g.add(grades);
     for (const [i, ap, zm, w] of vaos) {
       const geo = new THREE.PlaneGeometry(w, .96), uv = geo.attributes.uv, n = Math.max(1, Math.round(w / .12)) / 4; geo.rotateY(Math.PI / 2);
       for (let k = 0; k < 4; k++) uv.setX(k, uv.getX(k) * n);
-      const f = new THREE.Group(); f.rotation.y = -i * meio * 2; g.add(f); por(f, new THREE.Mesh(geo, ferro), ap, PISO + .63, zm);
+      const f = new THREE.Group(); f.rotation.y = -i * meio * 2; grades.add(f); por(f, new THREE.Mesh(geo, ferro), ap, PISO + .63, zm);
     }
+    juntar(grades);
   }
   g.rotation.y = E.giro;
   g.position.set(m.x, 0, m.y);

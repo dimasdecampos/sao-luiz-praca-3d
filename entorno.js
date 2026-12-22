@@ -144,13 +144,15 @@ function primeiraFileira(postos, vistas, bloqueios, ocupado) {
   for (let x = x0; x <= x1; x += 6) for (let z = z0; z <= z1; z += 6) if (dentro(flat, x, z)) olhos.push([x, z]);
   for (let i = 0; i < vistas.length; i++) olhos.push(vistas[i]); // os cantos, de onde se vê rua abaixo
   const muros = [...postos, ...bloqueios].map(r => ({ ...r, raio: Math.hypot(r.L, r.D) / 2 }));
+  let tapou = null; // o último muro que tapou a vista: em geral tapa a seguinte também
   const livre = (ax, az, bx, bz, eu) => {
+    if (tapou && tapou !== eu && corta(tapou, ax, az, bx, bz)) return false;
     const dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz;
     for (const m of muros) {
       if (m === eu) continue;
       const t = Math.max(0, Math.min(1, ((m.x - ax) * dx + (m.z - az) * dz) / l2)), px = ax + dx * t - m.x, pz = az + dz * t - m.z;
       if (px * px + pz * pz > m.raio * m.raio) continue;
-      if (corta(m, ax, az, bx, bz)) return false;
+      if (corta(m, ax, az, bx, bz)) { tapou = m; return false; }
     }
     return true;
   };

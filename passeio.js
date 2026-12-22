@@ -2,6 +2,7 @@
 // Quem está passeando vê os bonecos uns dos outros (sala.js). Nada é gravado.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { fundir } from './leve.js';
 import { sala } from './sala.js';
 import { PELES, CABELOS, limparPerfil } from './perfil.js';
 
@@ -230,7 +231,7 @@ const anel = (cena, r1, r2, cor) => {
 export function boneco(cena, chao, perfil) {
   const p = limparPerfil(perfil), mulher = p.sexo === 1;
   const g = new THREE.Group(); g.scale.setScalar(mulher ? 1.07 : 1.12); cena.add(g); // um tico maior, como os casarões
-  const corpo = new THREE.Group(); g.add(corpo);
+  const corpo = new THREE.Group(), juntas = []; g.add(corpo);
   const pele = PELES[p.pele], cabelo = CABELOS[p.cabelo], camisa = p.camisa, calca = p.calca, tema = p.tema;
   const blusa = tema === 1 ? tintaXadrez(camisa) : camisa; // caipira: xadrez
   const peca = (pai, geo, cor, x, y, z = 0) => { const o = new THREE.Mesh(geo, typeof cor === 'string' ? tinta(cor) : cor); o.position.set(x, y, z); o.castShadow = true; pai.add(o); return o; };
@@ -273,6 +274,8 @@ export function boneco(cena, chao, perfil) {
     const fita = peca(corpo, FAIXA, '#e5243b', 0, 1.24, .11); fita.rotation.z = .6;
   }
   if (tema === 4) { peca(cabeca, CACHIMBO, '#5a3b22', .035, -.045, .14); peca(cabeca, FORNILHO, '#3a2c22', .035, -.025, .185); } // saci: cachimbo
+
+  g.traverse(o => { if (o.isGroup) juntas.push(o); }); for (const o of juntas) fundir(o, true); // cada parte que se mexe vira uma ou duas malhas
 
   const altura = (x, z) => chao(x, z);
   let x = 0, z = 0, destino = null, fase = 0, rapido = false, virar = 0, rota = [], fim = null, refez = true, toque = false;
@@ -386,7 +389,7 @@ export function boneco(cena, chao, perfil) {
       }
       por();
     },
-    remover() { cena.remove(g); PESSOAS.delete(eu); },
+    remover() { cena.remove(g); g.traverse(o => o.geometry?.dispose()); PESSOAS.delete(eu); },
   };
   PESSOAS.add(eu);
   return eu;

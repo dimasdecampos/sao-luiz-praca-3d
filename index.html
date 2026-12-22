@@ -17,44 +17,62 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#e5243b">
 <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="jogo.css?v=2026122209">
+<link rel="stylesheet" href="jogo.css?v=2026122210">
 <!-- VERSAO: troque o ?v= (aqui, no jogo.css e no jogo.js) a cada publicação, para o celular não ficar com os arquivos antigos do cache -->
 <script type="importmap">{ "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/",
-  "./banco.js": "./banco.js?v=2026122209",
-  "./casario.js": "./casario.js?v=2026122209",
-  "./cidade.js": "./cidade.js?v=2026122209",
-  "./conversa.js": "./conversa.js?v=2026122209",
-  "./entorno.js": "./entorno.js?v=2026122209",
-  "./escadas.js": "./escadas.js?v=2026122209",
-  "./igreja-dentro.js": "./igreja-dentro.js?v=2026122209",
-  "./jogo.js": "./jogo.js?v=2026122209",
-  "./modelos.js": "./modelos.js?v=2026122209",
-  "./moderacao.js": "./moderacao.js?v=2026122209",
-  "./painel.js": "./painel.js?v=2026122209",
-  "./passeio.js": "./passeio.js?v=2026122209",
-  "./perfil.js": "./perfil.js?v=2026122209",
-  "./praca.js": "./praca.js?v=2026122209",
-  "./presenca.js": "./presenca.js?v=2026122209",
-  "./sala.js": "./sala.js?v=2026122209",
-  "./programa.js": "./programa.js?v=2026122209",
-  "./cartaz.js": "./cartaz.js?v=2026122209",
-  "./projetor.js": "./projetor.js?v=2026122209"
+  "./banco.js": "./banco.js?v=2026122210",
+  "./casario.js": "./casario.js?v=2026122210",
+  "./cidade.js": "./cidade.js?v=2026122210",
+  "./conversa.js": "./conversa.js?v=2026122210",
+  "./entorno.js": "./entorno.js?v=2026122210",
+  "./escadas.js": "./escadas.js?v=2026122210",
+  "./igreja-dentro.js": "./igreja-dentro.js?v=2026122210",
+  "./jogo.js": "./jogo.js?v=2026122210",
+  "./leve.js": "./leve.js?v=2026122210",
+  "./modelos.js": "./modelos.js?v=2026122210",
+  "./moderacao.js": "./moderacao.js?v=2026122210",
+  "./painel.js": "./painel.js?v=2026122210",
+  "./passeio.js": "./passeio.js?v=2026122210",
+  "./perfil.js": "./perfil.js?v=2026122210",
+  "./praca.js": "./praca.js?v=2026122210",
+  "./presenca.js": "./presenca.js?v=2026122210",
+  "./sala.js": "./sala.js?v=2026122210",
+  "./programa.js": "./programa.js?v=2026122210",
+  "./cartaz.js": "./cartaz.js?v=2026122210",
+  "./projetor.js": "./projetor.js?v=2026122210"
 } }</script>
 <!-- já vai baixando enquanto o resto do código chega -->
 <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js">
-<link rel="modulepreload" href="cidade.js?v=2026122209">
-<link rel="modulepreload" href="modelos.js?v=2026122209">
-<link rel="modulepreload" href="casario.js?v=2026122209">
-<link rel="modulepreload" href="passeio.js?v=2026122209">
-<link rel="modulepreload" href="praca.js?v=2026122209">
-<link rel="modulepreload" href="entorno.js?v=2026122209">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/controls/OrbitControls.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/utils/BufferGeometryUtils.js">
+<link rel="modulepreload" href="cidade.js?v=2026122210">
+<link rel="modulepreload" href="modelos.js?v=2026122210">
+<link rel="modulepreload" href="leve.js?v=2026122210">
+<link rel="modulepreload" href="casario.js?v=2026122210">
+<link rel="modulepreload" href="passeio.js?v=2026122210">
+<link rel="modulepreload" href="praca.js?v=2026122210">
+<link rel="modulepreload" href="entorno.js?v=2026122210">
+<link rel="modulepreload" href="escadas.js?v=2026122210">
+<link rel="modulepreload" href="projetor.js?v=2026122210">
+<link rel="modulepreload" href="programa.js?v=2026122210">
+<link rel="modulepreload" href="cartaz.js?v=2026122210">
+<link rel="modulepreload" href="sala.js?v=2026122210">
+<link rel="modulepreload" href="presenca.js?v=2026122210">
+<link rel="modulepreload" href="banco.js?v=2026122210">
+<link rel="modulepreload" href="painel.js?v=2026122210">
+<link rel="modulepreload" href="perfil.js?v=2026122210">
+<link rel="modulepreload" href="conversa.js?v=2026122210">
+<link rel="modulepreload" href="moderacao.js?v=2026122210">
+<link rel="preload" href="data/vista.json?v=2026122210" as="fetch" crossorigin="anonymous">
+<link rel="preload" href="data/marcos.json?v=2026122210" as="fetch" crossorigin="anonymous">
+<link rel="preload" href="data/relevo.json?v=2026122210" as="fetch" crossorigin="anonymous">
 </head>
 <body>
 <main class="vista" id="vista" aria-label="São Luiz do Paraitinga em 3D">
   <p class="vista-nota" id="nota">Montando a praça…</p>
 </main>
-<script type="module" src="jogo.js?v=2026122209"></script>
+<script type="module" src="jogo.js?v=2026122210"></script>
 </body>
 </html>

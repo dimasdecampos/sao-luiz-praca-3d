@@ -2,7 +2,6 @@
 // o coreto e as casas em volta são 3D; os morros, o rio e as ruas mais longe (data/vista.json) são pintados no chão.
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { igreja, coreto, cruzeiro, funcaoRelevo } from './modelos.js';
 import { casario } from './casario.js';
 import { passeio, AREA, ampliar, mudouChao } from './passeio.js';
@@ -13,6 +12,7 @@ import { praca as montarPraca, CENTRO, POLICIA, EIXO } from './praca.js';
 import { escadas } from './escadas.js';
 import { entorno } from './entorno.js';
 import { projetor } from './projetor.js';
+import { fundir } from './leve.js';
 
 const VERSAO = new URL(import.meta.url).search; // o ?v= do index.html vale também para os dados
 const carregar = nome => fetch(`data/${nome}.json${VERSAO}`).then(r => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))));
@@ -36,8 +36,11 @@ export async function criarCidade(area) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' }); // notebook com duas placas: usa a boa
   // resolução adaptativa: se o computador não dá conta, a imagem perde um pouco de nitidez em vez de travar
   const ESCALA_MAX = Math.min(devicePixelRatio, 2), ESCALAS = [ESCALA_MAX, 1.5, 1.25, 1, .85, .7].filter((e, i, l) => e <= ESCALA_MAX && l.indexOf(e) === i);
-  let nivel = 0, somaDt = 0, quadros = 0, calmo = 0;
-  renderer.setPixelRatio(ESCALAS[0]);
+  // começa na nitidez que este aparelho aguentou da última vez, em vez de travar de novo até descobrir
+  const lembrada = (() => { try { return +localStorage.getItem('jogo3d-nitidez'); } catch { return 0; } })();
+  let nivel = Math.max(0, ESCALAS.indexOf(lembrada)), somaDt = 0, quadros = 0, calmo = 0;
+  const nitidez = n => { nivel = n; calmo = 0; renderer.setPixelRatio(ESCALAS[n]); medir(); try { localStorage.setItem('jogo3d-nitidez', ESCALAS[n]); } catch { /* sem armazenamento: não lembra */ } };
+  renderer.setPixelRatio(ESCALAS[nivel]); renderer.debug.checkShaderErrors = false; // conferir erro obriga a esperar a placa
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.shadowMap.autoUpdate = false; // os monumentos não se mexem: as sombras são calculadas uma vez só
   area.prepend(renderer.domElement);
@@ -128,10 +131,10 @@ export async function criarCidade(area) {
     if (m === matriz) fachada = o;
     sombrear(o);
   }
-  // casarões em volta da praça: as peças lisas são juntadas por cor (cada casa é um grupo); as fachadas têm textura própria
+  fundir(subir.pecas);
+  // casarões em volta da praça: as peças lisas viram uma malha só; as fachadas têm textura própria
   const casaroes = casario(alt);
-  const lisos = new THREE.Group(); lisos.add(...casaroes.lisos.children.map(juntar)); sombrear(lisos);
-  sombrear(casaroes.pintados);
+  sombrear(fundir(casaroes.lisos)); sombrear(fundir(casaroes.pintados));
 
   // as outras casas em volta da praça e ao lado da Matriz: cada planta que ainda não tem desenho próprio vira uma casa
   const dentroDe = (pol, x, z) => pol.reduce((r, [ax, az], i) => { const [bx, bz] = pol[(i + 1) % pol.length]; return (az > z) !== (bz > z) && x < ax + (z - az) / (bz - az) * (bx - ax) ? !r : r; }, false);
@@ -289,14 +292,15 @@ export async function criarCidade(area) {
   let antes = 0, distancia = 9;
   const escolhida = new THREE.Vector3();
   const quadro = t => {
+    if (!FILME && t - antes < 10) return; // tela de 120 Hz ou mais: metade dos quadros basta e poupa a bateria
     const bruto = t - antes, dt = Math.min(.1, bruto / 1000); antes = t;
     // a cada 45 quadros: lento (< 38 fps) baixa a resolução; muito folgado (> 58 fps) por uns 10 s sobe de volta
     if (!FILME && !document.hidden && bruto < 500) {
       somaDt += bruto; quadros++;
       if (quadros === 45) {
         const media = somaDt / quadros; somaDt = quadros = 0;
-        if (media > 26 && nivel < ESCALAS.length - 1) { nivel++; calmo = 0; renderer.setPixelRatio(ESCALAS[nivel]); medir(); }
-        else if (media < 17.5 && nivel > 0 && ++calmo >= 10) { nivel--; calmo = 0; renderer.setPixelRatio(ESCALAS[nivel]); medir(); }
+        if (media > 26 && nivel < ESCALAS.length - 1) nitidez(nivel + 1);
+        else if (media < 17.5 && nivel > 0 && ++calmo >= 10) nitidez(nivel - 1);
         else if (media >= 17.5) calmo = 0;
       }
     }
@@ -367,24 +371,9 @@ export async function criarCidade(area) {
     Object.assign(filme, { THREE, cine, eu, camera, controles, papo, largo, piso, PORTA, girar, passo: dt => { relogio += dt * 1000; quadro(relogio); }, perfil: p => eu.vestir(p) });
     window.__filme = filme;
   } else {
+    await renderer.compileAsync(cena, camera).catch(() => {}); // a placa prepara os desenhos sem travar a página
     renderer.setAnimationLoop(quadro);
     guardar(eu.perfil); eu.entrar(); // abre direto na praça, andando; o botão 🧑 Personagem abre o editor
   }
 }
 
-// junta as peças da mesma cor numa só: a construção vira poucos desenhos por quadro
-function juntar(g) {
-  const porCor = new Map();
-  g.updateMatrixWorld(true);
-  const volta = g.matrixWorld.clone().invert();
-  g.traverse(o => {
-    if (!o.isMesh) return;
-    const geo = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
-    geo.deleteAttribute('uv'); geo.applyMatrix4(volta.clone().multiply(o.matrixWorld));
-    if (!porCor.has(o.material)) porCor.set(o.material, []);
-    porCor.get(o.material).push(geo);
-  });
-  const novo = new THREE.Group(); novo.position.copy(g.position); novo.rotation.copy(g.rotation); novo.scale.copy(g.scale);
-  for (const [material, geos] of porCor) novo.add(new THREE.Mesh(mergeGeometries(geos), material));
-  return novo;
-}
