@@ -12,7 +12,6 @@ import { guardado, guardar, sortear } from './perfil.js';
 import { praca as montarPraca, CENTRO, POLICIA, EIXO } from './praca.js';
 import { escadas } from './escadas.js';
 import { entorno } from './entorno.js';
-import { som } from './som.js';
 import { projetor } from './projetor.js';
 
 const VERSAO = new URL(import.meta.url).search; // o ?v= do index.html vale também para os dados
@@ -157,7 +156,7 @@ export async function criarCidade(area) {
   // o cinema no coreto Elpídio dos Santos: projetor no meio e telão ao fundo, virado para a escada
   const cine = projetor(cena, area, renderer.domElement, {
     x: elpidio.x, z: elpidio.y, chao: piso(elpidio.x, elpidio.y), frente: [Math.cos(EIXO), Math.sin(EIXO)],
-    tocando: sim => sons?.musica(sim), assistindo: sim => assistir(sim), ir: (x, z) => eu.ir(x, z), avisar: f => eu.passarFilme(f),
+    assistindo: sim => assistir(sim), ir: (x, z) => eu.ir(x, z), avisar: f => eu.passarFilme(f),
     eu: () => ({ sentado: eu.sentado, sentar: eu.sentar, outros: eu.pessoas().map(p => eu.onde(p.id)) }),
   });
   clicaveis.push(cine.grupo); largo.obstaculos.push(...cine.obstaculos);
@@ -167,7 +166,7 @@ export async function criarCidade(area) {
   let editando = false;
   const ui = painel(area, nomes, eu, { editando: sim => editar(sim), entrou: () => eu.entrar() });
   eu.mostrar(true);
-  const sons = FILME ? null : som(area.querySelector('.vista-topo'), { arvores: largo.copas, sino: { x: matriz.x, z: matriz.y } });
+  area.querySelector('.vista-topo').prepend(cine.som);
 
   // ---------- dentro da Matriz: chegando perto da porta, o interior é baixado (igreja-dentro.js) e a porta abre ----------
   const ig = subir.igreja, PORTA = ig.fora(ig.F + 1.5, 0);
@@ -313,7 +312,7 @@ export async function criarCidade(area) {
       const piso_ = piso(camera.position.x, camera.position.z); // a câmera não entra no chão
       if (Number.isFinite(piso_) && camera.position.y < piso_ + .3) camera.position.y = piso_ + .3;
       eu.grupo.visible = true; renderer.render(cena, camera);
-      papo.quadro(camera, false); ui.quadro(camera); cine.quadro(camera, dt, eu.posicao); sons?.quadro(camera, eu.passada, false); return;
+      papo.quadro(camera, false); ui.quadro(camera); cine.quadro(camera, dt, eu.posicao); return;
     }
     // andando, a câmera vai sozinha para trás do boneco, olhando para onde ele vai (menos andando de ré)
     if (eu.movendo && !teclas.has('t') && !arrastando && t - soltou > 1500) {
@@ -354,7 +353,7 @@ export async function criarCidade(area) {
     renderer.render(cena, camera);
     papo.quadro(camera, eu.perto()); ui.quadro(camera);
     const naMatriz = naIgreja(eu.posicao);
-    cine.quadro(camera, dt, eu.posicao, naMatriz); sons?.quadro(camera, eu.passada, naMatriz);
+    cine.quadro(camera, dt, eu.posicao, naMatriz);
     camera.position.copy(escolhida); // o scroll e o arrasto partem da distância escolhida
   };
   // filme: ninguém entra na sala nem grava o perfil; quem manda nos quadros é o roteiro (filme/roteiro.js), com o tempo de cada um

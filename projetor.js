@@ -4,11 +4,13 @@
 // O filme é um só para quem está na sala (sala.js): quem liga, troca ou desliga muda para todos, e cada aparelho acerta o ponto do vídeo
 // para todos verem a mesma cena. Pausar e o som são só de cada um.
 import * as THREE from 'three';
+import { programa } from './programa.js';
 
-const VIDEOS = [
-  { id: '0TxlnN5Xk6Q', nome: 'A Dor da Saudade', de: 'Elpídio dos Santos', quem: 'Mazzaropi', dura: 187 }, // dura: segundos
-  { id: 'alExOmm_m88', nome: 'A Dor da Saudade', de: 'Elpídio dos Santos', quem: 'Paranga e Renato Teixeira', dura: 183 },
-  { id: 'GpW2ZmVQCX0', nome: 'Solte Sua Linha', de: 'Estrambelhados', quem: 'Estrambelhados', dura: 231 },
+// os vídeos vêm do painel (programa.js); estes são a reserva, se o banco não responder
+const RESERVA = [
+  { youtube: '0TxlnN5Xk6Q', nome: 'A Dor da Saudade', artista: 'Mazzaropi', dura: 187, visivel: true }, // dura: segundos
+  { youtube: 'alExOmm_m88', nome: 'A Dor da Saudade', artista: 'Paranga e Renato Teixeira', dura: 183, visivel: true },
+  { youtube: 'GpW2ZmVQCX0', nome: 'Solte Sua Linha', artista: 'Estrambelhados', dura: 231, visivel: true },
 ];
 const YOUTUBE = 'https://www.youtube-nocookie.com';
 const PERTO = 5, LONGE = 48; // metros: até onde aparece o botão; de onde em diante não se ouve mais e o vídeo faz pausa
@@ -16,10 +18,10 @@ const L = 4, A = 2.25, PX = 640; // o telão em metros (16:9) e a largura do toc
 const FUNDO = 3.7, PE = 1; // do projetor ao telão; do piso à beira de baixo do telão
 
 // x, z, chao: o meio do piso do coreto; frente: [x, z] para onde o telão está virado (a escada)
-// tocando(sim): o filme ligou ou desligou; assistindo(sim): a câmera passou a girar em volta do telão ou voltou para o boneco; ir(x, z): leva o boneco;
+// assistindo(sim): a câmera passou a girar em volta do telão ou voltou para o boneco; ir(x, z): leva o boneco;
 // eu(): { sentado, sentar(b, u), outros: posições das outras pessoas }
 // avisar(f): conta para a sala que o filme mudou
-export function projetor(cena, area, tela3d, { x, z, chao, frente, tocando, assistindo, ir, eu, avisar }) {
+export function projetor(cena, area, tela3d, { x, z, chao, frente, assistindo, ir, eu, avisar }) {
   const [fx, fz] = frente, ponto = (f, l) => [x + fx * f + fz * l, z + fz * f - fx * l]; // f metros para a frente, l para o lado
   const g = new THREE.Group(); g.position.set(x, chao, z); g.rotation.y = Math.atan2(fx, fz); cena.add(g); // +z do grupo é a frente
   const tinta = (cor, mais) => new THREE.MeshLambertMaterial({ color: cor, ...mais }), ferro = tinta('#2b2c2f'), cinza = tinta('#6f7276'), latao = tinta('#c99a3a'), madeira = tinta('#6b3f22');
@@ -58,12 +60,13 @@ export function projetor(cena, area, tela3d, { x, z, chao, frente, tocando, assi
   const novo = (tag, classe, pai, texto = '') => { const el = document.createElement(tag); el.className = classe; el.textContent = texto; if (tag === 'button') el.type = 'button'; pai.append(el); return el; };
   const camada = document.createElement('div'); camada.className = 'vista-projecao'; tela3d.before(camada); // atrás do desenho
   const botoes = novo('div', 'vista-projetor', area); botoes.hidden = true;
-  const bVer = novo('button', 'chip', botoes, ''), bChao = novo('button', 'chip', botoes, ''), bMudo = novo('button', 'chip', botoes, '');
+  const bVer = novo('button', 'chip', botoes, ''), bChao = novo('button', 'chip', botoes, '');
+  const bSom = document.createElement('button'); bSom.type = 'button'; bSom.className = 'chip'; bSom.hidden = true; // o som do vídeo: fica na barra do alto, só com o filme ligado
   const barra = novo('div', 'projetor-barra', area); barra.hidden = true; barra.setAttribute('role', 'group'); barra.setAttribute('aria-label', 'Cinema do coreto');
   // assistindo, a barra some depois de uns segundos e fica só um ícone meio transparente; passar o mouse (ou tocar) nele a traz de volta
   const icone = novo('button', 'projetor-icone', area, '🎬'); icone.hidden = true; icone.title = 'Controles do filme'; icone.setAttribute('aria-label', 'Mostrar os controles do filme');
   let some = 0;
-  const recolher = ms => { clearTimeout(some); some = setTimeout(() => { if (vendo) { barra.hidden = true; icone.hidden = false; } }, ms); };
+  const recolher = ms => { clearTimeout(some); some = setTimeout(() => { if (document.activeElement === escolha) recolher(2000); /* com a lista aberta, espera */ else if (vendo) { barra.hidden = true; icone.hidden = false; } }, ms); };
   const mostrarBarra = () => { barra.hidden = false; icone.hidden = true; recolher(5000); };
   const mexeu = ev => ev.pointerType === 'mouse' && (ev.movementX || ev.movementY); // mouse parado em cima não conta
   icone.addEventListener('pointermove', ev => { if (mexeu(ev)) mostrarBarra(); });
@@ -72,23 +75,33 @@ export function projetor(cena, area, tela3d, { x, z, chao, frente, tocando, assi
   barra.addEventListener('pointerleave', ev => { if (ev.pointerType === 'mouse') recolher(1200); });
   barra.addEventListener('click', () => recolher(5000));
   const letreiro = novo('p', 'projetor-nome', barra);
-  let quadroYT = null, ligado = false, vendo = false, volume = -1, pausado = false, vez = 0, desliza = false;
+  let quadroYT = null, ligado = false, vendo = false, volume = -1, pausado = false, vez = 0, olhei = 0, desliza = false;
   const mandar = (func, ...args) => quadroYT?.contentWindow?.postMessage(JSON.stringify({ event: 'command', func, args }), YOUTUBE);
-  const escolhas = VIDEOS.map((v, i) => { const b = novo('button', 'chip', barra, v.quem); b.addEventListener('click', () => mudar(i)); return b; });
+  const escolha = novo('select', 'chip projetor-escolha', barra); escolha.setAttribute('aria-label', 'Escolher o vídeo');
+  escolha.addEventListener('change', () => { mudar(escolha.value); escolha.blur(); });
   // os controles do YouTube (pausar, avançar, volume): enquanto ligado, o toque vai para o tocador em vez de girar a câmera
   const bMexer = novo('button', 'chip', barra, '⏯ Controles');
   const mexer = sim => { area.classList.toggle('mexendo', sim); bMexer.setAttribute('aria-pressed', sim); if (sim) desliza = true; };
   bMexer.addEventListener('click', () => mexer(!area.classList.contains('mexendo')));
-  const bChao2 = novo('button', 'chip', barra, ''), bMudo2 = novo('button', 'chip', barra, '');
+  const bChao2 = novo('button', 'chip', barra, '');
   novo('button', 'chip', barra, '🚶 Passear').addEventListener('click', () => ver(false));
   const bDesligar = novo('button', 'chip', barra, '✕ Desligar'); bDesligar.title = 'Desligar o filme para todos'; bDesligar.addEventListener('click', () => mudar(null));
 
-  // ---------- o filme da sala: { r: quantas vezes já mudou, q: quem mudou, v: qual vídeo (null: desligado) } e quando começou ----------
+  // ---------- o filme da sala: { r: quantas vezes já mudou, q: quem mudou, v: o código do vídeo no YouTube (null: desligado) } e quando começou ----------
   const eu_ = Math.random().toString(36).slice(2, 10);
   let filme = { r: 0, q: '', v: null }, inicio = 0, mudei = -1e9;
-  const seg = () => (performance.now() - inicio) / 1000; // em que segundo do vídeo todos estão
-  const estado = () => (filme.r ? { ...filme, s: Math.round(seg() * 10) / 10 } : null);
+  // o que está no telão: { chave, video, inicio } ou null. A programação do painel tem prioridade sobre o que os visitantes escolhem
+  let passando = null, noAr = null;
+  const catalogo = () => prog.videos?.length ? prog.videos : RESERVA, achar = id => catalogo().find(v => v.youtube === id);
+  const prog = programa(() => { listar(); aplicar(); });
+  function listar() {
+    escolha.replaceChildren(...catalogo().filter(v => v.visivel).map(v => new Option(v.artista ? `${v.nome} · ${v.artista}` : v.nome, v.youtube)));
+    if (passando) escolha.value = passando.video.youtube;
+  }
+  const seg = () => (performance.now() - passando.inicio) / 1000; // em que segundo do vídeo todos estão
+  const estado = () => (filme.r ? { ...filme, s: Math.round((performance.now() - inicio) / 100) / 10 } : null);
   function mudar(v) {
+    if (noAr) return; // na hora da programação ninguém troca
     if (v !== null && performance.now() - mudei < 1000) return; // cliques seguidos não enchem a sala de avisos
     mudei = performance.now(); filme = { r: filme.r + 1, q: eu_, v }; inicio = mudei;
     aplicar(); avisar(estado());
@@ -96,25 +109,30 @@ export function projetor(cena, area, tela3d, { x, z, chao, frente, tocando, assi
   // veio da rede: confere antes de usar; vale a mudança mais nova (empate: a mesma escolha em todos os aparelhos)
   function receber(f) {
     if (!f || !Number.isSafeInteger(f.r) || f.r < 1 || f.r > 1e12 || typeof f.q !== 'string' || f.q.length > 12 || !Number.isFinite(f.s) || f.s < 0) return;
-    if (f.v !== null && !VIDEOS[f.v]) return;
+    if (f.v !== null && typeof f.v !== 'string') return; // só toca se estiver na lista (achar)
     if (f.r < filme.r || (f.r === filme.r && f.q <= filme.q)) return;
     filme = { r: f.r, q: f.q, v: f.v }; inicio = performance.now() - f.s * 1000; aplicar();
   }
   function aplicar() {
-    const sim = filme.v !== null && seg() < VIDEOS[filme.v].dura;
-    quadroYT = null; camada.replaceChildren(); // o tocador entra no próximo quadro, se o boneco estiver perto o bastante
-    if (sim) { escolhas.forEach((b, k) => b.setAttribute('aria-pressed', k === filme.v)); letreiro.textContent = `${VIDEOS[filme.v].nome}, ${VIDEOS[filme.v].de}`; }
-    if (sim === ligado) return;
-    ligado = sim; pano.visible = !sim; buraco.visible = facho.visible = sim; tocando(sim);
-    if (!sim) ver(false);
+    const agora = performance.now(), v = filme.v && achar(filme.v);
+    noAr = prog.agora();
+    const novo = noAr ? noAr.video && { chave: noAr.chave, video: noAr.video, inicio: agora - noAr.s * 1000 }
+      : v && agora - inicio < v.dura * 1000 ? { chave: `v${filme.r}-${filme.q}`, video: v, inicio } : null;
+    escolha.hidden = bDesligar.hidden = !!noAr;
+    const nome = x => (x.artista ? `${x.nome}, ${x.artista}` : x.nome);
+    letreiro.textContent = (noAr ? `📅 ${noAr.nome}: ` : '') + (novo ? nome(novo.video) : noAr ? `já vem ${nome(noAr.proximo)}` : '');
+    if (novo?.chave === passando?.chave && novo?.video.youtube === passando?.video.youtube) { if (novo) passando.inicio = novo.inicio; return; }
+    passando = novo; quadroYT = null; camada.replaceChildren(); // o tocador entra no próximo quadro, se o boneco estiver perto o bastante
+    const sim = !!novo; if (sim) escolha.value = novo.video.youtube;
+    if (sim !== ligado) { ligado = sim; pano.visible = !sim; buraco.visible = facho.visible = sim; bSom.hidden = !sim; }
+    if (!sim && !noAr) ver(false);
   }
 
   // ---------- o som: só deste aparelho. Sem nenhum toque na página o navegador só deixa tocar mudo ----------
   let mudo = false, semToque = !navigator.userActivation?.hasBeenActive, mudoAgora = null;
   addEventListener('click', () => { semToque = false; }, true);
-  const trocarSom = () => { mudo = !(mudo || mudoAgora); semToque = false; };
   // o clique acima já tirou o semToque: mudoAgora diz como o vídeo está de verdade
-  bMudo.addEventListener('click', trocarSom); bMudo2.addEventListener('click', trocarSom);
+  bSom.addEventListener('click', () => { mudo = !(mudo || mudoAgora); semToque = false; bSom.blur(); });
 
   // ---------- o que o tocador conta: se está tocando e em que segundo ----------
   let situacao = null, segundo = 0, contou = 0, pulou = 0, abriu = 0, insistiu = false;
@@ -126,10 +144,11 @@ export function projetor(cena, area, tela3d, { x, z, chao, frente, tocando, assi
     if (Number.isFinite(i.currentTime)) { segundo = i.currentTime; contou = performance.now(); }
   });
 
-  function passar(i) {
-    const v = VIDEOS[i]; quadroYT = document.createElement('iframe');
-    quadroYT.src = `${YOUTUBE}/embed/${v.id}?autoplay=1&playsinline=1&rel=0&enablejsapi=1&mute=${mudo || semToque ? 1 : 0}&start=${Math.floor(seg())}&origin=${encodeURIComponent(location.origin)}`;
-    quadroYT.title = `${v.nome}, com ${v.quem}`; quadroYT.allow = 'autoplay; encrypted-media; picture-in-picture'; quadroYT.referrerPolicy = 'strict-origin-when-cross-origin';
+  listar();
+  function passar(v) {
+    quadroYT = document.createElement('iframe');
+    quadroYT.src = `${YOUTUBE}/embed/${v.youtube}?autoplay=1&playsinline=1&rel=0&enablejsapi=1&mute=${mudo || semToque ? 1 : 0}&start=${Math.floor(seg())}&origin=${encodeURIComponent(location.origin)}`;
+    quadroYT.title = v.nome; quadroYT.allow = 'autoplay; encrypted-media; picture-in-picture'; quadroYT.referrerPolicy = 'strict-origin-when-cross-origin';
     quadroYT.width = PX; quadroYT.height = PX * A / L;
     camada.replaceChildren(quadroYT); volume = -1; pausado = false; mudoAgora = mudo || semToque; situacao = null; contou = pulou = 0; abriu = performance.now(); insistiu = false;
   }
@@ -153,7 +172,8 @@ export function projetor(cena, area, tela3d, { x, z, chao, frente, tocando, assi
   bChao.addEventListener('click', sentar); bChao2.addEventListener('click', sentar);
   function abrir() {
     if (!eu().sentado) ir(...ponto(.2, 2)); // o boneco fica ao lado do projetor, fora da frente do telão
-    if (!ligado) mudar(0);
+    if (!ligado && !noAr && escolha.options.length) mudar(escolha.options[0].value);
+    if (!ligado && !noAr) return;
     ver(true);
   }
   bVer.addEventListener('click', abrir);
@@ -171,7 +191,7 @@ export function projetor(cena, area, tela3d, { x, z, chao, frente, tocando, assi
 
   const longe = p => Math.hypot(p.x - x, p.z - z), olho = new THREE.Vector3();
   return {
-    grupo: g, abrir, sair: () => ver(false),
+    grupo: g, som: bSom, abrir, sair: () => ver(false),
     estado, receber,
     get vendo() { return vendo; },
     get deslizando() { return desliza; },
@@ -182,7 +202,7 @@ export function projetor(cena, area, tela3d, { x, z, chao, frente, tocando, assi
     soltar() { desliza = false; }, // a pessoa arrastou: a câmera é dela
     // assistindo: a câmera desliza até caber o telão inteiro; dali em diante gira e aproxima em volta dele (alvo = o centro da órbita)
     camera(camera, alvo, dt) {
-      const tg = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)), d = Math.max(Math.max(A / 2 / tg, L / 2 / tg / camera.aspect) * 1.35, eu().sentado ? 5.6 : 0), k = Math.min(1, dt * 4);
+      const tg = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)), d = Math.max(A / 2 / tg * 1.9, L / 2 / tg / camera.aspect * 1.5, eu().sentado ? 5.6 : 0), k = Math.min(1, dt * 4);
       alvo.lerp(meio, k); if (!desliza) return;
       camera.position.lerp(olho.copy(meio).addScaledVector(dir, d), k);
       if (camera.position.distanceTo(olho) < .02) desliza = false;
@@ -191,16 +211,17 @@ export function projetor(cena, area, tela3d, { x, z, chao, frente, tocando, assi
     // abafado: dentro da igreja
     quadro(camera, dt, p, abafado) {
       const d = longe(p);
-      botoes.hidden = vendo || d > (ligado ? LONGE : PERTO); bChao.hidden = d > PERTO; bMudo.hidden = !ligado;
+      if ((olhei += dt) > .5) { olhei = 0; aplicar(); } // começou ou acabou um vídeo da programação?
+      botoes.hidden = vendo || d > (ligado || noAr ? LONGE : PERTO); bChao.hidden = d > PERTO;
       if (vendo || !botoes.hidden) {
-        const ver = ligado ? '🎬 Ver o telão' : '🎬 Ver o filme no telão', chao = eu().sentado ? '🧍 Levantar' : '🧘 Sentar no chão', som = mudo || mudoAgora ? '🔇 Ligar o som' : '🔊 Silenciar';
+        const ver = ligado || noAr ? '🎬 Ver o telão' : '🎬 Ver o filme no telão', chao = eu().sentado ? '🧍 Levantar' : '🧘 Sentar no chão';
         if (bVer.textContent !== ver) bVer.textContent = ver;
         if (bChao.textContent !== chao) bChao.textContent = bChao2.textContent = chao;
-        if (bMudo.textContent !== som) bMudo.textContent = bMudo2.textContent = som;
       }
       if (!ligado) return;
-      if (seg() >= VIDEOS[filme.v].dura) { aplicar(); return; } // acabou
-      if (!quadroYT) { if (!vendo && d > LONGE) return; passar(filme.v); }
+      const som = mudo || mudoAgora ? '🔇' : '🔊'; if (bSom.textContent !== som) { bSom.textContent = som; bSom.title = som === '🔇' ? 'Ligar o som do vídeo' : 'Desligar o som do vídeo'; bSom.setAttribute('aria-label', bSom.title); }
+      if (seg() >= passando.video.dura) { aplicar(); if (!ligado) return; } // acabou
+      if (!quadroYT) { if (!vendo && d > LONGE) return; passar(passando.video); }
       encaixar(camera); if (!pausado) for (const r of rolos) r.rotation.x -= dt * 3;
       // o som diminui com a distância; longe demais, pausa e continua quando a pessoa volta
       if ((vez += dt) < .25) return; vez = 0;

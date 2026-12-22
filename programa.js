@@ -1,0 +1,46 @@
+// A programação do cinema do coreto: os vídeos e as playlists com horário cadastrados em slparaitinga.com/admin (aba "Cinema da praça").
+// Todos os aparelhos fazem a mesma conta com a hora do servidor, então veem o mesmo vídeo no mesmo ponto, sem trocar mensagens.
+import { URL_BASE, CHAVE } from './banco.js';
+
+const DIA = 864e5, BRASILIA = -3 * 36e5; // ms (o Brasil não tem mais horário de verão)
+const RELER = 3 * 60e3; // de quanto em quanto tempo olha se a programação mudou
+const hora = t => { const [h, m, s = 0] = String(t).split(':').map(Number); return ((h * 60 + m) * 60 + s) * 1000; };
+
+// o que está passando em `agora` (ms, hora do servidor): { chave, nome, video, s, proximo } ou null.
+// video null: é o intervalo entre dois vídeos. Duas programações ao mesmo tempo: vale a que começou por último
+export function noAr({ videos, sessoes }, agora) {
+  const local = agora + BRASILIA, hoje = Math.floor(local / DIA) * DIA;
+  let melhor = null;
+  for (const p of sessoes) for (const dia of [hoje, hoje - DIA]) { // a de ontem pode ter passado da meia-noite
+    const d = new Date(dia); if (p.data ? p.data !== d.toISOString().slice(0, 10) : !p.dias.includes(d.getUTCDay())) continue;
+    const lista = p.videos.map(id => videos.find(v => v.id === id)).filter(Boolean); if (!lista.length) continue;
+    const ini = dia + hora(p.inicio), soma = lista.reduce((a, v) => a + v.dura, 0), n = lista.length;
+    const fim = p.fim ? dia + hora(p.fim) + (hora(p.fim) <= hora(p.inicio) ? DIA : 0) : ini + (soma + p.intervalo * (n - 1)) * 1000;
+    if (local < ini || local >= fim || (melhor && melhor.ini >= ini)) continue;
+    const t = (local - ini) / 1000, volta = soma + p.intervalo * n, qual = Math.floor(t / volta);
+    let s = t - qual * volta, i = 0;
+    while (s >= lista[i].dura + p.intervalo && i < n - 1) { s -= lista[i].dura + p.intervalo; i++; }
+    const passou = s >= lista[i].dura;
+    melhor = { ini, chave: `p${p.id}-${ini}-${qual}-${i}${passou ? 'i' : ''}`, nome: p.nome, video: passou ? null : lista[i], s, proximo: lista[(i + 1) % n] };
+  }
+  return melhor;
+}
+
+// aoMudar(): a lista de vídeos ou a programação mudou
+export function programa(aoMudar) {
+  let dados = null, texto = '', diferenca = 0;
+  async function ler() {
+    try {
+      const antes = Date.now();
+      const r = await fetch(`${URL_BASE}/rest/v1/rpc/praca_programacao`, { method: 'POST', headers: { apikey: CHAVE, 'Content-Type': 'application/json' }, body: '{}' });
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      const { agora, videos, sessoes } = await r.json();
+      diferenca = agora - (antes + Date.now()) / 2;
+      const novo = JSON.stringify([videos, sessoes]);
+      if (novo !== texto) { texto = novo; dados = { videos, sessoes }; aoMudar(); }
+    } catch (e) { console.warn('Cinema sem a programação:', e); } // fica com o que já tinha
+  }
+  ler(); setInterval(() => { if (!document.hidden) ler(); }, RELER);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) ler(); });
+  return { get videos() { return dados?.videos; }, agora: () => dados && noAr(dados, Date.now() + diferenca) };
+}
