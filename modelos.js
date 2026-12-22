@@ -375,10 +375,64 @@ export function igreja(m) {
 // giro: para onde ficam os degraus (os do grande, de frente para a alameda que vai à Matriz, a 23°: ver EIXO em praca.js)
 const ELPIDIO = { lados: 8, base: 2, colunas: 4, telhado: 1.75, giro: -23 * Math.PI / 180, lanternas: true,
   pedra: '#928b7d', pedras: ['#a39b8b', '#857e72', '#9b9283'], coluna: '#2468bd', anel: '#dd652b', grade: '#f2ead6', corrimao: '#f2ead6', renda: '#f2ead6', beiral: '#f4ecd6', ponta: '#c8472b', forro: '#7e93ad',
-  telhas: ['#e3ddce', '#e3ddce', '#cfc7b5'], simples: true };
+  telhas: ['#e3ddce', '#e3ddce', '#cfc7b5'], simples: true, metal: '#b5a77c' }; // metal: a grade de ferro; com ela, o piso de tábuas e as colunas azuis até o chão (foto de dentro do coreto)
 const CORETINHO = { lados: 6, base: 1.1, colunas: 3.3, telhado: 1.5, giro: Math.PI / 2, lanternas: false,
   pedra: '#625e59', pedras: ['#716c66', '#55524e', '#68635d'], coluna: '#e9ae1c', anel: '#e9ae1c', grade: '#e9ae1c', corrimao: '#25489a', renda: '#25489a', beiral: '#f5f4ee', ponta: '#8f918f', forro: '#4d5f86',
   telhas: ['#c9c9c3', '#d8d7d1', '#a9a9a3'] };
+
+// assoalho de tábuas corridas (12 cm), gastas pelo tempo: 4,8 m x 1,92 m que se repetem, com as emendas desencontradas, veios e pregos
+function assoalho() {
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 512;
+  const p = c.getContext('2d'), cores = ['#8f8070', '#84766a', '#998a78', '#7b6d5f', '#a09281', '#8a7a68'];
+  let s = 7; const sorte = () => (s = (s * 16807) % 2147483647) / 2147483647; // sempre o mesmo desenho
+  for (let l = 0; l < 16; l++) {
+    const y = l * 32, emenda = 60 + sorte() * 440;
+    for (const [x0, x1] of [[emenda, emenda + 512], [emenda + 512, emenda + 1024]]) for (const d of [0, -1024]) { // a que passa da borda volta do outro lado
+      const cor = cores[(l * 5 + (x0 === emenda ? 0 : 2)) % 6];
+      p.fillStyle = cor; p.fillRect(x0 + d, y, x1 - x0, 32);
+      p.fillStyle = '#40362d'; p.fillRect(x0 + d - 1, y, 2, 32);
+      for (const px of [x0 + 7, x1 - 9]) for (const py of [8, 22]) p.fillRect(px + d, y + py, 2, 2);
+    }
+    for (let k = 0; k < 9; k++) { p.fillStyle = k % 3 ? 'rgba(50,38,28,.15)' : 'rgba(255,240,215,.13)'; const x = sorte() * 1024, w = 80 + sorte() * 300, yy = y + 3 + sorte() * 26; for (const d of [0, -1024]) p.fillRect(x + d, yy, w, 1.2); }
+    p.fillStyle = '#40362d'; p.fillRect(0, y, 1024, 2);
+  }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8;
+  return new THREE.MeshLambertMaterial({ map: t, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+}
+
+// a grade de ferro: barras com arcos nas pontas entre duas faixas de argolas, desenhada num trecho de 48 cm que se repete (o resto é vazado)
+function gradil(cor) {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 512; // 48 cm x 96 cm
+  const p = c.getContext('2d'); p.strokeStyle = p.fillStyle = cor;
+  for (const y of [6, 78, 434, 506]) p.fillRect(0, y - 6, 256, 12);
+  for (let k = 0; k <= 4; k++) for (const y of [42, 470]) { p.lineWidth = 9; p.beginPath(); p.ellipse(k * 64 + 32, y, 23, 26, 0, 0, 7); p.stroke(); p.fillRect(k * 64 - 4, y - 5, 8, 10); }
+  for (let k = 0; k < 4; k++) {
+    p.fillRect(k * 64 + 26, 84, 12, 346);
+    p.lineWidth = 9; for (const [y, a] of [[116, Math.PI], [396, 0]]) { p.beginPath(); p.arc(k * 64 + 64, y, 32, a, a + Math.PI); p.stroke(); p.beginPath(); p.arc(k * 64, y, 32, a, a + Math.PI); p.stroke(); }
+  }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.anisotropy = 8;
+  return new THREE.MeshLambertMaterial({ map: t, alphaTest: .4, side: THREE.DoubleSide });
+}
+
+// a pintura do forro, vista de baixo: o sol de raios laranja e amarelos no meio do octógono e, nos panos inclinados, frisos paralelos
+// aos lados. As medidas são frações do raio do coreto; o desenho vai até FORRO dele
+const FORRO = 1.12, FORRO_MEIO = .66; // FORRO_MEIO: o octógono plano do centro
+function pintarForro(N) {
+  const c = document.createElement('canvas'); c.width = c.height = 1024;
+  const p = c.getContext('2d'), e = 512 / FORRO, a = Math.PI / N, CEU = '#8fb6c4', AZUL = '#263f78', LARANJA = '#ee5f1d', AMARELO = '#f8b91c';
+  p.fillStyle = CEU; p.fillRect(0, 0, 1024, 1024); p.translate(512, 512); p.scale(e, e);
+  const lados = r => { p.beginPath(); for (let i = 0; i < N; i++) p.lineTo(Math.cos(a + i * a * 2) * r, Math.sin(a + i * a * 2) * r); p.closePath(); };
+  const disco = (r, cor, x = 0, y = 0) => { p.fillStyle = cor; p.beginPath(); p.arc(x, y, r, 0, 7); p.fill(); };
+  p.lineWidth = .011; for (let k = 1; k < 11; k++) { p.strokeStyle = k % 2 ? LARANJA : AMARELO; lados(FORRO_MEIO + k * .043); p.stroke(); }
+  p.strokeStyle = AZUL; p.lineWidth = .02; lados(FORRO_MEIO); p.stroke();
+  for (let i = 0; i < N; i++) { const x = Math.cos(a + i * a * 2), y = Math.sin(a + i * a * 2); p.beginPath(); p.moveTo(x * FORRO_MEIO, y * FORRO_MEIO); p.lineTo(x * 1.2, y * 1.2); p.stroke(); disco(.032, LARANJA, x * .598, y * .598); disco(.023, '#f3ead6', x * .598, y * .598); disco(.016, '#8d8371', x * .598, y * .598); }
+  disco(.54, AZUL); p.strokeStyle = LARANJA; p.lineWidth = .009; p.setLineDash([.012, .012]); p.beginPath(); p.arc(0, 0, .53, 0, 7); p.stroke(); p.setLineDash([]);
+  disco(.518, CEU);
+  for (let k = 0; k < 64; k++) { const g = k * Math.PI / 32, m = .036; p.fillStyle = k % 2 ? LARANJA : AMARELO; p.beginPath(); p.moveTo(0, 0); p.arc(0, 0, .514, g - m, g + m); p.fill(); }
+  disco(.085, AZUL); disco(.066, CEU); disco(.054, AZUL); disco(.03, '#f3ead6');
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+  return new THREE.MeshLambertMaterial({ map: t, emissive: '#ffffff', emissiveMap: t, emissiveIntensity: .55 }); // um pouco de luz própria: virado para baixo, ficaria escuro
+}
 
 export function coreto(m) {
   const E = /coretinho/i.test(m.nome) ? CORETINHO : ELPIDIO, R = m.raio, N = E.lados, meio = Math.PI / N;
@@ -386,7 +440,7 @@ export function coreto(m) {
   const por = (pai, o, x, y, z) => { o.position.set(x, y, z); pai.add(o); return o; };
   const cil = (r1, r2, h, c, n = 8) => new THREE.Mesh(new THREE.CylinderGeometry(r1, r2, h, n), mat(c));
   // prisma com os lados do coreto; um lado fica virado para +x, onde estão os degraus. y é a base
-  const prisma = (r1, r2, h, cor, y) => por(g, new THREE.Mesh(new THREE.CylinderGeometry(r1, r2, h, N, 1, false, Math.PI / 2 - meio), mat(cor)), 0, y + h / 2, 0);
+  const prisma = (r1, r2, h, cor, y, aberto = false) => por(g, new THREE.Mesh(new THREE.CylinderGeometry(r1, r2, h, N, 1, aberto, Math.PI / 2 - meio), mat(cor)), 0, y + h / 2, 0);
   const vertice = (i, r, y) => new THREE.Vector3(Math.cos(meio + i * meio * 2) * r, y, Math.sin(meio + i * meio * 2) * r);
   // um grupo por lado: dentro dele x aponta para fora (a face fica em x = ap) e z corre ao longo da face
   const faces = (r, fazer) => { for (let i = 0; i < N; i++) { const f = new THREE.Group(); f.rotation.y = -i * meio * 2; g.add(f); fazer(f, r * Math.cos(meio), 2 * r * Math.sin(meio), i); } };
@@ -407,7 +461,7 @@ export function coreto(m) {
     if (i) for (const [r, x, cor] of [[.4, .07, '#b9b09e'], [.25, .1, '#6f685c'], [.09, .13, '#b9b09e']]) por(f, cil(r, r, .1, cor, 6), ap + x, HB * .48, 0).rotation.z = Math.PI / 2;
   });
   prisma(R * 1.05, R * 1.02, .22, '#bdb5a4', HB - .1);
-  prisma(R * .97, R * .97, .08, '#d9c7a4', HB + .08);
+  prisma(R * .97, R * .97, .08, E.metal ? '#5f5347' : '#d9c7a4', HB + .08);
   const PISO = HB + .16;
 
   // escadaria em meia-lua
@@ -423,9 +477,11 @@ export function coreto(m) {
   for (let i = 0; i < N; i++) {
     const p = vertice(i, RC, 0), peca = (r1, r2, h, cor, y) => por(g, cil(r1, r2, h, cor), p.x, y, p.z);
     peca(esp, esp, E.colunas, E.coluna, PISO + E.colunas / 2);
-    peca(esp * 1.5, esp * 1.9, .5, E.anel, PISO + .25);
-    for (const [y, h] of [[1.15, .14], [E.colunas * .7, .3], [E.colunas - .1, .2]]) peca(esp * 1.65, esp * 1.65, h, E.anel, PISO + y);
-    peca(esp * 2.1, esp * 1.3, .22, E.anel, PISO + E.colunas * .7 + .24);
+    // anéis de quatro gomos, na altura do corrimão e perto do alto
+    if (E.metal) for (const y0 of [1.16, E.colunas * .7 - .17]) for (let k = 0; k < 4; k++) { const r = k % 3 ? 1.65 : 1.45, y = PISO + y0 + k * .085; peca(esp * r, esp * r * .86, .043, E.anel, y + .02); peca(esp * r * .86, esp * r, .043, E.anel, y + .062); }
+    else peca(esp * 1.5, esp * 1.9, .5, E.anel, PISO + .25);
+    for (const [y, h] of [...(E.metal ? [] : [[1.15, .14], [E.colunas * .7, .3]]), [E.colunas - .1, .2]]) peca(esp * 1.65, esp * 1.65, h, E.anel, PISO + y);
+    if (!E.metal) peca(esp * 2.1, esp * 1.3, .22, E.anel, PISO + E.colunas * .7 + .24);
     if (!E.lanternas) continue;
     const fora = vertice(i, RC + .55, TOPO - 1);
     vara(new THREE.Vector3(p.x, TOPO - .65, p.z), new THREE.Vector3(fora.x, TOPO - .65, fora.z), .035, '#3d4148');
@@ -434,10 +490,12 @@ export function coreto(m) {
   }
 
   // grade (aberta no alto da escada) e o rendilhado com mãos-francesas sob o telhado
+  const vaos = []; // [lado, meio, largura] de cada trecho de grade de ferro
   faces(RC, (f, ap, s, i) => {
     const trechos = i ? [[-s / 2, s / 2]] : [[-s / 2, -R * .19], [R * .19, s / 2]];
     for (const [z0, z1] of trechos) {
       const w = z1 - z0, zm = (z0 + z1) / 2, n = Math.max(2, Math.round(w / .27));
+      if (E.metal) { vaos.push([i, ap, zm, w]); for (const y of [.14, 1.12]) por(f, caixa(.07, .05, w, E.metal), ap, PISO + y, zm); if (!i) for (const z of [z0, z1]) por(f, caixa(.07, 1.14, .07, E.metal), ap, PISO + .57, z); continue; }
       for (const [y, h] of [[1.12, .13], [.84, .06], [.18, .09]]) por(f, caixa(.12, h, w, E.corrimao), ap, PISO + y, zm);
       for (let k = 1; k < n; k++) por(f, caixa(.06, .92, .06, E.grade), ap, PISO + .64, z0 + w * k / n);
       for (let k = 0; k < n; k++) por(f, caixa(.05, .15, .15, E.grade), ap, PISO + .51, z0 + w * (k + .5) / n).rotation.x = Math.PI / 4;
@@ -453,12 +511,18 @@ export function coreto(m) {
 
   // forro com o sol no centro, viga e beiral recortado (lambrequim)
   const RT = R * 1.13;
-  prisma(R * .96, R * .96, .22, E.beiral, TOPO);
-  prisma(RT * .98, RT * .98, .1, E.forro, TOPO + .2);
-  por(g, cil(R * .46, R * .46, .05, E.anel, 24), 0, TOPO - .02, 0);
-  for (let k = 0; k < 12; k++) por(g, caixa(R * .86, .04, .08, '#f4c542'), 0, TOPO - .06, 0).rotation.y = k * Math.PI / 12;
-  por(g, cil(.3, .3, .2, '#3d4148'), 0, TOPO - .12, 0);
-  prisma(RT, RT, .24, E.beiral, TOPO + .22);
+  if (E.metal) { // aberto por baixo: o forro pintado entra depois do juntar; no meio, a lanterna pendurada
+    prisma(RT, RT, .24, E.beiral, TOPO + .22, true);
+    por(g, cil(.02, .02, .75, '#3d4148', 5), 0, TOPO + .4, 0);
+    por(g, cil(.05, .23, .16, '#e9e4d6', 6), 0, TOPO + .06, 0); por(g, cil(.2, .11, .38, '#ffeeb0', 6), 0, TOPO - .21, 0); por(g, cil(.13, .06, .08, '#e9e4d6', 6), 0, TOPO - .43, 0);
+  } else {
+    prisma(R * .96, R * .96, .22, E.beiral, TOPO);
+    prisma(RT * .98, RT * .98, .1, E.forro, TOPO + .2);
+    por(g, cil(R * .46, R * .46, .05, E.anel, 24), 0, TOPO - .02, 0);
+    for (let k = 0; k < 12; k++) por(g, caixa(R * .86, .04, .08, '#f4c542'), 0, TOPO - .06, 0).rotation.y = k * Math.PI / 12;
+    por(g, cil(.3, .3, .2, '#3d4148'), 0, TOPO - .12, 0);
+    prisma(RT, RT, .24, E.beiral, TOPO + .22);
+  }
   faces(RT, (f, ap, s) => {
     const n = Math.max(4, Math.round(s / .45)), w = s / n, forma = new THREE.Shape();
     forma.moveTo(-s / 2, 0);
@@ -471,7 +535,7 @@ export function coreto(m) {
   // telhado em dois caimentos (de telha no Elpídio, de zinco no Coretinho), com as arestas marcadas, pontas nos cantos e o pináculo
   // simples: o do Elpídio é claro e de uma água só por lado, sem pináculo (Street View jul. 2025)
   const y0 = TOPO + .46, y1 = y0 + E.telhado * (E.simples ? .42 : .38), y2 = y0 + E.telhado, RM = RT * .6, RP = R * (E.simples ? .02 : .09);
-  prisma(RM, RT * 1.01, y1 - y0, E.telhas[0], y0);
+  prisma(RM, RT * 1.01, y1 - y0, E.telhas[0], y0, !!E.metal); // aberto: o forro sobe por dentro dele
   prisma(RP, RM, y2 - y1, E.telhas[1], y1);
   for (let i = 0; i < N; i++) {
     vara(vertice(i, RT * 1.01, y0 + .03), vertice(i, RM, y1 + .03), .08, E.telhas[2]);
@@ -489,6 +553,22 @@ export function coreto(m) {
   }
 
   juntar(g);
+  if (E.metal) {
+    const geo = new THREE.CircleGeometry(R * .97, N, meio), q = geo.attributes.position, uv = geo.attributes.uv;
+    for (let i = 0; i < q.count; i++) uv.setXY(i, q.getY(i) / 4.8, q.getX(i) / 1.92); // atravessadas: paralelas ao telão
+    por(g, new THREE.Mesh(geo, assoalho()), 0, PISO + .002, 0).rotation.x = -Math.PI / 2;
+    // forro: a beirada plana, os panos que sobem para o centro e o octógono do meio
+    const pos = [], uvs = [], aneis = [[R * FORRO, .16], [R * .96, 0], [R * FORRO_MEIO, .75], [0, .75]].map(([r, h]) => i => vertice(i, r, TOPO + h));
+    for (let k = 0; k < 3; k++) for (let i = 0; i < N; i++) for (const v of [aneis[k](i), aneis[k](i + 1), aneis[k + 1](i), aneis[k + 1](i), aneis[k](i + 1), aneis[k + 1](i + 1)]) { pos.push(v.x, v.y, v.z); uvs.push(v.x / R / FORRO / 2 + .5, v.z / R / FORRO / 2 + .5); }
+    const forro = new THREE.BufferGeometry(); forro.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); forro.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2)); forro.computeVertexNormals();
+    g.add(new THREE.Mesh(forro, pintarForro(N)));
+    const ferro = gradil(E.metal);
+    for (const [i, ap, zm, w] of vaos) {
+      const geo = new THREE.PlaneGeometry(w, .96), uv = geo.attributes.uv, n = Math.max(1, Math.round(w / .12)) / 4; geo.rotateY(Math.PI / 2);
+      for (let k = 0; k < 4; k++) uv.setX(k, uv.getX(k) * n);
+      const f = new THREE.Group(); f.rotation.y = -i * meio * 2; g.add(f); por(f, new THREE.Mesh(geo, ferro), ap, PISO + .63, zm);
+    }
+  }
   g.rotation.y = E.giro;
   g.position.set(m.x, 0, m.y);
   return g;
