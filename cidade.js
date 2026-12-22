@@ -4,20 +4,25 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { igreja, coreto, cruzeiro, funcaoRelevo } from './modelos.js';
 import { casario } from './casario.js';
-import { passeio, AREA, ampliar, mudouChao } from './passeio.js';
+import { passeio, boneco, AREA, ampliar, mudouChao } from './passeio.js';
 import { conversa, FRASES } from './conversa.js';
 import { painel } from './painel.js';
 import { guardado, guardar, sortear } from './perfil.js';
-import { praca as montarPraca, CENTRO, POLICIA, EIXO } from './praca.js';
+import { praca as montarPraca, CENTRO, POLICIA, EIXO, FRENTE_IGREJA } from './praca.js';
 import { escadas } from './escadas.js';
 import { entorno } from './entorno.js';
 import { projetor } from './projetor.js';
 import { fundir } from './leve.js';
+import { noite } from './noite.js';
+import { enfeitar } from './enfeites.js';
+import { bichos, lugares } from './bichos.js';
+import { gestos, GESTO } from './gestos.js';
 
 const VERSAO = new URL(import.meta.url).search; // o ?v= do index.html vale também para os dados
 const carregar = nome => fetch(`data/${nome}.json${VERSAO}`).then(r => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))));
 const FILME = new URLSearchParams(location.search).has('filme'); // ?filme: a gravação do vídeo (filme/gravar.py) leva o jogo quadro a quadro
 if (FILME) { let a = 20261211; Math.random = () => ((a = (a * 1664525 + 1013904223) >>> 0) / 4294967296); } // o filme sai igual a cada gravação
+const PE_CORETO = .12; // o pé do coreto: rente ao calçamento, que fica 15 cm acima do terreno
 const PERTO = 120; // metros do coreto: só o que se vê andando na praça é montado em 3D (a Matriz)
 
 // area: elemento com a classe .vista
@@ -29,7 +34,9 @@ export async function criarCidade(area) {
   const ALTO = 1.25; // morros um pouco exagerados
   // igrejas um pouco maiores, como no mapa; a Matriz e as Mercês menos, para não passarem por cima das ruas
   const escalaIgreja = nome => (/Matriz|Mercês/.test(nome) ? 1.15 : 1.4);
-  const base = funcaoRelevo(relevo), alt = (x, z) => base(x, z) * ALTO;
+  // o miolo da praça é plano (fotos): o relevo só volta aos poucos dos 15 aos 36 m do coreto; sem isso o chão subia e enterrava a base dele
+  const base = funcaoRelevo(relevo), PLANO = base(CENTRO.x, CENTRO.z) * ALTO + .3;
+  const alt = (x, z) => { const h = base(x, z) * ALTO, t = Math.min(1, Math.max(0, (Math.hypot(x - CENTRO.x, z - CENTRO.z) - 15) / 21)); return PLANO + (h - PLANO) * t * t * (3 - 2 * t); };
   let s = 3; const sorte = () => (s = (s * 16807) % 2147483647) / 2147483647;
   const um = l => l[Math.floor(sorte() * l.length)];
 
@@ -46,7 +53,7 @@ export async function criarCidade(area) {
   area.prepend(renderer.domElement);
   const cena = new THREE.Scene(); cena.fog = new THREE.Fog(0xdfeaef, 110, 290);
   const camera = new THREE.PerspectiveCamera(55, 1, .2, 400);
-  cena.add(new THREE.HemisphereLight(0xeaf4ff, 0x8d8a62, 1.7));
+  const hemisferio = new THREE.HemisphereLight(0xeaf4ff, 0x8d8a62, 1.7); cena.add(hemisferio); // as luzes mudam com a hora (noite.js)
   // sombras só em volta da praça (cerca de 300 m): mais nítidas e mais leves
   const sol = new THREE.DirectionalLight(0xfff0d4, 2.4); sol.position.set(-410, 520, -245); sol.target.position.set(10, 0, 15); sol.castShadow = true;
   Object.assign(sol.shadow.camera, { left: -150, right: 150, top: 150, bottom: -150, near: 400, far: 1100 });
@@ -120,12 +127,12 @@ export async function criarCidade(area) {
   const marcosPerto = marcos.filter(m => perto(m.x, m.y) && m.nome !== 'Coretinho'); // o Coretinho fica atrás das casas: não se vê da praça
   // a Matriz fica no alto da escadaria, sobre o adro; dá para subir nela e no coreto (escadas.js)
   const matriz = marcos.find(m => /Matriz/.test(m.nome)), elpidio = marcos.find(m => m.nome.startsWith('Coreto Elp'));
-  const subir = escadas(cena, sup, matriz, escalaIgreja(matriz.nome), { x: elpidio.x, z: elpidio.y, raio: elpidio.raio, giro: -EIXO, base: alt(elpidio.x, elpidio.y) - .3 });
+  const subir = escadas(cena, sup, matriz, escalaIgreja(matriz.nome), { x: elpidio.x, z: elpidio.y, raio: elpidio.raio, giro: -EIXO, base: alt(elpidio.x, elpidio.y) + PE_CORETO });
   const clicaveis = [subir.pecas];
   let fachada = null; // a Matriz de fora (com as folhas da porta)
   for (const m of marcosPerto) {
     const o = m.tipo === 'igreja' ? igreja(m) : m.tipo === 'cruzeiro' ? cruzeiro(m) : coreto(m);
-    o.position.y = m === matriz ? subir.alturaIgreja : alt(m.x, m.y) - .3;
+    o.position.y = m === matriz ? subir.alturaIgreja : alt(m.x, m.y) + (m === elpidio ? PE_CORETO : -.3);
     if (m.tipo === 'igreja') o.scale.setScalar(escalaIgreja(m.nome));
     if (m === elpidio) clicaveis.push(o);
     if (m === matriz) fachada = o;
@@ -163,13 +170,45 @@ export async function criarCidade(area) {
     assistindo: sim => assistir(sim), ir: (x, z) => eu.ir(x, z), avisar: f => eu.passarFilme(f),
     eu: () => ({ sentado: eu.sentado, sentar: eu.sentar, outros: eu.pessoas().map(p => eu.onde(p.id)) }),
   });
+  // a hora do dia: céu, lampiões, janelas acesas e, em dezembro, as luzes de Natal
+  const RC = elpidio.raio, giroC = -EIXO, noCanto = (k, r) => { const a = EIXO + Math.PI / 8 + k * Math.PI / 4; return { x: elpidio.x + Math.cos(a) * r, z: elpidio.y + Math.sin(a) * r }; };
+  const lanternas = Array.from({ length: 8 }, (_, k) => noCanto(k, RC * .91 + .55)), igr = subir.igreja;
+  const vida = lugares(largo, CENTRO, EIXO, FRENTE_IGREJA), { carrinho } = vida; // pombos, cachorro e pipoqueira (bichos.js)
+  for (const [p, r] of [[carrinho, .85], [vida.cachorro, .55]]) if (p) largo.obstaculos.push({ x: p.x, z: p.z, r });
+  const ceu = noite({
+    cena, area, renderer, ceu: { hemisferio, sol }, filme: FILME, chao: sup,
+    lampioes: [...(carrinho ? [{ x: carrinho.x, z: carrinho.z, r: 5, f: .7 }] : []), ...largo.postes.map(([x, , z]) => ({ x, z, r: 8.5, f: .95 })), ...largo.altos.map(([x, , z]) => ({ x, z, r: 11, f: 1 })), { x: elpidio.x, z: elpidio.y, r: 9.5, f: .75 },
+      ...[-9, -3, 3, 9].flatMap(l => [2, 8].map(k => { const [x, z] = igr.fora(igr.F + k, l); return { x, z, r: 9, f: .5 }; })), // a escadaria da Matriz
+      ...casaroes.plantas.map(p => ({ x: p.x + p.fx * (p.D / 2 + 2), z: p.z + p.fz * (p.D / 2 + 2), r: Math.max(8, p.L * .7), f: .5 }))], // a luz da rua na frente das casas
+    pontos: [...(carrinho ? [{ x: carrinho.x, y: piso(carrinho.x, carrinho.z) + 1.75, z: carrinho.z, tam: 1.7 }] : []), ...largo.postes.flatMap(([x, y, z, g]) => [-.42, .42].map(k => ({ x: x + Math.cos(g) * k, y: y + 3.4, z: z - Math.sin(g) * k, tam: 2.2 }))),
+      ...largo.altos.flatMap(([x, y, z, g]) => [-.6, .6].map(k => ({ x: x + Math.cos(g) * k, y: y + 6.6, z: z - Math.sin(g) * k, tam: 3 }))),
+      ...lanternas.map(l => ({ ...l, y: CORETO + 3, tam: 2.4 })), { x: elpidio.x, y: CORETO + 3.8, z: elpidio.y, tam: 1.8 }],
+    igreja: { alto: subir.alturaIgreja + 14, dentro: (x, z) => { const [k, lz] = igr.local(x, z); return k > -igr.F - 1 && k < igr.F + 3 && Math.abs(lz) < igr.W / 2 + 1.5; } },
+    natal: (por, cores, branco) => {
+      const v3 = new THREE.Vector3(), F = matriz.comp / 2 + .45; fachada.updateMatrixWorld(true);
+      return enfeitar(por, cores, branco, {
+        coreto: { x: elpidio.x, z: elpidio.y, y: CORETO, R: RC, giro: giroC }, postes: largo.postes, arvores: largo.arvores.filter(a => Math.hypot(a.x - CENTRO.x, a.z - CENTRO.z) < 60), tufos: largo.tufos.filter(a => Math.hypot(a.x - CENTRO.x, a.z - CENTRO.z) < 60),
+        matriz: (y, l) => fachada.localToWorld(v3.set(F, y, l)).toArray(),
+      });
+    },
+  });
   clicaveis.push(cine.grupo); largo.obstaculos.push(...cine.obstaculos);
   const eu = passeio(cena, { chao: piso, obstaculos: largo.obstaculos, bloqueio: largo.bloqueio }, guardado() || sortear(), () => ui.listar(),
-    (id, n, texto) => { if (!ui.mudo(id) && (texto || FRASES[n])) papo.falou(id, n, texto); }, cine);
+    (id, n, texto) => { if (n >= GESTO) { if (!ui.mudo(id)) eu.gesto(id, n - GESTO); return; } if (!ui.mudo(id) && (texto || FRASES[n])) papo.falou(id, n, texto); }, cine);
   const papo = conversa(area, nomes, { onde: eu.onde, dizer: eu.dizer, nome: id => eu.pessoas().find(p => p.id === id)?.nome });
   let editando = false;
   const ui = painel(area, nomes, eu, { editando: sim => editar(sim), entrou: () => eu.entrar() });
   eu.mostrar(true);
+  const animais = bichos(cena, largo, CENTRO, vida, { boneco, chao: piso, noite: () => ceu.noite, gente: () => [eu.posicao, ...eu.pessoas().map(p => eu.onde(p.id)).filter(Boolean)] });
+  // a foto sai logo depois de um quadro desenhado (antes disso a imagem ainda não existe, depois já foi embora)
+  let revelar = null;
+  const fotografou = () => {
+    if (!revelar) return; const d = renderer.domElement, c = document.createElement('canvas'), g = c.getContext('2d'); c.width = d.width; c.height = d.height;
+    ceu.pintar(g, c.width, c.height); g.drawImage(d, 0, 0);
+    const px = Math.max(13, Math.round(Math.min(c.width, c.height) * .026)); g.font = `700 ${px}px ${getComputedStyle(area).fontFamily}`; g.textAlign = 'right'; g.fillStyle = '#fff'; g.shadowColor = 'rgba(0,0,0,.7)'; g.shadowBlur = px * .5;
+    g.fillText('São Luiz do Paraitinga · 3d.slparaitinga.com', c.width - px, c.height - px); revelar(c); revelar = null;
+  };
+  gestos(area, { fazer: n => { eu.gesto(null, n); eu.dizer(GESTO + n); }, fotografar: () => new Promise(ok => { revelar = ok; }) });
   area.querySelector('.vista-topo').prepend(cine.som);
 
   // ---------- dentro da Matriz: chegando perto da porta, o interior é baixado (igreja-dentro.js) e a porta abre ----------
@@ -304,8 +343,9 @@ export async function criarCidade(area) {
         else if (media >= 17.5) calmo = 0;
       }
     }
+    ceu.quadro(t, camera);
     dtTeclas = dt; if (teclas.size) { cine.sair(); andarComTeclas(); }
-    eu.andar(dt); igrejaQuadro(dt);
+    eu.andar(dt); animais.quadro(dt); igrejaQuadro(dt);
     if (FILME && filme.livre) { // câmera do roteiro do filme, sem a de seguir o boneco
       filme.livre(camera); eu.grupo.visible = filme.boneco !== false; renderer.render(cena, camera); papo.quadro(camera, false); ui.quadro(camera); return;
     }
@@ -317,7 +357,7 @@ export async function criarCidade(area) {
       if (k > 0 && k < 1 && Math.hypot(de.x + dir.x * k - elpidio.x, de.z + dir.z * k - elpidio.y) < elpidio.raio) camera.position.copy(de).addScaledVector(dir, k);
       const piso_ = piso(camera.position.x, camera.position.z); // a câmera não entra no chão
       if (Number.isFinite(piso_) && camera.position.y < piso_ + .3) camera.position.y = piso_ + .3;
-      eu.grupo.visible = true; renderer.render(cena, camera);
+      eu.grupo.visible = true; renderer.render(cena, camera); fotografou();
       papo.quadro(camera, eu.perto(12), true); ui.quadro(camera); cine.quadro(camera, dt, eu.posicao); // 12 m: todo o coreto
       camera.position.copy(escolhida); return;
     }
@@ -357,7 +397,7 @@ export async function criarCidade(area) {
     const chao = chaoEm(camera.position.x, camera.position.z);
     if (camera.position.y < chao) camera.position.y = chao;
     eu.grupo.visible = camera.position.distanceTo(de) > 1; // muito perto, o boneco some para não tapar a vista
-    renderer.render(cena, camera);
+    renderer.render(cena, camera); fotografou();
     papo.quadro(camera, eu.perto()); ui.quadro(camera);
     const naMatriz = naIgreja(eu.posicao);
     cine.quadro(camera, dt, eu.posicao, naMatriz);

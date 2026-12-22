@@ -281,6 +281,7 @@ export function boneco(cena, chao, perfil) {
   let x = 0, z = 0, destino = null, fase = 0, rapido = false, virar = 0, rota = [], fim = null, refez = true, toque = false;
   // banco: querSentar é o banco para onde está indo; assento, o banco em que está (modo: entrando, sentado ou saindo).
   // fila: pontos andados sem colisão, para entrar no banco ou sair dele; etapa: quantos pontos do trilho já passou; sente: 0 em pé, 1 sentado
+  let gesto = null, tempoGesto = 0; // 0 acena, 1 dança, 2 bate palmas (gestos.js); andar interrompe
   let querSentar = null, assento = null, modo = '', fila = [], etapa = 0, sente = 0;
   // um passo de (x, z) para (nx, nz) só vale sem desnível maior que um degrau
   const pode = (nx, nz) => Math.abs(altura(nx, nz) - altura(x, z)) <= DEGRAU;
@@ -295,6 +296,7 @@ export function boneco(cena, chao, perfil) {
     get banco() { return modo === 'saindo' ? null : assento || querSentar; }, // para os outros verem
     get sentado() { return modo === 'entrando' || modo === 'sentado'; },
     get origem() { return modo === 'saindo' ? assento.trilho[0] : [x, z]; }, // de onde sai andando (levantando: da frente do banco)
+    gesto(n) { if (n === 0 || n === 1 || n === 2) { gesto = n; tempoGesto = 0; } },
     olhar(a) { virar = a; }, // vira parado (teclado)
     colocar(px, pz) { [x, z] = aj(px, pz); destino = fim = querSentar = assento = null; rota = fila = []; modo = ''; sente = 0; por(); },
     // vai até a frente do banco e senta; devolve onde vai parar antes de sentar
@@ -374,7 +376,8 @@ export function boneco(cena, chao, perfil) {
         if (saci) { quadril.rotation.x = destino || fila.length ? -.25 - Math.cos(fase) * .3 * amplo : 0; joelho.rotation.x = destino || fila.length ? .35 + Math.cos(fase) * .45 * amplo : 0; return; }
         joelho.rotation.x = destino || fila.length ? Math.max(0, -Math.sin(fase + (i ? Math.PI : 0) - .9)) * amplo * 1.1 : 0; // dobra o joelho ao levantar o pé (parado, de pé: pernas retas)
       });
-      bracos.forEach(({ ombro, cotovelo }, i) => { ombro.rotation.x = (i ? b : -b) * .7; cotovelo.rotation.x = -.25 - (rapido ? .9 : .1); });
+      corpo.rotation.y = corpo.rotation.z = 0;
+      bracos.forEach(({ ombro, cotovelo }, i) => { ombro.rotation.z = (i ? .1 : -.1); cotovelo.rotation.z = 0; ombro.rotation.x = (i ? b : -b) * .7; cotovelo.rotation.x = -.25 - (rapido ? .9 : .1); });
       corpo.rotation.x = rapido && destino ? .15 : 0;
       corpo.position.y = destino || fila.length ? Math.abs(Math.cos(fase)) * .05 * amplo - .02 : 0;
       if (saci && (destino || fila.length)) corpo.position.y = Math.max(0, Math.sin(fase)) * (rapido ? .3 : .2) - .03;
@@ -386,6 +389,21 @@ export function boneco(cena, chao, perfil) {
         pernas.forEach(({ quadril: q, joelho }) => { ir(q, noChao ? -2.2 : -Math.PI / 2); ir(joelho, noChao ? 1.5 : Math.PI / 2); });
         bracos.forEach(({ ombro, cotovelo }) => { ir(ombro, noChao ? -1 : -.45); ir(cotovelo, noChao ? -.35 : -.75); });
         corpo.position.y += (quadril - corpo.position.y) * e;
+      }
+      if (gesto !== null) {
+        tempoGesto += dt; const t = tempoGesto, dura = [3, 9, 4][gesto], f = Math.min(1, t * 4, (dura - t) * 4); // entra e sai aos poucos
+        if (t >= dura || destino || fila.length || (gesto === 1 && assento)) gesto = null;
+        else {
+          const ir = (o, eixo, alvo) => { o.rotation[eixo] += (alvo - o.rotation[eixo]) * f; };
+          if (gesto === 0) { const { ombro, cotovelo } = bracos[1]; ir(ombro, 'x', 0); ir(ombro, 'z', 2.55); ir(cotovelo, 'x', 0); ir(cotovelo, 'z', .25 + Math.sin(t * 10) * .45); }
+          if (gesto === 2) bracos.forEach(({ ombro, cotovelo }, i) => { const l = i ? 1 : -1; ir(ombro, 'x', -1.05); ir(ombro, 'z', -l * (.33 - .26 * Math.abs(Math.sin(t * 8)))); ir(cotovelo, 'x', -.7); });
+          if (gesto === 1) {
+            const b = Math.sin(t * 6.2);
+            corpo.position.y += Math.abs(b) * .06 * f; corpo.rotation.y = Math.sin(t * 3.1) * .55 * f; corpo.rotation.z = b * .07 * f;
+            bracos.forEach(({ ombro, cotovelo }, i) => { const l = i ? 1 : -1; ir(ombro, 'x', -1.5 + b * l * .9); ir(ombro, 'z', l * .45); ir(cotovelo, 'x', -1.1); });
+            pernas.forEach(({ quadril, joelho }, i) => { const p = Math.max(0, i ? b : -b); ir(quadril, 'x', -p * .75); ir(joelho, 'x', p * 1.15); });
+          }
+        }
       }
       por();
     },
@@ -450,6 +468,7 @@ export function passeio(cena, { chao, obstaculos, bloqueio }, perfilInicial, aoM
     pessoas: () => [...gente].map(([id, p]) => ({ id, nome: p.perfil.nome })),
     perto: (alcance = ALCANCE) => [...gente.values()].some(p => p.posicao.distanceTo(eu.posicao) < alcance),
     dizer: rede.dizer,
+    gesto: (id, n) => (id === null ? eu : gente.get(id))?.gesto(n), // id null: o meu
     passarFilme: rede.passarFilme,
     get perfil() { return perfil; },
     // muda o meu visual (e avisa os outros, se já estiver na sala)

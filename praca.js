@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { telhado, pintarTelhas } from './casario.js';
 import { fundir } from './leve.js';
+import { brilho, iluminar } from './noite.js';
 
 // recorte detalhado (metros): a praça, os quarteirões em volta e a frente da Matriz
 const X0 = -78, X1 = 92, Z0 = -72, Z1 = 72, BORDA = 12; // na borda o desenho some aos poucos no chão da cidade
@@ -39,7 +40,7 @@ export const LARGO = [[30.5, 6], [47, 10], [36, 34.5], [26.5, 33]];
 // canteiros elevados de concreto da pracinha: quadrados, alinhados com a alameda (EIXO), cada um com a sua árvore; r é a meia-lateral
 const CANTEIROS = [{ x: 45, z: 6, r: 2 }, { x: 53.5, z: 8.3, r: 2.4 }, { x: 39.5, z: 3.5, r: 1.2 }, { x: 42, z: 7.5, r: 1.2 }, { x: 58.5, z: 9.5, r: 1.2 }];
 // a beirada da praça voltada para a Matriz (Street View): faixa de canteiro com sebe junto da rua, 4 bancos virados para a praça
-const FRENTE_IGREJA = { a: [15.7, 29.6], c: [30.2, -.7], dentro: [-.9, -.43] }; // a: ponta sul, c: ponta norte, dentro: para o miolo da praça
+export const FRENTE_IGREJA = { a: [15.7, 29.6], c: [30.2, -.7], dentro: [-.9, -.43] }; // a: ponta sul, c: ponta norte, dentro: para o miolo da praça
 const BUSTO = { x: -17.8, z: -3.9 }; // Dr. Oswaldo Cruz (OpenStreetMap), de frente para o coreto
 // faixas de pedestre (OpenStreetMap)
 const FAIXAS = [[61.7, 2.8], [15.7, 43], [36.6, -4.6], [-35.4, 10.5], [-17.2, -25.4], [20.7, -15.1], [-9.7, -29.5]];
@@ -284,6 +285,7 @@ export function praca(cena, sup, d, { celular, aniso }) {
   const det = detalhe();
   const material = new THREE.MeshLambertMaterial({ map: mapa, vertexColors: true, transparent: true, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
   material.onBeforeCompile = sh => {
+    iluminar(sh);
     sh.uniforms.detalhe = { value: det }; sh.uniforms.repete = { value: new THREE.Vector2((X1 - X0) / 1.6, (Z1 - Z0) / 1.6) };
     sh.fragmentShader = 'uniform sampler2D detalhe;\nuniform vec2 repete;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
       vec4 juntas = texture2D(detalhe, vMapUv * repete);
@@ -374,7 +376,8 @@ export function praca(cena, sup, d, { celular, aniso }) {
   for (let i = 0; i < p.count; i++) { v3.fromBufferAttribute(p, i); const f = 1 + (Math.sin(v3.x * 7.1) * Math.cos(v3.y * 5.3 + v3.z * 3.7)) * .16; p.setXYZ(i, v3.x * f, v3.y * f * .8, v3.z * f); }
   folhas.computeVertexNormals();
   const madeira = new THREE.CylinderGeometry(.6, 1, 1, 7).translate(0, .5, 0);
-  const galhos = [], copas = [], esferas = []; // esferas: o volume de cada copa, para a câmera do passeio não entrar nela
+  const galhos = [], copas = [], esferas = [], arvores = [], tufos = []; // arvores, tufos: onde vão as luzes de Natal (enfeites.js)
+  //  // esferas: o volume de cada copa, para a câmera do passeio não entrar nela
   // cores discretas, puxadas para o cinza-verde das fotos de inverno
   const CORES = { f: ['#5b7343', '#647b48', '#566c40', '#6c8150', '#4f6639'], i: ['#c98aa3', '#d39ab1', '#bd8199'], s: ['#8f8f62', '#868a5c', '#9a9670'] };
   const palmas = [], folhaPalma = new THREE.ConeGeometry(.35, 3.2, 4, 1).scale(1, 1, .18).translate(0, 1.6, 0).rotateX(Math.PI / 2); // folha comprida, para +z
@@ -411,7 +414,7 @@ export function praca(cena, sup, d, { celular, aniso }) {
     const tronco = new THREE.Object3D(); tronco.position.set(x, y - .1, z); tronco.scale.set(grossura, base + .6, grossura); tronco.rotation.set((sorte() - .5) * .12, 0, (sorte() - .5) * .12); tronco.updateMatrix();
     galhos.push(tronco.matrix.clone());
     const topo = new THREE.Vector3(0, base + .5, 0).applyEuler(tronco.rotation).add(tronco.position); // de onde saem os galhos: a ponta do tronco (inclinado)
-    esferas.push({ x, y: y + base + (H - base) * .55, z, r: R * .95 });
+    esferas.push({ x, y: y + base + (H - base) * .55, z, r: R * .95 }); arvores.push({ x, y, z, alto: base + .4, grossura });
     // copa aberta: poucos tufos, afastados uns dos outros, deixando ver o céu e os galhos
     const volta = tipo === 's' ? 5 : 6 + Math.floor(R * .8), blocos = volta + (tipo === 's' ? 2 : 4); // em volta e, por cima, os do meio, que arredondam a copa
     for (let b = 0; b < blocos; b++) {
@@ -420,6 +423,7 @@ export function praca(cena, sup, d, { celular, aniso }) {
       // um galho da ponta do tronco até dentro de cada tufo: nenhuma folha solta no ar
       const o = new THREE.Object3D(), rumo = new THREE.Vector3(x + Math.cos(a) * rr, y + alto, z + Math.sin(a) * rr).sub(topo), comprido = rumo.length();
       o.position.copy(topo); o.quaternion.setFromUnitVectors(o.up, rumo.divideScalar(comprido)); o.scale.set(grossura * .42, comprido, grossura * .42); o.updateMatrix(); galhos.push(o.matrix);
+      tufos.push({ x: x + Math.cos(a) * rr, y: y + alto, z: z + Math.sin(a) * rr, r: tam, arvore: arvores.length });
       copas.push([x + Math.cos(a) * rr, y + alto, z + Math.sin(a) * rr, sorte() * 6, [tam, tam * .92, tam], CORES[tipo][Math.floor(sorte() * CORES[tipo].length)]]);
     }
   }
@@ -546,7 +550,7 @@ export function praca(cena, sup, d, { celular, aniso }) {
     ...[-.42, .42].flatMap(x => [new THREE.CylinderGeometry(.1, .05, .1, 6).translate(x, 3.17, 0), new THREE.ConeGeometry(.23, .2, 6).translate(x, 3.68, 0), new THREE.ConeGeometry(.03, .14, 5).translate(x, 3.83, 0)]),
   ]);
   const vidros = mergeGeometries([-.42, .42].map(x => new THREE.CylinderGeometry(.19, .1, .36, 6).translate(x, 3.4, 0)));
-  const preto = new THREE.MeshLambertMaterial({ color: '#1f2022' }), aceso = new THREE.MeshLambertMaterial({ color: '#f7f3e8', emissive: '#fff3d0', emissiveIntensity: .35 });
+  const preto = new THREE.MeshLambertMaterial({ color: '#1f2022' }), aceso = brilho(new THREE.MeshLambertMaterial({ color: '#f7f3e8', emissive: '#ffe2ae' }), .35, 1);
   instancias(ferro, preto, postes); instancias(vidros, aceso, postes, false);
   const altos = [];
   { const { a, c, dentro: [ix, iz] } = FRENTE_IGREJA; for (const t of [.3, .74]) { const x = a[0] + (c[0] - a[0]) * t + ix * 1.8, z = a[1] + (c[1] - a[1]) * t + iz * 1.8; altos.push([x, altura(x, z), z, Math.atan2(ix, iz)]); } }
@@ -579,5 +583,5 @@ export function praca(cena, sup, d, { celular, aniso }) {
       },
     };
   });
-  return { chao, altura, obstaculos, copas: esferas, bloqueio: (x, z) => canteiro(x, z) || CANTEIROS.some(c => noQuadrado(c, x, z, .4)), bancos: sentaveis }; // bloqueio(x, z): dentro de um canteiro (o boneco não entra)
+  return { postes, altos, arvores, tufos, chao, altura, obstaculos, copas: esferas, bloqueio: (x, z) => canteiro(x, z) || CANTEIROS.some(c => noQuadrado(c, x, z, .4)), bancos: sentaveis }; // bloqueio(x, z): dentro de um canteiro (o boneco não entra)
 }

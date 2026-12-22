@@ -3,6 +3,7 @@
 // os modelos com uma câmera igual à perspectiva do CSS, então cada prédio fica em cima da própria planta.
 import * as THREE from 'three';
 import { fundir as juntar } from './leve.js';
+import { brilho } from './noite.js';
 
 const EXAGERO = 1.5; // altura um pouco exagerada para as construções aparecerem no mapa afastado
 
@@ -353,7 +354,7 @@ export function igreja(m) {
 // Coretos da praça, desenhados a partir de fotos. O Elpídio dos Santos é oitavado, com base alta de pedra, escadaria em
 // meia-lua, colunas azuis com anéis laranja, grade e rendilhado claros e lanternas; o Coretinho é sextavado, amarelo e azul.
 // giro: para onde ficam os degraus (os do grande, de frente para a alameda que vai à Matriz, a 23°: ver EIXO em praca.js)
-const ELPIDIO = { lados: 8, base: 2, colunas: 4, telhado: 1.75, giro: -23 * Math.PI / 180, lanternas: true,
+const ELPIDIO = { lados: 8, base: 1.65, colunas: 4, telhado: 1.75, giro: -23 * Math.PI / 180, lanternas: true,
   pedra: '#928b7d', pedras: ['#a39b8b', '#857e72', '#9b9283'], coluna: '#2468bd', anel: '#dd652b', grade: '#f2ead6', corrimao: '#f2ead6', renda: '#f2ead6', beiral: '#f4ecd6', ponta: '#c8472b', forro: '#7e93ad',
   telhas: ['#e3ddce', '#e3ddce', '#cfc7b5'], simples: true, metal: '#b5a77c' }; // metal: a grade de ferro; com ela, o piso de tábuas e as colunas azuis até o chão (foto de dentro do coreto)
 const CORETINHO = { lados: 6, base: 1.1, colunas: 3.3, telhado: 1.5, giro: Math.PI / 2, lanternas: false,
@@ -378,6 +379,26 @@ function assoalho() {
   }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8;
   return new THREE.MeshLambertMaterial({ map: t, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+}
+
+// a parede da base: pedras miúdas de granito em fiadas desencontradas, como nas fotos; 2,4 m x 1,2 m que se repetem
+function granito() {
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 512;
+  const p = c.getContext('2d'), cores = ['#a39c8e', '#938c7f', '#aea698', '#898378', '#9c9689', '#b5ad9c'];
+  let s = 11; const sorte = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  p.fillStyle = '#6b665d'; p.fillRect(0, 0, 1024, 512);
+  for (let l = 0; l < 8; l++) {
+    const ini = sorte() * 150; let x = ini;
+    while (x < ini + 1024) {
+      let w = 110 + sorte() * 130; if (ini + 1024 - x - w < 90) w = ini + 1024 - x;
+      const cor = cores[Math.floor(sorte() * 6)];
+      for (const d of [0, -1024]) { p.fillStyle = cor; p.fillRect(x + d + 2, l * 64 + 2, w - 4, 60); p.fillStyle = 'rgba(255,250,235,.16)'; p.fillRect(x + d + 2, l * 64 + 2, w - 4, 4); p.fillStyle = 'rgba(30,25,20,.16)'; p.fillRect(x + d + 2, l * 64 + 56, w - 4, 6); }
+      x += w;
+    }
+  }
+  for (let k = 0; k < 5000; k++) { p.fillStyle = k % 2 ? 'rgba(40,36,30,.13)' : 'rgba(255,250,238,.13)'; const t = 2 + sorte() * 5; p.fillRect(sorte() * 1024, sorte() * 512, t, t * .7); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8;
+  return new THREE.MeshLambertMaterial({ map: t });
 }
 
 // a grade de ferro: barras com arcos nas pontas entre duas faixas de argolas, desenhada num trecho de 48 cm que se repete (o resto é vazado)
@@ -411,7 +432,7 @@ function pintarForro(N) {
   for (let k = 0; k < 64; k++) { const g = k * Math.PI / 32, m = .036; p.fillStyle = k % 2 ? LARANJA : AMARELO; p.beginPath(); p.moveTo(0, 0); p.arc(0, 0, .514, g - m, g + m); p.fill(); }
   disco(.085, AZUL); disco(.066, CEU); disco(.054, AZUL); disco(.03, '#f3ead6');
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
-  return new THREE.MeshLambertMaterial({ map: t, emissive: '#ffffff', emissiveMap: t, emissiveIntensity: .85 }); // um pouco de luz própria: virado para baixo, ficaria escuro
+  return brilho(new THREE.MeshLambertMaterial({ map: t, emissive: '#ffffff', emissiveMap: t }), .85, .32); // um pouco de luz própria: virado para baixo, ficaria escuro
 }
 
 export function coreto(m) {
@@ -428,19 +449,27 @@ export function coreto(m) {
 
   // base de pedra: rodapé, blocos em fiadas desencontradas, medalhões e a cornija do piso
   const HB = E.base, fiadas = Math.round(HB / .45), alt = HB / fiadas;
-  prisma(R * 1.035, R * 1.045, .28, E.pedras[1], 0);
+  if (!E.metal) prisma(R * 1.035, R * 1.045, .28, E.pedras[1], 0);
   prisma(R * .985, R * .985, HB, E.pedra, 0);
   faces(R * .985, (f, ap, s, i) => {
-    for (let l = 0; l < fiadas; l++) {
+    if (!E.metal) for (let l = 0; l < fiadas; l++) {
       const n = 4, passo = s / n;
       for (let k = 0; k <= n; k++) {
         const z0 = Math.max(-s / 2 + .04, -s / 2 + (k - (l % 2) / 2) * passo), z1 = Math.min(s / 2 - .04, -s / 2 + (k + 1 - (l % 2) / 2) * passo);
         if (z1 - z0 > .15) por(f, caixa(.08, alt - .07, z1 - z0 - .07, E.pedras[(i + k * 2 + l) % 3]), ap + .01, alt * (l + .5), (z0 + z1) / 2);
       }
     }
+    if (E.metal) { // rosácea de respiro: moldura oitavada de pedra e a roda de seis raios, com o fundo escuro
+      if (!i) return;
+      for (const [r, x, cor, n] of [[.34, .05, '#8d8678', 8], [.25, .07, '#a79f90', 16], [.19, .08, '#2b2824', 16], [.06, .11, '#a79f90', 8]]) por(f, cil(r, r, .1, cor, n), ap + x, HB * .38, 0).rotation.z = Math.PI / 2;
+      for (let k = 0; k < 3; k++) por(f, caixa(.04, .4, .05, '#a79f90'), ap + .125, HB * .38, 0).rotation.x = k * Math.PI / 3;
+      if (i === 6) for (const [x, z] of [[ap + 1, -s / 2], [ap + 1, 0], [ap + 1, s / 2]]) por(f, caixa(.12, 1.2, .12, E.grade), x, .6, z); // cerquinha clara (gradil no fim)
+      return;
+    }
     if (i) for (const [r, x, cor] of [[.4, .07, '#b9b09e'], [.25, .1, '#6f685c'], [.09, .13, '#b9b09e']]) por(f, cil(r, r, .1, cor, 6), ap + x, HB * .48, 0).rotation.z = Math.PI / 2;
   });
-  prisma(R * 1.05, R * 1.02, .22, '#bdb5a4', HB - .1);
+  if (E.metal) prisma(R * .99, R * .99, .16, '#a9a294', HB - .005); // sem beiral: a parede sobe reta até o piso
+  else prisma(R * 1.05, R * 1.02, .22, '#bdb5a4', HB - .1);
   prisma(R * .97, R * .97, .08, E.metal ? '#5f5347' : '#d9c7a4', HB + .08);
   const PISO = HB + .16;
 
@@ -548,6 +577,15 @@ export function coreto(m) {
       for (let k = 0; k < 4; k++) uv.setX(k, uv.getX(k) * n);
       const f = new THREE.Group(); f.rotation.y = -i * meio * 2; grades.add(f); por(f, new THREE.Mesh(geo, ferro), ap, PISO + .63, zm);
     }
+    // a cerquinha clara em volta do acesso de baixo, no lado à esquerda da escada para quem desce
+    const L = R * .985, ap = L * Math.cos(meio), s = 2 * L * Math.sin(meio), clara = gradil(E.grade), pedras = granito();
+    const placa = (i, w, h, x, y, z, lado, m, rx, ry) => {
+      const geo = new THREE.PlaneGeometry(w, h), uv = geo.attributes.uv; if (!lado) geo.rotateY(Math.PI / 2);
+      for (let k = 0; k < 4; k++) uv.setXY(k, uv.getX(k) * rx + i * .37, uv.getY(k) * ry);
+      const f = new THREE.Group(); f.rotation.y = -i * meio * 2; grades.add(f); por(f, new THREE.Mesh(geo, m), x, y, z);
+    };
+    placa(6, s, .96, ap + 1, .6, 0, 0, clara, s / .48, 1); for (const z of [-s / 2, s / 2]) placa(6, 1, .96, ap + .5, .6, z, 1, clara, 2, 1);
+    for (let i = 0; i < N; i++) placa(i, s, HB, ap + .01, HB / 2, 0, 0, pedras, s / 2.4, HB / 1.2);
     juntar(grades);
   }
   g.rotation.y = E.giro;

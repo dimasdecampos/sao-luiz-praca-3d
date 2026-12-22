@@ -1,6 +1,7 @@
 // Casarões em volta da Praça Dr. Oswaldo Cruz. Cada fachada é desenhada aqui (canvas) a partir do que se vê na rua
 // (2025 e 2026); onde hoje há tapume, a partir das panorâmicas de foto.slparaitinga.com. Larguras aproximadas.
 import * as THREE from 'three';
+import { acender } from './noite.js';
 
 const ALTURA = 1.2; // um pouco mais altos, para acompanhar a igreja ampliada
 const PX = 64; // pontos da textura por metro
@@ -86,6 +87,7 @@ function vidraca(g, x, y, w, h, caixilho) {
   for (let i = 1; i < 4; i++) traco(g, x + w * i / 4, y, x + w * i / 4, y + h, caixilho, i === 2 ? .07 : .035);
   for (let i = 1; i < 6; i++) traco(g, x, y + h * i / 6, x + w, y + h * i / 6, caixilho, i === 3 ? .08 : .035);
   g.strokeStyle = caixilho; g.lineWidth = .08; g.strokeRect(x + .02, y + .02, w - .04, h - .04);
+  if (Math.floor(x * 7.3 + y * 5.1) % 5 < 3) acender(g, x, y, w, h); // à noite, umas acesas e outras não
 }
 // folhas de porta almofadadas
 function folhas(g, x, y, w, h, cor) {
@@ -129,7 +131,7 @@ function vao(g, c, tipo, cx, w, topo, base) {
   } else if (tipo === 'O') { // porta aberta: interior na sombra, com prateleiras e balcão
     ret(g, x, y + .02, w, h, '#241b16');
     for (let i = 1; i < 4; i++) { ret(g, x + .1, y + h * i / 5, w - .2, .05, '#6b533a'); for (let k = 0; k < 5; k++) ret(g, x + .16 + k * (w - .3) / 5, y + h * i / 5 - .18, .1, .18, ['#c9a45a', '#8f3b32', '#4d7a8a', '#d8d0bc', '#5f7d4a'][(k + i) % 5]); }
-    ret(g, x, base - .85, w, .85, '#3a2a1f'); folhas(g, x, y, w * .16, h, m);
+    acender(g, x, y + .02, w, h - .9); ret(g, x, base - .85, w, .85, '#3a2a1f'); folhas(g, x, y, w * .16, h, m);
   } else if (tipo === 'R') {
     ret(g, x, y, w, h, '#6f7073');
     for (let k = y + .1; k < y + h; k += .13) traco(g, x, k, x + w, k, 'rgba(0,0,0,.35)', .035);
@@ -174,6 +176,7 @@ function pintarFachada(c, L, H) {
     if (c.mercado && tipo === 'O') { // a entrada larga do mercado
       ret(g, cx - 1.9, chao - 3, 3.8, 3, '#1f1a18');
       for (let k = 0; k < 3; k++) for (let j = 0; j < 12; j++) ret(g, cx - 1.75 + j * .29, chao - 2.2 + k * .62, .2, .3, ['#d8b13c', '#c0392b', '#2e86ab', '#eee6d2', '#5b8c3e'][(j * 2 + k) % 5]);
+      acender(g, cx - 1.9, chao - 2.45, 3.8, 1.6);
       vidraca(g, cx - 1.9, chao - 3, 3.8, .55, '#cfe0ff'); continue;
     }
     vao(g, c, tipo, cx, w, tipo === 'J' ? chao - 3.05 : chao - 3.25, tipo === 'J' ? chao - 1.25 : chao - .06);
@@ -224,7 +227,7 @@ export function telhado(w, d, h) {
 export function casario(alt) {
   const lisos = new THREE.Group(), pintados = new THREE.Group(), material = {};
   const liso = cor => (material[cor] ||= new THREE.MeshLambertMaterial({ color: cor }));
-  const textura = (c, opcoes = {}) => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return new THREE.MeshLambertMaterial({ map: t, ...opcoes }); };
+  const textura = (c, opcoes = {}, janelas = 0) => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; const m = new THREE.MeshLambertMaterial({ map: t, ...opcoes }); if (janelas) m.defines = { JANELAS: janelas }; return m; };
   const telhas = textura(pintarTelhas(), { side: THREE.DoubleSide }); telhas.map.wrapS = telhas.map.wrapT = THREE.RepeatWrapping;
 
   const plantas = []; // o chão ocupado por cada casa (x, z, direção da fachada, largura, fundo)
@@ -264,12 +267,12 @@ export function casario(alt) {
 
       caixa(L, 3, F * 2, '#8d877c', 0, -1.5, 0); // alicerce (o terreno é inclinado)
       caixa(L, H, F * 2, c.parede, 0, H / 2, 0);
-      peca(arte, new THREE.PlaneGeometry(L, H), textura(pintarFachada(c, L, H)), 0, H / 2, F + .03);
+      peca(arte, new THREE.PlaneGeometry(L, H), textura(pintarFachada(c, L, H), {}, 1), 0, H / 2, F + .03);
       caixa(L + .1, .14, F * 2 + .9, c.cunhal || c.moldura, 0, H + .07, 0); // beiral
       peca(arte, telhado(L + .1, F * 2 + 1, 2.4), telhas, 0, H + .15, 0);
 
       if (c.lateral) { // casa de esquina: a lateral esquerda também é fachada
-        const o = peca(arte, new THREE.PlaneGeometry(F * 2, H), textura(pintarFachada({ ...c, terreo: c.lateral, letreiro: null }, F * 2, H)), -L / 2 - .03, H / 2, 0);
+        const o = peca(arte, new THREE.PlaneGeometry(F * 2, H), textura(pintarFachada({ ...c, terreo: c.lateral, letreiro: null }, F * 2, H), {}, 1), -L / 2 - .03, H / 2, 0);
         o.rotation.y = -Math.PI / 2;
       }
       if (c.toldo) caixa(L * .94, .07, 1.2, c.toldo, 0, 3.08, F + .55).rotation.x = .3;

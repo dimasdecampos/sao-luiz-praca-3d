@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { telhado, pintarTelhas } from './casario.js';
+import { acender } from './noite.js';
 
 const PERTO_DE_ONDE_SE_ANDA = 24; // além disso é casa solta atrás das fileiras (ou na beira do rio)
 const RAIO = 110; // metros em volta do coreto: as casas que se veem da praça e as do lado da Matriz
@@ -30,6 +31,7 @@ function baia(sobrado, moldura) {
     ret(x - .14, y - .14, w + .28, h + .2, moldura);
     ret(x, y, w, h, '#2c3946'); ret(x + w / 2 - .03, y, .06, h, '#e9e6dd'); ret(x, y + h * .45, w, .05, '#e9e6dd');
     ret(x - .22, y + h, w + .44, .1, moldura);
+    acender(g, x, y, w, h);
     ret(x - .02, y + h * .52, w / 2 - .02, h * .48, moldura); // folha de madeira fechada embaixo
   };
   const porta = (x, y, w, h) => {
@@ -212,12 +214,13 @@ export function entorno(cena, sup, casas, ocupado, centro, vistas = null, bloque
     const chao = cantos.map(([x, z]) => sup(x, z)), alto = Math.max(...chao), baixo = Math.min(...chao) - .6;
     const cor = new THREE.Color(CORES[Math.floor(sorte() * CORES.length)]);
     const pos = [], uv = [], col = [];
+    const salto = visiveis.indexOf(r) * 5; // a textura se repete: começar noutra repetição muda só quais janelas acendem
     for (let i = 0; i < 4; i++) {
       const [ax, az] = cantos[i], [bx, bz] = cantos[(i + 1) % 4], n = Math.max(1, Math.round(Math.hypot(bx - ax, bz - az) / BAIA));
       // v: 1 no beiral, 0 no chão mais alto; abaixo disso repete o barrado (alicerce no morro)
       const v = y => (y - alto) / H;
       const A = [ax, baixo, az, 0, v(baixo)], B = [bx, baixo, bz, n, v(baixo)], C = [bx, alto + H, bz, n, 1], E = [ax, alto + H, az, 0, 1];
-      for (const q of [A, B, C, A, C, E]) { pos.push(q[0], q[1], q[2]); uv.push(q[3], q[4]); col.push(cor.r, cor.g, cor.b); }
+      for (const q of [A, B, C, A, C, E]) { pos.push(q[0], q[1], q[2]); uv.push(q[3] + salto + i * 2, q[4]); col.push(cor.r, cor.g, cor.b); }
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
@@ -232,7 +235,7 @@ export function entorno(cena, sup, casas, ocupado, centro, vistas = null, bloque
   // as paredes viram para fora: a ordem dos cantos muda conforme o retângulo; os dois lados evitam buracos
   for (const [chave, geos] of Object.entries(paredes)) {
     const [n, k] = chave.split(' ').map(Number), map = baia(n === 2, MOLDURAS[(k * 2 + n) % MOLDURAS.length]);
-    malha(geos, new THREE.MeshLambertMaterial({ map, vertexColors: true, side: THREE.DoubleSide }));
+    malha(geos, Object.assign(new THREE.MeshLambertMaterial({ map, vertexColors: true, side: THREE.DoubleSide }), { defines: { JANELAS: 2 } }));
   }
   const telhas = new THREE.CanvasTexture(pintarTelhas()); telhas.colorSpace = THREE.SRGBColorSpace; telhas.wrapS = telhas.wrapT = THREE.RepeatWrapping;
   malha(telhados, new THREE.MeshLambertMaterial({ map: telhas, side: THREE.DoubleSide }));

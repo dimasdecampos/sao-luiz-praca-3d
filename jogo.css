@@ -8,6 +8,9 @@ button { font: inherit; color: inherit; }
 .chip { display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px; border-radius: 999px; border: 1.5px solid var(--linha); background: #fff; font-weight: 700; font-size: .88rem; cursor: pointer; white-space: nowrap; }
 .chip[aria-pressed="true"] { background: var(--tinta); border-color: var(--tinta); color: #fff; }
 .vista { flex: 1; min-height: 0; position: relative; overflow: hidden; background: radial-gradient(ellipse 22% 7% at 18% 7%, #fff 20%, transparent 70%), radial-gradient(ellipse 30% 9% at 68% 4%, #fff 25%, transparent 72%), radial-gradient(ellipse 16% 6% at 90% 14%, #fffc 15%, transparent 70%), radial-gradient(ellipse 14% 5% at 45% 15%, #fffb 15%, transparent 70%), linear-gradient(#6fa9e0, #cfe3f0 30%, #eef4f2); }
+.vista-ceu { position: absolute; inset: 0; pointer-events: none; opacity: 0; }
+.vista-ceu.tarde { background: linear-gradient(#41568f, #b97a86 38%, #f0a465 62%, #f6cf97); }
+.vista-ceu.noite { background: linear-gradient(#060b1c, #101b38 45%, #1c2a4c 75%, #263657); }
 .vista canvas { display: block; touch-action: none; cursor: grab; }
 .vista canvas:active { cursor: grabbing; }
 .vista-nomes { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
@@ -110,3 +113,18 @@ button:focus-visible, input:focus-visible, .perfil-cor-livre:focus-within { outl
 
 /* ?filme (gravação do vídeo): sem botões e avisos por cima da imagem */
 .filme .vista-topo, .filme .vista-passear, .filme .vista-credito, .filme .vista-nota, .filme .vista-falar, .filme .vista-projetor, .filme .vista-frases { display: none !important; }
+
+/* gestos e foto (gestos.js) */
+.vista-gestos { position: absolute; right: 10px; bottom: 84px; z-index: 3; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+.gestos-menu { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+.gestos-menu[hidden] { display: none; }
+.vista-gestos .chip { box-shadow: var(--sombra); min-height: 40px; }
+.gestos-abrir { width: 48px; height: 48px; padding: 0; border: 0; border-radius: 50%; background: #fff; font-size: 1.35rem; line-height: 1; cursor: pointer; box-shadow: var(--sombra); }
+.assistindo .vista-gestos:not(:hover, :focus-within) .gestos-abrir { opacity: .45; }
+.assistindo .projetor-barra:not([hidden]) ~ .vista-gestos { bottom: 136px; }
+.filme .vista-gestos { display: none; }
+.vista-foto { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 8; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 12px 12px 14px; border-radius: 12px; background: #fff; box-shadow: 0 12px 44px rgba(0,0,0,.45); max-width: calc(100% - 20px); }
+.vista-foto img { display: block; max-width: min(720px, 100%); max-height: min(62vh, 620px); border-radius: 4px; }
+.foto-botoes { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.foto-botoes a { color: inherit; text-decoration: none; }
+@media (max-width: 700px) { .assistindo .projetor-barra:not([hidden]) ~ .vista-gestos { bottom: 186px; } }

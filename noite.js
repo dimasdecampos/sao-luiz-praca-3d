@@ -1,0 +1,138 @@
+// A noite na praça: o céu, a luz e os lampiões seguem o sol de verdade em São Luiz do Paraitinga (nascer e pôr do sol do dia), e em dezembro,
+// até o Dia de Reis, acendem as luzes de Natal. ?hora=20.5 mostra a praça às 20h30; ?natal=1 acende as luzes fora de época.
+// Os lampiões não são luzes do three.js (pesariam no celular): quanto cada pedaço da praça recebe de luz fica numa imagem pequena, vista de
+// cima, que todos os materiais consultam ao serem desenhados.
+import * as THREE from 'three';
+
+const LAT = -23.222, LON = -45.311, GRAU = Math.PI / 180;
+const MAPA = { x0: -112, z0: -112, x1: 124, z1: 116, nx: 192, nz: 186, base: -10, faixa: 50 }; // faixa: alturas de base a base + faixa, em metros
+const comum = { noite: { value: 0 }, luzes: { value: new THREE.DataTexture(new Uint8Array(4), 1, 1) } };
+
+// todo material fosco recebe a luz dos lampiões. JANELAS: na textura, onde a opacidade é um pouco menor que 1 há vidro de janela acesa
+// (JANELAS 2: a textura se repete, e só algumas repetições ficam acesas)
+export function iluminar(sh) {
+  sh.uniforms.noite = comum.noite; sh.uniforms.luzes = comum.luzes;
+  sh.vertexShader = 'varying vec3 vMundo;\n' + sh.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
+    vec4 noMundo = vec4(transformed, 1.);
+    #ifdef USE_INSTANCING
+      noMundo = instanceMatrix * noMundo;
+    #endif
+    vMundo = (modelMatrix * noMundo).xyz;`);
+  const n = v => v.toFixed(2);
+  sh.fragmentShader = 'uniform float noite;\nuniform sampler2D luzes;\nvarying vec3 vMundo;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+    if (noite > 0.) {
+      vec4 lampiao = texture2D(luzes, (vMundo.xz - vec2(${n(MAPA.x0)}, ${n(MAPA.z0)})) / vec2(${n(MAPA.x1 - MAPA.x0)}, ${n(MAPA.z1 - MAPA.z0)}));
+      float perto = 1. - smoothstep(0., 6., vMundo.y - (lampiao.a * ${n(MAPA.faixa)} + ${n(MAPA.base)}));
+      totalEmissiveRadiance += diffuseColor.rgb * lampiao.rgb * perto * noite * 1.15;
+      #ifdef JANELAS
+        float acesa = smoothstep(.04, .14, 1. - diffuseColor.a);
+        #if JANELAS == 2
+          acesa *= step(.5, fract(sin(floor(vMapUv.x) * 12.9898 + 1.) * 437.585));
+        #endif
+        totalEmissiveRadiance += vec3(1., .66, .3) * acesa * noite * (1. - .85 * dot(diffuseColor.rgb, vec3(.3, .59, .11)));
+      #endif
+    }`);
+}
+THREE.MeshLambertMaterial.prototype.onBeforeCompile = iluminar;
+
+// materiais com luz própria: quanto brilham de dia e de noite
+const brilhos = [];
+export function brilho(material, dia, noite) { brilhos.push([material, dia, noite]); material.emissiveIntensity = dia; return material; }
+
+// marca na fachada (canvas) um vidro que acende à noite
+export function acender(g, x, y, w, h) { g.save(); g.globalCompositeOperation = 'destination-out'; g.fillStyle = 'rgba(0,0,0,.2)'; g.fillRect(x, y, w, h); g.restore(); }
+
+// altura do sol em graus, pela hora do mundo (não depende do relógio local do aparelho)
+function sol_(ms) {
+  const d = new Date(ms), dia = (ms - Date.UTC(d.getUTCFullYear(), 0, 0)) / 864e5, b = 2 * Math.PI * (dia - 81) / 365;
+  const incl = -23.44 * GRAU * Math.cos(2 * Math.PI * (dia + 10) / 365), eq = (9.87 * Math.sin(2 * b) - 7.53 * Math.cos(b) - 1.5 * Math.sin(b)) / 60;
+  const h = ((ms / 36e5) % 24 + LON / 15 + eq - 12) * 15 * GRAU;
+  return Math.asin(Math.sin(LAT * GRAU) * Math.sin(incl) + Math.cos(LAT * GRAU) * Math.cos(incl) * Math.cos(h)) / GRAU;
+}
+const suave = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+
+const QUENTE = [1, .74, .42], CORES_NATAL = ['#ff3b30', '#38d15a', '#ffc53d', '#3d8bff', '#ff5fb0'], BRANCO = '#ffd9a0';
+
+// lampioes: { x, z, r (alcance em metros), f (força) }; pontos: halos fixos { x, y, z, tam }; igreja: { dentro(x, z), alto }: a fachada iluminada
+// natal(por): chama por(x, y, z, cor, tam, fase) para cada lâmpada e devolve os fios [x, y, z, x, y, z, ...]
+export function noite({ cena, area, renderer, ceu: { hemisferio, sol }, chao, lampioes, pontos, igreja, natal, filme }) {
+  const q = new URLSearchParams(location.search), pedida = q.has('hora') ? Number(q.get('hora')) : filme ? 12 : NaN;
+  const agora = () => { if (!Number.isFinite(pedida)) return Date.now(); const h = 36e5; return Math.floor((Date.now() - 3 * h) / 864e5) * 864e5 + (pedida + 3) * h; }; // São Luiz: 3 horas a menos
+  const parado = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // ---------- a imagem das luzes ----------
+  const { x0, z0, x1, z1, nx, nz, base, faixa } = MAPA, px = new Uint8Array(nx * nz * 4), soma = new Float32Array(nx * nz), dx = (x1 - x0) / nx, dz = (z1 - z0) / nz;
+  for (const { x, z, r, f } of lampioes) {
+    const i0 = Math.max(1, Math.floor((x - r - x0) / dx)), i1 = Math.min(nx - 2, Math.ceil((x + r - x0) / dx)), k0 = Math.max(1, Math.floor((z - r - z0) / dz)), k1 = Math.min(nz - 2, Math.ceil((z + r - z0) / dz));
+    for (let k = k0; k <= k1; k++) for (let i = i0; i <= i1; i++) { const d = Math.hypot(x0 + (i + .5) * dx - x, z0 + (k + .5) * dz - z) / r; if (d < 1) soma[k * nx + i] += f * (1 - d) * (1 - d) * (1 + .6 * d); }
+  }
+  for (let k = 0; k < nz; k++) for (let i = 0; i < nx; i++) {
+    const x = x0 + (i + .5) * dx, z = z0 + (k + .5) * dz, n = k * nx + i, naIgreja = igreja.dentro(x, z), l = Math.min(1, Math.max(soma[n], naIgreja ? .62 : 0));
+    px[n * 4] = 255 * l * QUENTE[0]; px[n * 4 + 1] = 255 * l * QUENTE[1]; px[n * 4 + 2] = 255 * l * QUENTE[2];
+    px[n * 4 + 3] = Math.min(255, Math.max(0, ((naIgreja ? igreja.alto : chao(x, z) + 3) - base) / faixa * 255));
+  }
+  const mapa = new THREE.DataTexture(px, nx, nz); mapa.magFilter = mapa.minFilter = THREE.LinearFilter; mapa.needsUpdate = true; comum.luzes.value = mapa;
+
+  // ---------- pontos de luz: halos dos lampiões, luzes de Natal e estrelas ----------
+  const u = { noite: comum.noite, tempo: { value: 0 }, alto: { value: 1 } };
+  const material = estrelas => new THREE.ShaderMaterial({
+    uniforms: u, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, // soma luz, sem mexer na transparência
+    vertexShader: `attribute vec3 cor; attribute float tam; attribute float fase; uniform float noite, tempo, alto; varying vec3 vCor; varying float vMiolo;
+      void main() {
+        vec4 p = modelViewMatrix * vec4(position, 1.); gl_Position = projectionMatrix * p;
+        ${estrelas ? 'gl_PointSize = max(1.5, tam * alto / 700.); vMiolo = .9; vCor = cor * noite;' : `
+        float px = tam * alto * projectionMatrix[1][1] * .5 / max(.1, -p.z); gl_PointSize = clamp(px, 2.5, 220.);
+        vMiolo = fase < 0. ? .12 : .3; vCor = cor * noite * (fase < 0. ? .75 : .72 + .28 * sin(tempo * 1.5 + fase)) * clamp(px / 2.5, .35, 1.);`}
+      }`,
+    fragmentShader: `varying vec3 vCor; varying float vMiolo;
+      void main() { float d = length(gl_PointCoord - .5) * 2.; if (d > 1.) discard; float h = 1. - d; gl_FragColor = vec4(vCor * (${estrelas ? 'h' : 'smoothstep(vMiolo, vMiolo * .4, d) + h * h * .5'}), 1.); }`,
+  });
+  const nuvem = (l, estrelas) => {
+    const g = new THREE.BufferGeometry(), por = (nome, v, n) => g.setAttribute(nome, new THREE.Float32BufferAttribute(v, n)), c = new THREE.Color();
+    por('position', l.flatMap(p => p.slice(0, 3)), 3); por('cor', l.flatMap(p => { c.set(p[3]).convertLinearToSRGB(); return [c.r, c.g, c.b]; }), 3); por('tam', l.map(p => p[4]), 1); por('fase', l.map(p => p[5]), 1);
+    const o = new THREE.Points(g, material(estrelas)); o.renderOrder = 3; cena.add(o); return o;
+  };
+  const acesos = pontos.map(p => [p.x, p.y, p.z, '#ffcf8a', p.tam, -1]);
+  const hoje = new Date(agora() - 3 * 36e5), epoca = q.get('natal') === '1' || (q.get('natal') !== '0' && !filme && (hoje.getUTCMonth() === 11 || (hoje.getUTCMonth() === 0 && hoje.getUTCDate() <= 6)));
+  if (epoca) {
+    const fios = natal((x, y, z, cor, tam, fase) => acesos.push([x, y, z, cor, tam, fase]), CORES_NATAL, BRANCO), g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(fios, 3)); cena.add(new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: '#22302a' })));
+  }
+  const brilhantes = nuvem(acesos, false);
+  let s = 77; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  const ceuEstrelado = nuvem(Array.from({ length: 420 }, () => { const a = r() * 6.283, h = .06 + r() * .94, c = Math.sqrt(1 - h * h), v = .35 + r() ** 3 * .65; return [Math.cos(a) * c * 380, h * 380, Math.sin(a) * c * 380, new THREE.Color(v, v, v * (.9 + r() * .2)), 2 + r() * r() * 2.6, 0]; }), true);
+  // a lua fica de onde vem a luz (as sombras são as mesmas do sol)
+  const lua = new THREE.Mesh(new THREE.CircleGeometry(9, 28), new THREE.MeshBasicMaterial({ color: '#fbf3dc', transparent: true, fog: false, depthWrite: false })), rumoLua = sol.position.clone().sub(sol.target.position).normalize().multiplyScalar(370);
+  cena.add(lua); ceuEstrelado.frustumCulled = false;
+
+  // ---------- o céu (atrás do desenho) ----------
+  const camada = classe => { const el = document.createElement('div'); el.className = `vista-ceu ${classe}`; area.prepend(el); return el; };
+  const tarde = camada('tarde'), escuro = camada('noite'); area.prepend(tarde); // a noite por cima da tarde
+  const cor = (...l) => l.map(c => new THREE.Color(c)), NEVOA = cor('#dfeaef', '#c98f78', '#17233d'), SOL = cor('#fff0d4', '#ff9a55', '#9fb9ff'), CEU = cor('#eaf4ff', '#d9b6b0', '#6f86c4'), CHAO = cor('#8d8a62', '#7a6450', '#2c3350');
+  const mistura = (alvo, [dia, por, noc], t, n) => alvo.copy(dia).lerp(por, t).lerp(noc, n);
+  let vez = -1e9, fracao = [0, 0];
+  function acertar() {
+    const alto = sol_(agora()), n = 1 - suave(-6, 4, alto), t = Math.exp(-(((alto - .5) / 5) ** 2));
+    fracao = [t, n]; comum.noite.value = n; tarde.style.opacity = t.toFixed(3); escuro.style.opacity = n.toFixed(3);
+    mistura(cena.fog.color, NEVOA, t, n); mistura(sol.color, SOL, t, n); mistura(hemisferio.color, CEU, t, n); mistura(hemisferio.groundColor, CHAO, t, n);
+    sol.intensity = (2.4 - 1.2 * t) * (1 - n) + .55 * n; hemisferio.intensity = (1.7 - .3 * t) * (1 - n) + .75 * n;
+    for (const [m, dia, noc] of brilhos) m.emissiveIntensity = dia + (noc - dia) * n;
+    brilhantes.visible = n > .02; ceuEstrelado.visible = lua.visible = n > .3; lua.material.opacity = suave(.3, .9, n);
+  }
+  acertar();
+  return {
+    get noite() { return comum.noite.value; },
+    // o mesmo céu num canvas, para a foto
+    pintar(g, w, h) {
+      const faixa = (forca, ...l) => { const d = g.createLinearGradient(0, 0, 0, h); l.forEach(([k, c]) => d.addColorStop(k, c)); g.globalAlpha = forca; g.fillStyle = d; g.fillRect(0, 0, w, h); g.globalAlpha = 1; };
+      faixa(1, [0, '#6fa9e0'], [.6, '#cfe3ee'], [1, '#e6eef0']); faixa(fracao[0], [0, '#41568f'], [.38, '#b97a86'], [.62, '#f0a465'], [1, '#f6cf97']); faixa(fracao[1], [0, '#060b1c'], [.45, '#101b38'], [.75, '#1c2a4c'], [1, '#263657']);
+    },
+    // a cada quadro, antes de desenhar (t em ms)
+    quadro(t, camera) {
+      if (t - vez > 15000) { vez = t; acertar(); }
+      if (!comum.noite.value) return;
+      u.tempo.value = parado ? 0 : t / 1000; u.alto.value = renderer.domElement.height;
+      ceuEstrelado.position.copy(camera.position); lua.position.copy(camera.position).add(rumoLua); lua.lookAt(camera.position);
+    },
+  };
+}

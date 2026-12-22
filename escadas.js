@@ -44,7 +44,7 @@ export function escadas(cena, sup, matriz, escala, coreto) {
   };
 
   // ---------- coreto: base de pedra, escada em meia-lua virada para (cos giro, -sin giro) e o piso ----------
-  const { x: ox, z: oz, raio: R, giro, base: yc } = coreto, PISO = 2.16, n = Math.round(PISO / .31), h = PISO / n;
+  const { x: ox, z: oz, raio: R, giro, base: yc } = coreto, PISO = 1.81, n = Math.round(PISO / .31), h = PISO / n;
   const apoio = R * Math.cos(Math.PI / 8), cg = Math.cos(giro), sg = -Math.sin(giro); // a escada fica para (cg, sg)
   const raioDegrau = k => R * .19 + (n - 1 - k) * .36;
   const noCoreto = (x, z) => {
@@ -55,6 +55,7 @@ export function escadas(cena, sup, matriz, escala, coreto) {
       // o terreno sobe para o lado da Matriz: os degraus de baixo ficam sob o piso da praça
       for (let k = n - 1; k >= 0; k--) if (d <= raioDegrau(k)) return Math.max(yc + h * (k + 1), sup(x, z) + .15);
     }
+    if (lz < 0 && lz > -apoio - 1.1 && Math.abs(lx) < R * .383 + .1 && lz < -apoio + .3) return Infinity; // a cerquinha ao lado
     if (r <= R * 1.06) return lx > 0 && Math.abs(lz) < R * .19 - .15 ? yc + PISO : Infinity; // a abertura da grade; o resto é base
     return null;
   };
