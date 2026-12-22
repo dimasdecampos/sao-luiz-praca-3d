@@ -78,13 +78,13 @@ export function projetor(cena, area, tela3d, { x, z, chao, frente, assistindo, i
   barra.addEventListener('pointerleave', ev => { if (ev.pointerType === 'mouse') recolher(1200); });
   barra.addEventListener('click', () => recolher(5000));
   const letreiro = novo('p', 'projetor-nome', barra);
-  let quadroYT = null, ligado = false, vendo = false, volume = -1, pausado = false, vez = 0, olhei = 0, desliza = false;
+  let quadroYT = null, ligado = false, vendo = false, volume = -1, pausado = false, vez = 0, olhei = 0, desliza = false, comControles = false;
   const mandar = (func, ...args) => quadroYT?.contentWindow?.postMessage(JSON.stringify({ event: 'command', func, args }), YOUTUBE);
   const escolha = novo('select', 'chip projetor-escolha', barra); escolha.setAttribute('aria-label', 'Escolher o vídeo');
   escolha.addEventListener('change', () => { mudar(escolha.value); escolha.blur(); });
-  // os controles do YouTube (pausar, avançar, volume): enquanto ligado, o toque vai para o tocador em vez de girar a câmera
+  // os controles do YouTube (pausar, avançar, volume) começam escondidos; o botão reabre o vídeo, no mesmo ponto, com eles. Enquanto ligado, o toque vai para o tocador em vez de girar a câmera
   const bMexer = novo('button', 'chip', barra, '⏯ Controles');
-  const mexer = sim => { area.classList.toggle('mexendo', sim); bMexer.setAttribute('aria-pressed', sim); if (sim) desliza = true; };
+  const mexer = sim => { area.classList.toggle('mexendo', sim); bMexer.setAttribute('aria-pressed', sim); if (!sim) return; desliza = true; if (quadroYT && !comControles) passar(passando.video); };
   bMexer.addEventListener('click', () => mexer(!area.classList.contains('mexendo')));
   const bChao2 = novo('button', 'chip', barra, '');
   novo('button', 'chip', barra, '🚶 Passear').addEventListener('click', () => ver(false));
@@ -150,8 +150,9 @@ export function projetor(cena, area, tela3d, { x, z, chao, frente, assistindo, i
 
   listar();
   function passar(v) {
+    comControles = area.classList.contains('mexendo');
     quadroYT = document.createElement('iframe');
-    quadroYT.src = `${YOUTUBE}/embed/${v.youtube}?autoplay=1&playsinline=1&rel=0&enablejsapi=1&mute=${mudo || semToque ? 1 : 0}&start=${Math.floor(seg())}&origin=${encodeURIComponent(location.origin)}`;
+    quadroYT.src = `${YOUTUBE}/embed/${v.youtube}?autoplay=1&playsinline=1&rel=0&controls=${comControles ? 1 : 0}&enablejsapi=1&mute=${mudo || semToque ? 1 : 0}&start=${Math.floor(seg())}&origin=${encodeURIComponent(location.origin)}`;
     quadroYT.title = v.nome; quadroYT.allow = 'autoplay; encrypted-media; picture-in-picture'; quadroYT.referrerPolicy = 'strict-origin-when-cross-origin';
     quadroYT.width = PX; quadroYT.height = PX * A / L;
     camada.replaceChildren(quadroYT); volume = -1; pausado = false; mudoAgora = mudo || semToque; situacao = null; contou = pulou = 0; abriu = performance.now(); insistiu = semLegenda = false;
