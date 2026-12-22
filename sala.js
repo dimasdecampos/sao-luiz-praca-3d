@@ -8,8 +8,9 @@ const LOTACAO = 15, SALAS = 6; // lotadas todas, quem chega passeia sozinho
 const INTERVALO = 700; // ms entre dois avisos do mesmo aparelho
 const ponto = p => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite);
 
-// estado(): { de, para, perfil } do meu boneco; chegou(id, estado), saiu(id) e falou(id, frase, texto): os dos outros
-export function sala({ estado, chegou, saiu, falou }) {
+// estado(): { de, para, perfil, filme } do meu boneco; chegou(id, estado), saiu(id) e falou(id, frase, texto): os dos outros
+// filme(f): alguém ligou, trocou ou desligou o filme do coreto (projetor.js); quem chega depois o recebe junto do estado dos outros
+export function sala({ estado, chegou, saiu, falou, filme }) {
   const id = Math.random().toString(36).slice(2, 12); // um por aba, sorteado
   let canal = null, banco = null, vez = 0, presentes = new Set(), ultimo = 0, marcado = null;
   const conhecidos = new Set();
@@ -56,6 +57,7 @@ export function sala({ estado, chegou, saiu, falou }) {
         if (!conhecidos.has(p.id) && (!presentes.has(p.id) && presentes.size >= LOTACAO || conhecidos.size >= LOTACAO)) return;
         conhecidos.add(p.id); chegou(p.id, p);
       })
+      .on('broadcast', { event: 'filme' }, ({ payload: p }) => { if (c === canal && conhecidos.has(p?.id)) filme(p.f); })
       .on('broadcast', { event: 'fala' }, ({ payload: p }) => {
         if (c !== canal || !conhecidos.has(p?.id)) return;
         if (Number.isInteger(p.n)) falou(p.id, p.n);
@@ -73,6 +75,7 @@ export function sala({ estado, chegou, saiu, falou }) {
     },
     sair() { vez++; fechar(); },
     avisar: () => avisar(),
+    passarFilme: f => { canal?.send({ type: 'broadcast', event: 'filme', payload: { id, f } }); },
     // n: número da frase pronta, ou texto livre (já conferido por quem escreveu)
     dizer: (n, t) => { canal?.send({ type: 'broadcast', event: 'fala', payload: t ? { id, t } : { id, n } }); },
   };

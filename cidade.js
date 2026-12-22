@@ -157,11 +157,12 @@ export async function criarCidade(area) {
   // o cinema no coreto Elpídio dos Santos: projetor no meio e telão ao fundo, virado para a escada
   const cine = projetor(cena, area, renderer.domElement, {
     x: elpidio.x, z: elpidio.y, chao: piso(elpidio.x, elpidio.y), frente: [Math.cos(EIXO), Math.sin(EIXO)],
-    tocando: sim => sons?.musica(sim), assistindo: sim => assistir(sim), ir: (x, z) => eu.ir(x, z),
+    tocando: sim => sons?.musica(sim), assistindo: sim => assistir(sim), ir: (x, z) => eu.ir(x, z), avisar: f => eu.passarFilme(f),
+    eu: () => ({ sentado: eu.sentado, sentar: eu.sentar, outros: eu.pessoas().map(p => eu.onde(p.id)) }),
   });
   clicaveis.push(cine.grupo); largo.obstaculos.push(...cine.obstaculos);
   const eu = passeio(cena, { chao: piso, obstaculos: largo.obstaculos, bloqueio: largo.bloqueio }, guardado() || sortear(), () => ui.listar(),
-    (id, n, texto) => { if (!ui.mudo(id) && (texto || FRASES[n])) papo.falou(id, n, texto); });
+    (id, n, texto) => { if (!ui.mudo(id) && (texto || FRASES[n])) papo.falou(id, n, texto); }, cine);
   const papo = conversa(area, nomes, { onde: eu.onde, dizer: eu.dizer });
   let editando = false;
   const ui = painel(area, nomes, eu, { editando: sim => editar(sim), entrou: () => eu.entrar() });
@@ -352,7 +353,8 @@ export async function criarCidade(area) {
     eu.grupo.visible = camera.position.distanceTo(de) > 1; // muito perto, o boneco some para não tapar a vista
     renderer.render(cena, camera);
     papo.quadro(camera, eu.perto()); ui.quadro(camera);
-    cine.quadro(camera, dt, eu.posicao); sons?.quadro(camera, eu.passada, naIgreja(eu.posicao));
+    const naMatriz = naIgreja(eu.posicao);
+    cine.quadro(camera, dt, eu.posicao, naMatriz); sons?.quadro(camera, eu.passada, naMatriz);
     camera.position.copy(escolhida); // o scroll e o arrasto partem da distância escolhida
   };
   // filme: ninguém entra na sala nem grava o perfil; quem manda nos quadros é o roteiro (filme/roteiro.js), com o tempo de cada um

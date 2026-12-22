@@ -358,8 +358,9 @@ export function boneco(cena, chao, perfil) {
       if (sente > 0 && assento) {
         const e = sente * sente * (3 - 2 * sente), quadril = (assento.y - assento.chao) / g.scale.y + .075 - .93;
         const ir = (o, alvo) => { o.rotation.x += (alvo - o.rotation.x) * e; };
-        pernas.forEach(({ quadril: q, joelho }) => { ir(q, -Math.PI / 2); ir(joelho, Math.PI / 2); });
-        bracos.forEach(({ ombro, cotovelo }) => { ir(ombro, -.45); ir(cotovelo, -.75); });
+        const noChao = assento.y - assento.chao < .3; // sentado no chão (o cinema do coreto): joelhos dobrados para cima e as mãos neles
+        pernas.forEach(({ quadril: q, joelho }) => { ir(q, noChao ? -2.2 : -Math.PI / 2); ir(joelho, noChao ? 1.5 : Math.PI / 2); });
+        bracos.forEach(({ ombro, cotovelo }) => { ir(ombro, noChao ? -1 : -.45); ir(cotovelo, noChao ? -.35 : -.75); });
         corpo.position.y += (quadril - corpo.position.y) * e;
       }
       por();
@@ -382,8 +383,9 @@ function bancoValido(b) {
 // o passeio: o meu boneco (com o anel amarelo) e os das outras pessoas que estão passeando (sala.js)
 // aoMudar(): a lista de pessoas na sala mudou (chegou, saiu ou trocou de visual)
 // chao(x, z): altura do piso onde se pisa; obstaculos: círculos { x, z, r }
+// filme: { estado(), receber(f) } do cinema do coreto (projetor.js)
 // aoFalar(id, n, texto): alguém falou: n = número da frase pronta, ou texto livre (já conferido pela moderação) quando n é null
-export function passeio(cena, { chao, obstaculos, bloqueio }, perfilInicial, aoMudar, aoFalar) {
+export function passeio(cena, { chao, obstaculos, bloqueio }, perfilInicial, aoMudar, aoFalar, filme) {
   OBSTACULOS = obstaculos; BLOQUEIO = bloqueio || BLOQUEIO; grade = null;
   let perfil = limparPerfil(perfilInicial), eu = boneco(cena, chao, perfil);
   // cada um começa num ponto do anel, para não nascerem um em cima do outro
@@ -398,8 +400,10 @@ export function passeio(cena, { chao, obstaculos, bloqueio }, perfilInicial, aoM
     b.grupo.visible = velho.grupo.visible; return b;
   };
   const rede = sala({
-    estado: () => ({ de: eu.origem, para: eu.destino, perfil, banco: eu.banco, sentado: eu.sentado }),
+    estado: () => ({ de: eu.origem, para: eu.destino, perfil, banco: eu.banco, sentado: eu.sentado, filme: filme.estado() }),
+    filme: f => filme.receber(f),
     chegou(id, e) {
+      filme.receber(e.filme);
       const novo = limparPerfil(e.perfil);
       let p = gente.get(id), mudou = false;
       if (!p) { p = boneco(cena, chao, novo); gente.set(id, p); mudou = true; }
@@ -422,6 +426,7 @@ export function passeio(cena, { chao, obstaculos, bloqueio }, perfilInicial, aoM
     pessoas: () => [...gente].map(([id, p]) => ({ id, nome: p.perfil.nome })),
     perto: () => [...gente.values()].some(p => p.posicao.distanceTo(eu.posicao) < ALCANCE),
     dizer: rede.dizer,
+    passarFilme: rede.passarFilme,
     get perfil() { return perfil; },
     // muda o meu visual (e avisa os outros, se já estiver na sala)
     vestir(novo) {
@@ -433,6 +438,7 @@ export function passeio(cena, { chao, obstaculos, bloqueio }, perfilInicial, aoM
     },
     get movendo() { return eu.movendo; },
     get passada() { return eu.passada; },
+    get sentado() { return !!eu.banco; }, // no banco ou no chão (ou indo sentar)
     get rumo() { return eu.grupo.rotation.y; }, // para onde o boneco está virado
     get grupo() { return eu.grupo; },
     olhar: a => eu.olhar(a),

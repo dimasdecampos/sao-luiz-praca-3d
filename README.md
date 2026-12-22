@@ -11,7 +11,7 @@ Testar: `python servidor.py` e abrir http://localhost:8123 (no celular, o IP do 
 - `modelos.js`: igrejas, coretos e cruzeiro. `casario.js`: casarões da praça (fachadas desenhadas uma a uma).
 - `passeio.js`: o boneco e a área onde se pode andar. `sala.js`: as outras pessoas (Supabase Realtime, nada gravado, salas próprias `jogo3d-`). `conversa.js`: balões com frases prontas.
 - `som.js`: brisa, passarinhos, passos e o sino da Matriz (horas cheias e quartos de hora, pelo relógio do aparelho), gerados pelo navegador, sem arquivo de áudio.
-- `projetor.js`: o cinema do coreto, projetor e telão com "A Dor da Saudade" (Elpídio dos Santos) pelo tocador do YouTube.
+- `projetor.js`: o cinema do coreto, projetor e telão com "A Dor da Saudade" (Elpídio dos Santos) e "Solte Sua Linha" (Estrambelhados) pelo tocador do YouTube; o filme é o mesmo para todos na sala.
 - `presenca.js`: a conexão com o Supabase usada pela sala.
 - `data/`: ruas, rio, matas e contorno das casas (`vista.json`), monumentos (`marcos.json`) e relevo (`relevo.json`), recortados em volta da praça por `recortar.py` (os da cidade inteira estão no histórico do git). Construções: Microsoft Building Footprints (ODbL).
 - `filme/`: o vídeo da praça. Com `python servidor.py` rodando, `python filme/gravar.py [largura altura] [saida.mp4]` abre o jogo com `?filme`, anda o roteiro (`roteiro.js`: caminhada, olhar em volta, conversa, sentar, sobrevoo) quadro a quadro e monta o mp4 (precisa de Chrome, `playwright` e `imageio-ffmpeg`). O mp4 sai em `filme/video/` (fora do git).
