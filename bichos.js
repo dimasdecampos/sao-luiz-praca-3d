@@ -1,8 +1,9 @@
-// Vida na praça: pombos que levantam voo quando alguém chega perto, um vira-lata caramelo cochilando e a pipoqueira.
+// Vida na praça: pombos que levantam voo quando alguém chega perto, os vira-latas (caes.js) e a pipoqueira.
 // Só enfeitam: cada aparelho tem os seus, nada disso passa pela rede.
 import * as THREE from 'three';
 import { fundir } from './leve.js';
 import { brilho } from './noite.js';
+import { caes } from './caes.js';
 
 // onde cada coisa fica: o ponto livre (sem canteiro, banco, poste ou árvore por perto) mais próximo do desejado
 export function lugares(largo, centro, eixo, { a, c, dentro: [ix, iz] }) {
@@ -54,22 +55,7 @@ export function bichos(cena, largo, centro, { carrinho, cachorro, pousos }, { bo
     quadros.push(dt => { v.andar(dt); if ((espera -= dt) < 0) { espera = 12; if (gente().some(p => Math.hypot(p.x - x, p.z - z) < 7)) v.gesto(0); } }); // acena para quem passa
   }
 
-  if (cachorro) {
-    const g = new THREE.Group(), { x, z } = cachorro, CARAMELO = '#c58d4e', CLARO = '#e2bd86', ESCURO = '#2a1d15'; g.position.set(x, chao(x, z), z); g.rotation.y = 1.1; g.scale.setScalar(1.12);
-    const corpo = new THREE.Group(), cabeca = new THREE.Group(), rabo = new THREE.Group(); g.add(corpo, cabeca, rabo);
-    peca(corpo, bola(.14, .125, .29), CARAMELO, 0, .125, 0); peca(corpo, bola(.1, .07, .2), CLARO, .05, .075, .03); peca(corpo, bola(.12, .12, .13), CARAMELO, .03, .12, -.2);
-    for (const [px, pz, giro] of [[.13, .2, .35], [.03, .27, -.1], [.17, -.17, .9], [.15, -.27, 1.2]]) { peca(corpo, new THREE.CapsuleGeometry(.032, .17, 3, 7).rotateX(Math.PI / 2).rotateY(giro), CARAMELO, px, .035, pz); }
-    cabeca.position.set(0, .13, .27);
-    peca(cabeca, bola(.085, .08, .1), CARAMELO, 0, .0, .07); peca(cabeca, bola(.045, .04, .075), CLARO, 0, -.02, .17); peca(cabeca, bola(.018, .015, .015), ESCURO, 0, .0, .242);
-    for (const l of [-1, 1]) { peca(cabeca, bola(.028, .065, .045), '#8f5f30', l * .075, .03, .045).rotation.z = l * .5; peca(cabeca, bola(.011, .011, .008), ESCURO, l * .042, .025, .152); }
-    rabo.position.set(.02, .1, -.3); peca(rabo, new THREE.CapsuleGeometry(.02, .2, 3, 6).rotateX(-1.2), CARAMELO, 0, .02, -.1);
-    for (const o of [corpo, cabeca, rabo]) fundir(o, true); g.traverse(o => { if (o.isMesh) o.castShadow = o.receiveShadow = true; }); cena.add(g);
-    let t = 0, acordado = 0;
-    quadros.push(dt => { // dorme; com alguém perto, levanta a cabeça e abana o rabo
-      t += dt; const perto = gente().some(p => Math.hypot(p.x - x, p.z - z) < 3.2); acordado += ((perto ? 1 : 0) - acordado) * Math.min(1, dt * 3);
-      corpo.scale.y = 1 + Math.sin(t * 1.7) * .025; cabeca.position.y = .1 + acordado * .15; cabeca.rotation.x = .12 - acordado * .3; cabeca.rotation.y = (1 - acordado) * .5; rabo.rotation.y = Math.sin(t * 13) * .55 * acordado;
-    });
-  }
+  const latas = caes(cena, largo, centro, cachorro, { chao, gente }); quadros.push(dt => latas.quadro(dt)); // os cachorros (caes.js)
 
   if (pousos.length > 1) {
     // pombo de 30 cm, olhando para +z; as asas abertas só aparecem voando
@@ -86,7 +72,7 @@ export function bichos(cena, largo, centro, { carrinho, cachorro, pousos }, { bo
     const o = new THREE.Object3D(), asa = new THREE.Object3D(); o.rotation.order = 'YXZ'; let t = 0;
     quadros.push(dt => {
       const visivel = noite() < .6; corpos.visible = asas.visible = visivel; if (!visivel) return; // de noite dormem
-      t += dt; const pessoas = gente();
+      t += dt; const pessoas = [...gente(), latas.solto]; // o cachorro que passeia também espanta os pombos
       for (const b of bandos) {
         if (aves.some(a => a.bando === b && (a.voo || false))) continue;
         if (!aves.some(a => a.bando === b && pessoas.some(p => Math.hypot(p.x - a.x, p.z - a.z) < 2.3 && Math.abs(p.y - a.y) < 1.5))) continue;

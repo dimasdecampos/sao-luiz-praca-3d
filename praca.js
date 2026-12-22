@@ -583,5 +583,5 @@ export function praca(cena, sup, d, { celular, aniso }) {
       },
     };
   });
-  return { postes, altos, arvores, tufos, chao, altura, obstaculos, copas: esferas, bloqueio: (x, z) => canteiro(x, z) || CANTEIROS.some(c => noQuadrado(c, x, z, .4)), bancos: sentaveis }; // bloqueio(x, z): dentro de um canteiro (o boneco não entra)
+  return { postes, altos, arvores, tufos, chao, altura, obstaculos, copas: esferas, naPraca: (x, z) => dentro(parque, x, z), bloqueio: (x, z) => canteiro(x, z) || CANTEIROS.some(c => noQuadrado(c, x, z, .4)), bancos: sentaveis }; // bloqueio(x, z): dentro de um canteiro (o boneco não entra)
 }

@@ -43,7 +43,21 @@ export function cartaz(fonte) {
     letra(800, 60); c.fillStyle = '#ffcf4a'; c.fillText(hora ? `${dia}, ${hora}` : dia, 44, y - 10);
     if (falta) { const t = `Começa em ${falta}`; letra(800, 34); c.textBaseline = 'middle'; const l = c.measureText(t).width + 48; c.fillStyle = '#c8472b'; c.beginPath(); c.roundRect(W - l - 28, y - 62, l, 62, 31); c.fill(); c.fillStyle = '#fff'; c.fillText(t, W - l - 4, y - 30); }
   }
+  const cenas = new Map(); // capa ou cena de um vídeo, limpa, para a foto
   return {
+    // o que pôr no telão da foto: a página não pode copiar a imagem do tocador do YouTube, mas ele oferece a capa e três cenas (a 1/4, 1/2 e 3/4
+    // do vídeo). parte: 0 a 1, onde o vídeo está. Promessa de um material, ou null
+    async cena(id, parte) {
+      const n = parte < .12 ? 0 : Math.min(3, Math.max(1, Math.round(parte * 4))), k = `${id} ${n}`;
+      if (!cenas.has(k)) {
+        const foto = (n && await abrir(id, `hq${n}`)) || await capa(id); if (!foto) return null;
+        const tela = document.createElement('canvas'); tela.width = W; tela.height = H; const a = foto.naturalWidth * H / W;
+        tela.getContext('2d').drawImage(foto, 0, (foto.naturalHeight - a) / 2, foto.naturalWidth, a, 0, 0, W, H);
+        const mapa = new THREE.CanvasTexture(tela); mapa.colorSpace = THREE.SRGBColorSpace; mapa.anisotropy = 4;
+        cenas.set(k, new THREE.MeshBasicMaterial({ map: mapa, toneMapped: false, fog: false }));
+      }
+      return cenas.get(k);
+    },
     // lista: o que vem (programa.js); devolve o material do telão, ou null se não há nada marcado (ou o primeiro cartaz ainda está vindo)
     mostrar(lista) {
       if (!lista.length) { chave = ''; pronto = false; return null; }

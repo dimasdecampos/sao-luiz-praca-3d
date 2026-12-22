@@ -194,10 +194,14 @@ export function projetor(cena, area, tela3d, { x, z, chao, frente, assistindo, i
     const n = m.elements, w = n[15]; quadroYT.style.transform = `matrix3d(${n.map(k => +(k / w).toFixed(9)).join(',')})`;
   }
 
+  const vazado = buraco.material;
   const longe = p => Math.hypot(p.x - x, p.z - z), olho = new THREE.Vector3();
   return {
     grupo: g, som: bSom, abrir, sair: () => ver(false),
     estado, receber,
+    // para a foto: a cena que vai no lugar do vídeo (o desenho não enxerga o tocador), posta só no quadro fotografado
+    cena: () => (ligado ? Promise.race([anuncio.cena(passando.video.youtube, seg() / passando.video.dura), new Promise(ok => setTimeout(ok, 2500, null))]) : null),
+    posar(material) { buraco.material = material && ligado ? material : vazado; },
     get vendo() { return vendo; },
     get deslizando() { return desliza; },
     perto: p => longe(p) < PERTO,
