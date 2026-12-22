@@ -1,6 +1,7 @@
 // "Passear": o visitante controla o próprio bonequinho na Praça Oswaldo Cruz. Toque no chão e ele vai até lá.
 // Quem está passeando vê os bonecos uns dos outros (sala.js). Nada é gravado.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { sala } from './sala.js';
 import { PELES, CABELOS, limparPerfil } from './perfil.js';
 
@@ -174,17 +175,33 @@ function caminho(altura, a, b) {
 
 // peças iguais para todos os bonecos (uma pessoa de 1,75 m; as juntas giram pela ponta de cima)
 const capsula = (r, l) => new THREE.CapsuleGeometry(r, l, 3, 8);
-const COXA = capsula(.075, .34).translate(0, -.22, 0), CANELA = capsula(.06, .34).translate(0, -.22, 0), PE = new THREE.BoxGeometry(.11, .08, .26).translate(0, -.04, .05);
+const COXA = capsula(.075, .34).translate(0, -.22, 0), CANELA = capsula(.06, .34).translate(0, -.22, 0), PE = new THREE.CapsuleGeometry(.055, .15, 4, 10).rotateX(Math.PI / 2).scale(1, .8, 1).translate(0, -.036, .05);
 const BRACO = capsula(.05, .24).translate(0, -.16, 0), ANTEBRACO = capsula(.045, .22).translate(0, -.15, 0), MAO = new THREE.SphereGeometry(.05, 6, 5).translate(0, -.04, 0);
 const TRONCO = capsula(.15, .3).scale(1, 1, .68), QUADRIL = capsula(.14, .06).scale(1, 1, .7), PESCOCO = new THREE.CylinderGeometry(.05, .055, .1, 8);
-const CABECA = new THREE.SphereGeometry(.115, 14, 10).scale(.92, 1.08, 1), CABELO = new THREE.SphereGeometry(.122, 14, 8, 0, Math.PI * 2, 0, Math.PI * .55).scale(.93, 1.08, 1.02);
-const OLHO = new THREE.SphereGeometry(.016, 6, 4), ABA = new THREE.CylinderGeometry(.22, .22, .015, 16), COPA = new THREE.CylinderGeometry(.11, .12, .1, 14);
+// cabeça com nariz e orelhas
+const CABECA = mergeGeometries([new THREE.SphereGeometry(.115, 16, 12).scale(.92, 1.08, 1), new THREE.SphereGeometry(.017, 8, 6).scale(.9, 1.15, 1).translate(0, -.012, .115),
+  ...[-1, 1].map(l => new THREE.SphereGeometry(.026, 8, 6).scale(.45, 1, .75).translate(l * .107, 0, -.004))]), CABELO = new THREE.SphereGeometry(.122, 14, 8, 0, Math.PI * 2, 0, Math.PI * .55).scale(.93, 1.08, 1.02);
+// o rosto em duas cores: o branco dos olhos; pupilas, sobrancelhas e a boca sorrindo
+const BRANCO_OLHOS = mergeGeometries([-.04, .04].map(x => new THREE.SphereGeometry(.0185, 10, 8).scale(1, 1.05, .5).translate(x, .018, .1)));
+const TRACOS = mergeGeometries([...[-.04, .04].flatMap(x => [new THREE.SphereGeometry(.0105, 8, 6).scale(1, 1.1, .5).translate(x * .97, .017, .1085), new THREE.CapsuleGeometry(.0042, .026, 2, 5).rotateZ(Math.PI / 2 - x * 3).translate(x, .05, .1)]),
+  new THREE.TorusGeometry(.032, .0042, 5, 12, Math.PI * .7).rotateZ(Math.PI * 1.15).translate(0, -.03, .103)].map(q => (q.deleteAttribute('uv'), q)));
+const ABA = new THREE.CylinderGeometry(.22, .22, .015, 16), COPA = new THREE.CylinderGeometry(.11, .12, .1, 14);
 const FITA = new THREE.CylinderGeometry(.121, .121, .025, 14), ABA_COURO = new THREE.CylinderGeometry(.19, .19, .012, 16), COPA_COURO = new THREE.CylinderGeometry(.095, .11, .13, 14);
 const BONE = new THREE.SphereGeometry(.127, 14, 8, 0, Math.PI * 2, 0, Math.PI * .5).scale(1, .95, 1.05), BICO = new THREE.BoxGeometry(.17, .012, .1).translate(0, 0, .125);
 const CARTOLA = new THREE.CylinderGeometry(.085, .09, .2, 14), ABA_CARTOLA = new THREE.CylinderGeometry(.15, .15, .012, 16), FITA_CARTOLA = new THREE.CylinderGeometry(.092, .092, .04, 14);
-const GORRO = new THREE.ConeGeometry(.12, .26, 12), BOLA = new THREE.SphereGeometry(.03, 6, 5);
+// a carapuça do saci: um tubo mole que veste a cabeça e cai para trás, com a barra dobrada. [altura, para trás, raio, inclinação de cada anel]
+const GORRO = (() => {
+  const aneis = [[0, 0, .127, 0], [.05, 0, .125, 0], [.1, -.006, .108, -.1], [.145, -.022, .084, -.35], [.18, -.052, .06, -.75], [.193, -.092, .041, -1.2], [.183, -.13, .026, -1.7], [.158, -.156, .012, -2.2], [.146, -.162, .001, -2.4]];
+  const n = 16, pos = [], idx = [];
+  for (const [y, z, r, t] of aneis) for (let i = 0; i <= n; i++) { const a = i / n * Math.PI * 2, u = Math.sin(a) * r; pos.push(Math.cos(a) * r * .96, y - u * Math.sin(t), z + u * Math.cos(t)); }
+  for (let j = 0; j < aneis.length - 1; j++) for (let i = 0; i < n; i++) { const a = j * (n + 1) + i, b = a + n + 1; idx.push(a, b, a + 1, a + 1, b, b + 1); }
+  const tubo = new THREE.BufferGeometry(); tubo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); tubo.setIndex(idx); tubo.computeVertexNormals();
+  const barra = new THREE.TorusGeometry(.122, .017, 7, 20).rotateX(Math.PI / 2).scale(.97, 1.15, 1); barra.deleteAttribute('uv');
+  return mergeGeometries([tubo, barra]);
+})();
+const CINTO = new THREE.CylinderGeometry(.146, .146, .036, 14).scale(1, 1, .72), TOCO = capsula(.078, .06).translate(0, -.05, 0);
 const CABELO_LONGO = new THREE.CapsuleGeometry(.1, .2, 3, 8).scale(1, 1, .62), SAIA = new THREE.CylinderGeometry(.13, .23, .34, 14);
-const LENCO = new THREE.TorusGeometry(.068, .02, 6, 12).rotateX(Math.PI / 2), COLAR = new THREE.TorusGeometry(.17, .014, 6, 16).rotateX(Math.PI / 2).scale(1, 1, .72);
+const LENCO = new THREE.TorusGeometry(.068, .02, 6, 12).rotateX(Math.PI / 2), COLAR = new THREE.TorusGeometry(.112, .012, 6, 18).rotateX(Math.PI / 2).scale(1, 1, .86);
 const MASCARA = new THREE.BoxGeometry(.2, .05, .03), PENA = new THREE.ConeGeometry(.015, .1, 5), CAPA = new THREE.BoxGeometry(.36, .78, .025), FAIXA = new THREE.BoxGeometry(.055, .56, .02);
 const CACHIMBO = new THREE.CylinderGeometry(.008, .008, .09, 5).rotateX(Math.PI / 2), FORNILHO = new THREE.CylinderGeometry(.018, .014, .04, 6);
 const tintas = {}, tinta = cor => (tintas[cor] ||= new THREE.MeshLambertMaterial({ color: cor }));
@@ -218,35 +235,38 @@ export function boneco(cena, chao, perfil) {
   const blusa = tema === 1 ? tintaXadrez(camisa) : camisa; // caipira: xadrez
   const peca = (pai, geo, cor, x, y, z = 0) => { const o = new THREE.Mesh(geo, typeof cor === 'string' ? tinta(cor) : cor); o.position.set(x, y, z); o.castShadow = true; pai.add(o); return o; };
   const junta = (pai, x, y) => { const o = new THREE.Group(); o.position.set(x, y, 0); pai.add(o); return o; };
-  const pernas = [-.09, .09].map(x => {
+  const saci = tema === 4; // de uma perna só, calção e pé no chão: anda aos pulos
+  const pernas = (saci ? [.035] : [-.09, .09]).map(x => {
     const quadril = junta(corpo, x, .93); peca(quadril, COXA, calca, 0, 0);
-    const joelho = junta(quadril, 0, -.44); peca(joelho, CANELA, calca, 0, 0); peca(joelho, PE, '#3a2c22', 0, -.43);
+    const joelho = junta(quadril, 0, -.44); peca(joelho, CANELA, saci ? pele : calca, 0, 0); peca(joelho, PE, saci ? pele : '#3a2c22', 0, -.43);
     return { quadril, joelho };
   });
   const bracos = [-1, 1].map(l => {
-    const ombro = junta(corpo, l * (mulher ? .18 : .2), 1.42); ombro.rotation.z = l * .08; peca(ombro, BRACO, blusa, 0, 0);
+    const ombro = junta(corpo, l * (mulher ? .158 : .18), 1.41); ombro.rotation.z = l * .1; peca(ombro, BRACO, blusa, 0, 0);
     const cotovelo = junta(ombro, 0, -.3); peca(cotovelo, ANTEBRACO, pele, 0, 0); peca(cotovelo, MAO, pele, 0, -.27);
     return { ombro, cotovelo };
   });
   const quadril = peca(corpo, QUADRIL, calca, 0, .96), tronco = peca(corpo, TRONCO, blusa, 0, 1.22); peca(corpo, PESCOCO, pele, 0, 1.5);
   if (mulher) { tronco.scale.set(.88, 1, .95); quadril.scale.set(1.12, 1, 1.05); }
+  if (saci) peca(corpo, TOCO, calca, -.085, .93);
+  if (!p.saia && !saci && tema !== 3) peca(corpo, CINTO, '#3a2c22', 0, 1.03).scale.set(mulher ? .98 : 1.02, 1, 1);
   if (p.saia) peca(corpo, SAIA, calca, 0, .8);
   const cabeca = junta(corpo, 0, 1.62); peca(cabeca, CABECA, pele, 0, 0);
   if (p.estilo !== 2) peca(cabeca, CABELO, cabelo, 0, .01, -.008).rotation.x = -.5; // inclinado para trás: a testa e os olhos aparecem
   if (p.estilo === 1) peca(cabeca, CABELO_LONGO, cabelo, 0, -.1, -.065);
-  for (const x of [-.04, .04]) peca(cabeca, OLHO, '#1d1b18', x, .015, .1);
+  peca(cabeca, BRANCO_OLHOS, '#f7f4ee', 0, 0); peca(cabeca, TRACOS, p.pele > 3 ? '#120d0a' : '#33211a', 0, 0);
   // chapéus: palha, boné (da cor da camisa), couro de tropeiro, cartola de folia e o gorro do saci
   if (p.chapeu === 1) { peca(cabeca, ABA, '#e2c27a', 0, .08); peca(cabeca, COPA, '#e2c27a', 0, .13); peca(cabeca, FITA, '#8b3a2b', 0, .1); }
   if (p.chapeu === 2) { peca(cabeca, BONE, camisa, 0, .05); peca(cabeca, BICO, camisa, 0, .075); }
   if (p.chapeu === 3) { peca(cabeca, ABA_COURO, '#7a4a2a', 0, .085); peca(cabeca, COPA_COURO, '#7a4a2a', 0, .15); peca(cabeca, FITA, '#3a2c22', 0, .105); }
   if (p.chapeu === 4) { peca(cabeca, ABA_CARTOLA, '#7b2cbf', 0, .085); peca(cabeca, CARTOLA, '#7b2cbf', 0, .18); peca(cabeca, FITA_CARTOLA, '#ffc21a', 0, .11); }
-  if (p.chapeu === 5) { const gorro = junta(cabeca, 0, .17); gorro.rotation.x = -.35; peca(gorro, GORRO, '#d62828', 0, 0); peca(gorro, BOLA, '#d62828', 0, .14); }
+  if (p.chapeu === 5) { peca(cabeca, GORRO, '#d62828', 0, .06, -.004).rotation.x = -.2; }
   // temas da cultura local
   if (tema === 1) peca(corpo, LENCO, '#e5243b', 0, 1.47, .005); // caipira: lenço no pescoço
   if (tema === 2) { // carnaval: máscara com pena e colar de miçangas
     peca(cabeca, MASCARA, '#ffc21a', 0, .02, .106).scale.z = .4;
     const pena = peca(cabeca, PENA, '#22a45d', .12, .1, .06); pena.rotation.z = -.7;
-    peca(corpo, COLAR, '#ffc21a', 0, 1.43, 0); peca(corpo, COLAR, '#2ec4b6', 0, 1.38, 0).scale.set(1.12, 1, 1.12);
+    peca(corpo, COLAR, '#ffc21a', 0, 1.45, .012).rotation.x = .3; const colar = peca(corpo, COLAR, '#2ec4b6', 0, 1.41, .016); colar.rotation.x = .3; colar.scale.set(1.22, 1, 1.08);
   }
   if (tema === 3) { // Festa do Divino: capa e fita vermelhas
     const capa = peca(corpo, CAPA, '#c1121f', 0, 1.06, -.13); capa.rotation.x = .08;
@@ -348,11 +368,13 @@ export function boneco(cena, chao, perfil) {
       const amplo = rapido ? 1 : .6, b = Math.sin(fase) * amplo;
       pernas.forEach(({ quadril, joelho }, i) => {
         const s = i ? -b : b; quadril.rotation.x = s * .75;
+        if (saci) { quadril.rotation.x = destino || fila.length ? -.25 - Math.cos(fase) * .3 * amplo : 0; joelho.rotation.x = destino || fila.length ? .35 + Math.cos(fase) * .45 * amplo : 0; return; }
         joelho.rotation.x = destino || fila.length ? Math.max(0, -Math.sin(fase + (i ? Math.PI : 0) - .9)) * amplo * 1.1 : 0; // dobra o joelho ao levantar o pé (parado, de pé: pernas retas)
       });
       bracos.forEach(({ ombro, cotovelo }, i) => { ombro.rotation.x = (i ? b : -b) * .7; cotovelo.rotation.x = -.25 - (rapido ? .9 : .1); });
       corpo.rotation.x = rapido && destino ? .15 : 0;
       corpo.position.y = destino || fila.length ? Math.abs(Math.cos(fase)) * .05 * amplo - .02 : 0;
+      if (saci && (destino || fila.length)) corpo.position.y = Math.max(0, Math.sin(fase)) * (rapido ? .3 : .2) - .03;
       // sentado: coxas para a frente, canelas para baixo, mãos nas coxas e o quadril na altura do assento
       if (sente > 0 && assento) {
         const e = sente * sente * (3 - 2 * sente), quadril = (assento.y - assento.chao) / g.scale.y + .075 - .93;

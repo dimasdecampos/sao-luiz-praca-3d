@@ -373,9 +373,9 @@ export function igreja(m) {
 // Coretos da praça, desenhados a partir de fotos. O Elpídio dos Santos é oitavado, com base alta de pedra, escadaria em
 // meia-lua, colunas azuis com anéis laranja, grade e rendilhado claros e lanternas; o Coretinho é sextavado, amarelo e azul.
 // giro: para onde ficam os degraus (os do grande, de frente para a alameda que vai à Matriz, a 23°: ver EIXO em praca.js)
-const ELPIDIO = { lados: 8, base: 2, colunas: 4, telhado: 2, giro: -23 * Math.PI / 180, lanternas: true,
+const ELPIDIO = { lados: 8, base: 2, colunas: 4, telhado: 1.75, giro: -23 * Math.PI / 180, lanternas: true,
   pedra: '#928b7d', pedras: ['#a39b8b', '#857e72', '#9b9283'], coluna: '#2468bd', anel: '#dd652b', grade: '#f2ead6', corrimao: '#f2ead6', renda: '#f2ead6', beiral: '#f4ecd6', ponta: '#c8472b', forro: '#7e93ad',
-  telhas: ['#a84d2c', '#b85a36', '#8a3d24'] };
+  telhas: ['#e3ddce', '#e3ddce', '#cfc7b5'], simples: true };
 const CORETINHO = { lados: 6, base: 1.1, colunas: 3.3, telhado: 1.5, giro: Math.PI / 2, lanternas: false,
   pedra: '#625e59', pedras: ['#716c66', '#55524e', '#68635d'], coluna: '#e9ae1c', anel: '#e9ae1c', grade: '#e9ae1c', corrimao: '#25489a', renda: '#25489a', beiral: '#f5f4ee', ponta: '#8f918f', forro: '#4d5f86',
   telhas: ['#c9c9c3', '#d8d7d1', '#a9a9a3'] };
@@ -469,20 +469,24 @@ export function coreto(m) {
   });
 
   // telhado em dois caimentos (de telha no Elpídio, de zinco no Coretinho), com as arestas marcadas, pontas nos cantos e o pináculo
-  const y0 = TOPO + .46, y1 = y0 + E.telhado * .38, y2 = y0 + E.telhado, RM = RT * .6, RP = R * .09;
+  // simples: o do Elpídio é claro e de uma água só por lado, sem pináculo (Street View jul. 2025)
+  const y0 = TOPO + .46, y1 = y0 + E.telhado * (E.simples ? .42 : .38), y2 = y0 + E.telhado, RM = RT * .6, RP = R * (E.simples ? .02 : .09);
   prisma(RM, RT * 1.01, y1 - y0, E.telhas[0], y0);
   prisma(RP, RM, y2 - y1, E.telhas[1], y1);
   for (let i = 0; i < N; i++) {
     vara(vertice(i, RT * 1.01, y0 + .03), vertice(i, RM, y1 + .03), .08, E.telhas[2]);
     vara(vertice(i, RM, y1 + .03), vertice(i, RP, y2 + .03), .08, E.telhas[2]);
     const c = vertice(i, RT, 0);
+    if (E.simples) { por(g, cil(.05, .07, .5, E.ponta, 6), c.x, y0 + .1, c.z); continue; }
     por(g, cil(.13, .13, .4, E.ponta, 6), c.x, y0 - .04, c.z);
     por(g, new THREE.Mesh(new THREE.SphereGeometry(.17, 8, 6), mat(E.ponta)), c.x, y0 + .26, c.z);
     por(g, new THREE.Mesh(new THREE.ConeGeometry(.1, .55, 6), mat(E.ponta)), c.x, y0 + .66, c.z);
   }
+  if (!E.simples) {
   por(g, cil(R * .06, R * .1, .35, E.beiral), 0, y2 + .15, 0);
   por(g, new THREE.Mesh(new THREE.SphereGeometry(R * .075, 10, 8), mat(E.ponta)), 0, y2 + .6, 0);
   por(g, new THREE.Mesh(new THREE.ConeGeometry(R * .028, 1.1, 6), mat(E.ponta)), 0, y2 + .55 + R * .075 + .5, 0);
+  }
 
   juntar(g);
   g.rotation.y = E.giro;
