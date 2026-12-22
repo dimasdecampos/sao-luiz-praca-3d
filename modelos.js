@@ -432,14 +432,15 @@ function pintarForro(N) {
   for (let k = 0; k < 64; k++) { const g = k * Math.PI / 32, m = .036; p.fillStyle = k % 2 ? LARANJA : AMARELO; p.beginPath(); p.moveTo(0, 0); p.arc(0, 0, .514, g - m, g + m); p.fill(); }
   disco(.085, AZUL); disco(.066, CEU); disco(.054, AZUL); disco(.03, '#f3ead6');
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
-  return brilho(new THREE.MeshLambertMaterial({ map: t, emissive: '#ffffff', emissiveMap: t }), .85, .32); // um pouco de luz própria: virado para baixo, ficaria escuro
+  return brilho(new THREE.MeshLambertMaterial({ map: t, emissive: '#ffffff', emissiveMap: t }), .85, .8); // um pouco de luz própria: virado para baixo, ficaria escuro
 }
 
 export function coreto(m) {
   const E = /coretinho/i.test(m.nome) ? CORETINHO : ELPIDIO, R = m.raio, N = E.lados, meio = Math.PI / N;
   const g = new THREE.Group();
   const por = (pai, o, x, y, z) => { o.position.set(x, y, z); pai.add(o); return o; };
-  const cil = (r1, r2, h, c, n = 8) => new THREE.Mesh(new THREE.CylinderGeometry(r1, r2, h, n), mat(c));
+  const cil = (r1, r2, h, c, n = 8) => new THREE.Mesh(new THREE.CylinderGeometry(r1, r2, h, n), typeof c === 'string' ? mat(c) : c);
+  const vidro = E.lanternas && brilho(mat('#ffeeb0', { emissive: '#ffd48a' }), 0, 1.1); // o vidro das lanternas, aceso à noite
   // prisma com os lados do coreto; um lado fica virado para +x, onde estão os degraus. y é a base
   const prisma = (r1, r2, h, cor, y, aberto = false) => por(g, new THREE.Mesh(new THREE.CylinderGeometry(r1, r2, h, N, 1, aberto, Math.PI / 2 - meio), mat(cor)), 0, y + h / 2, 0);
   const vertice = (i, r, y) => new THREE.Vector3(Math.cos(meio + i * meio * 2) * r, y, Math.sin(meio + i * meio * 2) * r);
@@ -494,7 +495,7 @@ export function coreto(m) {
     if (!E.lanternas) continue;
     const fora = vertice(i, RC + .55, TOPO - 1);
     vara(new THREE.Vector3(p.x, TOPO - .65, p.z), new THREE.Vector3(fora.x, TOPO - .65, fora.z), .035, '#3d4148');
-    por(g, cil(.2, .12, .42, '#ffeeb0', 6), fora.x, fora.y, fora.z);
+    por(g, cil(.2, .12, .42, vidro, 6), fora.x, fora.y, fora.z);
     por(g, new THREE.Mesh(new THREE.ConeGeometry(.27, .22, 6), mat('#3d4148')), fora.x, fora.y + .31, fora.z);
   }
 
@@ -523,7 +524,7 @@ export function coreto(m) {
   if (E.metal) { // aberto por baixo: o forro pintado entra depois do juntar; no meio, a lanterna pendurada
     prisma(RT, RT, .24, E.beiral, TOPO + .22, true);
     por(g, cil(.02, .02, .75, '#3d4148', 5), 0, TOPO + .4, 0);
-    por(g, cil(.05, .23, .16, '#e9e4d6', 6), 0, TOPO + .06, 0); por(g, cil(.2, .11, .38, '#ffeeb0', 6), 0, TOPO - .21, 0); por(g, cil(.13, .06, .08, '#e9e4d6', 6), 0, TOPO - .43, 0);
+    por(g, cil(.05, .23, .16, '#e9e4d6', 6), 0, TOPO + .06, 0); por(g, cil(.2, .11, .38, vidro, 6), 0, TOPO - .21, 0); por(g, cil(.13, .06, .08, '#e9e4d6', 6), 0, TOPO - .43, 0);
   } else {
     prisma(R * .96, R * .96, .22, E.beiral, TOPO);
     prisma(RT * .98, RT * .98, .1, E.forro, TOPO + .2);
