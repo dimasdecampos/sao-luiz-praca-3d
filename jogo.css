@@ -94,6 +94,17 @@ button:focus-visible, input:focus-visible, .perfil-cor-livre:focus-within { outl
 .projetor-icone { position: absolute; left: 50%; bottom: 28px; transform: translateX(-50%); z-index: 4; width: 46px; height: 46px; padding: 0; border: 0; border-radius: 50%; background: #fff; font-size: 1.3rem; line-height: 1; cursor: pointer; opacity: .45; transition: opacity .2s; }
 .projetor-icone:hover, .projetor-icone:focus-visible { opacity: 1; }
 .assistindo .vista-topo:not(:hover, :focus-within), .assistindo .vista-passear:not(:hover, :focus-visible) { opacity: .45; }
+/* conversar assistindo: o botão ao lado do ícone (ou por cima da barra, enquanto ela aparece) e as falas no canto */
+.assistindo .vista-falar { bottom: 30px; transform: translateX(34px); opacity: .75; }
+.assistindo .vista-falar:is(:hover, :focus-visible, [aria-expanded=true]) { opacity: 1; }
+.assistindo .vista-frases { bottom: 86px; max-height: calc(100% - 150px); z-index: 5; }
+.assistindo .projetor-barra:not([hidden]) ~ .vista-falar { bottom: 136px; transform: translateX(-50%); }
+.assistindo .projetor-barra:not([hidden]) ~ .vista-frases { bottom: 184px; max-height: calc(100% - 240px); }
+@media (max-width: 700px) { .assistindo .projetor-barra:not([hidden]) ~ .vista-falar { bottom: 186px; } .assistindo .projetor-barra:not([hidden]) ~ .vista-frases { bottom: 234px; max-height: calc(100% - 290px); } }
+.vista-papo { position: absolute; left: 10px; bottom: 86px; z-index: 2; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; pointer-events: none; }
+.vista-papo .vista-balao { position: static; text-align: left; max-width: min(260px, 60vw); }
+.vista-papo .vista-balao::before { content: attr(data-nome); display: block; font-size: .72rem; opacity: .65; }
+.vista-papo .vista-balao::after { display: none; }
 .projetor-escolha { max-width: 100%; font-family: inherit; color: inherit; text-overflow: ellipsis; }
 .projetor-nome { flex-basis: 100%; margin: 0; text-align: center; font-size: .82rem; font-weight: 700; line-height: 1.3; }
 

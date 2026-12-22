@@ -7,8 +7,8 @@ import { conferir, MAX_FALA } from './moderacao.js';
 export const FRASES = ['Oi! 👋', 'Bora pro bloco?', 'Cadê o Juca Teles?', 'Vamos pro coreto?', 'Adorei a fantasia!', 'Me segue!', 'Que calor! 🥵', 'Tchau! 👋', '🎉', '💃', '🎺', '❤️', '😂', '👍'];
 const DURA = 5000, INTERVALO = 1500; // ms: quanto o balão fica, e o mínimo entre duas falas
 
-// area: a vista; camada: onde vão os balões; onde(id): posição do boneco (id null = o meu), ou undefined; dizer(n): avisa os outros
-export function conversa(area, camada, { onde, dizer }) {
+// area: a vista; camada: onde vão os balões; onde(id): posição do boneco (id null = o meu), ou undefined; dizer(n): avisa os outros; nome(id): o apelido
+export function conversa(area, camada, { onde, dizer, nome }) {
   const novo = (tag, classe, pai, texto = '') => { const el = document.createElement(tag); el.className = classe; el.textContent = texto; if (tag === 'button') el.type = 'button'; pai.append(el); return el; };
   const abrir = novo('button', 'chip vista-falar', area, '💬 Falar'), menu = novo('div', 'vista-frases', area);
   // texto livre: uma linha, com aviso se a moderação barrar
@@ -20,6 +20,7 @@ export function conversa(area, camada, { onde, dizer }) {
   const mostrarMenu = sim => { menu.hidden = !sim; abrir.setAttribute('aria-expanded', sim); if (!sim) avisar(''); };
   abrir.hidden = true; mostrarMenu(false);
   abrir.addEventListener('click', () => mostrarMenu(menu.hidden));
+  const canto = novo('div', 'vista-papo', area); // assistindo ao filme: as falas de quem está fora da imagem
   const baloes = new Map(); // id → { el, ate }
   const apagar = id => { baloes.get(id)?.el.remove(); baloes.delete(id); };
   let ultima = 0;
@@ -51,8 +52,8 @@ export function conversa(area, camada, { onde, dizer }) {
   const v = new THREE.Vector3();
   return {
     falou,
-    // a cada quadro: perto = há alguém ao alcance
-    quadro(camera, perto) {
+    // a cada quadro: perto = há alguém ao alcance; vendo = assistindo ao filme do coreto
+    quadro(camera, perto, vendo) {
       abrir.hidden = !perto; if (!perto && !menu.hidden) mostrarMenu(false);
       const W = camada.clientWidth, H = camada.clientHeight;
       for (const [id, b] of baloes) {
@@ -60,7 +61,9 @@ export function conversa(area, camada, { onde, dizer }) {
         if (!p || performance.now() > b.ate) { apagar(id); continue; }
         v.copy(p); v.y += 2.4; v.project(camera);
         const x = (v.x + 1) / 2 * W, y = (1 - v.y) / 2 * H;
-        b.el.hidden = v.z > 1 || x < 0 || x > W || y < 0 || y > H;
+        const fora = v.z > 1 || x < 0 || x > W || y < 0 || y > H || (vendo && (x < 90 || x > W - 90 || y < 90)), pai = vendo && fora ? canto : camada;
+        if (b.el.parentNode !== pai) { pai.append(b.el); b.el.dataset.nome = id === null ? 'Você' : nome(id) || 'Visitante'; }
+        b.el.hidden = fora && !vendo; if (pai === canto) { b.el.style.transform = ''; continue; }
         b.el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%) translateY(-22px)`;
       }
     },

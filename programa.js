@@ -3,7 +3,7 @@
 import { URL_BASE, CHAVE } from './banco.js';
 
 const DIA = 864e5, BRASILIA = -3 * 36e5; // ms (o Brasil não tem mais horário de verão)
-const RELER = 3 * 60e3; // de quanto em quanto tempo olha se a programação mudou
+const RELER = 20e3; // de quanto em quanto tempo olha se a programação mudou
 const hora = t => { const [h, m, s = 0] = String(t).split(':').map(Number); return ((h * 60 + m) * 60 + s) * 1000; };
 
 // o que está passando em `agora` (ms, hora do servidor): { chave, nome, video, s, proximo } ou null.
@@ -21,9 +21,31 @@ export function noAr({ videos, sessoes }, agora) {
     let s = t - qual * volta, i = 0;
     while (s >= lista[i].dura + p.intervalo && i < n - 1) { s -= lista[i].dura + p.intervalo; i++; }
     const passou = s >= lista[i].dura;
-    melhor = { ini, chave: `p${p.id}-${ini}-${qual}-${i}${passou ? 'i' : ''}`, nome: p.nome, video: passou ? null : lista[i], s, proximo: lista[(i + 1) % n] };
+    melhor = { ini, chave: `p${p.id}-${ini}-${qual}-${i}${passou ? 'i' : ''}`, nome: p.nome, video: passou ? null : lista[i], s, falta: lista[i].dura + p.intervalo - s, proximo: lista[(i + 1) % n] };
   }
   return melhor;
+}
+
+// o que ainda vem: [{ quando (ms, hora de Brasília), falta (segundos), dia: 'Hoje', hora: '19h30', nome (da programação), video }], cada vídeo só na próxima vez dele
+const SEMANA = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'], dois = n => String(n).padStart(2, '0');
+export function proximas({ videos, sessoes }, agora, max = 8) {
+  const local = agora + BRASILIA, hoje = Math.floor(local / DIA) * DIA, saida = new Map();
+  for (const p of sessoes) {
+    const lista = p.videos.map(id => videos.find(v => v.id === id)).filter(Boolean);
+    const dias = p.data ? [Date.parse(p.data)] : [0, 1, 2, 3, 4, 5, 6, 7].map(i => hoje + i * DIA).filter(d => p.dias.includes(new Date(d).getUTCDay()));
+    const ini = dias.map(d => d + hora(p.inicio)).find(t => t > local); if (!ini) continue;
+    const fim = p.fim ? ini - hora(p.inicio) + hora(p.fim) + (hora(p.fim) <= hora(p.inicio) ? DIA : 0) : Infinity;
+    let quando = ini;
+    for (const video of lista) {
+      if (quando >= fim) break;
+      if (!(saida.get(video.id)?.quando <= quando)) {
+        const d = new Date(quando), falta = Math.floor(quando / DIA) - hoje / DIA;
+        saida.set(video.id, { quando, falta: (quando - local) / 1000, nome: p.nome, video, dia: ['Hoje', 'Amanhã'][falta] || `${SEMANA[d.getUTCDay()]}, ${dois(d.getUTCDate())}/${dois(d.getUTCMonth() + 1)}`, hora: `${d.getUTCHours()}h${dois(d.getUTCMinutes())}` });
+      }
+      quando += (video.dura + p.intervalo) * 1000;
+    }
+  }
+  return [...saida.values()].sort((a, b) => a.quando - b.quando).slice(0, max);
 }
 
 // aoMudar(): a lista de vídeos ou a programação mudou
@@ -42,5 +64,5 @@ export function programa(aoMudar) {
   }
   ler(); setInterval(() => { if (!document.hidden) ler(); }, RELER);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) ler(); });
-  return { get videos() { return dados?.videos; }, agora: () => dados && noAr(dados, Date.now() + diferenca) };
+  return { get videos() { return dados?.videos; }, agora: () => dados && noAr(dados, Date.now() + diferenca), proximas: () => (dados ? proximas(dados, Date.now() + diferenca) : []) };
 }

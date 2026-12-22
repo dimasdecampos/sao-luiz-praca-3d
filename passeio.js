@@ -423,7 +423,7 @@ export function passeio(cena, { chao, obstaculos, bloqueio }, perfilInicial, aoM
     onde: id => (id === null ? eu : gente.get(id))?.posicao,
     // quem está na sala: [{ id, nome }]
     pessoas: () => [...gente].map(([id, p]) => ({ id, nome: p.perfil.nome })),
-    perto: () => [...gente.values()].some(p => p.posicao.distanceTo(eu.posicao) < ALCANCE),
+    perto: (alcance = ALCANCE) => [...gente.values()].some(p => p.posicao.distanceTo(eu.posicao) < alcance),
     dizer: rede.dizer,
     passarFilme: rede.passarFilme,
     get perfil() { return perfil; },

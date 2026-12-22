@@ -154,15 +154,16 @@ export async function criarCidade(area) {
   // cada pessoa na praça aparece só como o boneco do passeio (sala.js)
   const piso = (x, z) => subir.altura(x, z) ?? largo.altura(x, z);
   // o cinema no coreto Elpídio dos Santos: projetor no meio e telão ao fundo, virado para a escada
+  const CORETO = piso(elpidio.x, elpidio.y); // a altura do piso do coreto
   const cine = projetor(cena, area, renderer.domElement, {
-    x: elpidio.x, z: elpidio.y, chao: piso(elpidio.x, elpidio.y), frente: [Math.cos(EIXO), Math.sin(EIXO)],
+    x: elpidio.x, z: elpidio.y, chao: CORETO, frente: [Math.cos(EIXO), Math.sin(EIXO)],
     assistindo: sim => assistir(sim), ir: (x, z) => eu.ir(x, z), avisar: f => eu.passarFilme(f),
     eu: () => ({ sentado: eu.sentado, sentar: eu.sentar, outros: eu.pessoas().map(p => eu.onde(p.id)) }),
   });
   clicaveis.push(cine.grupo); largo.obstaculos.push(...cine.obstaculos);
   const eu = passeio(cena, { chao: piso, obstaculos: largo.obstaculos, bloqueio: largo.bloqueio }, guardado() || sortear(), () => ui.listar(),
     (id, n, texto) => { if (!ui.mudo(id) && (texto || FRASES[n])) papo.falou(id, n, texto); }, cine);
-  const papo = conversa(area, nomes, { onde: eu.onde, dizer: eu.dizer });
+  const papo = conversa(area, nomes, { onde: eu.onde, dizer: eu.dizer, nome: id => eu.pessoas().find(p => p.id === id)?.nome });
   let editando = false;
   const ui = painel(area, nomes, eu, { editando: sim => editar(sim), entrou: () => eu.entrar() });
   eu.mostrar(true);
@@ -258,7 +259,7 @@ export async function criarCidade(area) {
   // assistindo ao filme do coreto (projetor.js): a câmera gira em volta do telão e depois volta para o boneco
   const guardada = new THREE.Vector3();
   function assistir(sim) {
-    Object.assign(controles, { minDistance: sim ? 1.5 : 3.5, maxDistance: sim ? 25 : 140, minPolarAngle: 0, minAzimuthAngle: -Infinity, maxAzimuthAngle: Infinity });
+    Object.assign(controles, { minDistance: sim ? 1.5 : 3.5, maxDistance: sim ? 25 : 140, minPolarAngle: sim ? .9 : 0, maxPolarAngle: 118 * Math.PI / 180 });
     ajustarVista();
     if (sim) guardada.copy(camera.position).sub(controles.target);
     else { controles.target.copy(eu.posicao).setY(eu.posicao.y + OLHOS); camera.position.copy(controles.target).add(guardada); }
@@ -306,13 +307,15 @@ export async function criarCidade(area) {
     }
     if (cine.vendo) {
       cine.camera(camera, controles.target, dt);
-      // livre para girar, sempre do lado da imagem e por baixo do beiral do coreto
-      if (!cine.deslizando) { const meio = Math.PI / 2 - EIXO; Object.assign(controles, { minAzimuthAngle: meio - 1.3, maxAzimuthAngle: meio + 1.3, minPolarAngle: 1.36, maxPolarAngle: 1.75 }); }
-      controles.update();
+      controles.update(); escolhida.copy(camera.position);
+      // gira livre, 360 graus: olhando muito de cima ou de baixo, chega mais perto do telão em vez de atravessar o teto ou o piso do coreto
+      const de = controles.target, dir = v.subVectors(camera.position, de), k = ((dir.y > 0 ? 3.3 : .35) + CORETO - de.y) / (dir.y || 1e-6);
+      if (k > 0 && k < 1 && Math.hypot(de.x + dir.x * k - elpidio.x, de.z + dir.z * k - elpidio.y) < elpidio.raio) camera.position.copy(de).addScaledVector(dir, k);
       const piso_ = piso(camera.position.x, camera.position.z); // a câmera não entra no chão
       if (Number.isFinite(piso_) && camera.position.y < piso_ + .3) camera.position.y = piso_ + .3;
       eu.grupo.visible = true; renderer.render(cena, camera);
-      papo.quadro(camera, false); ui.quadro(camera); cine.quadro(camera, dt, eu.posicao); return;
+      papo.quadro(camera, eu.perto(12), true); ui.quadro(camera); cine.quadro(camera, dt, eu.posicao); // 12 m: todo o coreto
+      camera.position.copy(escolhida); return;
     }
     // andando, a câmera vai sozinha para trás do boneco, olhando para onde ele vai (menos andando de ré)
     if (eu.movendo && !teclas.has('t') && !arrastando && t - soltou > 1500) {
