@@ -272,6 +272,7 @@ export function boneco(cena, chao, perfil) {
     get banco() { return modo === 'saindo' ? null : assento || querSentar; }, // para os outros verem
     get sentado() { return modo === 'entrando' || modo === 'sentado'; },
     get origem() { return modo === 'saindo' ? assento.trilho[0] : [x, z]; }, // de onde sai andando (levantando: da frente do banco)
+    get passada() { return Math.floor(fase / Math.PI + .5); }, // muda cada vez que um pé toca o chão (som.js); 0 parado
     olhar(a) { virar = a; }, // vira parado (teclado)
     colocar(px, pz) { [x, z] = aj(px, pz); destino = fim = querSentar = assento = null; rota = fila = []; modo = ''; sente = 0; por(); },
     // vai até a frente do banco e senta; devolve onde vai parar antes de sentar
@@ -431,6 +432,7 @@ export function passeio(cena, { chao, obstaculos, bloqueio }, perfilInicial, aoM
       rede.avisar();
     },
     get movendo() { return eu.movendo; },
+    get passada() { return eu.passada; },
     get rumo() { return eu.grupo.rotation.y; }, // para onde o boneco está virado
     get grupo() { return eu.grupo; },
     olhar: a => eu.olhar(a),

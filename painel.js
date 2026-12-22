@@ -15,8 +15,9 @@ export function painel(area, camada, eu, { editando, entrou }) {
   const gente = novo('button', 'chip vista-passear', area, '👥 1 na praça');
   gente.setAttribute('aria-expanded', 'false');
   const topo = novo('div', 'vista-topo', area);
-  const bPerfil = novo('button', 'chip', topo, '🧑 Personagem'), bRecarregar = novo('button', 'chip', topo, '🔄 Recarregar');
-  bRecarregar.title = 'Recarregar a página';
+  const bPerfil = novo('button', 'chip', topo, '🧑 Personagem'), bRecarregar = novo('button', 'chip', topo, '🔄');
+  novo('span', 'so-largo', bRecarregar, 'Recarregar'); // no celular, só o desenho
+  bRecarregar.title = 'Recarregar a página'; bRecarregar.setAttribute('aria-label', bRecarregar.title);
   bRecarregar.addEventListener('click', () => location.reload());
 
   // ---------- quem está na praça ----------

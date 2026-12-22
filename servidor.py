@@ -19,4 +19,5 @@ class SemCache(SimpleHTTPRequestHandler):
         super().end_headers()
 
 
+ThreadingHTTPServer.request_queue_size = 128  # o jogo pede dezenas de arquivos de uma vez; o padrão (5) recusava alguns
 ThreadingHTTPServer(('0.0.0.0', 8123), partial(SemCache, directory=Path(__file__).parent)).serve_forever()

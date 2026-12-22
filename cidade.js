@@ -12,6 +12,8 @@ import { guardado, guardar, sortear } from './perfil.js';
 import { praca as montarPraca, CENTRO, POLICIA, EIXO } from './praca.js';
 import { escadas } from './escadas.js';
 import { entorno } from './entorno.js';
+import { som } from './som.js';
+import { projetor } from './projetor.js';
 
 const VERSAO = new URL(import.meta.url).search; // o ?v= do index.html vale também para os dados
 const carregar = nome => fetch(`data/${nome}.json${VERSAO}`).then(r => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))));
@@ -152,12 +154,19 @@ export async function criarCidade(area) {
   // ---------- o passeio: abre direto na praça; o personagem (sorteado na primeira vez, depois o salvo) se muda pelo botão 🧑 (painel.js) ----------
   // cada pessoa na praça aparece só como o boneco do passeio (sala.js)
   const piso = (x, z) => subir.altura(x, z) ?? largo.altura(x, z);
+  // o cinema no coreto Elpídio dos Santos: projetor no meio e telão ao fundo, virado para a escada
+  const cine = projetor(cena, area, renderer.domElement, {
+    x: elpidio.x, z: elpidio.y, chao: piso(elpidio.x, elpidio.y), frente: [Math.cos(EIXO), Math.sin(EIXO)],
+    tocando: sim => sons?.musica(sim), assistindo: sim => assistir(sim), ir: (x, z) => eu.ir(x, z),
+  });
+  clicaveis.push(cine.grupo); largo.obstaculos.push(...cine.obstaculos);
   const eu = passeio(cena, { chao: piso, obstaculos: largo.obstaculos, bloqueio: largo.bloqueio }, guardado() || sortear(), () => ui.listar(),
     (id, n, texto) => { if (!ui.mudo(id) && (texto || FRASES[n])) papo.falou(id, n, texto); });
   const papo = conversa(area, nomes, { onde: eu.onde, dizer: eu.dizer });
   let editando = false;
   const ui = painel(area, nomes, eu, { editando: sim => editar(sim), entrou: () => eu.entrar() });
   eu.mostrar(true);
+  const sons = FILME ? null : som(area.querySelector('.vista-topo'), { arvores: largo.copas, sino: { x: matriz.x, z: matriz.y } });
 
   // ---------- dentro da Matriz: chegando perto da porta, o interior é baixado (igreja-dentro.js) e a porta abre ----------
   const ig = subir.igreja, PORTA = ig.fora(ig.F + 1.5, 0);
@@ -195,6 +204,7 @@ export async function criarCidade(area) {
     const [toque] = mira.intersectObjects([...clicaveis, largo.chao, chaoCidade, ...(laDentro ? [dentro.grupo] : [])], true);
     const banco = acharBanco(mira.ray, toque ? toque.distance + .5 : 300, laDentro ? [...largo.bancos, ...dentro.bancos] : largo.bancos);
     if (banco) eu.sentar(banco.b, banco.u);
+    else if (toque && cine.eh(toque.object)) { if (cine.perto(eu.posicao)) cine.abrir(); else eu.ir(...cine.diante); }
     else if (toque) eu.ir(toque.point.x, toque.point.z);
   });
   // o toque pegou num banco? olha onde o raio passa na altura do assento e na do encosto; o mais perto antes de limite
@@ -228,11 +238,12 @@ export async function criarCidade(area) {
   // com o editor aberto o boneco aparece no meio do que sobra da tela (painel ao lado, ou embaixo no celular)
   function ajustarVista() {
     const w = area.clientWidth, h = area.clientHeight;
-    if (editando && w) camera.setViewOffset(w, h, w >= 700 ? -190 : 0, w >= 700 ? 0 : h * .27, w, h); else camera.clearViewOffset();
+    if (editando && w) camera.setViewOffset(w, h, w >= 700 ? -190 : 0, w >= 700 ? 0 : h * .27, w, h); else if (cine.vendo && w) camera.setViewOffset(w, h, 0, 45, w, h); else camera.clearViewOffset(); // no cinema, sobe um pouco por causa da barra
     camera.updateProjectionMatrix();
   }
   // editando o personagem: a câmera chega perto, de frente, e fica girando devagar em volta
   function editar(sim) {
+    cine.sair();
     editando = sim; teclas.clear();
     controles.autoRotate = sim; controles.autoRotateSpeed = 1.6;
     if (sim) { camera.position.copy(controles.target).add(new THREE.Vector3(Math.sin(eu.rumo) * 4.6, .35, Math.cos(eu.rumo) * 4.6)); distancia = 4.6; }
@@ -242,8 +253,16 @@ export async function criarCidade(area) {
 
   // depois de arrastar a câmera, ela espera um pouco antes de voltar para trás do boneco
   let arrastando = false, soltou = -1e9;
-  controles.addEventListener('start', () => { arrastando = true; });
+  controles.addEventListener('start', () => { arrastando = true; cine.soltar(); });
   controles.addEventListener('end', () => { arrastando = false; soltou = performance.now(); });
+  // assistindo ao filme do coreto (projetor.js): a câmera gira em volta do telão e depois volta para o boneco
+  const guardada = new THREE.Vector3();
+  function assistir(sim) {
+    Object.assign(controles, { minDistance: sim ? 1.5 : 3.5, maxDistance: sim ? 25 : 140, minPolarAngle: 0, minAzimuthAngle: -Infinity, maxAzimuthAngle: Infinity });
+    ajustarVista();
+    if (sim) guardada.copy(camera.position).sub(controles.target);
+    else { controles.target.copy(eu.posicao).setY(eu.posicao.y + OLHOS); camera.position.copy(controles.target).add(guardada); }
+  }
   const eixoY = new THREE.Vector3(0, 1, 0), girar = a => camera.position.sub(controles.target).applyAxisAngle(eixoY, a).add(controles.target);
 
   // teclado: ↑/W anda para a frente, ↓/S para trás, ←/A e →/D viram (Shift corre)
@@ -280,10 +299,20 @@ export async function criarCidade(area) {
         else if (media >= 17.5) calmo = 0;
       }
     }
-    dtTeclas = dt; if (teclas.size) andarComTeclas();
+    dtTeclas = dt; if (teclas.size) { cine.sair(); andarComTeclas(); }
     eu.andar(dt); igrejaQuadro(dt);
     if (FILME && filme.livre) { // câmera do roteiro do filme, sem a de seguir o boneco
       filme.livre(camera); eu.grupo.visible = filme.boneco !== false; renderer.render(cena, camera); papo.quadro(camera, false); ui.quadro(camera); return;
+    }
+    if (cine.vendo) {
+      cine.camera(camera, controles.target, dt);
+      // livre para girar, sempre do lado da imagem e por baixo do beiral do coreto
+      if (!cine.deslizando) { const meio = Math.PI / 2 - EIXO; Object.assign(controles, { minAzimuthAngle: meio - 1.3, maxAzimuthAngle: meio + 1.3, minPolarAngle: 1.36, maxPolarAngle: 1.75 }); }
+      controles.update();
+      const piso_ = piso(camera.position.x, camera.position.z); // a câmera não entra no chão
+      if (Number.isFinite(piso_) && camera.position.y < piso_ + .3) camera.position.y = piso_ + .3;
+      eu.grupo.visible = true; renderer.render(cena, camera);
+      papo.quadro(camera, false); ui.quadro(camera); cine.quadro(camera, dt, eu.posicao); sons?.quadro(camera, eu.passada, false); return;
     }
     // andando, a câmera vai sozinha para trás do boneco, olhando para onde ele vai (menos andando de ré)
     if (eu.movendo && !teclas.has('t') && !arrastando && t - soltou > 1500) {
@@ -323,6 +352,7 @@ export async function criarCidade(area) {
     eu.grupo.visible = camera.position.distanceTo(de) > 1; // muito perto, o boneco some para não tapar a vista
     renderer.render(cena, camera);
     papo.quadro(camera, eu.perto()); ui.quadro(camera);
+    cine.quadro(camera, dt, eu.posicao); sons?.quadro(camera, eu.passada, naIgreja(eu.posicao));
     camera.position.copy(escolhida); // o scroll e o arrasto partem da distância escolhida
   };
   // filme: ninguém entra na sala nem grava o perfil; quem manda nos quadros é o roteiro (filme/roteiro.js), com o tempo de cada um
@@ -330,7 +360,7 @@ export async function criarCidade(area) {
   if (FILME) {
     document.body.classList.add('filme');
     let relogio = 0;
-    Object.assign(filme, { THREE, eu, camera, controles, papo, largo, piso, PORTA, girar, passo: dt => { relogio += dt * 1000; quadro(relogio); }, perfil: p => eu.vestir(p) });
+    Object.assign(filme, { THREE, cine, eu, camera, controles, papo, largo, piso, PORTA, girar, passo: dt => { relogio += dt * 1000; quadro(relogio); }, perfil: p => eu.vestir(p) });
     window.__filme = filme;
   } else {
     renderer.setAnimationLoop(quadro);

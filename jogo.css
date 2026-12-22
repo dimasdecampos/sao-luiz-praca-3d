@@ -76,8 +76,20 @@ button:focus-visible, input:focus-visible, .perfil-cor-livre:focus-within { outl
   .vista-perfil .perfil-dica:first-of-type { display: none; }
   .vista-topo .chip, .vista-passear { padding: 6px 10px; font-size: .8rem; }
   .vista-lista { top: 48px; }
+  .so-largo { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
 
+/* o cinema do coreto: o tocador fica atrás do desenho e aparece pelo telão; com .mexendo, o toque passa para ele */
+.vista-projecao { position: absolute; inset: 0; overflow: hidden; }
+.vista-projecao iframe { position: absolute; left: 0; top: 0; border: 0; background: #000; transform-origin: 0 0; }
+.vista canvas { position: relative; }
+.mexendo canvas { pointer-events: none; }
+.assistindo .vista-nota { display: none; }
+.vista-projetor { position: absolute; left: 50%; bottom: 98px; transform: translateX(-50%); z-index: 2; box-shadow: var(--sombra); }
+.projetor-barra { position: absolute; left: 50%; bottom: 28px; transform: translateX(-50%); z-index: 4; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; width: max-content; max-width: calc(100% - 20px); padding: 10px; border-radius: 16px; background: rgba(255,255,255,.94); box-shadow: var(--sombra); }
+.projetor-barra .chip { font-size: .8rem; padding: 6px 12px; }
+.projetor-nome { flex-basis: 100%; margin: 0; text-align: center; font-size: .82rem; font-weight: 700; line-height: 1.3; }
+
 /* ?filme (gravação do vídeo): sem botões e avisos por cima da imagem */
-.filme .vista-topo, .filme .vista-passear, .filme .vista-credito, .filme .vista-nota, .filme .vista-falar, .filme .vista-frases { display: none !important; }
+.filme .vista-topo, .filme .vista-passear, .filme .vista-credito, .filme .vista-nota, .filme .vista-falar, .filme .vista-projetor, .filme .vista-frases { display: none !important; }
