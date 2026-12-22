@@ -360,17 +360,16 @@ export function praca(cena, sup, d, { celular, aniso }) {
     obstaculos.push({ x, z, r: grossura + .45 });
     const tronco = new THREE.Object3D(); tronco.position.set(x, y - .1, z); tronco.scale.set(grossura, base + .6, grossura); tronco.rotation.set((sorte() - .5) * .12, 0, (sorte() - .5) * .12); tronco.updateMatrix();
     galhos.push(tronco.matrix.clone());
-    const n = 3 + Math.floor(sorte() * 2);
-    for (let b = 0; b < n; b++) { // galhos abertos em leque
-      const a = b / n * 6.28 + sorte(), o = new THREE.Object3D(); o.position.set(x, y + base, z);
-      o.rotation.set(Math.cos(a) * .7, 0, Math.sin(a) * .7); o.scale.set(grossura * .5, R * .75, grossura * .5); o.updateMatrix(); galhos.push(o.matrix.clone());
-    }
+    const topo = new THREE.Vector3(0, base + .5, 0).applyEuler(tronco.rotation).add(tronco.position); // de onde saem os galhos: a ponta do tronco (inclinado)
     esferas.push({ x, y: y + base + (H - base) * .55, z, r: R * .95 });
     // copa aberta: poucos tufos, afastados uns dos outros, deixando ver o céu e os galhos
     const blocos = tipo === 's' ? 4 : 5 + Math.floor(R * .8);
     for (let b = 0; b < blocos; b++) {
       const a = b / blocos * 6.28 + sorte() * .8, rr = R * (.35 + sorte() * .4), alto = base + R * .35 + sorte() * (H - base - R * .6);
       const tam = R * (.26 + sorte() * .14) * (tipo === 's' ? .75 : 1);
+      // um galho da ponta do tronco até dentro de cada tufo: nenhuma folha solta no ar
+      const o = new THREE.Object3D(), rumo = new THREE.Vector3(x + Math.cos(a) * rr, y + alto, z + Math.sin(a) * rr).sub(topo), comprido = rumo.length();
+      o.position.copy(topo); o.quaternion.setFromUnitVectors(o.up, rumo.divideScalar(comprido)); o.scale.set(grossura * .42, comprido, grossura * .42); o.updateMatrix(); galhos.push(o.matrix);
       copas.push([x + Math.cos(a) * rr, y + alto, z + Math.sin(a) * rr, sorte() * 6, [tam, tam * .8, tam], CORES[tipo][Math.floor(sorte() * CORES[tipo].length)]]);
     }
   }

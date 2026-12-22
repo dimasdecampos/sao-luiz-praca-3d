@@ -17,7 +17,10 @@ button { font: inherit; color: inherit; }
 .vista-haste::after { content: ''; position: absolute; left: -2px; bottom: -3px; width: 6px; height: 6px; border-radius: 50%; background: #fff; box-shadow: 0 0 3px rgba(0,0,0,.45); }
 .vista-barra { position: absolute; left: 50%; bottom: 40px; transform: translateX(-50%); display: flex; gap: 8px; max-width: calc(100% - 20px); }
 .vista-barra a { text-decoration: none; color: inherit; }
-.vista-nota { position: absolute; left: 0; right: 0; bottom: 8px; margin: 0; text-align: center; font-size: .75rem; color: #fff; text-shadow: 0 1px 3px #000; padding: 0 10px; pointer-events: none; }
+/* montando a praça ou erro: no meio da tela; com a praça pronta (.dica): como andar, embaixo, e some depois de lida */
+.vista-nota { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: max-content; max-width: calc(100% - 20px); margin: 0; padding: 8px 16px; border-radius: 16px; background: rgba(29,27,24,.72); color: #fff; font-size: .95rem; line-height: 1.4; text-align: center; pointer-events: none; }
+.vista-nota.dica { top: auto; bottom: 28px; transform: translateX(-50%); font-size: .8rem; transition: opacity .8s, visibility .8s; }
+.vista-nota.some { opacity: 0; visibility: hidden; }
 .vista-passear { position: absolute; left: 10px; top: 10px; z-index: 6; white-space: nowrap; box-shadow: var(--sombra); }
 .vista-falar { position: absolute; left: 50%; bottom: 148px; transform: translateX(-50%); z-index: 2; white-space: nowrap; box-shadow: var(--sombra); }
 .vista-frases { position: absolute; left: 50%; bottom: 196px; transform: translateX(-50%); z-index: 3; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; width: min(420px, calc(100% - 20px)); max-height: calc(100% - 210px); overflow-y: auto; }
@@ -29,7 +32,7 @@ button { font: inherit; color: inherit; }
 .vista-nomes .vista-bloco { background: var(--cor); color: #fff; border: 2px solid #fff; }
 .vista-aviso-igreja { position: absolute; left: 50%; top: 64px; transform: translateX(-50%); z-index: 4; padding: 6px 14px; border-radius: 999px; background: rgba(0,0,0,.6); color: #fff; font-size: .8rem; pointer-events: none; white-space: nowrap; }
 .vista-aviso-igreja[hidden] { display: none; }
-.vista-credito { position: absolute; left: 8px; bottom: 44px; font-size: .6rem; color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.75); pointer-events: none; }
+.vista-credito { position: absolute; left: 8px; bottom: 6px; font-size: .6rem; color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.75); pointer-events: none; }
 @media (max-width: 700px) { .vista-nomes button { font-size: .68rem; padding: 4px 8px; } .vista-barra { bottom: 56px; } }
 
 /* texto livre da conversa */

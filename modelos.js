@@ -620,11 +620,13 @@ function sombra(m) {
 
 // ---------- relevo ----------
 // grade de altitudes (data/relevo.json); a altura devolvida é relativa à Praça Dr. Oswaldo Cruz, em metros
+// data: as alturas de um pedaço da grade (colunas i0.., linhas j0..; data/recortar.py); fora dele vale a beirada
 export function funcaoRelevo(R) {
+  const { i0 = 0, j0 = 0, ni = R.nx, nj = R.ny } = R, dentro = (v, a, n) => Math.min(Math.max(v, a), a + n - 1);
   const bruto = (x, z) => {
-    const fx = Math.min(Math.max((x - R.x0) / (R.x1 - R.x0), 0), 1) * (R.nx - 1), fz = Math.min(Math.max((z - R.z0) / (R.z1 - R.z0), 0), 1) * (R.ny - 1);
-    const i = Math.min(R.nx - 2, Math.floor(fx)), j = Math.min(R.ny - 2, Math.floor(fz)), u = fx - i, v = fz - j, d = R.data, k = j * R.nx + i;
-    return d[k] * (1 - u) * (1 - v) + d[k + 1] * u * (1 - v) + d[k + R.nx] * (1 - u) * v + d[k + R.nx + 1] * u * v;
+    const fx = dentro((x - R.x0) / (R.x1 - R.x0) * (R.nx - 1), i0, ni), fz = dentro((z - R.z0) / (R.z1 - R.z0) * (R.ny - 1), j0, nj);
+    const i = Math.min(i0 + ni - 2, Math.floor(fx)), j = Math.min(j0 + nj - 2, Math.floor(fz)), u = fx - i, v = fz - j, d = R.data, k = (j - j0) * ni + i - i0;
+    return d[k] * (1 - u) * (1 - v) + d[k + 1] * u * (1 - v) + d[k + ni] * (1 - u) * v + d[k + ni + 1] * u * v;
   };
   const h0 = bruto(0, 0);
   return (x, z) => bruto(x, z) - h0;

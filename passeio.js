@@ -232,7 +232,7 @@ export function boneco(cena, chao, perfil) {
   if (mulher) { tronco.scale.set(.88, 1, .95); quadril.scale.set(1.12, 1, 1.05); }
   if (p.saia) peca(corpo, SAIA, calca, 0, .8);
   const cabeca = junta(corpo, 0, 1.62); peca(cabeca, CABECA, pele, 0, 0);
-  if (p.estilo !== 2) peca(cabeca, CABELO, cabelo, 0, .01, -.008);
+  if (p.estilo !== 2) peca(cabeca, CABELO, cabelo, 0, .01, -.008).rotation.x = -.5; // inclinado para trás: a testa e os olhos aparecem
   if (p.estilo === 1) peca(cabeca, CABELO_LONGO, cabelo, 0, -.1, -.065);
   for (const x of [-.04, .04]) peca(cabeca, OLHO, '#1d1b18', x, .015, .1);
   // chapéus: palha, boné (da cor da camisa), couro de tropeiro, cartola de folia e o gorro do saci

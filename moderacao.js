@@ -35,9 +35,10 @@ const RADICAIS = ['caralh', 'buceta', 'xoxota', 'putari', 'puteir', 'filhodaput'
 const SEM_ACENTO = /[̀-ͯ]/g;
 const LIMPEZA = new Set([...PALAVRAS].map(p => encurtar(p.replace(/-/g, ''))));
 
-// separa em palavras: sem acento, minúsculas, números e símbolos trocados por letras; letras soltas ("p u t a") se juntam
-function palavras(texto) {
-  const t = texto.normalize('NFD').replace(SEM_ACENTO, '').toLowerCase().replace(/[01345788@$!€¢]/g, c => TROCAS[c]);
+// separa em palavras: sem acento, minúsculas; letras soltas ("p u t a") se juntam. Os números e símbolos de `trocar` viram
+// letras ("m3rda"); os outros só separam as palavras ("merda!!", "porra1")
+function palavras(texto, trocar) {
+  const t = texto.normalize('NFD').replace(SEM_ACENTO, '').toLowerCase().replace(/[0134578@$!€¢]/g, c => (trocar.includes(c) ? TROCAS[c] : ' '));
   const soltas = t.split(/[^a-z]+/).filter(Boolean), juntas = [];
   let fila = '';
   for (const w of soltas) {
@@ -61,11 +62,13 @@ const FRASES = [/filho\s*d[aeo]s?\s*put/, /vai\s*(se\s*)?(tomar|toma)\s*n[oa]\s*
 
 export function ofensivo(texto) {
   if (typeof texto !== 'string') return true;
-  const palavrasDoTexto = palavras(texto);
-  if (palavrasDoTexto.some(barra)) return true;
-  // o texto todo colado só vale para as palavras longas (senão "computador" tem "puta" dentro)
-  const colado = palavrasDoTexto[palavrasDoTexto.length - 1];
-  if (colado && RADICAIS.some(r => encurtar(colado).includes(encurtar(r)))) return true;
+  for (const trocar of ['0134578@$!€¢', '0134578@$€¢', '']) { // o ! pode ser letra ou só o fim da frase
+    const palavrasDoTexto = palavras(texto, trocar);
+    if (palavrasDoTexto.some(barra)) return true;
+    // o texto todo colado só vale para as palavras longas (senão "computador" tem "puta" dentro)
+    const colado = palavrasDoTexto[palavrasDoTexto.length - 1];
+    if (colado && RADICAIS.some(r => encurtar(colado).includes(encurtar(r)))) return true;
+  }
   const plano = texto.normalize('NFD').replace(SEM_ACENTO, '').toLowerCase();
   return FRASES.some(f => f.test(plano));
 }

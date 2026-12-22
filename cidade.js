@@ -13,7 +13,8 @@ import { praca as montarPraca, CENTRO, POLICIA, EIXO } from './praca.js';
 import { escadas } from './escadas.js';
 import { entorno } from './entorno.js';
 
-const carregar = nome => fetch(`data/${nome}.json`).then(r => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))));
+const VERSAO = new URL(import.meta.url).search; // o ?v= do index.html vale também para os dados
+const carregar = nome => fetch(`data/${nome}.json${VERSAO}`).then(r => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))));
 const FILME = new URLSearchParams(location.search).has('filme'); // ?filme: a gravação do vídeo (filme/gravar.py) leva o jogo quadro a quadro
 if (FILME) { let a = 20261211; Math.random = () => ((a = (a * 1664525 + 1013904223) >>> 0) / 4294967296); } // o filme sai igual a cada gravação
 const PERTO = 120; // metros do coreto: só o que se vê andando na praça é montado em 3D (a Matriz)
@@ -216,7 +217,7 @@ export async function criarCidade(area) {
   // abre com o boneco virado para a Matriz e a câmera atrás dele, mais afastada (vê-se a igreja de frente)
   const paraIgreja = Math.atan2(PORTA[0] - eu.posicao.x, PORTA[1] - eu.posicao.z);
   eu.olhar(paraIgreja); eu.grupo.rotation.y = paraIgreja;
-  const fora = new THREE.Vector3(-Math.sin(paraIgreja), 0, -Math.cos(paraIgreja)).setLength(.9).setY(.38).normalize();
+  const fora = new THREE.Vector3(-Math.sin(paraIgreja), 0, -Math.cos(paraIgreja)).setY(.1).normalize(); // quase na horizontal: vê-se a Matriz de frente, não só o chão
   controles.target.copy(eu.posicao).setY(eu.posicao.y + OLHOS);
   camera.position.copy(controles.target).addScaledVector(fora, 15);
 
