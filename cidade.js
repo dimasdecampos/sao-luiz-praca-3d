@@ -372,8 +372,12 @@ export async function criarCidade(area) {
   renderer.domElement.addEventListener('pointerdown', apressar); addEventListener('keydown', apressar); renderer.domElement.addEventListener('wheel', apressar, { passive: true });
 
   const peito = () => eu.posicao.clone().setY(eu.posicao.y + OLHOS);
-  const livreCam = cameraLivre(area, { camera, controles, foto, centro: CENTRO, boneco: peito, mudou: sim => {
-      teclas.clear(); abertura = null; if (sim) return;
+  const livreCam = cameraLivre(area, { camera, controles, foto, centro: CENTRO, boneco: peito, telao: cine.palco, mudou: sim => {
+      teclas.clear(); abertura = null;
+      if (sim) { // vindo do cinema, a câmera fica onde está em vez de voltar para o boneco
+        if (cine.vendo) { const p = camera.position.clone(), a = controles.target.clone(); cine.sair(); camera.position.copy(p); controles.target.copy(a); }
+        return;
+      }
       const d = v.subVectors(camera.position, controles.target); if (d.length() > 15) camera.position.copy(controles.target).add(d.setLength(15)); // volta para perto do boneco
     },
     chao: (x, z) => { const h = piso(x, z); return Number.isFinite(h) ? h : largo.altura(x, z); } });

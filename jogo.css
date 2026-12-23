@@ -134,11 +134,19 @@ button:focus-visible, input:focus-visible, .perfil-cor-livre:focus-within { outl
 /* câmera livre (camera-livre.js) */
 .camera-barra { position: absolute; left: 50%; bottom: 28px; transform: translateX(-50%); z-index: 4; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; width: 540px; max-width: calc(100% - 20px); padding: 10px; border-radius: 16px; background: rgba(255,255,255,.94); box-shadow: var(--sombra); }
 .camera-barra .chip { min-height: 40px; min-width: 44px; justify-content: center; padding: 6px 12px; font-size: .82rem; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.camera-cena { flex-basis: 100%; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.camera-cena .chip:disabled { opacity: .45; }
 .camera-dica { flex-basis: 100%; margin: 0; text-align: center; font-size: .78rem; line-height: 1.35; }
 .camera-solta .vista-projetor, .camera-solta .vista-nota, .camera-solta .vista-falar, .camera-solta .vista-frases { display: none; }
-.camera-solta .vista-gestos { bottom: 150px; }
-@media (max-width: 700px) { .camera-solta .vista-gestos { bottom: 214px; } }
+.camera-solta .vista-gestos { bottom: 196px; }
+@media (max-width: 700px) { .camera-solta .vista-gestos { bottom: 306px; } }
 .filme .camera-barra { display: none; }
-.so-cena > :not(canvas, .vista-projecao, .vista-ceu, .camera-volta, .vista-foto) { display: none !important; }
+.so-cena > :not(canvas, .vista-projecao, .vista-ceu, .camera-volta, .camera-convite, .vista-foto) { display: none !important; }
+.camera-convite { position: absolute; left: 50%; top: 62%; transform: translateX(-50%); z-index: 4; width: max-content; margin: 0; padding: 14px 24px; border-radius: 18px; background: rgba(29,27,24,.78); color: #fff; text-align: center; font-size: 1rem; line-height: 1.5; pointer-events: none; animation: convite-entra 1s both; }
+.camera-convite b { display: block; font-size: 1.35rem; }
+.camera-convite[hidden] { display: none; }
+@keyframes convite-entra { from { opacity: 0; } }
+.camera-volta { animation: volta-some .6s 1.4s forwards; } /* o aviso some logo, para não sair na gravação */
+@keyframes volta-some { to { opacity: 0; visibility: hidden; } }
 .camera-volta { position: absolute; left: 50%; bottom: 28px; transform: translateX(-50%); z-index: 4; margin: 0; padding: 8px 16px; border-radius: 16px; background: rgba(29,27,24,.72); color: #fff; font-size: .82rem; white-space: nowrap; pointer-events: none; animation: sumir-aviso .6s 2s forwards; }
 @keyframes sumir-aviso { to { opacity: 0; visibility: hidden; } }

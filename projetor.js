@@ -104,7 +104,9 @@ export function projetor(cena, area, tela3d, { x, z, chao, frente, assistindo, i
     escolha.replaceChildren(...catalogo().filter(v => v.visivel).map(v => new Option(v.artista ? `${v.nome} · ${v.artista}` : v.nome, v.youtube)));
     if (passando) escolha.value = passando.video.youtube;
   }
-  const seg = () => (performance.now() - passando.inicio) / 1000; // em que segundo do vídeo todos estão
+  const seg = () => (performance.now() - passando.inicio) / 1000 - recuo; // em que segundo do vídeo todos estão (menos o recuo do tour)
+  let recuo = 0, palco = false; // no tour da câmera: o vídeo recomeça e toca no volume cheio
+  function pular(quanto, noPalco) { recuo = quanto; palco = noPalco; if (!passando) return; pulou = performance.now(); firme = contou = 0; mandar('seekTo', Math.max(0, seg()), true); }
   const estado = () => (filme.r ? { ...filme, s: Math.round((performance.now() - inicio) / 100) / 10 } : null);
   function mudar(v) {
     if (noAr) return; // na hora da programação ninguém troca
@@ -131,7 +133,7 @@ export function projetor(cena, area, tela3d, { x, z, chao, frente, assistindo, i
     const nome = x => (x.artista ? `${x.nome}, ${x.artista}` : x.nome), igual = noAr && (noAr.video || noAr.proximo).nome.replace(/\s+/g, ' ') === noAr.nome.replace(/\s+/g, ' ');
     letreiro.textContent = (noAr ? (igual ? '📅 ' : `📅 ${noAr.nome}: `) : '') + (novo ? nome(novo.video) : noAr ? `já vem ${nome(noAr.proximo)}` : '');
     if (novo?.chave === passando?.chave && novo?.video.youtube === passando?.video.youtube) { if (novo) passando.inicio = novo.inicio; return; }
-    passando = novo; quadroYT = null; camada.replaceChildren(); // o tocador entra no próximo quadro, se o boneco estiver perto o bastante
+    passando = novo; recuo = 0; palco = false; quadroYT = null; camada.replaceChildren(); // o tocador entra no próximo quadro, se o boneco estiver perto o bastante
     const sim = !!novo; if (sim) escolha.value = novo.video.youtube;
     if (sim !== ligado) { ligado = sim; pano.visible = !sim; buraco.visible = facho.visible = sim; bSom.hidden = !sim; }
     if (!sim && !noAr) ver(false);
@@ -206,6 +208,12 @@ export function projetor(cena, area, tela3d, { x, z, chao, frente, assistindo, i
   const longe = p => Math.hypot(p.x - x, p.z - z), olho = new THREE.Vector3();
   return {
     grupo: g, som: bSom, abrir, sair: () => ver(false),
+    // para o tour da câmera: onde estão o telão e o coreto; a música do começo (só neste aparelho, a sala não muda) e de volta ao ponto de todos
+    palco: {
+      de: { meio, frente: dir, largura: L, coreto: new THREE.Vector3(x, chao, z), chao },
+      doComeco() { if (ligado) pular(seg() + recuo, true); },
+      emDia() { if (palco) pular(0, false); },
+    },
     estado, receber,
     // para a foto: a cena que vai no lugar do vídeo (o desenho não enxerga o tocador), posta só no quadro fotografado
     cena: () => (ligado ? Promise.race([anuncio.cena(passando.video.youtube, seg() / passando.video.dura), new Promise(ok => setTimeout(ok, 2500, null))]) : null),
@@ -269,7 +277,7 @@ export function projetor(cena, area, tela3d, { x, z, chao, frente, assistindo, i
       }
       const fora = !vendo && d > LONGE;
       if (fora !== pausado) { pausado = fora; mandar(fora ? 'pauseVideo' : 'playVideo'); }
-      const alto = vendo ? 100 : Math.round(100 * Math.min(1, Math.max(0, 1 - (d - 4) / (LONGE - 4))) ** 1.6 * (abafado ? .3 : 1)); // cheio no coreto, some aos poucos até a beira da praça
+      const alto = vendo || palco ? 100 : Math.round(100 * Math.min(1, Math.max(0, 1 - (d - 4) / (LONGE - 4))) ** 1.6 * (abafado ? .3 : 1)); // cheio no coreto, some aos poucos até a beira da praça
       if (alto !== volume) { volume = alto; mandar('setVolume', alto); }
     },
   };

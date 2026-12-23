@@ -4,9 +4,11 @@ import * as THREE from 'three';
 
 const LONGE = 75; // metros do coreto: até onde o ponto de mira vai (depois disso não há mais casas)
 const TETO = 25; // metros acima do chão
+const PASSOS = [3, 5, 8]; // segundos de um ângulo ao outro (o botão ⏱ alterna)
+const GUARDADOS = 'jogo3d-angulos', MAX = 12; // os ângulos ficam só neste aparelho
 
 // chao(x, z): altura do piso; boneco(): onde está o meu boneco (altura do peito); mudou(sim): entrou ou saiu
-export function cameraLivre(area, { camera, controles, foto, centro, chao, boneco, mudou }) {
+export function cameraLivre(area, { camera, controles, foto, centro, chao, boneco, telao, mudou }) {
   const novo = (tag, classe, pai, texto = '') => { const el = document.createElement(tag); el.className = classe; el.textContent = texto; if (tag === 'button') el.type = 'button'; pai.append(el); return el; };
   const abrir = novo('button', 'chip', area.querySelector('.vista-topo'), '🎥'); abrir.title = 'Câmera livre'; abrir.setAttribute('aria-label', 'Câmera livre'); abrir.setAttribute('aria-pressed', false);
   novo('span', 'so-largo', abrir, 'Câmera');
@@ -41,10 +43,80 @@ export function cameraLivre(area, { camera, controles, foto, centro, chao, bonec
   bGirar.addEventListener('click', () => { girar(!controles.autoRotate); bGirar.blur(); });
   const bBoneco = novo('button', 'chip', barra, '🧍 Boneco'); bBoneco.title = 'Mirar no meu boneco'; bBoneco.addEventListener('click', () => { mirar(boneco()); bBoneco.blur(); });
   novo('button', 'chip', barra, '📷 Foto').addEventListener('click', ev => { ev.currentTarget.blur(); foto(); });
+  // ---------- cena: ângulos guardados e a passagem automática entre eles ----------
+  const um = a => Array.isArray(a) && a.length === 6 && a.every(Number.isFinite);
+  let angulos = [], passo = 1, cena = null; // cena: a passagem que está tocando
+  try { angulos = (JSON.parse(localStorage.getItem(GUARDADOS)) || []).filter(um).slice(0, MAX); } catch { /* sem armazenamento */ }
+  const linha = novo('div', 'camera-cena', barra);
+  const bGuardar = novo('button', 'chip', linha), bTocar = novo('button', 'chip', linha, '▶ Tocar'), bApagar = novo('button', 'chip', linha, '↩ Apagar'), bTempo = novo('button', 'chip', linha), bTelao = novo('button', 'chip', linha, '✨ Tour');
+  bGuardar.title = 'Guardar este ângulo'; bTocar.title = 'Passar pelos ângulos guardados, sem os botões'; bApagar.title = 'Apagar o último ângulo'; bTempo.title = 'Tempo de um ângulo ao outro'; bTelao.title = 'Um passeio pronto: a volta no coreto com a música do começo, terminando no telão';
+  function contar() {
+    bGuardar.textContent = `📍 Guardar ângulo${angulos.length ? ` (${angulos.length})` : ''}`; bGuardar.disabled = angulos.length >= MAX;
+    bTocar.disabled = angulos.length < 2; bApagar.disabled = !angulos.length; bTempo.textContent = `⏱ ${PASSOS[passo]} s`;
+    try { localStorage.setItem(GUARDADOS, JSON.stringify(angulos)); } catch { /* sem armazenamento */ }
+  }
+  const agora = () => [...camera.position.toArray(), ...controles.target.toArray()];
+  bGuardar.addEventListener('click', () => { angulos.push(agora().map(n => +n.toFixed(3))); contar(); bGuardar.blur(); });
+  bApagar.addEventListener('click', () => { angulos.pop(); contar(); bApagar.blur(); });
+  bTempo.addEventListener('click', () => { passo = (passo + 1) % PASSOS.length; contar(); bTempo.blur(); });
+  bTocar.addEventListener('click', () => { bTocar.blur(); if (angulos.length > 1) tocar([{ lista: angulos }]); });
+  bTelao.addEventListener('click', () => { bTelao.blur(); telao.doComeco(); tocar(noTelao()); });
+
+  // o tour pronto, em três atos: chegada rápida dando a volta no coreto, um tempo no telão e a saída devagar, com o endereço do site
+  function noTelao() {
+    const { meio, frente: f, largura, coreto, chao: piso_ } = telao.de, tg = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+    const d = Math.max(4.6, largura / 2 / tg / camera.aspect * 1.05), rumo = Math.atan2(f.x, f.z); // em pé, mais longe para o telão caber
+    const em = (de, graus, longe, y) => { const a = rumo + THREE.MathUtils.degToRad(graus); return [de.x + Math.sin(a) * longe, y, de.z + Math.cos(a) * longe, de.x, de.y, de.z]; };
+    const miolo = coreto.clone().setY(piso_ + 2), fora = (g, r, h) => em(miolo, g, r, piso_ + h); // graus a partir da frente, metros do meio do coreto, metros acima do piso dele
+    const perto = k => em(meio, 0, d * k, meio.y), k = PASSOS[passo] / 5; // o botão ⏱ estica ou encurta tudo
+    return [
+      { lista: [fora(20, 28, 13), fora(110, 20, 8), fora(200, 17, 6), fora(290, 15, 4.5), fora(360, 13, 3), perto(1.08)], dura: 13 * k },
+      { lista: [perto(1.08), perto(.98)], dura: 9 * k }, // quase parada, chegando de leve
+      { lista: [perto(.98), fora(0, 14, 3.2), fora(-10, 22, 8), fora(-20, 36, 18)], dura: 14 * k, fim: true },
+    ];
+  }
+  // cada ângulo vira o ponto de mira mais distância, altura e volta em torno dele: a passagem faz arcos, não corta por dentro
+  function preparar({ lista, dura = PASSOS[passo] * (lista.length - 1), fim }) {
+    const chaves = lista.map(([px, py, pz, x, y, z]) => {
+      const s = new THREE.Spherical().setFromVector3(anda.set(px - x, py - y, pz - z));
+      return [x, y, z, Math.log(Math.max(.1, s.radius)), s.phi, s.theta];
+    });
+    for (let i = 1; i < chaves.length; i++) { const d = chaves[i][5] - chaves[i - 1][5]; chaves[i][5] -= Math.round(d / (2 * Math.PI)) * 2 * Math.PI; } // pelo lado mais curto
+    return { chaves, dura, fim, t: 0 };
+  }
+  // atos: um depois do outro, cada um acelerando e freando
+  function tocar(atos) {
+    girar(false); segurando.clear(); foco = null; convite.hidden = true;
+    controles.enableDamping = false; controles.update(); // sem sobra do último arrasto
+    const [primeiro, ...depois] = atos.map(preparar);
+    cena = { ...primeiro, t: -1, depois }; // começa parada um segundo
+    esconder(true);
+  }
+  const convite = novo('p', 'camera-convite', area, 'Visite'); convite.hidden = true; novo('b', '', convite, '3d.slparaitinga.com'); // aparece no fim do tour
+  const parar = () => { if (!cena) return; cena = null; controles.enableDamping = true; };
+  // curva suave que passa por todos os ângulos; acelera no começo e freia no fim
+  function seguir(dt) {
+    const { chaves, dura } = cena, fim = chaves.length - 1;
+    cena.t += dt;
+    const s = THREE.MathUtils.clamp(cena.t / dura, 0, 1), r = Math.min(.25, .8 / fim); // r: parte do tempo acelerando (e a mesma freando)
+    const u = fim * (s < r ? s * s / (2 * r) : s > 1 - r ? 1 - r - (1 - s) ** 2 / (2 * r) : s - r / 2) / (1 - r);
+    const i = Math.min(fim - 1, Math.floor(u)), k = u - i, k2 = k * k, k3 = k2 * k;
+    const [x, y, z, logR, phi, theta] = chaves[i].map((a, n) => {
+      const b = chaves[i + 1][n], ma = i ? (b - chaves[i - 1][n]) / 2 : b - a, mb = i + 2 <= fim ? (chaves[i + 2][n] - a) / 2 : b - a;
+      return (2 * k3 - 3 * k2 + 1) * a + (k3 - 2 * k2 + k) * ma + (-2 * k3 + 3 * k2) * b + (k3 - k2) * mb;
+    });
+    controles.target.set(x, y, z);
+    camera.position.setFromSphericalCoords(Math.exp(logR), THREE.MathUtils.clamp(phi, .05, 2.05), theta).add(controles.target);
+    if (cena.fim && s > .65) convite.hidden = false;
+    if (s < 1) return;
+    const [proximo, ...depois] = cena.depois;
+    if (proximo) cena = { ...proximo, depois }; else parar(); // fica no último ângulo, ainda sem botões: um toque traz de volta
+  }
+  contar();
   // só a cena na tela, para gravar; um toque (ou Esc) traz os botões de volta
   const volta = novo('p', 'camera-volta', area, 'Toque na tela para os botões voltarem'); volta.hidden = true;
   const esconder = sim => { area.classList.toggle('so-cena', sim); volta.hidden = !sim; };
-  const mostrar = () => { const estava = area.classList.contains('so-cena'); esconder(false); return estava; };
+  const mostrar = () => { const estava = area.classList.contains('so-cena'); parar(); convite.hidden = true; esconder(false); return estava; };
   const bEsconder = novo('button', 'chip', barra, '🙈 Esconder'); bEsconder.title = 'Esconder os botões para gravar a cena'; bEsconder.addEventListener('click', () => { bEsconder.blur(); esconder(true); });
   addEventListener('keydown', ev => { if (ev.key === 'Escape' && solta && !area.querySelector('.vista-foto') && !mostrar()) soltar(false); });
   novo('button', 'chip', barra, '✕ Sair').addEventListener('click', () => soltar(false));
@@ -53,17 +125,18 @@ export function cameraLivre(area, { camera, controles, foto, centro, chao, bonec
   const mirar = p => { foco = p.clone(); };
   function soltar(sim) {
     if (sim === solta) return;
-    solta = sim; foco = null; esconder(false); segurando.clear(); girar(false);
+    solta = sim; foco = null; parar(); convite.hidden = true; esconder(false); if (!sim) telao.emDia(); segurando.clear(); girar(false);
     controles.enablePan = sim; controles.screenSpacePanning = false; controles.minDistance = sim ? 1.5 : 3.5; // o arrasto de lado corre rente ao chão; a altura tem os seus botões
     barra.hidden = !sim; abrir.setAttribute('aria-pressed', sim); area.classList.toggle('camera-solta', sim); mudou(sim);
   }
   addEventListener('blur', () => segurando.clear());
-  controles.addEventListener('start', () => { foco = null; });
+  controles.addEventListener('start', () => { foco = null; parar(); });
 
   return {
     get solta() { return solta; }, soltar, mirar, mostrar,
     // teclas: as que estão apertadas (cidade.js)
     quadro(dt, teclas) {
+      if (cena) { seguir(dt); return; }
       const tem = q => (teclas.has(q) || segurando.has(q) ? 1 : 0), alvo = controles.target;
       const lado = tem('d') - tem('e'), fundo = tem('f') - tem('t'), alto = tem('cima') - tem('baixo');
       if (lado || fundo || alto) {
