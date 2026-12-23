@@ -143,12 +143,12 @@ export function projetor(cena, area, tela3d, { x, z, chao, frente, assistindo, i
   bSom.addEventListener('click', () => { mudo = !(mudo || mudoAgora); semToque = false; bSom.blur(); });
 
   // ---------- o que o tocador conta: se está tocando e em que segundo ----------
-  let situacao = null, segundo = 0, contou = 0, pulou = 0, abriu = 0, insistiu = false, semLegenda = 0;
+  let situacao = null, segundo = 0, contou = 0, pulou = 0, firme = 0, ritmo = 1, abriu = 0, insistiu = false, semLegenda = 0;
   addEventListener('message', ev => {
     if (ev.origin !== YOUTUBE || !quadroYT || ev.source !== quadroYT.contentWindow) return;
     let i; try { i = JSON.parse(ev.data).info; } catch { return; }
     if (!i || typeof i !== 'object') return;
-    if (Number.isInteger(i.playerState)) situacao = i.playerState;
+    if (Number.isInteger(i.playerState)) { if (i.playerState === 1 && situacao !== 1) firme = performance.now(); situacao = i.playerState; } // firme: desde quando toca sem parar
     if (Number.isFinite(i.currentTime)) { segundo = i.currentTime; contou = performance.now(); }
   });
 
@@ -159,7 +159,7 @@ export function projetor(cena, area, tela3d, { x, z, chao, frente, assistindo, i
     quadroYT.src = `${YOUTUBE}/embed/${v.youtube}?autoplay=1&playsinline=1&rel=0&controls=${comControles ? 1 : 0}&enablejsapi=1&mute=${mudo || semToque ? 1 : 0}&start=${Math.floor(seg())}&origin=${encodeURIComponent(location.origin)}`;
     quadroYT.title = v.nome; quadroYT.allow = 'autoplay; encrypted-media; picture-in-picture'; quadroYT.referrerPolicy = 'strict-origin-when-cross-origin';
     quadroYT.width = PX; quadroYT.height = PX * A / L;
-    camada.replaceChildren(quadroYT); volume = -1; pausado = false; mudoAgora = mudo || semToque; situacao = null; contou = pulou = 0; abriu = performance.now(); insistiu = false; semLegenda = 0;
+    camada.replaceChildren(quadroYT); volume = -1; pausado = false; mudoAgora = mudo || semToque; situacao = null; contou = pulou = firme = 0; ritmo = 1; abriu = performance.now(); insistiu = false; semLegenda = 0;
   }
   // a câmera vai para a frente do telão e passa a girar em volta dele, ou volta para o boneco
   function ver(sim) {
@@ -256,7 +256,13 @@ export function projetor(cena, area, tela3d, { x, z, chao, frente, assistindo, i
       if (semLegenda < 20 && situacao === 1) { semLegenda++; mandar('unloadModule', 'captions'); } // legenda desligada (insiste nos primeiros segundos: às vezes ela carrega depois); quem quiser liga nos controles
       const calado = mudo || semToque; if (calado !== mudoAgora) { mudoAgora = calado; mandar(calado ? 'mute' : 'unMute'); }
       // adiantado ou atrasado em relação à sala (anúncio, internet lenta, voltou da pausa): pula para o ponto certo
-      if (situacao === 1 && agora - contou < 1500 && agora - pulou > 6000 && Math.abs(segundo + (agora - contou) / 1000 - seg()) > 1.5) { pulou = agora; mandar('seekTo', seg() + .3, true); }
+      // diferença pequena: acelera ou freia de leve até alcançar (pular faz o vídeo carregar de novo e atrasar mais, o que virava um trava-trava);
+      // só pula longe demais, e só depois de tocar firme uns segundos
+      if (situacao === 1 && agora - contou < 1500 && agora - firme > 3000) {
+        const dif = segundo + (agora - contou) / 1000 - seg(); // + adiantado, - atrasado
+        if ((dif < -3 || dif > 3) && agora - pulou > 20000) { pulou = agora; mandar('seekTo', seg() + 1, true); }
+        else { const r = dif < -.8 ? 1.15 : dif > .8 ? .9 : Math.abs(dif) < .2 ? 1 : ritmo; if (r !== ritmo) { ritmo = r; mandar('setPlaybackRate', r); } }
+      }
       const fora = !vendo && d > LONGE;
       if (fora !== pausado) { pausado = fora; mandar(fora ? 'pauseVideo' : 'playVideo'); }
       const alto = vendo ? 100 : Math.round(100 * Math.min(1, Math.max(0, 1 - (d - 4) / (LONGE - 4))) ** 1.6 * (abafado ? .3 : 1)); // cheio no coreto, some aos poucos até a beira da praça
