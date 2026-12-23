@@ -57,9 +57,13 @@ export function proximas({ videos, sessoes }, agora, max = 8) {
   return [...saida.values()].sort((a, b) => a.quando - b.quando).slice(0, max);
 }
 
+// a hora do servidor (ms): a mesma em todos os aparelhos, mesmo com o relógio de algum errado
+let diferenca = 0;
+export const horaCerta = () => Date.now() + diferenca;
+
 // aoMudar(): a lista de vídeos ou a programação mudou
 export function programa(aoMudar) {
-  let dados = null, texto = '', diferenca = 0;
+  let dados = null, texto = '';
   async function ler() {
     try {
       const antes = Date.now();

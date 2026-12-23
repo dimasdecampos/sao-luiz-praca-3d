@@ -30,7 +30,7 @@ const peca = (pai, geo, cor, x, y, z) => { const o = new THREE.Mesh(geo, typeof 
 const bola = (a, b, c) => new THREE.SphereGeometry(1, 10, 8).scale(a, b, c);
 
 // boneco: função que cria um (passeio.js); gente(): posições de quem está na praça; noite(): 0 a 1
-export function bichos(cena, largo, centro, { carrinho, cachorro, pousos }, { boneco, chao, gente, noite, tapa }) {
+export function bichos(cena, largo, centro, { carrinho, cachorro, pousos }, { boneco, chao, gente, noite, tapa, filme }) {
   const quadros = [];
 
   if (carrinho) {
@@ -57,7 +57,8 @@ export function bichos(cena, largo, centro, { carrinho, cachorro, pousos }, { bo
   }
 
   const latas = caes(cena, largo, centro, cachorro, { chao, gente }); quadros.push(dt => latas.quadro(dt)); // os cachorros (caes.js)
-  const gigantes = bonecoes(cena, centro, { chao, naPraca: largo.naPraca, gente, tapa }); quadros.push(dt => gigantes.quadro(dt)); // João Paulino e Maria Angu (bonecoes.js)
+  let hora = 5; // no filme, o relógio é o da gravação
+  const gigantes = bonecoes(cena, centro, { chao, naPraca: largo.naPraca, gente, tapa, ...(filme && { relogio: () => hora }) }); quadros.push(dt => { hora += dt; gigantes.quadro(dt); }); // João Paulino e Maria Angu (bonecoes.js)
 
   if (pousos.length > 1) {
     // pombo de 30 cm, olhando para +z; as asas abertas só aparecem voando

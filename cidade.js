@@ -267,7 +267,7 @@ export async function criarCidade(area) {
   let editando = false;
   const ui = painel(area, nomes, eu, { editando: sim => editar(sim), entrou: () => eu.entrar() });
   eu.mostrar(true);
-  const animais = bichos(cena, largo, CENTRO, vida, { boneco, chao: piso, noite: () => ceu.noite, tapa: (vx, vz) => eu.tapa(vx, vz), gente: () => [eu.posicao, ...eu.pessoas().map(p => eu.onde(p.id)).filter(Boolean)] });
+  const animais = bichos(cena, largo, CENTRO, vida, { boneco, chao: piso, noite: () => ceu.noite, filme: FILME, tapa: (vx, vz) => eu.tapa(vx, vz), gente: () => [eu.posicao, ...eu.pessoas().map(p => eu.onde(p.id)).filter(Boolean)] });
   // a foto sai logo depois de um quadro desenhado (antes disso a imagem ainda não existe, depois já foi embora)
   let revelar = null;
   const fotografou = () => {

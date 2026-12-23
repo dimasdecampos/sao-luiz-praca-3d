@@ -8,6 +8,7 @@ import { fundir } from './leve.js';
 import { sombraMole } from './tempo.js';
 import { MOVEIS, livre } from './passeio.js';
 import { ANEL } from './praca.js';
+import { horaCerta } from './programa.js';
 
 const mat = (cor, mais = {}) => new THREE.MeshLambertMaterial({ color: cor, ...mais });
 const tex = (c, rx = 1, ry = 1) => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); t.anisotropy = 4; return t; };
@@ -212,7 +213,11 @@ function* terreno(centro, chao, naPraca, [ix, iz]) {
   const pode = (x, z) => !!ok[cel(x, z)];
   const reta = ([ax, az], [bx, bz]) => { const m = Math.ceil(Math.hypot(bx - ax, bz - az) / .2); for (let s = 1; s < m; s++) if (!pode(ax + (bx - ax) * s / m, az + (bz - az) * s / m)) return false; return true; };
   return {
-    pode, algum: () => xz(cabe[(Math.random() * cabe.length) | 0]),
+    pode,
+    // um lugar qualquer onde cabem; sorte(): 0 a 1
+    algum(sorte) { for (let k = 0; k < 40; k++) { const x = x0 + sorte() * METADE * 2, z = z0 + sorte() * METADE * 2, p = xz(perto(x, z)); if (Math.hypot(p[0] - x, p[1] - z) < 1) return p; } return xz(cabe[0]); },
+    // um lugar livre ao lado de p, para o par; null se não cabe
+    vizinho(p, sorte) { const a = sorte() * 6.28; for (let k = 0; k < 12; k++) { const q = [p[0] + Math.cos(a + k * .524) * 1.9, p[1] + Math.sin(a + k * .524) * 1.9]; if (pode(...q) && reta(p, q)) return q; } return null; },
     // os cantos por onde passar de a até b
     rota(a, b) {
       const s = perto(...a), f = perto(...b), [pai] = espalhar(s, f); if (pai[f] < 0) return [];
@@ -223,100 +228,139 @@ function* terreno(centro, chao, naPraca, [ix, iz]) {
   };
 }
 
+// ---------- o passeio combinado: todos os aparelhos fazem a mesma conta com a hora do servidor, então veem os dois no mesmo lugar sem trocar
+// mensagens. O tempo é dividido em voltas de VOLTA segundos; o sorteio de cada uma sai do número dela. Em toda volta: juntos (o João Paulino
+// escolhe o caminho, a Maria Angu vai com ele), soltos, e no fim os dois chegam ao ponto de encontro, onde começa a seguinte ----------
+const VOLTA = 200, OI = 3.6, VEL = .85; // segundos; segundos do cumprimento; m/s
+const sorteio = n => { let a = (n * 2654435761) >>> 0; return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; };
+const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]), tamanho = r => r.reduce((l, p, i) => l + (i ? dist(p, r[i - 1]) : 0), 0);
+function encontro(mapa, n) { const s = sorteio(n * 4 + 1); for (let k = 0; ; k++) { const p = mapa.algum(s), q = mapa.vizinho(p, s); if (q || k > 30) return [p, q || p]; } }
+// caminhadas de um lugar a outro, com paradas, de `de` (no segundo t0) a `ate` (chegando no segundo t1): [{ ini, fim, pts }]
+function* itinerario(mapa, de, ate, t0, t1, sorte) {
+  const idas = [], foi = [de]; let t = t0, aqui = de;
+  for (let k = 0; k < 12; k++) {
+    const opcoes = Array.from({ length: 8 }, () => { const p = mapa.algum(sorte); return { p, nota: Math.min(20, ...foi.map(q => dist(p, q))) / 10 + sorte() }; }).sort((a, b) => b.nota - a.nota);
+    let achou = null; yield null;
+    for (const { p } of opcoes.slice(0, 4)) {
+      const pts = mapa.rota(aqui, p); yield null; if (pts.length < 2) continue;
+      const leva = tamanho(pts) / VEL, resto = tamanho(mapa.rota(p, ate)) / VEL; yield null;
+      if (t + leva + resto + 3 <= t1) { achou = { pts, leva, para: .5 + sorte() * 2.5 }; aqui = p; break; }
+    }
+    if (!achou) break;
+    foi.push(aqui); if (foi.length > 5) foi.shift(); idas.push(achou); t += achou.leva + achou.para;
+  }
+  const pts = mapa.rota(aqui, ate); idas.push({ pts, leva: tamanho(pts) / VEL, para: 0 }); t += idas.at(-1).leva;
+  const sobra = Math.max(0, t1 - t) / Math.max(1, idas.length - 1), saida = []; t = idas.length > 1 ? t0 : Math.max(t0, t1 - idas[0].leva); // o tempo que sobra vai para as paradas
+  for (const { pts, leva, para } of idas) { saida.push({ ini: t, fim: t + leva, pts }); t += leva + para + sobra; }
+  return saida;
+}
+function* planejar(mapa, n) {
+  const sorte = sorteio(n * 4 + 2), [a] = encontro(mapa, n), [b, bM] = encontro(mapa, n + 1), chega = VOLTA - OI;
+  const joao = yield* itinerario(mapa, a, b, 1, chega, sorte);
+  const separa = Math.min(100, (joao.find(i => i.fim > 28) || joao[0]).fim), q = onde(joao, separa); // separam-se numa parada
+  const maria = yield* itinerario(mapa, mapa.vizinho(q, sorte) || q, bM, separa + .5, chega, sorteio(n * 4 + 3));
+  const rodadas = [0, 1].map(() => Array.from({ length: 4 }, (_, k) => 15 + k * 45 + sorte() * 30)); // de vez em quando, uma rodada à toa
+  return { joao, maria, separa, rodadas: rodadas.map(r => [...r.filter(t => t < chega - 6), chega + .4]) };
+}
+// onde está no segundo t do itinerário
+function onde(idas, t) {
+  let i = 0; while (i < idas.length - 1 && t >= idas[i + 1].ini) i++;
+  const { ini, pts } = idas[i]; let s = Math.max(0, t - ini) * VEL;
+  for (let k = 1; k < pts.length; k++) { const l = dist(pts[k], pts[k - 1]); if (s < l) { const f = s / l; return [pts[k - 1][0] + (pts[k][0] - pts[k - 1][0]) * f, pts[k - 1][1] + (pts[k][1] - pts[k - 1][1]) * f]; } s -= l; }
+  return pts.at(-1);
+}
+
 // centro: o meio do coreto; chao(x, z); naPraca(x, z); gente(): onde estão as pessoas, a primeira é o jogador; tapa(vx, vz): o jogador sai voando
-export function bonecoes(cena, centro, { chao, naPraca, gente, tapa }) {
-  const VEL = .85, RODA = 2.2, VOLTAS = 2, ALCANCE = 2.5; // m/s; segundos e voltas de uma rodada; até onde a mão chega
-  const entre = (a, b) => a + Math.random() * (b - a), volta = a => Math.atan2(Math.sin(a), Math.cos(a));
+// relogio(): a hora de todos, em segundos
+export function bonecoes(cena, centro, { chao, naPraca, gente, tapa, relogio = () => horaCerta() / 1000 }) {
+  const RODA = 2.2, VOLTAS = 2, ALCANCE = 2.5; // segundos e voltas de uma rodada; até onde a mão chega
+  const volta = a => Math.atan2(Math.sin(a), Math.cos(a));
   const par = [{ ...mariaAngu(), fase: 0 }, { ...joaoPaulino(), fase: 1.7 }], [maria, joao] = par;
-  par.forEach((b, i) => {
-    const a = 2.2 + i * .12; b.pos = new THREE.Vector3(centro.x + Math.cos(a) * ANEL, 0, centro.z + Math.sin(a) * ANEL); b.pos.y = chao(b.pos.x, b.pos.z);
-    cena.add(b.raiz); b.obst = { x: b.pos.x, z: b.pos.z, r: .75 }; MOVEIS.push(b.obst);
-    Object.assign(b, { roda: 0, proxima: entre(15, 35), calma: 0, abre: 0, acertou: false, rumo: -a, vel: 0, rota: [], foi: [], parado: 0, muda: 0, preso: 0 });
-  });
-  const longe = () => Math.hypot(maria.pos.x - joao.pos.x, maria.pos.z - joao.pos.z);
-  const rodar = b => { b.roda = 1e-6; b.acertou = false; b.calma = entre(5, 9); b.proxima = entre(20, 45); };
-  // fase do passeio: juntos (o João Paulino vai na frente e a Maria Angu ao lado), soltos, buscando um ao outro, ou se cumprimentando
-  const obra = terreno(centro, chao, naPraca, [joao.pos.x, joao.pos.z]);
-  let mapa = null, vez = 'juntos', resta = entre(25, 45), lado = 0, trilha = [];
-  const irPara = (b, p) => { b.rota = mapa.rota([b.pos.x, b.pos.z], p); b.muda = entre(25, 60); b.preso = 0; };
-  // um lugar qualquer da praça, de preferência onde não foi há pouco; fuga: e longe desse ponto
-  function passear(b, fuga) {
-    let melhor = null, nota = -1;
-    for (let k = 0; k < 10; k++) {
-      const p = mapa.algum(), ate = q => Math.hypot(p[0] - q[0], p[1] - q[1]), novo = Math.min(20, ...b.foi.map(ate), ate([b.pos.x, b.pos.z]));
-      const n = novo / 10 + Math.random() + (fuga ? ate([fuga.x, fuga.z]) / 15 : 0); if (n > nota) { nota = n; melhor = p; }
+  // atraso: quanto parou por causa de alguém ou de uma rodada (depois anda mais ligeiro até acertar); fora: desvio do caminho, que some aos poucos
+  for (const b of par) {
+    b.pos = new THREE.Vector3(1e4, 0, 1e4); b.obst = { x: 1e4, z: 1e4, r: .75 }; MOVEIS.push(b.obst); cena.add(b.raiz); b.raiz.visible = false;
+    Object.assign(b, { roda: 0, calma: 0, abre: 0, acertou: false, rumo: 0, vel: 0, atraso: 0, espera: 0, fora: [0, 0] });
+  }
+  const rodar = b => { b.roda = 1e-6; b.acertou = false; b.calma = 5 + Math.random() * 4; };
+  // o mapa e os planos são feitos aos poucos, 2 ms por quadro, para não travar
+  const planos = new Map(); let mapa = null, obra = null, fazendo = -1, T = NaN, vez = '', lado = 0, trilha = [];
+  function trabalhar() {
+    if (!obra) {
+      if (!mapa) obra = terreno(centro, chao, naPraca, [centro.x + Math.cos(2.2) * ANEL, centro.z + Math.sin(2.2) * ANEL]);
+      else {
+        const n = Math.floor(T / VOLTA), falta = !planos.has(n) ? n : T - n * VOLTA > VOLTA - 60 && !planos.has(n + 1) ? n + 1 : null; if (falta === null) return;
+        obra = planejar(mapa, falta); fazendo = falta;
+      }
     }
-    b.foi.push(melhor); if (b.foi.length > 5) b.foi.shift();
-    irPara(b, melhor);
+    const ate = performance.now() + 2; let r; do r = obra.next(); while (!r.done && performance.now() < ate); if (!r.done) return;
+    obra = null; if (!mapa) mapa = r.value; else { planos.set(fazendo, r.value); for (const k of planos.keys()) if (k < fazendo - 1) planos.delete(k); }
   }
-  function mudarVez(nova) {
-    vez = nova;
-    if (nova === 'juntos') { resta = entre(30, 55); lado = 0; trilha = []; passear(joao); }
-    if (nova === 'soltos') { resta = entre(60, 110); passear(maria, joao.pos); passear(joao, maria.pos); }
-    if (nova === 'buscando') { resta = 60; const r = mapa.rota([maria.pos.x, maria.pos.z], [joao.pos.x, joao.pos.z]), m = r[r.length >> 1] || [joao.pos.x, joao.pos.z]; for (const b of par) irPara(b, m); }
-    if (nova === 'oi') { resta = RODA + 1.2; for (const b of par) { b.rota = []; rodar(b); } }
-  }
-  // anda até p (no máximo v m/s), virando aos poucos; devolve se chegou
-  function passo(b, [px, pz], v, dt) {
-    const dx = px - b.pos.x, dz = pz - b.pos.z, d = Math.hypot(dx, dz); if (d < .12) return true;
-    const quer = Math.atan2(dx, dz), torto = Math.abs(volta(quer - b.rumo));
-    b.rumo += volta(quer - b.rumo) * Math.min(1, dt * 2.6);
-    b.vel += (v * Math.max(.12, 1 - torto / 1.6) - b.vel) * Math.min(1, dt * 2.5); // na curva fechada, quase para
-    const anda = Math.min(d, b.vel * dt); b.pos.x += dx / d * anda; b.pos.z += dz / d * anda; return false;
-  }
-  const parar = (b, dt) => { b.vel += (0 - b.vel) * Math.min(1, dt * 4); };
-  // segue a própria rota; no fim, descansa um pouco e escolhe outro rumo (às vezes muda de ideia no meio)
-  function seguir(b, dt, livreParaMudar) {
-    const fx = Math.sin(b.rumo), fz = Math.cos(b.rumo), outro = b === maria ? joao : maria;
-    const adiante = (p, alcance) => { const dx = p.x - b.pos.x, dz = p.z - b.pos.z, d = Math.hypot(dx, dz); return d < alcance && (dx * fx + dz * fz) / (d || 1) > .3; };
-    if (b.roda || gente().some(p => adiante(p, 2)) || (vez === 'soltos' && b === maria && adiante(outro.pos, 2))) { // rodando, ou com alguém na frente: espera; se demorar, vai para outro lado
-      parar(b, dt); if (!b.roda && (b.preso += dt) > 5 && livreParaMudar) passear(b); return;
+  // o ponto do caminho na hora t, com as quinas arredondadas; null se o plano dessa volta não está pronto
+  function caminhoDe(quem, t) {
+    let x = 0, z = 0;
+    for (let k = -2; k <= 2; k++) {
+      const h = t + k * .25; let n = Math.floor(h / VOLTA), p = planos.get(n), s = h - n * VOLTA; // na emenda de uma volta com a outra
+      if (!p) { n = Math.floor(t / VOLTA); p = planos.get(n); s = Math.min(VOLTA, Math.max(0, h - n * VOLTA)); } if (!p) return null;
+      if (quem === 'maria') { n = Math.floor(t / VOLTA); p = planos.get(n); if (!p) return null; s = Math.min(VOLTA, Math.max(p.separa, h - n * VOLTA)); } // o caminho só dela vai da separação ao encontro
+      const q = onde(p[quem], s); x += q[0] / 5; z += q[1] / 5;
     }
-    if (b.parado > 0) { b.parado -= dt; parar(b, dt); return; }
-    if (b.rota.length) { if (passo(b, b.rota[0], VEL, dt)) b.rota.shift(); if (!b.rota.length) b.parado = entre(.5, 3); }
-    else { parar(b, dt); if (livreParaMudar) passear(b); }
-    if (livreParaMudar && (b.muda -= dt) < 0) passear(b);
+    return [x, z];
   }
+  // chega perto de p, no máximo a v m/s
+  function perseguir(b, [px, pz], v, dt) { const dx = px - b.pos.x, dz = pz - b.pos.z, d = Math.hypot(dx, dz), f = d > .05 ? Math.min(1, v * dt / d) : 0; b.pos.x += dx * f; b.pos.z += dz * f; }
+  function seguir(b, quem, dt) {
+    const fx = Math.sin(b.rumo), fz = Math.cos(b.rumo), barrado = gente().some(p => { const dx = p.x - b.pos.x, dz = p.z - b.pos.z, d = Math.hypot(dx, dz); return d < 2 && (dx * fx + dz * fz) / (d || 1) > .3; });
+    b.espera = barrado ? b.espera + dt : Math.max(0, b.espera - dt * .5);
+    if (b.roda || (barrado && b.espera < 3)) b.atraso = Math.min(9, b.atraso + dt); // espera um pouco; depois segue, senão se perde dos outros aparelhos
+    else if (b.atraso) { const a = caminhoDe(quem, T - b.atraso), c = caminhoDe(quem, T - b.atraso + .3), parado = a && c && dist(a, c) < .02; b.atraso = Math.max(0, b.atraso - dt * (parado ? 3 : .35)); }
+    const p = caminhoDe(quem, T - b.atraso) || caminhoDe(quem, T); if (!p) return;
+    const l = Math.hypot(...b.fora), f = l ? Math.max(0, l - dt * .6) / l : 0; b.fora[0] *= f; b.fora[1] *= f;
+    b.pos.x = p[0] + b.fora[0]; b.pos.z = p[1] + b.fora[1];
+  }
+  const LADO = 1.4;
   function andar(dt) {
-    resta -= dt;
+    const certo = relogio(), pulo = !(Math.abs(certo - T) < 2); T = pulo ? certo : T + dt + (certo - T - dt) * Math.min(1, dt); // o relógio da rede treme um pouco: acerta devagar
+    trabalhar();
+    const n = Math.floor(T / VOLTA), plano = planos.get(n); if (!plano) return false;
+    const s = T - n * VOLTA, era = vez; vez = s < plano.separa ? 'juntos' : s < VOLTA - OI ? 'soltos' : 'oi';
+    const novo = pulo || !joao.raiz.visible, antes = par.map(b => [b.pos.x, b.pos.z]);
+    if (novo) for (const b of par) { b.fora = [0, 0]; b.atraso = b.roda = b.abre = 0; b.raiz.visible = true; }
+    seguir(joao, 'joao', dt);
     if (vez === 'juntos') {
-      seguir(joao, dt, true);
-      const ult = trilha.at(-1); if (!ult || Math.hypot(ult[0] - joao.pos.x, ult[1] - joao.pos.z) > .15) { trilha.push([joao.pos.x, joao.pos.z]); if (trilha.length > 40) trilha.shift(); }
+      if (novo || era !== 'juntos') {
+        lado = 0; trilha = []; if (novo) { for (let k = 24; k >= 0; k--) trilha.push(caminhoDe('joao', Math.max(n * VOLTA, T - k * .2))); [maria.pos.x, maria.pos.z] = trilha[Math.max(0, trilha.length - 13)]; if (dist([maria.pos.x, maria.pos.z], trilha.at(-1)) < 1) [maria.pos.x, maria.pos.z] = mapa.vizinho(trilha.at(-1), () => .5) || trilha[0]; }
+      }
+      const jp = [joao.pos.x, joao.pos.z]; if (!trilha.length || dist(trilha.at(-1), jp) > .15) { trilha.push(jp); if (trilha.length > 40) trilha.shift(); }
       // ao lado se couber; no aperto, atrás, pelo mesmo caminho
-      const sx = Math.cos(joao.rumo) * 1.3, sz = -Math.sin(joao.rumo) * 1.3, cabe = mapa.pode(joao.pos.x + sx, joao.pos.z + sz);
-      lado += ((cabe ? 1 : 0) - lado) * Math.min(1, dt * .9);
-      const atras = trilha[Math.max(0, trilha.length - 13)], alvo = [atras[0] + (joao.pos.x + sx - atras[0]) * lado, atras[1] + (joao.pos.z + sz - atras[1]) * lado];
-      const d = Math.hypot(alvo[0] - maria.pos.x, alvo[1] - maria.pos.z);
-      if (maria.roda || (d < .35 && joao.vel < .1)) { parar(maria, dt); if (!maria.roda) maria.rumo += volta(joao.rumo - maria.rumo) * Math.min(1, dt * 2); }
-      else passo(maria, alvo, Math.min(1.15, .25 + d * 1.1), dt);
-      if (resta < 0) mudarVez('soltos');
-    } else if (vez === 'soltos') {
-      for (const b of par) seguir(b, dt, true);
-      if (resta < 0) mudarVez('buscando'); else if (resta < 45 && longe() < 3) mudarVez('oi'); // calhou de se cruzarem
-    } else if (vez === 'buscando') {
-      for (const b of par) { seguir(b, dt, false); if (b.preso > 5) irPara(b, [(b === maria ? joao : maria).pos.x, (b === maria ? joao : maria).pos.z]); }
-      if (longe() < 2.6) mudarVez('oi'); else if (resta < 0 || par.every(b => !b.rota.length)) mudarVez('buscando');
-    } else { // um de frente para o outro, na rodada do cumprimento
-      for (const b of par) { const o = b === maria ? joao : maria; parar(b, dt); b.rumo += volta(Math.atan2(o.pos.x - b.pos.x, o.pos.z - b.pos.z) - b.rumo) * Math.min(1, dt * 3); }
-      if (resta < 0) mudarVez('juntos');
+      const lx = jp[0] + Math.cos(joao.rumo) * LADO, lz = jp[1] - Math.sin(joao.rumo) * LADO; lado += ((mapa.pode(lx, lz) ? 1 : 0) - lado) * Math.min(1, dt * .9);
+      const atras = trilha[Math.max(0, trilha.length - 13)], alvo = [atras[0] + (lx - atras[0]) * lado, atras[1] + (lz - atras[1]) * lado], d = dist(alvo, [maria.pos.x, maria.pos.z]);
+      if (!maria.roda && (d > .35 || joao.vel > .1)) perseguir(maria, alvo, Math.min(1.3, d * 1.2), dt);
+    } else {
+      if (!novo && era === 'juntos') { const p = caminhoDe('maria', T); maria.fora = [maria.pos.x - p[0], maria.pos.z - p[1]]; maria.atraso = 0; }
+      seguir(maria, 'maria', dt);
     }
     // um não entra no outro
-    const d = longe(); if (d >= 1.25 || d < .01) return;
-    const k = (1.25 - d) * Math.min(1, dt * 8) / d, dx = (maria.pos.x - joao.pos.x) * k, dz = (maria.pos.z - joao.pos.z) * k;
-    for (const [b, l] of [[maria, 1], [joao, -1]]) if (mapa.pode(b.pos.x + dx * l, b.pos.z + dz * l)) { b.pos.x += dx * l; b.pos.z += dz * l; return; }
+    const dx = maria.pos.x - joao.pos.x, dz = maria.pos.z - joao.pos.z, d = Math.hypot(dx, dz);
+    if (d < 1.25 && d > .01) { const k = (1.25 - d) * Math.min(1, dt * 8) / d; for (const [b, l] of [[maria, 1], [joao, -1]]) if (mapa.pode(b.pos.x + dx * k * l, b.pos.z + dz * k * l)) { b.pos.x += dx * k * l; b.pos.z += dz * k * l; b.fora[0] += dx * k * l; b.fora[1] += dz * k * l; break; } }
+    par.forEach((b, i) => {
+      const ax = b.pos.x - antes[i][0], az = b.pos.z - antes[i][1], v = novo || !dt ? 0 : Math.hypot(ax, az) / dt, o = par[1 - i];
+      b.vel += (v - b.vel) * Math.min(1, dt * 5);
+      const quer = vez === 'oi' && b.vel < .3 ? Math.atan2(o.pos.x - b.pos.x, o.pos.z - b.pos.z) : v > .15 ? Math.atan2(ax, az) : vez === 'juntos' && b === maria ? joao.rumo : null;
+      if (novo) { const p = caminhoDe(i ? 'joao' : vez === 'juntos' ? 'joao' : 'maria', T + .5); if (p) b.rumo = Math.atan2(p[0] - b.pos.x, p[1] - b.pos.z); }
+      else if (quer !== null) b.rumo += volta(quer - b.rumo) * Math.min(1, dt * 2.6);
+      if (!b.roda && plano.rodadas[i].some(t => s >= t && s - dt < t)) rodar(b); // a rodada combinada
+    });
+    return true;
   }
   const quadro = dt => {
-    if (!mapa) { // enquanto isso, os dois esperam gingando no lugar
-      const ate = performance.now() + 2; let r; do r = obra.next(); while (!r.done && performance.now() < ate);
-      if (r.done) { mapa = r.value; passear(joao); }
-    } else andar(dt);
+    if (!andar(dt)) return;
     for (const b of par) {
       const { x, z } = b.pos, y = b.pos.y = chao(x, z), k = Math.min(1, b.vel / VEL); b.obst.x = x; b.obst.z = z;
       b.fase += dt * Math.PI * 2 * (.25 + .7 * k); // passo de quem carrega (gingado mesmo parado)
-      // a rodada: quando alguém chega perto (depois de um respiro desde a última) ou, de vez em quando, sozinho
-      b.calma -= dt; b.proxima -= dt;
+      // a rodada: quando alguém chega perto (depois de um respiro desde a última)
+      b.calma -= dt;
       const perto = gente().some(p => Math.hypot(p.x - x, p.z - z) < ALCANCE && Math.abs(p.y - y) < 1.5);
-      if (!b.roda && ((perto && b.calma < 0) || b.proxima < 0)) rodar(b);
+      if (!b.roda && perto && b.calma < 0) rodar(b);
       let giro = 0, rapidez = 0;
       if (b.roda) {
         b.roda += dt / RODA; const u = Math.min(1, b.roda); giro = Math.PI * 2 * VOLTAS * (u * u * (3 - 2 * u)); rapidez = 6 * u * (1 - u) / 1.5; // 0 a 1
