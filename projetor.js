@@ -17,6 +17,7 @@ const YOUTUBE = 'https://www.youtube-nocookie.com';
 const PERTO = 5, LONGE = 48; // metros: até onde aparece o botão; de onde em diante não se ouve mais e o vídeo faz pausa
 const L = 4, A = 2.25, PX = 640; // o telão em metros (16:9) e a largura do tocador em pixels
 const CONTAGEM = 10; // segundos de contagem regressiva antes da programação
+const PAUSA = 30 * 60e3; // alguém desligou o telão: o plano de fundo volta depois disso
 const FUNDO = 3.7, PE = 1; // do projetor ao telão; do piso à beira de baixo do telão
 
 // x, z, chao: o meio do piso do coreto; frente: [x, z] para onde o telão está virado (a escada)
@@ -120,8 +121,11 @@ export function projetor(cena, area, tela3d, { x, z, chao, frente, assistindo, i
   function aplicar() {
     const agora = performance.now(), v = filme.v && achar(filme.v);
     noAr = prog.agora();
+    // fora da programação: vale o que um visitante escolheu (o vídeo até acabar; desligado, por um tempo); senão, o plano de fundo
+    const escolheu = filme.r && (filme.v ? v && agora - inicio < v.dura * 1000 : agora - inicio < PAUSA), fundo = !noAr && !escolheu && prog.fundo();
     const novo = noAr ? noAr.video && { chave: noAr.chave, video: noAr.video, inicio: agora - noAr.s * 1000 }
-      : v && agora - inicio < v.dura * 1000 ? { chave: `v${filme.r}-${filme.q}`, video: v, inicio } : null;
+      : escolheu ? v && { chave: `v${filme.r}-${filme.q}`, video: v, inicio }
+      : fundo ? { chave: fundo.chave, video: fundo.video, inicio: agora - fundo.s * 1000 } : null;
     escolha.hidden = bDesligar.hidden = !!noAr;
     const nome = x => (x.artista ? `${x.nome}, ${x.artista}` : x.nome), igual = noAr && (noAr.video || noAr.proximo).nome.replace(/\s+/g, ' ') === noAr.nome.replace(/\s+/g, ' ');
     letreiro.textContent = (noAr ? (igual ? '📅 ' : `📅 ${noAr.nome}: `) : '') + (novo ? nome(novo.video) : noAr ? `já vem ${nome(noAr.proximo)}` : '');

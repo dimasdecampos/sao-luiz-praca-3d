@@ -26,6 +26,15 @@ export function noAr({ videos, sessoes }, agora) {
   return melhor;
 }
 
+// o plano de fundo: os vídeos marcados no painel, repetindo na ordem da lista sem parar. A conta parte de uma hora fixa,
+// então todos os aparelhos estão no mesmo vídeo e no mesmo segundo. { chave, video, s } ou null
+export function fundo({ videos }, agora) {
+  const lista = videos.filter(v => v.fundo && v.dura > 0), soma = lista.reduce((a, v) => a + v.dura, 0); if (!soma) return null;
+  const t = agora / 1000, volta = Math.floor(t / soma); let s = t - volta * soma, i = 0;
+  while (s >= lista[i].dura && i < lista.length - 1) { s -= lista[i].dura; i++; }
+  return { chave: `f${volta}-${i}-${lista[i].youtube}`, video: lista[i], s };
+}
+
 // o que ainda vem: [{ quando (ms, hora de Brasília), falta (segundos), dia: 'Hoje', hora: '19h30', nome (da programação), video }], cada vídeo só na próxima vez dele
 const SEMANA = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'], dois = n => String(n).padStart(2, '0');
 export function proximas({ videos, sessoes }, agora, max = 8) {
@@ -64,5 +73,5 @@ export function programa(aoMudar) {
   }
   ler(); setInterval(() => { if (!document.hidden) ler(); }, RELER);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) ler(); });
-  return { get videos() { return dados?.videos; }, agora: () => dados && noAr(dados, Date.now() + diferenca), proximas: () => (dados ? proximas(dados, Date.now() + diferenca) : []) };
+  return { get videos() { return dados?.videos; }, agora: () => dados && noAr(dados, Date.now() + diferenca), fundo: () => dados && fundo(dados, Date.now() + diferenca), proximas: () => (dados ? proximas(dados, Date.now() + diferenca) : []) };
 }
