@@ -49,7 +49,7 @@ export function cameraLivre(area, { camera, controles, foto, centro, chao, bonec
   try { angulos = (JSON.parse(localStorage.getItem(GUARDADOS)) || []).filter(um).slice(0, MAX); } catch { /* sem armazenamento */ }
   const linha = novo('div', 'camera-cena', barra);
   const bGuardar = novo('button', 'chip', linha), bTocar = novo('button', 'chip', linha, '▶ Tocar'), bApagar = novo('button', 'chip', linha, '↩ Apagar'), bTempo = novo('button', 'chip', linha), bTelao = novo('button', 'chip', linha, '✨ Tour');
-  bGuardar.title = 'Guardar este ângulo'; bTocar.title = 'Passar pelos ângulos guardados, sem os botões'; bApagar.title = 'Apagar o último ângulo'; bTempo.title = 'Tempo de um ângulo ao outro'; bTelao.title = 'Um passeio pronto: a volta no coreto com a música do começo, terminando no telão';
+  bGuardar.title = 'Guardar este ângulo'; bTocar.title = 'Passar pelos ângulos guardados, sem os botões'; bApagar.title = 'Apagar o último ângulo'; bTempo.title = 'Tempo de um ângulo ao outro'; bTelao.title = 'Um passeio pronto: a volta no coreto com o vídeo que está tocando, terminando no telão';
   function contar() {
     bGuardar.textContent = `📍 Guardar ângulo${angulos.length ? ` (${angulos.length})` : ''}`; bGuardar.disabled = angulos.length >= MAX;
     bTocar.disabled = angulos.length < 2; bApagar.disabled = !angulos.length; bTempo.textContent = `⏱ ${PASSOS[passo]} s`;
@@ -60,7 +60,7 @@ export function cameraLivre(area, { camera, controles, foto, centro, chao, bonec
   bApagar.addEventListener('click', () => { angulos.pop(); contar(); bApagar.blur(); });
   bTempo.addEventListener('click', () => { passo = (passo + 1) % PASSOS.length; contar(); bTempo.blur(); });
   bTocar.addEventListener('click', () => { bTocar.blur(); if (angulos.length > 1) tocar([{ lista: angulos }]); });
-  bTelao.addEventListener('click', () => { bTelao.blur(); telao.doComeco(); tocar(noTelao()); });
+  bTelao.addEventListener('click', () => { bTelao.blur(); telao.soar(true); tocar(noTelao()); });
 
   // o tour pronto, em três atos: chegada rápida dando a volta no coreto, um tempo no telão e a saída devagar, com o endereço do site
   function noTelao() {
@@ -125,7 +125,7 @@ export function cameraLivre(area, { camera, controles, foto, centro, chao, bonec
   const mirar = p => { foco = p.clone(); };
   function soltar(sim) {
     if (sim === solta) return;
-    solta = sim; foco = null; parar(); convite.hidden = true; esconder(false); if (!sim) telao.emDia(); segurando.clear(); girar(false);
+    solta = sim; foco = null; parar(); convite.hidden = true; esconder(false); if (!sim) telao.soar(false); segurando.clear(); girar(false);
     controles.enablePan = sim; controles.screenSpacePanning = false; controles.minDistance = sim ? 1.5 : 3.5; // o arrasto de lado corre rente ao chão; a altura tem os seus botões
     barra.hidden = !sim; abrir.setAttribute('aria-pressed', sim); area.classList.toggle('camera-solta', sim); mudou(sim);
   }
