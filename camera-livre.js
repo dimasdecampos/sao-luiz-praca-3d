@@ -22,15 +22,20 @@ export function cameraLivre(area, { camera, controles, foto, centro, chao, bonec
     anda.set(-frente.z * lado + frente.x * fundo, alto, frente.x * lado + frente.z * fundo);
     controles.target.add(anda); camera.position.add(anda); foco = null;
   }
+  // zoom: aproxima (k < 1) ou afasta (k > 1) a câmera do ponto de mira, sem passar dos limites dos controles
+  function zoom(k) {
+    const d = camera.position.distanceTo(controles.target), nova = THREE.MathUtils.clamp(d * k, controles.minDistance, controles.maxDistance);
+    camera.position.sub(controles.target).setLength(nova).add(controles.target);
+  }
   const botao = (rotulo, nome, qual) => {
     const b = novo('button', 'chip', barra, rotulo); b.title = nome; b.setAttribute('aria-label', nome);
     const larga = () => segurando.delete(qual);
     b.addEventListener('pointerdown', ev => { ev.preventDefault(); b.setPointerCapture(ev.pointerId); segurando.add(qual); });
     for (const e of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(e, larga);
     b.addEventListener('contextmenu', ev => ev.preventDefault()); // segurar no celular não abre o menu
-    b.addEventListener('click', ev => { if (ev.detail === 0) deslizar(qual === 'd' ? 1 : qual === 'e' ? -1 : 0, 0, qual === 'cima' ? .5 : qual === 'baixo' ? -.5 : 0); }); // pelo teclado: um passo
+    b.addEventListener('click', ev => { if (ev.detail !== 0) return; if (qual === 'mais' || qual === 'menos') zoom(qual === 'mais' ? .8 : 1.25); else deslizar(qual === 'd' ? 1 : qual === 'e' ? -1 : 0, 0, qual === 'cima' ? .5 : qual === 'baixo' ? -.5 : 0); }); // pelo teclado: um passo
   };
-  botao('◀', 'Deslizar para a esquerda', 'e'); botao('▶', 'Deslizar para a direita', 'd'); botao('▲', 'Subir', 'cima'); botao('▼', 'Descer', 'baixo');
+  botao('◀', 'Deslizar para a esquerda', 'e'); botao('▶', 'Deslizar para a direita', 'd'); botao('▲', 'Subir', 'cima'); botao('▼', 'Descer', 'baixo'); botao('➕', 'Aproximar (zoom)', 'mais'); botao('➖', 'Afastar (zoom)', 'menos');
   const bGirar = novo('button', 'chip', barra, '🔄 Girar'); bGirar.title = 'Girar sozinha em volta do ponto';
   const girar = sim => { controles.autoRotate = sim; controles.autoRotateSpeed = 1.6; bGirar.setAttribute('aria-pressed', sim); };
   bGirar.addEventListener('click', () => { girar(!controles.autoRotate); bGirar.blur(); });
@@ -65,6 +70,7 @@ export function cameraLivre(area, { camera, controles, foto, centro, chao, bonec
         const v = dt * THREE.MathUtils.clamp(camera.position.distanceTo(alvo) * .45, 2.5, 22) * (teclas.has('correr') ? 2.5 : 1); // de longe, passos maiores
         deslizar(lado * v, fundo * v, alto * v * .6);
       }
+      const perto = tem('mais') - tem('menos'); if (perto) zoom(Math.exp(-perto * dt * 1.4)); // segurando + ou −: o zoom anda sem parar
       if (foco) { alvo.lerp(foco, 1 - Math.exp(-dt * 5)); if (alvo.distanceTo(foco) < .01) foco = null; } // só o olhar vira: a câmera fica onde está
       // o ponto de mira não sai da praça nem entra no chão; a câmera vai junto, para a cena não girar sozinha
       anda.copy(alvo);

@@ -426,22 +426,6 @@ export async function criarCidade(area) {
   }
   let dtTeclas = 0;
 
-  // as casas também seguram a câmera (antes ela entrava nelas): a quantos metros de `de`, na direção dir, fica a primeira parede.
-  // soDentro: só vale a casa em que a ponta (a dist metros) caiu dentro; passar por trás de uma pode
-  const CASAS = [...casaroes.plantas.map(p => ({ x: p.x, z: p.z, ux: p.fz, uz: -p.fx, L: p.L + 1, D: p.D + 2 })), ...outras, { x: POLICIA.x, z: POLICIA.z, ux: POLICIA.fz, uz: -POLICIA.fx, L: POLICIA.larg, D: POLICIA.fundo }]
-    .map(c => ({ ...c, topo: sup(c.x, c.z) + 10.5 }));
-  function parede(de, dir, dist, soDentro) {
-    let perto = Infinity;
-    for (const c of CASAS) {
-      const dx = de.x - c.x, dz = de.z - c.z, p = [dx * c.ux + dz * c.uz, -dx * c.uz + dz * c.ux], d = [dir.x * c.ux + dir.z * c.uz, -dir.x * c.uz + dir.z * c.ux], m = [c.L / 2, c.D / 2];
-      let t0 = 0, t1 = Infinity;
-      for (const i of [0, 1]) { if (Math.abs(d[i]) < 1e-6) { if (Math.abs(p[i]) > m[i]) t1 = -1; continue; } const a = (-m[i] - p[i]) / d[i], b = (m[i] - p[i]) / d[i]; t0 = Math.max(t0, Math.min(a, b)); t1 = Math.min(t1, Math.max(a, b)); }
-      if (t0 >= t1 || t0 <= 0 || t0 > dist || t0 >= perto || de.y + dir.y * (soDentro ? dist : t0) > c.topo || (soDentro && t1 < dist)) continue; // t0 = 0: já parte de dentro
-      perto = t0;
-    }
-    return perto;
-  }
-
   const v = new THREE.Vector3(), passo = new THREE.Vector3();
   let antes = 0, distancia = 9;
   const escolhida = new THREE.Vector3();
@@ -494,17 +478,11 @@ export async function criarCidade(area) {
     controles.update(dt);
     distancia = camera.position.distanceTo(controles.target);
     escolhida.copy(camera.position); // onde a pessoa pôs a câmera (as colisões abaixo só valem para este quadro)
-    // câmera de terceira pessoa: chega mais perto do boneco em vez de entrar numa copa
+    // câmera de terceira pessoa: fica sempre na distância escolhida, mesmo passando por copa, casa ou igreja (o zoom não pula ao girar);
+    // só dentro da igreja ela ainda chega perto, para não sair pelas paredes da nave
     const de = controles.target, dir = v.subVectors(camera.position, de).divideScalar(distancia);
     let livre = distancia;
     const naNave = dentro && dentro.naNave(de.x, de.y, de.z); // dentro da igreja: a câmera fica entre as paredes e debaixo da abóbada
-    const perto = distancia < 20 && !naNave; // lá do alto o coreto, as copas e a igreja não puxam a câmera de volta
-    for (const c of perto && !livreCam.solta ? largo.copas : []) {
-      const ox = de.x - c.x, oy = de.y - c.y, oz = de.z - c.z, b = ox * dir.x + oy * dir.y + oz * dir.z, cc = ox * ox + oy * oy + oz * oz - c.r * c.r, h = b * b - cc;
-      if (h > 0) { const k = -b - Math.sqrt(h); if (k > 0 && k < livre) livre = k; }
-    }
-    for (let k = .5; perto && k < livre; k += .5) if (subir.naIgreja(de.x + dir.x * k, de.y + dir.y * k, de.z + dir.z * k)) { livre = k; break; }
-    if (!naNave) livre = Math.min(livre, parede(de, dir, distancia, !perto || livreCam.solta));
     if (naNave) for (let k = .25; k < livre; k += .25) if (!dentro.naNave(de.x + dir.x * k, de.y + dir.y * k, de.z + dir.z * k)) { livre = k; break; }
     if (livre < distancia) camera.position.copy(de).addScaledVector(dir, naNave ? Math.max(.4, livre - .2) : Math.max(1.2, livre - .3));
     // não entrar no chão: olhando para o alto, a câmera chega perto do boneco em vez de travar
