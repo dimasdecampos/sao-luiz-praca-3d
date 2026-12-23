@@ -1,11 +1,12 @@
-// Os bonecões do carnaval de São Luiz: o João Paulino e a Maria Angu passeiam juntos pelo caminho em anel da praça, devagar e gingando,
+// Os bonecões do carnaval de São Luiz: o João Paulino e a Maria Angu passeiam pela praça toda, devagar e gingando: cada um
+// para um lado, mudando de rumo, até se encontrarem; aí se cumprimentam com uma rodada, andam um pouco juntos e se separam de novo. Andam
 // com os braços de pano soltos e a mão pesada. Quando a criançada chega perto, dão uma rodada no próprio lugar, de braços abertos,
-// e quem estiver no alcance leva uma mãozada (sai empurrado). Aparência pela foto do desfile mandada pelo usuário (dez. 2026):
+// e quem estiver no alcance leva uma mãozada: sai voando, cai estirado longe dali e se levanta (passeio.js). Aparência pela foto do desfile mandada pelo usuário (dez. 2026):
 // cabeça de papel machê, roupa de chita e a janelinha de tela no peito, por onde quem carrega olha. Uns 3,6 m de altura.
 import * as THREE from 'three';
 import { fundir } from './leve.js';
 import { sombraMole } from './tempo.js';
-import { MOVEIS } from './passeio.js';
+import { MOVEIS, livre } from './passeio.js';
 import { ANEL } from './praca.js';
 
 const mat = (cor, mais = {}) => new THREE.MeshLambertMaterial({ color: cor, ...mais });
@@ -87,7 +88,7 @@ function montar({ roupa, manga, punho, pele, face, enfeitar, janela }) {
     const b = new THREE.Group(); b.position.set(lado * .5, 2.42, 0); corpo.add(b);
     const m = new THREE.Mesh(new THREE.CylinderGeometry(.1, .13, 1.25, 10).translate(0, -.62, 0), mat(manga)); m.castShadow = true; b.add(m);
     const p = new THREE.Mesh(new THREE.CylinderGeometry(.135, .13, .1, 10).translate(0, -1.2, 0), mat(punho)); b.add(p);
-    const mao = new THREE.Mesh(new THREE.SphereGeometry(.12, 12, 10).scale(1, 1.15, .85).translate(0, -1.36, 0), mat(pele)); // a mão pesada b.add(mao);
+    const mao = new THREE.Mesh(new THREE.SphereGeometry(.12, 12, 10).scale(1, 1.15, .85).translate(0, -1.36, 0), mat(pele)); b.add(mao); // a mão pesada
     return b;
   });
   const sombra = sombraMole(1.5, 1.5); raiz.add(sombra);
@@ -189,29 +190,133 @@ function joaoPaulino() {
   });
 }
 
-// centro: o meio do coreto; chao(x, z); gente(): onde estão as pessoas, a primeira é o jogador; tapa(vx, vz): empurra o jogador
-export function bonecoes(cena, centro, { chao, gente, tapa }) {
-  const VEL = .62, RODA = 2.2, VOLTAS = 2, ALCANCE = 2.1; // m/s; segundos e voltas de uma rodada; até onde a mão chega
-  const par = [{ ...mariaAngu(), raio: ANEL - .62, fase: 0 }, { ...joaoPaulino(), raio: ANEL + .62, fase: 1.7 }];
-  for (const b of par) {
-    cena.add(b.raiz); b.obst = { x: 0, z: 0, r: .75 }; MOVEIS.push(b.obst); b.roda = 0; b.proxima = 15 + sorte() * 20; b.calma = 0; b.abre = 0; b.acertou = false; b.pos = new THREE.Vector3();
+// por onde os bonecões cabem: grade de meio metro na praça, com folga para a roda do pano, só o que se alcança a partir do anel
+const CEL = .5, FOLGA = .75, METADE = 34;
+// (montado aos poucos, um pedaço por quadro, para não travar a abertura no celular)
+function* terreno(centro, chao, naPraca, [ix, iz]) {
+  const n = METADE * 2 / CEL + 1, x0 = centro.x - METADE, z0 = centro.z - METADE, ok = new Uint8Array(n * n), cabe = [];
+  const xz = c => [x0 + (c % n) * CEL, z0 + ((c / n) | 0) * CEL], cel = (x, z) => { const i = Math.round((x - x0) / CEL), k = Math.round((z - z0) / CEL); return i < 1 || k < 1 || i > n - 2 || k > n - 2 ? 0 : k * n + i; };
+  const serve = (x, z) => {
+    if (!naPraca(x, z) || !livre(x, z)) return false;
+    const h = chao(x, z);
+    for (let a = 0; a < 8; a++) { const px = x + Math.cos(a * Math.PI / 4) * FOLGA, pz = z + Math.sin(a * Math.PI / 4) * FOLGA; if (!livre(px, pz) || !(Math.abs(chao(px, pz) - h) < .3)) return false; }
+    return true;
+  };
+  for (let c = 0; c < n * n; c++) { if (serve(...xz(c))) ok[c] = 1; if (c % 60 === 59) yield null; }
+  const VIZ = [1, -1, n, -n, n + 1, n - 1, -n + 1, -n - 1];
+  const perto = (x, z) => { let m = 0, dm = Infinity; for (const c of cabe) { const [a, b] = xz(c), d = (a - x) ** 2 + (b - z) ** 2; if (d < dm) { dm = d; m = c; } } return m; };
+  // de onde cada célula foi alcançada, saindo de c
+  const espalhar = (c, ate = -1) => { const pai = new Int32Array(n * n).fill(-1), fila = [c]; pai[c] = c; for (let q = 0; q < fila.length && (ate < 0 || pai[ate] < 0); q++) for (const v of VIZ) { const m = fila[q] + v; if (ok[m] && pai[m] < 0) { pai[m] = fila[q]; fila.push(m); } } return [pai, fila]; };
+  for (let c = 0; c < n * n; c++) if (ok[c]) cabe.push(c);
+  if (cabe.length) { const [, fila] = espalhar(perto(ix, iz)); ok.fill(0); for (const c of fila) ok[c] = 1; cabe.length = 0; cabe.push(...fila); }
+  const pode = (x, z) => !!ok[cel(x, z)];
+  const reta = ([ax, az], [bx, bz]) => { const m = Math.ceil(Math.hypot(bx - ax, bz - az) / .2); for (let s = 1; s < m; s++) if (!pode(ax + (bx - ax) * s / m, az + (bz - az) * s / m)) return false; return true; };
+  return {
+    pode, algum: () => xz(cabe[(Math.random() * cabe.length) | 0]),
+    // os cantos por onde passar de a até b
+    rota(a, b) {
+      const s = perto(...a), f = perto(...b), [pai] = espalhar(s, f); if (pai[f] < 0) return [];
+      const pts = []; for (let c = f; c !== s; c = pai[c]) pts.push(xz(c)); pts.push(xz(s)); pts.reverse();
+      const fora = [pts[0]]; let i = 0; while (i < pts.length - 1) { let j = i + 1; while (j < pts.length - 1 && reta(pts[i], pts[j + 1])) j++; fora.push(pts[j]); i = j; }
+      return fora;
+    },
+  };
+}
+
+// centro: o meio do coreto; chao(x, z); naPraca(x, z); gente(): onde estão as pessoas, a primeira é o jogador; tapa(vx, vz): o jogador sai voando
+export function bonecoes(cena, centro, { chao, naPraca, gente, tapa }) {
+  const VEL = .85, RODA = 2.2, VOLTAS = 2, ALCANCE = 2.5; // m/s; segundos e voltas de uma rodada; até onde a mão chega
+  const entre = (a, b) => a + Math.random() * (b - a), volta = a => Math.atan2(Math.sin(a), Math.cos(a));
+  const par = [{ ...mariaAngu(), fase: 0 }, { ...joaoPaulino(), fase: 1.7 }], [maria, joao] = par;
+  par.forEach((b, i) => {
+    const a = 2.2 + i * .12; b.pos = new THREE.Vector3(centro.x + Math.cos(a) * ANEL, 0, centro.z + Math.sin(a) * ANEL); b.pos.y = chao(b.pos.x, b.pos.z);
+    cena.add(b.raiz); b.obst = { x: b.pos.x, z: b.pos.z, r: .75 }; MOVEIS.push(b.obst);
+    Object.assign(b, { roda: 0, proxima: entre(15, 35), calma: 0, abre: 0, acertou: false, rumo: -a, vel: 0, rota: [], foi: [], parado: 0, muda: 0, preso: 0 });
+  });
+  const longe = () => Math.hypot(maria.pos.x - joao.pos.x, maria.pos.z - joao.pos.z);
+  const rodar = b => { b.roda = 1e-6; b.acertou = false; b.calma = entre(5, 9); b.proxima = entre(20, 45); };
+  // fase do passeio: juntos (o João Paulino vai na frente e a Maria Angu ao lado), soltos, buscando um ao outro, ou se cumprimentando
+  const obra = terreno(centro, chao, naPraca, [joao.pos.x, joao.pos.z]);
+  let mapa = null, vez = 'juntos', resta = entre(25, 45), lado = 0, trilha = [];
+  const irPara = (b, p) => { b.rota = mapa.rota([b.pos.x, b.pos.z], p); b.muda = entre(25, 60); b.preso = 0; };
+  // um lugar qualquer da praça, de preferência onde não foi há pouco; fuga: e longe desse ponto
+  function passear(b, fuga) {
+    let melhor = null, nota = -1;
+    for (let k = 0; k < 10; k++) {
+      const p = mapa.algum(), ate = q => Math.hypot(p[0] - q[0], p[1] - q[1]), novo = Math.min(20, ...b.foi.map(ate), ate([b.pos.x, b.pos.z]));
+      const n = novo / 10 + Math.random() + (fuga ? ate([fuga.x, fuga.z]) / 15 : 0); if (n > nota) { nota = n; melhor = p; }
+    }
+    b.foi.push(melhor); if (b.foi.length > 5) b.foi.shift();
+    irPara(b, melhor);
   }
-  let ang = 2.2, vel = VEL;
+  function mudarVez(nova) {
+    vez = nova;
+    if (nova === 'juntos') { resta = entre(30, 55); lado = 0; trilha = []; passear(joao); }
+    if (nova === 'soltos') { resta = entre(60, 110); passear(maria, joao.pos); passear(joao, maria.pos); }
+    if (nova === 'buscando') { resta = 60; const r = mapa.rota([maria.pos.x, maria.pos.z], [joao.pos.x, joao.pos.z]), m = r[r.length >> 1] || [joao.pos.x, joao.pos.z]; for (const b of par) irPara(b, m); }
+    if (nova === 'oi') { resta = RODA + 1.2; for (const b of par) { b.rota = []; rodar(b); } }
+  }
+  // anda até p (no máximo v m/s), virando aos poucos; devolve se chegou
+  function passo(b, [px, pz], v, dt) {
+    const dx = px - b.pos.x, dz = pz - b.pos.z, d = Math.hypot(dx, dz); if (d < .12) return true;
+    const quer = Math.atan2(dx, dz), torto = Math.abs(volta(quer - b.rumo));
+    b.rumo += volta(quer - b.rumo) * Math.min(1, dt * 2.6);
+    b.vel += (v * Math.max(.12, 1 - torto / 1.6) - b.vel) * Math.min(1, dt * 2.5); // na curva fechada, quase para
+    const anda = Math.min(d, b.vel * dt); b.pos.x += dx / d * anda; b.pos.z += dz / d * anda; return false;
+  }
+  const parar = (b, dt) => { b.vel += (0 - b.vel) * Math.min(1, dt * 4); };
+  // segue a própria rota; no fim, descansa um pouco e escolhe outro rumo (às vezes muda de ideia no meio)
+  function seguir(b, dt, livreParaMudar) {
+    const fx = Math.sin(b.rumo), fz = Math.cos(b.rumo), outro = b === maria ? joao : maria;
+    const adiante = (p, alcance) => { const dx = p.x - b.pos.x, dz = p.z - b.pos.z, d = Math.hypot(dx, dz); return d < alcance && (dx * fx + dz * fz) / (d || 1) > .3; };
+    if (b.roda || gente().some(p => adiante(p, 2)) || (vez === 'soltos' && b === maria && adiante(outro.pos, 2))) { // rodando, ou com alguém na frente: espera; se demorar, vai para outro lado
+      parar(b, dt); if (!b.roda && (b.preso += dt) > 5 && livreParaMudar) passear(b); return;
+    }
+    if (b.parado > 0) { b.parado -= dt; parar(b, dt); return; }
+    if (b.rota.length) { if (passo(b, b.rota[0], VEL, dt)) b.rota.shift(); if (!b.rota.length) b.parado = entre(.5, 3); }
+    else { parar(b, dt); if (livreParaMudar) passear(b); }
+    if (livreParaMudar && (b.muda -= dt) < 0) passear(b);
+  }
+  function andar(dt) {
+    resta -= dt;
+    if (vez === 'juntos') {
+      seguir(joao, dt, true);
+      const ult = trilha.at(-1); if (!ult || Math.hypot(ult[0] - joao.pos.x, ult[1] - joao.pos.z) > .15) { trilha.push([joao.pos.x, joao.pos.z]); if (trilha.length > 40) trilha.shift(); }
+      // ao lado se couber; no aperto, atrás, pelo mesmo caminho
+      const sx = Math.cos(joao.rumo) * 1.3, sz = -Math.sin(joao.rumo) * 1.3, cabe = mapa.pode(joao.pos.x + sx, joao.pos.z + sz);
+      lado += ((cabe ? 1 : 0) - lado) * Math.min(1, dt * .9);
+      const atras = trilha[Math.max(0, trilha.length - 13)], alvo = [atras[0] + (joao.pos.x + sx - atras[0]) * lado, atras[1] + (joao.pos.z + sz - atras[1]) * lado];
+      const d = Math.hypot(alvo[0] - maria.pos.x, alvo[1] - maria.pos.z);
+      if (maria.roda || (d < .35 && joao.vel < .1)) { parar(maria, dt); if (!maria.roda) maria.rumo += volta(joao.rumo - maria.rumo) * Math.min(1, dt * 2); }
+      else passo(maria, alvo, Math.min(1.15, .25 + d * 1.1), dt);
+      if (resta < 0) mudarVez('soltos');
+    } else if (vez === 'soltos') {
+      for (const b of par) seguir(b, dt, true);
+      if (resta < 0) mudarVez('buscando'); else if (resta < 45 && longe() < 3) mudarVez('oi'); // calhou de se cruzarem
+    } else if (vez === 'buscando') {
+      for (const b of par) { seguir(b, dt, false); if (b.preso > 5) irPara(b, [(b === maria ? joao : maria).pos.x, (b === maria ? joao : maria).pos.z]); }
+      if (longe() < 2.6) mudarVez('oi'); else if (resta < 0 || par.every(b => !b.rota.length)) mudarVez('buscando');
+    } else { // um de frente para o outro, na rodada do cumprimento
+      for (const b of par) { const o = b === maria ? joao : maria; parar(b, dt); b.rumo += volta(Math.atan2(o.pos.x - b.pos.x, o.pos.z - b.pos.z) - b.rumo) * Math.min(1, dt * 3); }
+      if (resta < 0) mudarVez('juntos');
+    }
+    // um não entra no outro
+    const d = longe(); if (d >= 1.25 || d < .01) return;
+    const k = (1.25 - d) * Math.min(1, dt * 8) / d, dx = (maria.pos.x - joao.pos.x) * k, dz = (maria.pos.z - joao.pos.z) * k;
+    for (const [b, l] of [[maria, 1], [joao, -1]]) if (mapa.pode(b.pos.x + dx * l, b.pos.z + dz * l)) { b.pos.x += dx * l; b.pos.z += dz * l; return; }
+  }
   const quadro = dt => {
-    // os dois andam juntos, no sentido anti-horário; param se alguém está logo à frente de um deles
-    const frente = a => [-Math.sin(a), Math.cos(a)];
-    const barrado = par.some(b => { const [fx, fz] = frente(ang); return gente().some(p => { const dx = p.x - b.pos.x, dz = p.z - b.pos.z, d = Math.hypot(dx, dz); return d < 2 && (dx * fx + dz * fz) / (d || 1) > .3; }); });
-    vel += ((barrado ? 0 : VEL) - vel) * Math.min(1, dt * 2.5);
-    ang += vel * dt / ANEL;
-    const k = vel / VEL;
+    if (!mapa) { // enquanto isso, os dois esperam gingando no lugar
+      const ate = performance.now() + 2; let r; do r = obra.next(); while (!r.done && performance.now() < ate);
+      if (r.done) { mapa = r.value; passear(joao); }
+    } else andar(dt);
     for (const b of par) {
-      const x = centro.x + Math.cos(ang) * b.raio, z = centro.z + Math.sin(ang) * b.raio, y = chao(x, z), [fx, fz] = frente(ang);
-      b.pos.set(x, y, z); b.obst.x = x; b.obst.z = z;
+      const { x, z } = b.pos, y = b.pos.y = chao(x, z), k = Math.min(1, b.vel / VEL); b.obst.x = x; b.obst.z = z;
       b.fase += dt * Math.PI * 2 * (.25 + .7 * k); // passo de quem carrega (gingado mesmo parado)
       // a rodada: quando alguém chega perto (depois de um respiro desde a última) ou, de vez em quando, sozinho
       b.calma -= dt; b.proxima -= dt;
-      const perto = gente().some(p => Math.hypot(p.x - x, p.z - z) < ALCANCE + .4 && Math.abs(p.y - y) < 1.5);
-      if (!b.roda && ((perto && b.calma < 0) || b.proxima < 0)) { b.roda = 1e-6; b.acertou = false; b.calma = 5 + sorte() * 4; b.proxima = 20 + sorte() * 25; }
+      const perto = gente().some(p => Math.hypot(p.x - x, p.z - z) < ALCANCE && Math.abs(p.y - y) < 1.5);
+      if (!b.roda && ((perto && b.calma < 0) || b.proxima < 0)) rodar(b);
       let giro = 0, rapidez = 0;
       if (b.roda) {
         b.roda += dt / RODA; const u = Math.min(1, b.roda); giro = Math.PI * 2 * VOLTAS * (u * u * (3 - 2 * u)); rapidez = 6 * u * (1 - u) / 1.5; // 0 a 1
@@ -224,15 +329,15 @@ export function bonecoes(cena, centro, { chao, gente, tapa }) {
       const eu = gente()[0];
       if (b.roda && abre > .55 && !b.acertou && eu && tapa) {
         const dx = eu.x - x, dz = eu.z - z, d = Math.hypot(dx, dz);
-        if (d > .3 && d < ALCANCE && Math.abs(eu.y - y) < 1.5) { b.acertou = true; const rx = dx / d, rz = dz / d; tapa(rx * 3.4 + rz * 1.6, rz * 3.4 - rx * 1.6); }
+        if (d > .3 && d < ALCANCE + .1 && Math.abs(eu.y - y) < 1.5) { b.acertou = true; const rx = dx / d, rz = dz / d; tapa(rx * 3.4 + rz * 1.6, rz * 3.4 - rx * 1.6); }
       }
       const f = b.fase, ginga = .35 + .65 * k;
       b.raiz.position.set(x, y + Math.abs(Math.sin(f)) * .05 * ginga, z);
-      b.raiz.rotation.y = Math.atan2(fx, fz) + giro;
+      b.raiz.rotation.y = b.rumo + giro;
       b.corpo.rotation.set(.04 * k - abre * .08, Math.sin(f) * .1 * ginga, Math.sin(f) * .07 * ginga, 'YXZ'); // tomba de um lado para o outro e torce
       b.bracos.forEach((br, i) => { const l = i ? 1 : -1; br.rotation.set(Math.sin(f - .8) * .32 * l * ginga * (1 - abre), 0, l * (.1 + abre * 1.35 + Math.max(0, Math.sin(f) * l) * .12)); });
       b.pernas.forEach((p, i) => { p.rotation.x = Math.sin(f) * .42 * (i ? 1 : -1) * k; });
     }
   };
-  return { quadro, onde: par.map(b => b.pos) };
+  return { quadro, onde: par.map(b => b.pos), get vez() { return vez; } };
 }

@@ -57,7 +57,7 @@ export function bichos(cena, largo, centro, { carrinho, cachorro, pousos }, { bo
   }
 
   const latas = caes(cena, largo, centro, cachorro, { chao, gente }); quadros.push(dt => latas.quadro(dt)); // os cachorros (caes.js)
-  const gigantes = bonecoes(cena, centro, { chao, gente, tapa }); quadros.push(dt => gigantes.quadro(dt)); // João Paulino e Maria Angu (bonecoes.js)
+  const gigantes = bonecoes(cena, centro, { chao, naPraca: largo.naPraca, gente, tapa }); quadros.push(dt => gigantes.quadro(dt)); // João Paulino e Maria Angu (bonecoes.js)
 
   if (pousos.length > 1) {
     // pombo de 30 cm, olhando para +z; as asas abertas só aparecem voando

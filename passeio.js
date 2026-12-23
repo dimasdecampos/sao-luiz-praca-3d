@@ -28,6 +28,21 @@ const dentro = (x, z) => AREAS.some(p => noPoligono(p, x, z));
 // mais uma área para andar (o interior da igreja): o caminho é refeito com ela
 export function ampliar(pol) { AREAS.push(pol); grade = null; }
 
+// o voo da mãozada dos bonecões (segundos): no ar, o quique, estirado no chão e levantando
+const NO_AR = 1.25, QUIQUE = .4, ESTIRADO = 1.4, LEVANTA = 1.5, VOO = NO_AR + QUIQUE + ESTIRADO + LEVANTA, VOO_MAX = 9;
+// onde cai quem sai voando de (x, z) na direção de (vx, vz): o mais longe que der, num lugar livre, na mesma altura e de onde se sai andando; null se não há
+function queda(altura, x, z, vx, vz) {
+  const h0 = altura(x, z), rumo = Math.atan2(vz, vx);
+  for (const d of [8, 7, 6, 5, 4, 3]) for (const a of [0, .3, -.3, .6, -.6, .9, -.9]) {
+    const c = Math.cos(rumo + a), s = Math.sin(rumo + a), px = x + c * d, pz = z + s * d;
+    if (!livre(px, pz) || !(Math.abs(altura(px, pz) - h0) < .6) || MOVEIS.some(o => Math.hypot(px - o.x, pz - o.z) < o.r + .5)) continue;
+    let limpo = true; for (let k = .5; k < d && limpo; k += .5) limpo = altura(x + c * k, z + s * k) < h0 + .8; // não atravessa o coreto nem parede
+    if (!limpo) continue;
+    const fim = caminho(altura, [px, pz], [x, z])?.at(-1); if (fim && Math.hypot(fim[0] - x, fim[1] - z) < 1.5) return [px, pz];
+  }
+  return null;
+}
+
 // leva o ponto para onde dá para pisar
 function ajustar(x, z, quem) {
   if (!dentro(x, z)) {
@@ -49,7 +64,7 @@ function ajustar(x, z, quem) {
   }
   // os outros bonecos (menos os sentados, que já estão no banco): empurra para fora, como um tronco
   for (const o of PESSOAS) {
-    if (o.posicao === quem || o.banco || !o.grupo.visible) continue;
+    if (o.posicao === quem || o.banco || o.voando || !o.grupo.visible) continue;
     const d = Math.hypot(x - o.posicao.x, z - o.posicao.z);
     if (d >= PESSOA) continue;
     const ux = d ? (x - o.posicao.x) / d : 1, uz = d ? (z - o.posicao.z) / d : 0;
@@ -68,7 +83,7 @@ function ajustar(x, z, quem) {
 const CEL = .5;
 let grade = null; // montada na primeira vez que precisa (e refeita se os obstáculos mudarem)
 // dá para ficar em (x, z)? folga de um palmo dos obstáculos e dos canteiros
-const livre = (x, z) => dentro(x, z) && !BLOQUEIO(x, z) && !BLOQUEIO(x + .3, z) && !BLOQUEIO(x - .3, z) && !BLOQUEIO(x, z + .3) && !BLOQUEIO(x, z - .3) &&
+export const livre = (x, z) => dentro(x, z) && !BLOQUEIO(x, z) && !BLOQUEIO(x + .3, z) && !BLOQUEIO(x - .3, z) && !BLOQUEIO(x, z + .3) && !BLOQUEIO(x, z - .3) &&
   OBSTACULOS.every(o => Math.hypot(x - o.x, z - o.z) > o.r + .1);
 function montarGrade() {
   const todos = AREAS.flat();
@@ -293,28 +308,72 @@ export function boneco(cena, chao, perfil) {
 
   const aj = (px, pz) => ajustar(px, pz, posicao);
   const tapa = [0, 0];
+  let voo = null, depois = null; // voo: { t, de, ate, h0, h1 }; depois: para onde mandaram ir enquanto voava
+  const suave = (t, a, b) => { const k = Math.min(1, Math.max(0, (t - a) / (b - a))); return k * k * (3 - 2 * k); };
+  // o corpo do voo: rodopia de costas pelo ar, cai estirado, quica, fica um pouco no chão, senta e se levanta
+  function voar(dt) {
+    voo.t += dt; const t = voo.t, { de, ate, h0, h1 } = voo, cai = NO_AR + QUIQUE, ergue = cai + ESTIRADO, mix = (a, b, k) => a + (b - a) * k;
+    const k = t < NO_AR ? t / NO_AR * .88 : .88 + .12 * (1 - (1 - Math.min(1, (t - NO_AR) / QUIQUE)) ** 2); // o quique ainda escorrega um pouco
+    x = mix(de[0], ate[0], k); z = mix(de[1], ate[1], k); posicao.set(x, mix(h0, h1, k), z); g.position.copy(posicao);
+    virar = Math.atan2(de[0] - ate[0], de[1] - ate[1]); // de frente para quem bateu: voa de costas
+    const giro = Math.atan2(Math.sin(virar - g.rotation.y), Math.cos(virar - g.rotation.y)); g.rotation.y += giro * Math.min(1, dt * 14);
+    const u = Math.min(1, t / NO_AR), q = Math.min(1, Math.max(0, (t - NO_AR) / QUIQUE)), CHAO = .14, s = Math.max(0, Math.min(1, (t - ergue) / LEVANTA));
+    const senta = suave(s, 0, .4), junta_ = suave(s, .35, .6), pe = suave(s, .55, 1); // três tempos para levantar
+    let inclina = t < NO_AR ? -Math.PI * 2.5 * (1 - (1 - u) ** 1.3) : -Math.PI / 2; // uma volta e um quarto para trás
+    let quadril_ = t < NO_AR ? mix(.93, CHAO, u) + 4 * 2.6 * u * (1 - u) : CHAO + 4 * .28 * q * (1 - q);
+    if (s) { inclina = mix(-Math.PI / 2, -.1, senta) + junta_ * (1 - pe) * .6 + .1 * pe; quadril_ = mix(CHAO, .93, pe); }
+    corpo.rotation.set(inclina, 0, t < NO_AR ? Math.sin(u * Math.PI) * .35 : 0);
+    corpo.position.set(0, quadril_, 0).sub(eixo.set(0, .93, 0).applyEuler(corpo.rotation)); // gira pelo quadril, não pelos pés
+    const mole = t < NO_AR ? Math.min(1, u * 6) : (1 - q) * .5, dobra = pe < 1 ? Math.acos(Math.min(1, quadril_ / .93)) : 0; // mole: braços e pernas à solta
+    pernas.forEach(({ quadril, joelho }, i) => {
+      const l = i ? 1 : -1, b = Math.sin(t * 13 + i * 2.4) * mole;
+      quadril.rotation.x = s ? mix(mix(0, -1.45, senta), -dobra - inclina, junta_) : -.35 * mole + b * .7;
+      joelho.rotation.x = s ? mix(senta * .15, dobra * 2, junta_) : .15 + .6 * mole + b * .4; quadril.rotation.z = l * .22 * (1 - junta_);
+    });
+    bracos.forEach(({ ombro, cotovelo }, i) => {
+      const l = i ? 1 : -1, b = Math.sin(t * 15 + i * 1.9) * mole;
+      ombro.rotation.set(s ? mix(senta * .5, 0, pe) : -.4 * mole + b, 0, l * mix(mix(1.35, .35, senta), .1, pe) + b * .5); // no chão, de braços abertos
+      cotovelo.rotation.set(mix(-.25 - .4 * mole, -.2, pe), 0, 0);
+    });
+    if (t < VOO) return;
+    voo = null; pernas.forEach(({ quadril }) => { quadril.rotation.z = 0; }); mexe = 0;
+    if (depois) { const d = depois; depois = null; eu.ir(...d); }
+  }
+  const eixo = new THREE.Vector3();
   const eu = {
     posicao, grupo: g, altura, perfil: p,
-    get destino() { return fim || destino || [x, z]; },
+    get destino() { return voo ? depois?.slice(0, 2) || voo.ate : fim || destino || [x, z]; },
+    get voando() { return !!voo; },
     get movendo() { return !!destino || fila.length > 0; },
     get banco() { return modo === 'saindo' ? null : assento || querSentar; }, // para os outros verem
     get sentado() { return modo === 'entrando' || modo === 'sentado'; },
-    get origem() { return modo === 'saindo' ? assento.trilho[0] : [x, z]; }, // de onde sai andando (levantando: da frente do banco)
-    gesto(n) { if (n === 0 || n === 1 || n === 2) { gesto = n; tempoGesto = 0; } },
+    get origem() { return voo ? voo.ate : modo === 'saindo' ? assento.trilho[0] : [x, z]; }, // de onde sai andando (levantando: da frente do banco)
+    gesto(n) { if (voo) return; if (n === 0 || n === 1 || n === 2) { gesto = n; tempoGesto = 0; } },
     olhar(a) { virar = a; }, // vira parado (teclado)
-    // levou uma mãozada de bonecão: sai empurrado (vx, vz em m/s) e escorrega até parar; quem está sentado não sai do banco
-    tapa(vx, vz) { if (modo) return; tapa[0] = vx; tapa[1] = vz; destino = fim = null; rota = []; },
-    colocar(px, pz) { [x, z] = aj(px, pz); destino = fim = querSentar = assento = null; rota = fila = []; modo = ''; sente = 0; por(); },
+    // sai voando de um ponto e cai no outro
+    voar(de, ate) {
+      destino = fim = querSentar = assento = gesto = depois = null; rota = fila = []; modo = ''; sente = 0; tapa[0] = tapa[1] = 0;
+      voo = { t: 0, de, ate, h0: altura(...de), h1: altura(...ate) };
+    },
+    // levou uma mãozada de bonecão: sai voando e cai longe (devolve { de, ate }); sem lugar livre para cair, só é empurrado (vx, vz em m/s)
+    // e escorrega até parar. Quem está sentado não sai do banco
+    tapa(vx, vz) {
+      if (modo || voo) return null;
+      const de = [x, z], ate = queda(altura, x, z, vx, vz); if (ate) { this.voar(de, ate); return { de, ate }; }
+      tapa[0] = vx; tapa[1] = vz; destino = fim = null; rota = []; return null;
+    },
+    colocar(px, pz) { if (voo) corpo.rotation.set(0, 0, 0); voo = depois = null; [x, z] = aj(px, pz); destino = fim = querSentar = assento = null; rota = fila = []; modo = ''; sente = 0; por(); },
     // vai até a frente do banco e senta; devolve onde vai parar antes de sentar
-    sentar(a) { this.ir(...a.trilho[0]); querSentar = a; return a.trilho[0]; },
+    sentar(a) { if (voo) return this.ir(...a.trilho[0]); this.ir(...a.trilho[0]); querSentar = a; return a.trilho[0]; },
     // já sentado (quem chega na sala e vê alguém sentado)
     sentarJa(a) {
-      destino = fim = querSentar = null; rota = fila = []; assento = a; modo = 'sentado'; sente = 1; etapa = a.trilho.length;
+      voo = depois = null; destino = fim = querSentar = null; rota = fila = []; assento = a; modo = 'sentado'; sente = 1; etapa = a.trilho.length;
       [x, z] = a.trilho[a.trilho.length - 1]; virar = g.rotation.y = a.giro; por();
     },
     // toque: vai pelo caminho mais curto, contornando o que estiver no meio e subindo ou descendo as escadas por onde der
     // (o teclado anda reto e para ao bater)
     ir(px, pz, correr = false, direto = false) {
+      if (voo) { if (!direto) depois = [px, pz, correr]; return [px, pz]; } // no ar ou no chão: vai depois de se levantar
       querSentar = null;
       // sentado: levanta e sai do banco pelo mesmo caminho por onde entrou; o resto do caminho começa na frente do banco
       if (assento && modo !== 'saindo') { fila = assento.trilho.slice(0, etapa).reverse(); modo = 'saindo'; }
@@ -327,6 +386,7 @@ export function boneco(cena, chao, perfil) {
     },
     // dt em segundos
     andar(dt) {
+      if (voo) { voar(dt); return; }
       if (Math.hypot(tapa[0], tapa[1]) > .05) {
         const [nx, nz] = aj(x + tapa[0] * dt, z + tapa[1] * dt); if (pode(nx, nz)) { x = nx; z = nz; } else tapa[0] = tapa[1] = 0;
         const k = Math.exp(-dt * 3.5); tapa[0] *= k; tapa[1] *= k; mexe = Math.max(mexe, .6); fase += dt * 9; // tropeça para trás
@@ -477,16 +537,17 @@ export function passeio(cena, { chao, obstaculos, bloqueio }, perfilInicial, aoM
       const banco = bancoValido(e.banco);
       if (banco && e.sentado === true) p.sentarJa(banco);
       else if (banco) { p.colocar(...e.de); p.sentar(banco); }
-      else { if (!p.banco) p.colocar(...e.de); p.ir(...e.para, Math.hypot(e.para[0] - e.de[0], e.para[1] - e.de[1]) > 12); } // sentado: levanta e sai
+      else { if (!p.banco && !p.voando) p.colocar(...e.de); p.ir(...e.para, Math.hypot(e.para[0] - e.de[0], e.para[1] - e.de[1]) > 12); } // sentado: levanta e sai
       if (mudou) aoMudar();
     },
+    voou(id, de, ate) { if (Math.hypot(ate[0] - de[0], ate[1] - de[1]) < VOO_MAX && dentro(...de) && dentro(...ate)) gente.get(id)?.voar(de, ate); },
     falou: aoFalar,
     saiu(id) { const p = gente.get(id); if (!p) return; p.remover(); gente.delete(id); aoMudar(); },
   });
 
   return {
     get posicao() { return eu.posicao; },
-    tapa: (vx, vz) => eu.tapa(vx, vz),
+    tapa(vx, vz) { const v = eu.tapa(vx, vz); if (v) { alvo.visible = false; rede.voar(v.de, v.ate); } }, // os outros também veem o voo
     onde: id => (id === null ? eu : gente.get(id))?.posicao,
     // quem está na sala: [{ id, nome }]
     pessoas: () => [...gente].map(([id, p]) => ({ id, nome: p.perfil.nome })),
@@ -504,6 +565,7 @@ export function passeio(cena, { chao, obstaculos, bloqueio }, perfilInicial, aoM
       rede.avisar();
     },
     get movendo() { return eu.movendo; },
+    get voando() { return eu.voando; },
     get sentado() { return !!eu.banco; }, // no banco ou no chão (ou indo sentar)
     get rumo() { return eu.grupo.rotation.y; }, // para onde o boneco está virado
     get grupo() { return eu.grupo; },
