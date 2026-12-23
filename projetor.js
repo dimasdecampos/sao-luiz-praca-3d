@@ -67,7 +67,7 @@ export function projetor(cena, area, tela3d, { x, z, chao, frente, assistindo, i
   const bSom = document.createElement('button'); bSom.type = 'button'; bSom.className = 'chip'; bSom.hidden = true; // o som do vídeo: fica na barra do alto, só com o filme ligado
   const barra = novo('div', 'projetor-barra', area); barra.hidden = true; barra.setAttribute('role', 'group'); barra.setAttribute('aria-label', 'Cinema do coreto');
   // assistindo, a barra some depois de uns segundos e fica só um ícone meio transparente; passar o mouse (ou tocar) nele a traz de volta
-  const icone = novo('button', 'projetor-icone', area, '🎬'); icone.hidden = true; icone.title = 'Controles do filme'; icone.setAttribute('aria-label', 'Mostrar os controles do filme');
+  const icone = novo('button', 'projetor-icone', area, '🎬'); icone.hidden = true; icone.title = 'Controles do vídeo'; icone.setAttribute('aria-label', 'Mostrar os controles do vídeo');
   let some = 0;
   const recolher = ms => { clearTimeout(some); some = setTimeout(() => { if (document.activeElement === escolha) recolher(2000); /* com a lista aberta, espera */ else if (vendo) { barra.hidden = true; icone.hidden = false; } }, ms); };
   const mostrarBarra = () => { barra.hidden = false; icone.hidden = true; recolher(5000); };
@@ -88,7 +88,7 @@ export function projetor(cena, area, tela3d, { x, z, chao, frente, assistindo, i
   bMexer.addEventListener('click', () => mexer(!area.classList.contains('mexendo')));
   const bChao2 = novo('button', 'chip', barra, '');
   novo('button', 'chip', barra, '🚶 Passear').addEventListener('click', () => ver(false));
-  const bDesligar = novo('button', 'chip', barra, '✕ Desligar'); bDesligar.title = 'Desligar o filme para todos'; bDesligar.addEventListener('click', () => mudar(null));
+  const bDesligar = novo('button', 'chip', barra, '✕ Desligar'); bDesligar.title = 'Desligar o vídeo para todos'; bDesligar.addEventListener('click', () => mudar(null));
 
   // ---------- o filme da sala: { r: quantas vezes já mudou, q: quem mudou, v: o código do vídeo no YouTube (null: desligado) } e quando começou ----------
   const eu_ = Math.random().toString(36).slice(2, 10);
@@ -234,7 +234,7 @@ export function projetor(cena, area, tela3d, { x, z, chao, frente, assistindo, i
       if (!ligado && resta > 0 && resta <= CONTAGEM && d < LONGE * 2) pano.material = anuncio.contar(resta);
       botoes.hidden = vendo || d > (ligado || noAr ? LONGE : PERTO); bChao.hidden = d > PERTO;
       if (vendo || !botoes.hidden) {
-        const ver = ligado || jaVem() ? '🎬 Ver o telão' : '🎬 Ver o filme no telão', chao = eu().sentado ? '🧍 Levantar' : '🧘 Sentar no chão';
+        const ver = ligado || jaVem() ? '🎬 Ver o telão' : '🎬 Ver vídeo no telão', chao = eu().sentado ? '🧍 Levantar' : '🧘 Sentar no chão';
         if (bVer.textContent !== ver) bVer.textContent = ver;
         if (bChao.textContent !== chao) bChao.textContent = bChao2.textContent = chao;
       }

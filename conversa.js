@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { conferir, MAX_FALA } from './moderacao.js';
 
-export const FRASES = ['Oi! 👋', 'Bora pro bloco?', 'Cadê o Juca Teles?', 'Vamos pro coreto?', 'Adorei a fantasia!', 'Me segue!', 'Que calor! 🥵', 'Tchau! 👋', '🎉', '💃', '🎺', '❤️', '😂', '👍'];
+export const FRASES = ['Oi! 👋', 'Tchau! 👋', 'Vamos ver um vídeo no coreto? 🎬']; // só o básico: o resto a pessoa escreve no campo de texto
 const DURA = 5000, INTERVALO = 1500; // ms: quanto o balão fica, e o mínimo entre duas falas
 
 // area: a vista; camada: onde vão os balões; onde(id): posição do boneco (id null = o meu), ou undefined; dizer(n): avisa os outros; nome(id): o apelido
