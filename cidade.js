@@ -14,6 +14,7 @@ import { entorno } from './entorno.js';
 import { projetor } from './projetor.js';
 import { fundir } from './leve.js';
 import { noite } from './noite.js';
+import { planta } from './tempo.js';
 import { enfeitar } from './enfeites.js';
 import { bichos, lugares } from './bichos.js';
 import { gestos, GESTO } from './gestos.js';
@@ -158,7 +159,8 @@ export async function criarCidade(area) {
     ocupados.some(o => { const dx = x - o.x, dz = z - o.z; return Math.abs(dx * o.ax + dz * o.az) < o.a + .8 && Math.abs(-dx * o.az + dz * o.ax) < o.b + .8; });
   // só a primeira fileira: o que se vê andando pela praça, pelo largo e pela pracinha (casarões e igrejas tapam o que está atrás)
   const bloqueios = ocupados.map(o => ({ x: o.x, z: o.z, ux: o.ax, uz: o.az, L: o.a * 2, D: o.b * 2 }));
-  entorno(cena, sup, d.casas, ocupado, CENTRO, AREA, bloqueios);
+  const outras = entorno(cena, sup, d.casas, ocupado, CENTRO, AREA, bloqueios);
+  largo.escurecer([...subir.pes, ...casaroes.plantas.map(p => ({ p: planta(p.x, p.z, p.fz, -p.fx, p.L + .1, p.D), vai: 1.3, f: .55 })), ...outras.map(r => ({ p: planta(r.x, r.z, r.ux, r.uz, r.L, r.D), vai: 1.2, f: .5 }))]);
   renderer.shadowMap.needsUpdate = true;
 
   // ---------- o passeio: abre direto na praça; o personagem (sorteado na primeira vez, depois o salvo) se muda pelo botão 🧑 (painel.js) ----------

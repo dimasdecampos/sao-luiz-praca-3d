@@ -7,6 +7,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { telhado, pintarTelhas } from './casario.js';
 import { fundir } from './leve.js';
 import { brilho, iluminar } from './noite.js';
+import { assentar, planta } from './tempo.js';
 
 // recorte detalhado (metros): a praça, os quarteirões em volta e a frente da Matriz
 const X0 = -78, X1 = 92, Z0 = -72, Z1 = 72, BORDA = 12; // na borda o desenho some aos poucos no chão da cidade
@@ -289,7 +290,7 @@ export function praca(cena, sup, d, { celular, aniso }) {
     sh.uniforms.detalhe = { value: det }; sh.uniforms.repete = { value: new THREE.Vector2((X1 - X0) / 1.6, (Z1 - Z0) / 1.6) };
     sh.fragmentShader = 'uniform sampler2D detalhe;\nuniform vec2 repete;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
       vec4 juntas = texture2D(detalhe, vMapUv * repete);
-      float verde = smoothstep(.02, .07, diffuseColor.g - diffuseColor.r);
+      float verde = smoothstep(.03, .12, (diffuseColor.g - diffuseColor.r) / max(diffuseColor.g, .001)); // proporção: vale também na sombra
       diffuseColor.rgb *= mix(juntas.r, juntas.g, verde) * 1.13;`);
   };
   // a malha do chão: fina, para o degrau da calçada ficar no lugar
@@ -570,6 +571,16 @@ export function praca(cena, sup, d, { celular, aniso }) {
   busto.position.set(BUSTO.x, altura(BUSTO.x, BUSTO.z), BUSTO.z); busto.rotation.y = Math.atan2(CENTRO.x - BUSTO.x, CENTRO.z - BUSTO.z); cena.add(busto);
   obstaculos.push({ x: BUSTO.x, z: BUSTO.z, r: 1.6 });
 
+  // sombra de contato no piso, em volta do que encosta nele (as construções entram depois: cidade.js)
+  const escurecer = coisas => { metros(g); assentar(g, coisas); mapa.needsUpdate = true; };
+  const giro2 = a => [Math.cos(a), -Math.sin(a)];
+  escurecer([
+    ...contornos.map(p => ({ p, vai: .5, f: .34 })), ...CANTEIROS.map(c => ({ p: planta(c.x, c.z, Math.cos(EIXO), Math.sin(EIXO), c.r * 2, c.r * 2), vai: .8 })),
+    ...plantadas.map(([x, z]) => ({ x, z, r: .4, vai: 1.3, f: .55 })), ...arbustos.map(([x, , z, , [rr]]) => ({ x, z, r: rr * .8, vai: rr * .8, f: .42 })),
+    ...bancos.map(([x, , z, a]) => ({ p: planta(x, z, ...giro2(a), 1.5, .2), vai: .5, f: .4 })), ...postes.map(([x, , z]) => ({ x, z, r: .17, vai: .5, f: .5 })), ...altos.map(([x, , z]) => ({ x, z, r: .3, vai: .6, f: .5 })), ...lixeiras.map(([x, , z]) => ({ x, z, r: .2, vai: .4 })),
+    { p: planta(BUSTO.x, BUSTO.z, ...giro2(busto.rotation.y), 2.4, 2.4), vai: .8, f: .5 }, { p: planta(POLICIA.x, POLICIA.z, POLICIA.fz, -POLICIA.fx, POLICIA.larg, POLICIA.fundo), vai: 1.1, f: .5 },
+  ]);
+
   esferas.push({ x: 2.5, y: sup(2.5, 4.5) + 4, z: 4.5, r: 7 }); // o coreto também segura a câmera
   // onde dá para sentar (passeio.js): o meio do banco, o eixo ao longo dele e a frente; assento(u) leva até a frente do banco,
   // a u metros do meio, e dali um passo para trás até o assento (4 ripas a 46 cm do chão)
@@ -583,5 +594,5 @@ export function praca(cena, sup, d, { celular, aniso }) {
       },
     };
   });
-  return { postes, altos, arvores, tufos, chao, altura, obstaculos, copas: esferas, naPraca: (x, z) => dentro(parque, x, z), bloqueio: (x, z) => canteiro(x, z) || CANTEIROS.some(c => noQuadrado(c, x, z, .4)), bancos: sentaveis }; // bloqueio(x, z): dentro de um canteiro (o boneco não entra)
+  return { escurecer, postes, altos, arvores, tufos, chao, altura, obstaculos, copas: esferas, naPraca: (x, z) => dentro(parque, x, z), bloqueio: (x, z) => canteiro(x, z) || CANTEIROS.some(c => noQuadrado(c, x, z, .4)), bancos: sentaveis }; // bloqueio(x, z): dentro de um canteiro (o boneco não entra)
 }

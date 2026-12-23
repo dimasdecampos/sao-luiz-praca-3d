@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { telhado, pintarTelhas } from './casario.js';
 import { acender } from './noite.js';
+import { desgastar, marcarVao, sorteio } from './tempo.js';
 
 const PERTO_DE_ONDE_SE_ANDA = 24; // além disso é casa solta atrás das fileiras (ou na beira do rio)
 const RAIO = 110; // metros em volta do coreto: as casas que se veem da praça e as do lado da Matriz
@@ -25,6 +26,7 @@ function baia(sobrado, moldura) {
   let s = sobrado ? 3 : 9; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
   for (let i = 0; i < 260; i++) ret(r() * BAIA, r() * H, .1 + r() * .2, .05 + r() * .1, r() < .5 ? 'rgba(0,0,0,.04)' : 'rgba(255,255,255,.3)');
   ret(0, H - 1, BAIA, 1, '#9b968c'); ret(0, H - 1.06, BAIA, .08, 'rgba(0,0,0,.25)'); // barrado
+  const gasto = sorteio(sobrado ? 41 : 23); desgastar(g, BAIA, H, { pe: 1, topo: .36, forca: .9, r: gasto });
   ret(0, 0, BAIA, .16, moldura); ret(0, .16, BAIA, .14, '#e6e2da'); ret(0, .3, BAIA, .06, moldura); // cimalha
   ret(0, .36, .32, H - 1.36, '#ebe7df'); // cunhal (separa as casas vizinhas)
   const janela = (x, y, w, h) => {
@@ -33,11 +35,12 @@ function baia(sobrado, moldura) {
     ret(x - .22, y + h, w + .44, .1, moldura);
     acender(g, x, y, w, h);
     ret(x - .02, y + h * .52, w / 2 - .02, h * .48, moldura); // folha de madeira fechada embaixo
+    marcarVao(g, x, y, w, y + h, true, gasto);
   };
   const porta = (x, y, w, h) => {
     ret(x - .14, y - .14, w + .28, h + .14, moldura); ret(x, y, w, h, '#5b3a26');
     for (const k of [.06, .55]) ret(x + w * .1, y + h * k, w * .35, h * .38, 'rgba(255,255,255,.12)'), ret(x + w * .55, y + h * k, w * .35, h * .38, 'rgba(255,255,255,.12)');
-    ret(x + w / 2 - .02, y, .04, h, 'rgba(0,0,0,.5)');
+    ret(x + w / 2 - .02, y, .04, h, 'rgba(0,0,0,.5)'); marcarVao(g, x, y, w, y + h, true, gasto);
   };
   porta(1.3, H - 3.35, 1.25, 3.3); janela(3.9, H - 3.05, 1.2, 1.75);
   if (sobrado) {
@@ -239,4 +242,5 @@ export function entorno(cena, sup, casas, ocupado, centro, vistas = null, bloque
   }
   const telhas = new THREE.CanvasTexture(pintarTelhas()); telhas.colorSpace = THREE.SRGBColorSpace; telhas.wrapS = telhas.wrapT = THREE.RepeatWrapping;
   malha(telhados, new THREE.MeshLambertMaterial({ map: telhas, side: THREE.DoubleSide }));
+  return visiveis;
 }

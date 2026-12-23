@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { fundir as juntar } from './leve.js';
 import { brilho } from './noite.js';
+import { tira } from './tempo.js';
 
 const EXAGERO = 1.5; // altura um pouco exagerada para as construções aparecerem no mapa afastado
 
@@ -212,6 +213,14 @@ function matriz(m) {
     disco(.42, .22, CREME, F + .1, H + .85, lado * (fim - .35), 10);
     disco(.3, .22, CREME, F + .1, H + 2.7, lado * (LC / 2 + .2), 10);
   }
+
+  // marcas do tempo e sombra das cornijas, rentes às paredes
+  for (const lado of [1, -1]) {
+    const a = PW / 2 + .4, b = W / 2; por(tira(b - a, 1.5, false, lado), F + .02, 1.8, lado * (a + b) / 2).rotation.y = Math.PI / 2;
+    por(tira(L, 2, false, lado * 2), 0, 2.05, lado * (W / 2 + .02)).rotation.y = lado > 0 ? 0 : Math.PI; por(tira(L, 1.3, true, lado * 3), 0, H - .9, lado * (W / 2 + .02)).rotation.y = lado > 0 ? 0 : Math.PI;
+    por(tira(T, .8, true, lado * 4), F + .02, TOPO - .62, lado * (W / 2 - T / 2)).rotation.y = Math.PI / 2; por(tira(T, .8, false, lado * 5), F + .02, H + .65, lado * (W / 2 - T / 2)).rotation.y = Math.PI / 2;
+  }
+  por(tira(W, 1.1, true), F + .02, H - 1.4, 0).rotation.y = Math.PI / 2; por(tira(LC, .8, true, 6), F + .02, HC - .58, 0).rotation.y = Math.PI / 2;
 
   juntar(g);
   // as duas folhas da porta, de madeira avermelhada (Street View), presas nos lados do vão: abrem para dentro

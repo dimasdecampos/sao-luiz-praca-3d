@@ -68,5 +68,8 @@ export function escadas(cena, sup, matriz, escala, coreto) {
     // altura(k, lz): altura do piso de dentro sobre o adro (Infinity: parede, banco, altar)
     abrir(altura) { dentro = altura; },
   };
-  return { altura: (x, z) => noCoreto(x, z) ?? naMatriz(x, z), pecas, alturaIgreja: adro, naIgreja, igreja };
+  // o que encosta no chão, para a sombra de contato (praca.js)
+  const cantos = (k0, k1, l) => [[k0, -l], [k1, -l], [k1, l], [k0, l]].map(([k, z]) => fora(k, z)), volta = (x, z, r, a0, m) => Array.from({ length: m }, (_, i) => [x + Math.cos(a0 + i / m * 2 * Math.PI) * r, z + Math.sin(a0 + i / m * 2 * Math.PI) * r]);
+  const pes = [{ p: cantos(-F - .5, F, Wc / 2 + .6), vai: 1.4, f: .5 }, { p: cantos(F, ate, Ws / 2), vai: .8, f: .4 }, { p: volta(ox, oz, R, Math.atan2(sg, cg) + Math.PI / 8, 8), vai: 1.2, f: .55 }, { p: volta(ox + cg * apoio, oz + sg * apoio, raioDegrau(0), 0, 24), vai: .7, f: .42 }];
+  return { pes, altura: (x, z) => noCoreto(x, z) ?? naMatriz(x, z), pecas, alturaIgreja: adro, naIgreja, igreja };
 }

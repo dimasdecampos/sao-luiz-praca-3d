@@ -1,6 +1,7 @@
 // Os vira-latas da praça: o caramelo que cochila perto do coreto e o malhado que passeia sem rumo. Cada um é uma malha só, com
 // "ossos" (tronco, pescoço, cabeça, pernas, rabo) que mudam de pose: em pé, sentado e deitado.
 import * as THREE from 'three';
+import { sombraMole } from './tempo.js';
 
 const elipse = (a, b, c) => new THREE.SphereGeometry(1, 12, 9).scale(a, b, c);
 // tubo liso que passa pelos pontos [x, y, z, meia largura, meia altura], fechado nas pontas
@@ -14,12 +15,6 @@ function tubo(pontos, L = 12) {
   const n = pos.length / 3, u = (P.length - 1) * L; pos.push(...P[0].toArray(), ...P[P.length - 1].toArray());
   for (let k = 0; k < L; k++) { idx.push(n, (k + 1) % L, k, n + 1, u + k, u + (k + 1) % L); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
-}
-
-let sombraMapa = null;
-function sombra() { // as sombras de verdade são calculadas uma vez só; quem se mexe leva uma mancha suave embaixo
-  if (!sombraMapa) { const c = document.createElement('canvas'); c.width = c.height = 64; const p = c.getContext('2d'), d = p.createRadialGradient(32, 32, 4, 32, 32, 32); d.addColorStop(0, 'rgba(20,14,10,.5)'); d.addColorStop(.55, 'rgba(20,14,10,.26)'); d.addColorStop(1, 'rgba(20,14,10,0)'); p.fillStyle = d; p.fillRect(0, 0, 64, 64); sombraMapa = new THREE.CanvasTexture(c); }
-  const s = new THREE.Mesh(new THREE.PlaneGeometry(.55, 1.05).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: sombraMapa, transparent: true, depthWrite: false })); s.position.set(0, .025, .03); s.renderOrder = 2; return s; // depois do piso, que é transparente na borda
 }
 
 // poses: altura do quadril, inclinação do tronco, giro das pernas (coxa e canela) da frente e de trás e do pescoço
@@ -75,7 +70,7 @@ function cao({ pelo, claro, orelha, mancha, coleira, emPe }) {
   geo.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(d.qual, 4));
   const malha = new THREE.SkinnedMesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true })); raiz.add(malha); malha.bind(new THREE.Skeleton(ossos), new THREE.Matrix4());
   malha.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, .35, 0), .9); malha.receiveShadow = true;
-  const mancheta = sombra(); raiz.add(mancheta);
+  const mancheta = sombraMole(.55, 1.05); mancheta.position.z = .03; raiz.add(mancheta);
 
   const agora = { ...POSES.pe }; let t = Math.random() * 9, passo = 0, vira = 0, baixa = 0, sono = 0, abana = 0;
   return {

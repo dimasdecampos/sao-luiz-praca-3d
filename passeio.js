@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { fundir } from './leve.js';
 import { sala } from './sala.js';
+import { sombraMole } from './tempo.js';
 import { PELES, CABELOS, limparPerfil } from './perfil.js';
 
 // onde se pode andar (x, z em metros): o miolo da praça e as ruas em volta, até a frente dos casarões (casario.js)
@@ -234,7 +235,7 @@ export function boneco(cena, chao, perfil) {
   const corpo = new THREE.Group(), juntas = []; g.add(corpo);
   const pele = PELES[p.pele], cabelo = CABELOS[p.cabelo], camisa = p.camisa, calca = p.calca, tema = p.tema;
   const blusa = tema === 1 ? tintaXadrez(camisa) : camisa; // caipira: xadrez
-  const peca = (pai, geo, cor, x, y, z = 0) => { const o = new THREE.Mesh(geo, typeof cor === 'string' ? tinta(cor) : cor); o.position.set(x, y, z); o.castShadow = true; pai.add(o); return o; };
+  const peca = (pai, geo, cor, x, y, z = 0) => { const o = new THREE.Mesh(geo, typeof cor === 'string' ? tinta(cor) : cor); o.position.set(x, y, z); pai.add(o); return o; }; // sem sombra de verdade: ela ficaria parada onde o boneco nasceu
   const junta = (pai, x, y) => { const o = new THREE.Group(); o.position.set(x, y, 0); pai.add(o); return o; };
   const saci = tema === 4; // de uma perna só, calção e pé no chão: anda aos pulos
   const pernas = (saci ? [.035] : [-.09, .09]).map(x => {
@@ -276,6 +277,7 @@ export function boneco(cena, chao, perfil) {
   if (tema === 4) { peca(cabeca, CACHIMBO, '#5a3b22', .035, -.045, .14); peca(cabeca, FORNILHO, '#3a2c22', .035, -.025, .185); } // saci: cachimbo
 
   g.traverse(o => { if (o.isGroup) juntas.push(o); }); for (const o of juntas) fundir(o, true); // cada parte que se mexe vira uma ou duas malhas
+  g.add(sombraMole(.95, .95));
 
   const altura = (x, z) => chao(x, z);
   let x = 0, z = 0, destino = null, fase = 0, rapido = false, virar = 0, rota = [], fim = null, refez = true, toque = false;

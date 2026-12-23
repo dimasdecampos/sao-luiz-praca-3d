@@ -2,12 +2,13 @@
 // (2025 e 2026); onde hoje há tapume, a partir das panorâmicas de foto.slparaitinga.com. Larguras aproximadas.
 import * as THREE from 'three';
 import { acender } from './noite.js';
+import { desgastar, marcarVao, tira, sorteio, semente } from './tempo.js';
 
 const ALTURA = 1.2; // um pouco mais altos, para acompanhar a igreja ampliada
 const PX = 64; // pontos da textura por metro
 
 // terreo: um sinal por vão — J janela, P porta de folhas, O porta aberta, R porta de enrolar, G porta com gradil, A porta em arco.
-// arco: vergas curvas; tri: frontões triangulares; sacada: cor do gradil; faixas: cores da cimalha
+// gasto: quanto a pintura envelheceu (1: o normal). arco: vergas curvas; tri: frontões triangulares; sacada: cor do gradil; faixas: cores da cimalha
 const casa = (larg, andares, parede, moldura, barrado, terreo, mais = {}) => ({ larg, andares, parede, moldura, barrado, terreo, ...mais });
 
 // Cada lado: duas pontas (x, z) de uma linha em frente às casas, o recuo até as fachadas e as casas da esquerda para a
@@ -30,7 +31,7 @@ const LADOS = [
     casa(11, 2, '#eef2e5', '#68ab38', '#68ab38', 'OOO', { sacada: '#5f7a58', alto: .92, letreiro: { texto: 'Encanto Bar', fundo: '#eef2e5', cor: '#4f8a3a', solto: true } }),
     // São Luiz Country: molduras marrom-claras, sacadas de ferro trabalhado; duas portas abertas e uma fechada
     casa(11, 2, '#f6f5f0', '#b88a60', '#a39e92', 'OOP', { sacada: '#a07a5e', alto: .95, faixas: ['#94673d', '#d8c9a8', '#94673d'], letreiro: { texto: 'São Luiz Country', fundo: '#6b4a2e', cor: '#f1e3c8', oval: true } }),
-    casa(16, 2, '#fcfbf7', '#da222b', '#aab4b5', 'GGAGG', { sacada: '#da222b', letreiro: { texto: 'Santander', fundo: '#fcfbf7', cor: '#da222b' } }),
+    casa(16, 2, '#fcfbf7', '#da222b', '#aab4b5', 'GGAGG', { gasto: .45, sacada: '#da222b', letreiro: { texto: 'Santander', fundo: '#fcfbf7', cor: '#da222b' } }),
     // hoje tapume (Street View jul. 2025); desenhado como era nas fotos: verde-claro, cunhais verde-escuros, frontões verdes,
     // cinco sacadas de ferro em cima e portas brancas embaixo, com a de arco no meio
     casa(12, 2, '#cfe9c9', '#2f8a4c', '#2f7d46', 'PPAPP', { sacada: '#2a2f33', tri: true, portas: '#f2f2ec', cunhal: '#2e8b4e', faixas: ['#2e8b4e', '#e9f3e4', '#2e8b4e'] }),
@@ -106,7 +107,7 @@ function gradil(g, x, y, w, h, cor) {
 }
 
 // um vão: cantaria, verga (cornija, frontão ou arco) e o enchimento
-function vao(g, c, tipo, cx, w, topo, base) {
+function vao(g, c, tipo, cx, w, topo, base, r) {
   const m = c.moldura, curvo = c.arco || tipo === 'A', x = cx - w / 2, y = curvo ? topo + w / 2 : topo, h = base - y;
   forma(g, x - .16, y, w + .32, h, curvo, m);
   forma(g, x - .05, y, w + .1, h, curvo, 'rgba(0,0,0,.28)');
@@ -139,6 +140,7 @@ function vao(g, c, tipo, cx, w, topo, base) {
     folhas(g, x, y, w, h, tipo === 'G' ? m : c.portas || m);
     if (tipo === 'G') for (const k of [.1, .56]) { ret(g, x + w * k, y + .25, w * .34, h * .6, '#2e3a44'); gradil(g, x + w * k, y + .25, w * .34, h * .6, '#e9e6dd'); }
   }
+  marcarVao(g, x, y, w, base, !curvo, r);
 }
 
 function letreiro(g, l, cx, y, larg) {
@@ -154,12 +156,13 @@ function pintarFachada(c, L, H) {
   const [t, g] = tela(L, H), chao = H, sobrado = c.andares === 2;
   ret(g, 0, 0, L, H, c.parede);
   // reboco: manchas leves
-  let s = 7; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  const r = sorteio(semente(c.parede + c.moldura + c.terreo));
   for (let i = 0; i < L * H * 14; i++) ret(g, r() * L, r() * H, .05 + r() * .12, .04 + r() * .08, r() < .5 ? 'rgba(0,0,0,.035)' : 'rgba(255,255,255,.06)');
   // barrado de pedra
   const alto = 1.05; ret(g, 0, chao - alto, L, alto, c.barrado);
   for (let i = 0; i < L * 45; i++) ret(g, r() * L, chao - alto + r() * alto, .06 + r() * .16, .05 + r() * .09, r() < .5 ? 'rgba(0,0,0,.14)' : 'rgba(255,255,255,.12)');
   ret(g, 0, chao - alto - .06, L, .09, 'rgba(0,0,0,.22)');
+  desgastar(g, L, H, { pe: alto, topo: .57, forca: c.gasto ?? 1, r });
   // cimalha sob o beiral
   (c.faixas || [c.moldura, c.parede, c.moldura]).forEach((cor, i) => ret(g, 0, .02 + i * .15, L, .15, cor));
   for (let x = .1; x < L; x += .22) ret(g, x, .47, .11, .1, c.moldura); // dentículos
@@ -179,8 +182,8 @@ function pintarFachada(c, L, H) {
       acender(g, cx - 1.9, chao - 2.45, 3.8, 1.6);
       vidraca(g, cx - 1.9, chao - 3, 3.8, .55, '#cfe0ff'); continue;
     }
-    vao(g, c, tipo, cx, w, tipo === 'J' ? chao - 3.05 : chao - 3.25, tipo === 'J' ? chao - 1.25 : chao - .06);
-    if (sobrado) vao(g, c, (c.cima || '')[i] || 'J', cx, w, c.cima ? piso - 2.4 : piso - 2.75, c.cima ? piso - .8 : piso - .12);
+    vao(g, c, tipo, cx, w, tipo === 'J' ? chao - 3.05 : chao - 3.25, tipo === 'J' ? chao - 1.25 : chao - .06, r);
+    if (sobrado) vao(g, c, (c.cima || '')[i] || 'J', cx, w, c.cima ? piso - 2.4 : piso - 2.75, c.cima ? piso - .8 : piso - .12, r);
     if (!sobrado && c.parede === '#f1d076') { g.fillStyle = c.moldura; g.beginPath(); g.arc(cx, .95, .14, 0, 7); g.fill(); }
   }
   if (c.lampioes) for (let i = 0; i <= n; i++) { const x = .4 + passo * i; if (x < .5 || x > L - .5) continue; ret(g, x - .09, chao - 3.35, .18, .32, '#2b2b2b'); ret(g, x - .05, chao - 3.28, .1, .18, '#f6d98a'); }
@@ -203,19 +206,20 @@ function pintarSacada(w, cor, estandarte) {
 
 // telhas: capas e canais
 export function pintarTelhas() {
-  const [t, g] = tela(2, 2);
-  ret(g, 0, 0, 2, 2, '#a9583a');
-  for (let x = 0; x < 2; x += .25) { ret(g, x, 0, .1, 2, '#c4754d'); ret(g, x + .17, 0, .06, 2, '#7c3b27'); }
-  let s = 5; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
-  for (let y = 0; y < 2; y += .25) { ret(g, 0, y, 2, .035, 'rgba(60,25,10,.45)'); for (let x = 0; x < 2; x += .25) ret(g, x, y, .25, .25, r() < .5 ? 'rgba(70,40,20,.18)' : 'rgba(255,205,150,.13)'); }
+  const [t, g] = tela(4, 4), r = sorteio(5); // 4 x 4 m, que se repetem
+  ret(g, 0, 0, 4, 4, '#a9583a');
+  for (let x = 0; x < 4; x += .25) { ret(g, x, 0, .1, 4, '#c4754d'); ret(g, x + .17, 0, .06, 4, '#7c3b27'); }
+  // telhas de fornadas e idades diferentes, umas trocadas há pouco e outras escuras de limo
+  for (let y = 0; y < 4; y += .25) { ret(g, 0, y, 4, .035, 'rgba(60,25,10,.45)'); for (let x = 0; x < 4; x += .25) { const k = r(); ret(g, x, y, .25, .25, k < .1 ? 'rgba(48,40,32,.42)' : k < .5 ? `rgba(70,40,20,${.08 + r() * .2})` : k < .93 ? `rgba(255,205,150,${.04 + r() * .14})` : 'rgba(236,150,96,.4)'); } }
+  for (let i = 0; i < 16; i++) { const x = r() * 4, y = r() * 4, q = .25 + r() * .6, cor = r() < .6 ? '46,42,34' : '92,92,62'; for (const a of [-4, 0, 4]) for (const b of [-4, 0, 4]) { const d = g.createRadialGradient(x + a, y + b, 0, x + a, y + b, q); d.addColorStop(0, `rgba(${cor},.3)`); d.addColorStop(1, `rgba(${cor},0)`); ret(g, x + a - q, y + b - q, q * 2, q * 2, d); } }
   return t;
 }
 // telhado de quatro águas com as telhas na medida certa
 export function telhado(w, d, h) {
   const a = w / 2, b = d / 2, q = Math.max(0, a - b);
   const A = [-a, 0, -b], B = [a, 0, -b], C = [a, 0, b], E = [-a, 0, b], P = [-q, h, 0], Q = [q, h, 0];
-  const pos = [], uv = [], queda = Math.hypot(b, h);
-  const face = (pts, eixo) => { for (const p of pts) { pos.push(...p); uv.push(p[eixo] / 2, (p[1] / h) * queda / 2); } };
+  const pos = [], uv = [], queda = Math.hypot(b, h), salto = Math.round(w * 97 % 16) / 16; // salto: as manchas caem em lugares diferentes em cada casa
+  const face = (pts, eixo) => { for (const p of pts) { pos.push(...p); uv.push(p[eixo] / 4 + salto, (p[1] / h) * queda / 4 + salto * 3); } };
   face([E, C, Q, E, Q, P], 0); face([B, A, P, B, P, Q], 0); face([C, B, Q], 2); face([A, E, P], 2);
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
@@ -230,6 +234,7 @@ export function casario(alt) {
   const textura = (c, opcoes = {}, janelas = 0) => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; const m = new THREE.MeshLambertMaterial({ map: t, ...opcoes }); if (janelas) m.defines = { JANELAS: janelas }; return m; };
   const telhas = textura(pintarTelhas(), { side: THREE.DoubleSide }); telhas.map.wrapS = telhas.map.wrapT = THREE.RepeatWrapping;
 
+  const nodoa = tira(1, 1).material, tiraGeo = (...a) => tira(...a).geometry;
   const plantas = []; // o chão ocupado por cada casa (x, z, direção da fachada, largura, fundo)
   const frentes = []; // para a câmera parar de frente a cada lado: meio das fachadas, direção e largura
   for (const lado of LADOS) {
@@ -268,6 +273,10 @@ export function casario(alt) {
       caixa(L, 3, F * 2, '#8d877c', 0, -1.5, 0); // alicerce (o terreno é inclinado)
       caixa(L, H, F * 2, c.parede, 0, H / 2, 0);
       peca(arte, new THREE.PlaneGeometry(L, H), textura(pintarFachada(c, L, H), {}, 1), 0, H / 2, F + .03);
+      for (const l of [-1, 1]) if (!(c.lateral && l < 0)) { // as laterais, de uma cor só: umidade embaixo e a sombra do telhado em cima
+        peca(arte, tiraGeo(F * 2, 2.2, false, meio), nodoa, l * (L / 2 + .02), 1.1, 0).rotation.y = l * Math.PI / 2;
+        peca(arte, tiraGeo(F * 2, 1.2, true, meio + 3), nodoa, l * (L / 2 + .02), H - .6, 0).rotation.y = l * Math.PI / 2;
+      }
       caixa(L + .1, .14, F * 2 + .9, c.cunhal || c.moldura, 0, H + .07, 0); // beiral
       peca(arte, telhado(L + .1, F * 2 + 1, 2.4), telhas, 0, H + .15, 0);
 
