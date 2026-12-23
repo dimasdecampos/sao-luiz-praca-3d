@@ -139,7 +139,7 @@ export function projetor(cena, area, tela3d, { x, z, chao, frente, assistindo, i
   bSom.addEventListener('click', () => { mudo = !(mudo || mudoAgora); semToque = false; bSom.blur(); });
 
   // ---------- o que o tocador conta: se está tocando e em que segundo ----------
-  let situacao = null, segundo = 0, contou = 0, pulou = 0, abriu = 0, insistiu = false, semLegenda = false;
+  let situacao = null, segundo = 0, contou = 0, pulou = 0, abriu = 0, insistiu = false, semLegenda = 0;
   addEventListener('message', ev => {
     if (ev.origin !== YOUTUBE || !quadroYT || ev.source !== quadroYT.contentWindow) return;
     let i; try { i = JSON.parse(ev.data).info; } catch { return; }
@@ -155,7 +155,7 @@ export function projetor(cena, area, tela3d, { x, z, chao, frente, assistindo, i
     quadroYT.src = `${YOUTUBE}/embed/${v.youtube}?autoplay=1&playsinline=1&rel=0&controls=${comControles ? 1 : 0}&enablejsapi=1&mute=${mudo || semToque ? 1 : 0}&start=${Math.floor(seg())}&origin=${encodeURIComponent(location.origin)}`;
     quadroYT.title = v.nome; quadroYT.allow = 'autoplay; encrypted-media; picture-in-picture'; quadroYT.referrerPolicy = 'strict-origin-when-cross-origin';
     quadroYT.width = PX; quadroYT.height = PX * A / L;
-    camada.replaceChildren(quadroYT); volume = -1; pausado = false; mudoAgora = mudo || semToque; situacao = null; contou = pulou = 0; abriu = performance.now(); insistiu = semLegenda = false;
+    camada.replaceChildren(quadroYT); volume = -1; pausado = false; mudoAgora = mudo || semToque; situacao = null; contou = pulou = 0; abriu = performance.now(); insistiu = false; semLegenda = 0;
   }
   // a câmera vai para a frente do telão e passa a girar em volta dele, ou volta para o boneco
   function ver(sim) {
@@ -202,6 +202,10 @@ export function projetor(cena, area, tela3d, { x, z, chao, frente, assistindo, i
     // para a foto: a cena que vai no lugar do vídeo (o desenho não enxerga o tocador), posta só no quadro fotografado
     cena: () => (ligado ? Promise.race([anuncio.cena(passando.video.youtube, seg() / passando.video.dura), new Promise(ok => setTimeout(ok, 2500, null))]) : null),
     posar(material) { buraco.material = material && ligado ? material : vazado; },
+    get naTela() { // o vídeo está tocando e aparece no quadro?
+      if (!ligado || situacao !== 1 || !quadroYT || quadroYT.style.visibility === 'hidden') return false;
+      const r = quadroYT.getBoundingClientRect(), t = area.getBoundingClientRect(); return r.right > t.left && r.left < t.right && r.bottom > t.top && r.top < t.bottom;
+    },
     get vendo() { return vendo; },
     get deslizando() { return desliza; },
     perto: p => longe(p) < PERTO,
@@ -245,7 +249,7 @@ export function projetor(cena, area, tela3d, { x, z, chao, frente, assistindo, i
       if (!contou) quadroYT.contentWindow?.postMessage(JSON.stringify({ event: 'listening', id: 1, channel: 'widget' }), YOUTUBE); // pede para ele contar
       // o navegador barrou o vídeo com som: tenta uma vez mudo (o botão liga o som)
       if (!insistiu && agora - abriu > 6000) { insistiu = true; if (situacao === -1 || situacao === 5) { semToque = true; mudoAgora = null; mandar('mute'); mandar('playVideo'); } }
-      if (!semLegenda && situacao === 1) { semLegenda = true; mandar('unloadModule', 'captions'); } // legenda desligada; quem quiser liga nos controles
+      if (semLegenda < 20 && situacao === 1) { semLegenda++; mandar('unloadModule', 'captions'); } // legenda desligada (insiste nos primeiros segundos: às vezes ela carrega depois); quem quiser liga nos controles
       const calado = mudo || semToque; if (calado !== mudoAgora) { mudoAgora = calado; mandar(calado ? 'mute' : 'unMute'); }
       // adiantado ou atrasado em relação à sala (anúncio, internet lenta, voltou da pausa): pula para o ponto certo
       if (situacao === 1 && agora - contou < 1500 && agora - pulou > 6000 && Math.abs(segundo + (agora - contou) / 1000 - seg()) > 1.5) { pulou = agora; mandar('seekTo', seg() + .3, true); }

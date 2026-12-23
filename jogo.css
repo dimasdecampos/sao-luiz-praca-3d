@@ -123,6 +123,8 @@ button:focus-visible, input:focus-visible, .perfil-cor-livre:focus-within { outl
 .assistindo .vista-gestos:not(:hover, :focus-within) .gestos-abrir { opacity: .45; }
 .assistindo .projetor-barra:not([hidden]) ~ .vista-gestos { bottom: 136px; }
 .filme .vista-gestos { display: none; }
+.fotografando > :not(canvas, .vista-projecao, .vista-ceu) { opacity: 0 !important; transition: none !important; }
+.fotografando, .fotografando * { cursor: none !important; }
 .vista-foto { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 8; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 12px 12px 14px; border-radius: 12px; background: #fff; box-shadow: 0 12px 44px rgba(0,0,0,.45); max-width: calc(100% - 20px); }
 .vista-foto img { display: block; max-width: min(720px, 100%); max-height: min(62vh, 620px); border-radius: 4px; }
 .foto-botoes { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }

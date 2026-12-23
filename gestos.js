@@ -14,8 +14,9 @@ export function gestos(area, { fazer, fotografar }) {
   GESTOS.forEach(([emoji, nome], n) => novo('button', 'chip', menu, `${emoji} ${nome}`).addEventListener('click', ev => {
     ev.currentTarget.blur(); mostrar(false); if (performance.now() - ultimo < INTERVALO) return; ultimo = performance.now(); fazer(n);
   }));
+  let tirando = false;
   novo('button', 'chip', menu, '📷 Foto').addEventListener('click', async () => {
-    mostrar(false); const tela = await fotografar(), blob = await new Promise(ok => tela.toBlob(ok, 'image/jpeg', .92)); if (blob) revelar(blob);
+    mostrar(false); if (tirando) return; tirando = true; const tela = await fotografar().finally(() => { tirando = false; }), blob = await new Promise(ok => tela.toBlob(ok, 'image/jpeg', .92)); if (blob) revelar(blob);
   });
 
   // a foto pronta: salvar ou compartilhar

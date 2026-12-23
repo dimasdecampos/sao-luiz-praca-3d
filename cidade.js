@@ -17,6 +17,7 @@ import { noite } from './noite.js';
 import { enfeitar } from './enfeites.js';
 import { bichos, lugares } from './bichos.js';
 import { gestos, GESTO } from './gestos.js';
+import { podeCapturar, capturar } from './captura.js';
 
 const VERSAO = new URL(import.meta.url).search; // o ?v= do index.html vale também para os dados
 const carregar = nome => fetch(`data/${nome}.json${VERSAO}`).then(r => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))));
@@ -205,10 +206,17 @@ export async function criarCidade(area) {
   const fotografou = () => {
     if (!revelar) return; const d = renderer.domElement, c = document.createElement('canvas'), g = c.getContext('2d'); c.width = d.width; c.height = d.height;
     ceu.pintar(g, c.width, c.height); g.drawImage(d, 0, 0);
-    const px = Math.max(13, Math.round(Math.min(c.width, c.height) * .026)); g.font = `700 ${px}px ${getComputedStyle(area).fontFamily}`; g.textAlign = 'right'; g.fillStyle = '#fff'; g.shadowColor = 'rgba(0,0,0,.7)'; g.shadowBlur = px * .5;
-    g.fillText('São Luiz do Paraitinga · 3d.slparaitinga.com', c.width - px, c.height - px); revelar(c); revelar = null;
+    assinar(g, c); revelar(c); revelar = null;
   };
-  gestos(area, { fazer: n => { eu.gesto(null, n); eu.dizer(GESTO + n); }, fotografar: async () => { const cena = await cine.cena(); return new Promise(ok => { cine.posar(cena); revelar = tela => { cine.posar(null); ok(tela); }; }); } });
+  const assinar = (g, c) => {
+    const px = Math.max(13, Math.round(Math.min(c.width, c.height) * .026)); g.font = `700 ${px}px ${getComputedStyle(area).fontFamily}`; g.textAlign = 'right'; g.fillStyle = '#fff'; g.shadowColor = 'rgba(0,0,0,.7)'; g.shadowBlur = px * .5;
+    g.fillText('São Luiz do Paraitinga · 3d.slparaitinga.com', c.width - px, c.height - px);
+  };
+  gestos(area, { fazer: n => { eu.gesto(null, n); eu.dizer(GESTO + n); }, fotografar: async () => {
+    // com o vídeo na tela, no computador: a cena exata, se a pessoa autorizar; senão, a imagem mais próxima que o YouTube oferece
+    if (cine.naTela && podeCapturar()) { const c = await capturar(area); if (c) { assinar(c.getContext('2d'), c); return c; } }
+    const cena = await cine.cena(); return new Promise(ok => { cine.posar(cena); revelar = tela => { cine.posar(null); ok(tela); }; });
+  } });
   area.querySelector('.vista-topo').prepend(cine.som);
 
   // ---------- dentro da Matriz: chegando perto da porta, o interior é baixado (igreja-dentro.js) e a porta abre ----------

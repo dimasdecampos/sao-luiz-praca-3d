@@ -50,7 +50,7 @@ export function cartaz(fonte) {
     async cena(id, parte) {
       const n = parte < .12 ? 0 : Math.min(3, Math.max(1, Math.round(parte * 4))), k = `${id} ${n}`;
       if (!cenas.has(k)) {
-        const foto = (n && await abrir(id, `hq${n}`)) || await capa(id); if (!foto) return null;
+        const foto = (n && (await abrir(id, `maxres${n}`) || await abrir(id, `hq${n}`))) || await capa(id); if (!foto) return null;
         const tela = document.createElement('canvas'); tela.width = W; tela.height = H; const a = foto.naturalWidth * H / W;
         tela.getContext('2d').drawImage(foto, 0, (foto.naturalHeight - a) / 2, foto.naturalWidth, a, 0, 0, W, H);
         const mapa = new THREE.CanvasTexture(tela); mapa.colorSpace = THREE.SRGBColorSpace; mapa.anisotropy = 4;
