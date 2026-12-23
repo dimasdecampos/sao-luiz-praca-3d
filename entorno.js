@@ -13,6 +13,8 @@ const ALTURA = 1.2; // como os casarões da praça
 const BAIA = 6; // uma porta e uma janela a cada 6 m de parede
 // casas que ficavam soltas nas pontas das fileiras (pedido em dez. 2026): um ponto dentro de cada uma, (x, z)
 export const TIRADAS = [[-42.7, 30], [4.1, -48.4], [-21.5, -42]]; // a última: ao lado da Loja Salles não há casa, é a subida da ponte (Street View ago. 2026)
+// casas soltas longe da praça, que só apareciam vistas do alto (pedido em 23/12/2026): a do fundo da R. do Carvalho e os dois grupos distantes
+TIRADAS.push([57.4, -35.6], [0.2, 98.5], [16.4, 103.8], [1.3, 109.3], [13.9, 110.2], [10, 118.9], [78, -57], [85.3, -53.7], [93.6, -49.1], [105.9, -67.8]);
 // ruas que se veem da praça até o fim (R. do Carvalho e atrás da polícia; o calçadão do Coretinho): aqui a distância não esconde a casa, para a
 // fileira não acabar no vazio (pedido em dez. 2026). As plantas são as reais
 const RUA_AFORA = (x, z) => (x > 56 && z < 45) || (x > -6 && x < 48 && z > 44);

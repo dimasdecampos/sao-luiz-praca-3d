@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 
 const LAT = -23.222, LON = -45.311, GRAU = Math.PI / 180;
-const MAPA = { x0: -112, z0: -112, x1: 124, z1: 116, nx: 192, nz: 186, base: -10, faixa: 50 }; // faixa: alturas de base a base + faixa, em metros
+const MAPA = { x0: -112, z0: -112, x1: 124, z1: 116, nx: 384, nz: 372, base: -10, faixa: 50 }; // faixa: alturas de base a base + faixa, em metros
 const comum = { noite: { value: 0 }, luzes: { value: new THREE.DataTexture(new Uint8Array(4), 1, 1) } };
 
 // todo material fosco recebe a luz dos lampiões. JANELAS: na textura, onde a opacidade é um pouco menor que 1 há vidro de janela acesa
@@ -23,7 +23,7 @@ export function iluminar(sh) {
     if (noite > 0.) {
       vec4 lampiao = texture2D(luzes, (vMundo.xz - vec2(${n(MAPA.x0)}, ${n(MAPA.z0)})) / vec2(${n(MAPA.x1 - MAPA.x0)}, ${n(MAPA.z1 - MAPA.z0)}));
       float perto = 1. - smoothstep(0., 6., vMundo.y - (lampiao.a * ${n(MAPA.faixa)} + ${n(MAPA.base)}));
-      totalEmissiveRadiance += diffuseColor.rgb * lampiao.rgb * perto * noite * 1.15;
+      totalEmissiveRadiance += diffuseColor.rgb * lampiao.rgb * perto * noite * 1.45;
       #ifdef JANELAS
         float acesa = smoothstep(.04, .14, 1. - diffuseColor.a);
         #if JANELAS == 2
@@ -64,7 +64,7 @@ export function noite({ cena, area, renderer, ceu: { hemisferio, sol }, chao, la
   const { x0, z0, x1, z1, nx, nz, base, faixa } = MAPA, px = new Uint8Array(nx * nz * 4), soma = new Float32Array(nx * nz), dx = (x1 - x0) / nx, dz = (z1 - z0) / nz;
   for (const { x, z, r, f } of lampioes) {
     const i0 = Math.max(1, Math.floor((x - r - x0) / dx)), i1 = Math.min(nx - 2, Math.ceil((x + r - x0) / dx)), k0 = Math.max(1, Math.floor((z - r - z0) / dz)), k1 = Math.min(nz - 2, Math.ceil((z + r - z0) / dz));
-    for (let k = k0; k <= k1; k++) for (let i = i0; i <= i1; i++) { const d = Math.hypot(x0 + (i + .5) * dx - x, z0 + (k + .5) * dz - z) / r; if (d < 1) soma[k * nx + i] += f * (1 - d) * (1 - d) * (1 + .6 * d); }
+    for (let k = k0; k <= k1; k++) for (let i = i0; i <= i1; i++) { const d = Math.hypot(x0 + (i + .5) * dx - x, z0 + (k + .5) * dz - z) / r; if (d < 1) soma[k * nx + i] += f * 1.25 * (1 - d) ** 3 * (1 + 1.2 * d); } // uma mancha de luz no pé do poste, que apaga depressa para os lados
   }
   for (let k = 0; k < nz; k++) for (let i = 0; i < nx; i++) {
     const x = x0 + (i + .5) * dx, z = z0 + (k + .5) * dz, n = k * nx + i, naIgreja = igreja.dentro(x, z), l = Math.min(1, Math.max(soma[n], naIgreja ? .62 : 0));
@@ -94,9 +94,10 @@ export function noite({ cena, area, renderer, ceu: { hemisferio, sol }, chao, la
   };
   const acesos = pontos.map(p => [p.x, p.y, p.z, '#ffcf8a', p.tam, -1]);
   const hoje = new Date(agora() - 3 * 36e5), epoca = q.get('natal') === '1' || (q.get('natal') !== '0' && !filme && (hoje.getUTCMonth() === 11 || (hoje.getUTCMonth() === 0 && hoje.getUTCDate() <= 6)));
+  let cordoes = null; // os fios pretos das luzes de Natal: só aparecem à noite, junto com as lâmpadas
   if (epoca) {
     const fios = natal((x, y, z, cor, tam, fase) => acesos.push([x, y, z, cor, tam, fase]), CORES_NATAL, BRANCO), g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(fios, 3)); cena.add(new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: '#22302a' })));
+    g.setAttribute('position', new THREE.Float32BufferAttribute(fios, 3)); cordoes = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: '#22302a' })); cena.add(cordoes);
   }
   const brilhantes = nuvem(acesos, false);
   let s = 77; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
@@ -115,9 +116,9 @@ export function noite({ cena, area, renderer, ceu: { hemisferio, sol }, chao, la
     const alto = sol_(agora()), n = 1 - suave(-6, 4, alto), t = Math.exp(-(((alto - .5) / 5) ** 2));
     fracao = [t, n]; comum.noite.value = n; tarde.style.opacity = t.toFixed(3); escuro.style.opacity = n.toFixed(3);
     mistura(cena.fog.color, NEVOA, t, n); mistura(sol.color, SOL, t, n); mistura(hemisferio.color, CEU, t, n); mistura(hemisferio.groundColor, CHAO, t, n);
-    sol.intensity = (2.4 - 1.2 * t) * (1 - n) + .55 * n; hemisferio.intensity = (1.7 - .3 * t) * (1 - n) + .75 * n;
+    sol.intensity = (2.4 - 1.2 * t) * (1 - n) + .38 * n; hemisferio.intensity = (1.7 - .3 * t) * (1 - n) + .52 * n; // lua mais fraca: os lampiões aparecem
     for (const [m, dia, noc] of brilhos) m.emissiveIntensity = dia + (noc - dia) * n;
-    brilhantes.visible = n > .02; ceuEstrelado.visible = lua.visible = n > .3; lua.material.opacity = suave(.3, .9, n);
+    brilhantes.visible = n > .02; if (cordoes) cordoes.visible = brilhantes.visible; ceuEstrelado.visible = lua.visible = n > .3; lua.material.opacity = suave(.3, .9, n);
   }
   acertar();
   return {
