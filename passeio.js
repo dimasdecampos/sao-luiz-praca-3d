@@ -12,6 +12,7 @@ import { PELES, CABELOS, limparPerfil } from './perfil.js';
 export const AREA = [[-22, -24], [-4, -29], [32, -13], [37, -8], [60, 3], [66, 11], [56, 30], [40, 42], [22, 36], [16, 40], [6, 40], [-31, 22], [-34, 3]];
 // o que o boneco contorna (coreto, troncos, postes, bancos, busto): { x, z, r }, vem de praca.js
 let OBSTACULOS = [], BLOQUEIO = () => false;
+export const MOVEIS = []; // obstáculos que andam (os bonecões, bonecoes.js): { x, z, r }, mudados a cada quadro; fora da grade do caminho
 const PESSOAS = new Set(), PESSOA = .6; // quem está em cena: ninguém entra dentro de ninguém (metros entre os centros)
 const DEGRAU = .45; // o passo sobe ou desce no máximo isso: degrau sim, parede não
 const PASSO = 3.2, CORRIDA = 7; // metros por segundo
@@ -54,7 +55,7 @@ function ajustar(x, z, quem) {
     const ux = d ? (x - o.posicao.x) / d : 1, uz = d ? (z - o.posicao.z) / d : 0;
     x = o.posicao.x + ux * PESSOA; z = o.posicao.z + uz * PESSOA;
   }
-  for (const o of OBSTACULOS) {
+  for (const o of [...OBSTACULOS, ...MOVEIS]) {
     const d = Math.hypot(x - o.x, z - o.z);
     if (d >= o.r) continue;
     const ux = d ? (x - o.x) / d : 1, uz = d ? (z - o.z) / d : 0;
@@ -291,6 +292,7 @@ export function boneco(cena, chao, perfil) {
   const por = () => { posicao.set(x, assento ? assento.chao : altura(x, z), z); g.position.copy(posicao); };
 
   const aj = (px, pz) => ajustar(px, pz, posicao);
+  const tapa = [0, 0];
   const eu = {
     posicao, grupo: g, altura, perfil: p,
     get destino() { return fim || destino || [x, z]; },
@@ -300,6 +302,8 @@ export function boneco(cena, chao, perfil) {
     get origem() { return modo === 'saindo' ? assento.trilho[0] : [x, z]; }, // de onde sai andando (levantando: da frente do banco)
     gesto(n) { if (n === 0 || n === 1 || n === 2) { gesto = n; tempoGesto = 0; } },
     olhar(a) { virar = a; }, // vira parado (teclado)
+    // levou uma mãozada de bonecão: sai empurrado (vx, vz em m/s) e escorrega até parar; quem está sentado não sai do banco
+    tapa(vx, vz) { if (modo) return; tapa[0] = vx; tapa[1] = vz; destino = fim = null; rota = []; },
     colocar(px, pz) { [x, z] = aj(px, pz); destino = fim = querSentar = assento = null; rota = fila = []; modo = ''; sente = 0; por(); },
     // vai até a frente do banco e senta; devolve onde vai parar antes de sentar
     sentar(a) { this.ir(...a.trilho[0]); querSentar = a; return a.trilho[0]; },
@@ -323,6 +327,10 @@ export function boneco(cena, chao, perfil) {
     },
     // dt em segundos
     andar(dt) {
+      if (Math.hypot(tapa[0], tapa[1]) > .05) {
+        const [nx, nz] = aj(x + tapa[0] * dt, z + tapa[1] * dt); if (pode(nx, nz)) { x = nx; z = nz; } else tapa[0] = tapa[1] = 0;
+        const k = Math.exp(-dt * 3.5); tapa[0] *= k; tapa[1] *= k; mexe = Math.max(mexe, .6); fase += dt * 9; // tropeça para trás
+      }
       const vel = rapido ? CORRIDA : PASSO;
       const meta = modo === 'sentado' ? 1 : 0;
       if (sente !== meta) sente = meta > sente ? Math.min(1, sente + dt * 2.2) : Math.max(0, sente - dt * 2.2);
@@ -478,6 +486,7 @@ export function passeio(cena, { chao, obstaculos, bloqueio }, perfilInicial, aoM
 
   return {
     get posicao() { return eu.posicao; },
+    tapa: (vx, vz) => eu.tapa(vx, vz),
     onde: id => (id === null ? eu : gente.get(id))?.posicao,
     // quem está na sala: [{ id, nome }]
     pessoas: () => [...gente].map(([id, p]) => ({ id, nome: p.perfil.nome })),

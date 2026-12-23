@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { fundir } from './leve.js';
 import { brilho } from './noite.js';
 import { caes } from './caes.js';
+import { bonecoes } from './bonecoes.js';
 
 // onde cada coisa fica: o ponto livre (sem canteiro, banco, poste ou árvore por perto) mais próximo do desejado
 export function lugares(largo, centro, eixo, { a, c, dentro: [ix, iz] }) {
@@ -29,7 +30,7 @@ const peca = (pai, geo, cor, x, y, z) => { const o = new THREE.Mesh(geo, typeof 
 const bola = (a, b, c) => new THREE.SphereGeometry(1, 10, 8).scale(a, b, c);
 
 // boneco: função que cria um (passeio.js); gente(): posições de quem está na praça; noite(): 0 a 1
-export function bichos(cena, largo, centro, { carrinho, cachorro, pousos }, { boneco, chao, gente, noite }) {
+export function bichos(cena, largo, centro, { carrinho, cachorro, pousos }, { boneco, chao, gente, noite, tapa }) {
   const quadros = [];
 
   if (carrinho) {
@@ -56,6 +57,7 @@ export function bichos(cena, largo, centro, { carrinho, cachorro, pousos }, { bo
   }
 
   const latas = caes(cena, largo, centro, cachorro, { chao, gente }); quadros.push(dt => latas.quadro(dt)); // os cachorros (caes.js)
+  const gigantes = bonecoes(cena, centro, { chao, gente, tapa }); quadros.push(dt => gigantes.quadro(dt)); // João Paulino e Maria Angu (bonecoes.js)
 
   if (pousos.length > 1) {
     // pombo de 30 cm, olhando para +z; as asas abertas só aparecem voando
@@ -75,7 +77,7 @@ export function bichos(cena, largo, centro, { carrinho, cachorro, pousos }, { bo
     const o = new THREE.Object3D(), asa = new THREE.Object3D(); o.rotation.order = 'YXZ'; let t = 0;
     quadros.push(dt => {
       const visivel = noite() < .6; corpos.visible = asas.visible = visivel; if (!visivel) return; // de noite dormem
-      t += dt; const pessoas = [...gente(), latas.solto]; // o cachorro que passeia também espanta os pombos
+      t += dt; const pessoas = [...gente(), latas.solto, ...gigantes.onde]; // o cachorro que passeia e os bonecões também espantam os pombos
       for (const b of bandos) {
         if (aves.some(a => a.bando === b && (a.voo || false))) continue;
         if (!aves.some(a => a.bando === b && pessoas.some(p => Math.hypot(p.x - a.x, p.z - a.z) < 2.3 && Math.abs(p.y - a.y) < 1.5))) continue;
