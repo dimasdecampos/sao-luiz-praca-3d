@@ -401,7 +401,7 @@ export function praca(cena, sup, d, { celular, aniso }) {
     plantadas.push([x, z]);
     if (sumir(x, z) <= 0) continue;
     if (tipo === 'p') { // palmeira: tronco fino e alto, folhas em leque caídas
-      const y = altura(x, z), H = 8 + sorte() * 3;
+      const y = altura(x, z), H = 6.2 + sorte() * 1.6; // abaixo do beiral dos sobrados (≈ 8,6 m)
       obstaculos.push({ x, z, r: .5 });
       const tronco = new THREE.Object3D(); tronco.position.set(x, y - .1, z); tronco.scale.set(.2, H, .2); tronco.updateMatrix(); galhos.push(tronco.matrix.clone());
       for (let k = 0; k < 11; k++) {
@@ -410,22 +410,29 @@ export function praca(cena, sup, d, { celular, aniso }) {
       }
       continue;
     }
-    const y = altura(x, z), H = Math.min(17, 4.5 + R * 1.15), base = H * .38, grossura = .12 + R * .035;
+    // altura: o alto da copa fica abaixo das fachadas (térreas ≈ 5,5 m, sobrados ≈ 8,6 m); copa larga e achatada, como as
+    // sibipirunas e oitis de praça, em vez de crescer para cima; cada árvore um pouco diferente
+    const y = altura(x, z), H = Math.min(7.4, 3.6 + R * .7) * (.9 + sorte() * .15), base = H * (.3 + sorte() * .08), grossura = .12 + R * .03;
     obstaculos.push({ x, z, r: grossura + .45 });
     const tronco = new THREE.Object3D(); tronco.position.set(x, y - .1, z); tronco.scale.set(grossura, base + .6, grossura); tronco.rotation.set((sorte() - .5) * .12, 0, (sorte() - .5) * .12); tronco.updateMatrix();
     galhos.push(tronco.matrix.clone());
     const topo = new THREE.Vector3(0, base + .5, 0).applyEuler(tronco.rotation).add(tronco.position); // de onde saem os galhos: a ponta do tronco (inclinado)
-    esferas.push({ x, y: y + base + (H - base) * .55, z, r: R * .95 }); arvores.push({ x, y, z, alto: base + .4, grossura });
-    // copa aberta: poucos tufos, afastados uns dos outros, deixando ver o céu e os galhos
+    const baixo = base + .4, faixa = H - baixo; // a copa vai da ponta do tronco até H
+    esferas.push({ x, y: y + baixo + faixa * .5, z, r: R * .95 }); arvores.push({ x, y, z, alto: base + .4, grossura });
+    // copa aberta: tufos afastados uns dos outros, deixando ver o céu e os galhos
     const volta = tipo === 's' ? 5 : 6 + Math.floor(R * .8), blocos = volta + (tipo === 's' ? 2 : 4); // em volta e, por cima, os do meio, que arredondam a copa
     for (let b = 0; b < blocos; b++) {
-      const a = b / blocos * 6.28 + sorte() * .8, meio = b >= volta, rr = R * (meio ? .08 + sorte() * .22 : .35 + sorte() * .4), alto = meio ? H - R * (.12 + sorte() * .3) : base + R * .35 + sorte() * (H - base - R * .6);
-      const tam = R * (meio ? .4 : .28 + sorte() * .14) * (tipo === 's' ? .75 : 1);
+      const a = b / blocos * 6.28 + sorte() * .8, meio = b >= volta, rr = R * (meio ? .08 + sorte() * .3 : .4 + sorte() * .42);
+      // os de fora pendem um pouco (mais baixos quanto mais longe do tronco); os do meio fazem o alto da copa
+      const alto = baixo + faixa * (meio ? .55 + sorte() * .25 : .2 + sorte() * .45 - (rr / R - .4) * .25);
+      const tam = R * (meio ? .36 : .24 + sorte() * .14) * (tipo === 's' ? .75 : 1);
+      // tufo achatado, e nunca passando do topo H nem descendo à altura da cabeça de quem passa
+      const deitado = Math.max(.5, Math.min(tam * (.62 + sorte() * .14), (H - alto) / .93, (alto - 2.1) / .93));
       // um galho da ponta do tronco até dentro de cada tufo: nenhuma folha solta no ar
       const o = new THREE.Object3D(), rumo = new THREE.Vector3(x + Math.cos(a) * rr, y + alto, z + Math.sin(a) * rr).sub(topo), comprido = rumo.length();
       o.position.copy(topo); o.quaternion.setFromUnitVectors(o.up, rumo.divideScalar(comprido)); o.scale.set(grossura * .42, comprido, grossura * .42); o.updateMatrix(); galhos.push(o.matrix);
       tufos.push({ x: x + Math.cos(a) * rr, y: y + alto, z: z + Math.sin(a) * rr, r: tam, arvore: arvores.length });
-      copas.push([x + Math.cos(a) * rr, y + alto, z + Math.sin(a) * rr, sorte() * 6, [tam, tam * .92, tam], CORES[tipo][Math.floor(sorte() * CORES[tipo].length)]]);
+      copas.push([x + Math.cos(a) * rr, y + alto, z + Math.sin(a) * rr, sorte() * 6, [tam, deitado, tam * (.88 + sorte() * .2)], CORES[tipo][Math.floor(sorte() * CORES[tipo].length)]]);
     }
   }
   const troncos = new THREE.InstancedMesh(madeira, new THREE.MeshLambertMaterial({ color: '#5e5145' }), galhos.length);
