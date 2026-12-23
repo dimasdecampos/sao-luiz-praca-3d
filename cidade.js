@@ -45,7 +45,7 @@ export async function criarCidade(area) {
   const alt = (x, z) => { const h = comRio(x, z, base(x, z) * ALTO), t = Math.min(1, Math.max(0, (Math.hypot(x - CENTRO.x, z - CENTRO.z) - 15) / 21)); return PLANO + (h - PLANO) * t * t * (3 - 2 * t); };
   function comRio(x, z, h) {
     if (Math.hypot(x - CENTRO.x, z - CENTRO.z) < 40) return h;
-    const k = Math.min(1, Math.max(0, (aoRio(x, z) - 2) / 18)); return k >= 1 ? h : RIO + (h - RIO) * k * k * (3 - 2 * k);
+    const k = Math.min(1, Math.max(0, (aoRio(x, z) - 2) / 10)); return k >= 1 ? h : RIO + (h - RIO) * k * k * (3 - 2 * k);
   }
   let s = 3; const sorte = () => (s = (s * 16807) % 2147483647) / 2147483647;
   const um = l => l[Math.floor(sorte() * l.length)];
@@ -180,15 +180,25 @@ export async function criarCidade(area) {
       quad([ax - uz * m, y, az + ux * m], [bx - uz * m, y, bz + ux * m], [bx + uz * m, y, bz - ux * m], [ax + uz * m, y, az - ux * m]);
     }
     const agua = new THREE.BufferGeometry(); agua.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); agua.computeVertexNormals();
-    cena.add(new THREE.Mesh(agua, new THREE.MeshLambertMaterial({ color: '#77775c', side: THREE.DoubleSide })));
+    cena.add(new THREE.Mesh(agua, new THREE.MeshLambertMaterial({ color: '#878a72', side: THREE.DoubleSide })));
     const ponte = [], mureta = [], quad2 = (l, a, b, c, e) => l.push(...a, ...b, ...c, ...a, ...c, ...e);
-    for (const r of d.ruas) {
+    // no mapa a rua da ponte vem em pedaços que se encontram no meio do rio: emenda antes, senão a ponte afunda na emenda
+    const pedacos = d.ruas.filter(r => r.p.some(([x, z]) => Math.hypot(x, z) < 300)).map(r => ({ w: r.w, p: [...r.p] })), noRio = p => aoRio(...p) < 13, junto = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < .5;
+    for (let i = 0; i < pedacos.length; i++) for (let j = 0; j < pedacos.length; j++) {
+      const a = pedacos[i], b = pedacos[j]; if (i === j || !a.p.length || !b.p.length || Math.abs(a.w - b.w) > 1.5) continue;
+      const fim = a.p[a.p.length - 1], ini = a.p[0], liga = noRio(fim) && junto(fim, b.p[0]) ? [a.p, b.p] : noRio(fim) && junto(fim, b.p[b.p.length - 1]) ? [a.p, b.p.reverse()] : noRio(ini) && junto(ini, b.p[0]) ? [b.p.reverse(), a.p] : noRio(ini) && junto(ini, b.p[b.p.length - 1]) ? [b.p, a.p] : null;
+      if (liga) { a.p = [...liga[0], ...liga[1].slice(1)]; b.p = []; j = -1; }
+    }
+    for (const r of pedacos) {
+      if (!r.p.length) continue;
       const pts = []; // a rua de 2 em 2 metros
       for (let i = 1; i < r.p.length; i++) { const [ax, az] = r.p[i - 1], [bx, bz] = r.p[i], n = Math.max(1, Math.round(Math.hypot(bx - ax, bz - az) / 2)); for (let k = 0; k < n; k++) pts.push([ax + (bx - ax) * k / n, az + (bz - az) * k / n]); }
       pts.push(r.p[r.p.length - 1]);
       for (let i = 0; i < pts.length; i++) {
         if (Math.hypot(...pts[i]) > 260 || aoRio(...pts[i]) >= 0) continue;
-        let a = i, b = i; while (a > 0 && aoRio(...pts[a]) < 21) a--; while (b < pts.length - 1 && aoRio(...pts[b]) < 21) b++;
+        let a = i, b = i; // a ponte vai até passar o barranco; se a rua vira e segue a margem, para ali
+        const segue = (de, para) => { const d = aoRio(...pts[de]); return d < 13 && (d < 3 || aoRio(...pts[para]) > d + .4); };
+        while (a > 0 && segue(a, a - 1)) a--; while (b < pts.length - 1 && segue(b, b + 1)) b++;
         const ya = sup(...pts[a]) + .12, yb = sup(...pts[b]) + .12, m = r.w / 2, lados = [];
         for (let k = a; k <= b; k++) { const p = pts[Math.max(a, k - 1)], q = pts[Math.min(b, k + 1)], l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, nx = -(q[1] - p[1]) / l * m, nz = (q[0] - p[0]) / l * m, h = ya + (yb - ya) * (k - a) / (b - a || 1); lados.push([[pts[k][0] + nx, h, pts[k][1] + nz], [pts[k][0] - nx, h, pts[k][1] - nz]]); }
         const sobe = (p, h) => [p[0], p[1] + h, p[2]];

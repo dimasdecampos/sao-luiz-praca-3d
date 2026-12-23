@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { fundir as juntar } from './leve.js';
 import { brilho } from './noite.js';
 import { tira } from './tempo.js';
+import { pintarTelhas } from './casario.js';
 
 const EXAGERO = 1.5; // altura um pouco exagerada para as construções aparecerem no mapa afastado
 
@@ -12,13 +13,17 @@ const mat = (cor, extra = {}) => new THREE.MeshLambertMaterial({ color: cor, fla
 const caixa = (w, h, d, cor) => new THREE.Mesh(new THREE.BoxGeometry(w, h, d), typeof cor === 'string' ? mat(cor) : cor);
 
 // telhado de duas águas ao longo de x, com os oitões (triângulos das pontas) na cor da parede
+let deBarro = null; // as telhas de barro dos casarões (casario.js)
 function telhado(L, W, h, corTelha, corParede) {
   const g = new THREE.Group(), x = L / 2, z = W / 2;
   const agua = (lado) => {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute([-x, 0, lado * z, x, 0, lado * z, x, h, 0, -x, 0, lado * z, x, h, 0, -x, h, 0], 3));
     geo.computeVertexNormals();
-    return new THREE.Mesh(geo, mat(corTelha, { side: THREE.DoubleSide }));
+    const p = geo.attributes.position, uv = [], queda = Math.hypot(z, h); for (let i = 0; i < p.count; i++) uv.push(p.getX(i) / 4, p.getY(i) / h * queda / 4); // 4 m por repetição
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    if (!deBarro) { const t = new THREE.CanvasTexture(pintarTelhas()); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; deBarro = new THREE.MeshLambertMaterial({ map: t, side: THREE.DoubleSide }); }
+    return new THREE.Mesh(geo, deBarro);
   };
   const oitao = (px) => {
     const geo = new THREE.BufferGeometry();

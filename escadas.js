@@ -17,12 +17,14 @@ export function escadas(cena, sup, matriz, escala, coreto) {
   // ---------- Matriz ----------
   const { x: cx, y: cz, ux, uy: uz } = matriz, F = matriz.comp / 2 * escala, Wc = matriz.larg * escala, Ws = Wc + 5;
   const fora = (k, lz = 0) => [cx + ux * k - uz * lz, cz + uz * k + ux * lz]; // ponto a k metros do centro, para a frente
-  // o terreno é torto: a escada se apoia acima do canto mais alto, para aparecer inteira, e desce quantos degraus forem
-  // precisos para chegar ao chão do lado baixo
+  // o terreno é torto: a escada se apoia acima do canto mais alto, para aparecer inteira. Os degraus vão todos de um lado ao outro e ficam um
+  // pouco mais altos no lado baixo, para o último terminar rente ao calçamento na frente inteira
   const beira = [];
   for (let lz = -Ws / 2; lz <= Ws / 2; lz += 1) for (const k of [F + ADRO + 2, F + ADRO + DEGRAUS * PISADA + .5]) beira.push(sup(...fora(k, lz)) + .15);
-  const espelho = SOBE / (DEGRAUS + 1), adro = Math.max(...beira) + SOBE * .9;
-  const pe = Math.min(...beira), n0 = Math.min(22, Math.ceil((adro - pe) / espelho));
+  const adro = Math.max(...beira) + SOBE * .9, pe = Math.min(...beira), N = 13, ate = F + ADRO + N * PISADA;
+  const NL = Math.round(Ws), naBeira = Array.from({ length: NL + 1 }, (_, i) => sup(...fora(ate + .1, (i / NL - .5) * Ws)) + .15); // o calçamento ao pé da escada
+  const peDe = lz => { const f = Math.min(NL, Math.max(0, (lz / Ws + .5) * NL)), i = Math.min(NL - 1, Math.floor(f)); return naBeira[i] + (naBeira[i + 1] - naBeira[i]) * (f - i); };
+  const topoDe = (k, lz) => adro - (k + 1) * (adro - peDe(lz)) / (N + 1); // a altura do degrau k (0: o de cima)
   const fundo = Math.min(sup(cx, cz), pe) - 1.5;
   const bloco = (k0, k1, lz0, lz1, topo, mat) => { // caixa no sistema da igreja: de k0 a k1 para a frente, lz0 a lz1 de lado
     const o = new THREE.Mesh(new THREE.BoxGeometry(k1 - k0, topo - fundo, lz1 - lz0), mat);
@@ -31,16 +33,30 @@ export function escadas(cena, sup, matriz, escala, coreto) {
   };
   bloco(-F - .5, F, -Wc / 2 - .6, Wc / 2 + .6, adro, pedra); // embasamento sob a igreja
   bloco(F, F + ADRO, -Ws / 2, Ws / 2, adro, pedraClara); // adro
-  for (let k = 0; k < n0; k++) bloco(F + ADRO + k * PISADA, F + ADRO + (k + 1) * PISADA + .02, -Ws / 2, Ws / 2, adro - (k + 1) * espelho, k % 2 ? pedra : pedraClara);
-  const ate = F + ADRO + n0 * PISADA;
+  { // os degraus: o piso e o espelho de cada um, e as duas laterais
+    const pos = { claro: [], escuro: [] }, em = (k, lz, y) => { const [x, z] = fora(k, lz); return [x, y, z]; }, face = (l, a, b, c, d) => l.push(...a, ...b, ...c, ...a, ...c, ...d);
+    for (let k = 0; k < N; k++) {
+      const l = k % 2 ? pos.escuro : pos.claro, a = F + ADRO + k * PISADA, b = a + PISADA;
+      for (let i = 0; i < NL; i++) {
+        const u = (i / NL - .5) * Ws, v = ((i + 1) / NL - .5) * Ws, yu = topoDe(k, u), yv = topoDe(k, v), bu = k < N - 1 ? topoDe(k + 1, u) : yu - .6, bv = k < N - 1 ? topoDe(k + 1, v) : yv - .6;
+        face(l, em(a, u, yu), em(a, v, yv), em(b, v, yv), em(b, u, yu)); face(l, em(b, u, yu), em(b, v, yv), em(b, v, bv), em(b, u, bu));
+      }
+      for (const lado of [-1, 1]) { const z = lado * Ws / 2, y = topoDe(k, z), q = [em(a, z, y), em(b, z, y), em(b, z, fundo), em(a, z, fundo)]; face(l, ...(lado > 0 ? q.reverse() : q)); }
+    }
+    for (const [l, mat] of [[pos.claro, pedraClara], [pos.escuro, pedra]]) {
+      const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(l, 3));
+      // as faces viradas para fora: a do primeiro degrau tem de olhar para cima
+      geo.computeVertexNormals(); if (geo.attributes.normal.getY(0) < 0) { const p = geo.attributes.position; for (let i = 0; i < p.count; i += 3) { const t = [p.getX(i + 1), p.getY(i + 1), p.getZ(i + 1)]; p.setXYZ(i + 1, p.getX(i + 2), p.getY(i + 2), p.getZ(i + 2)); p.setXYZ(i + 2, ...t); } geo.computeVertexNormals(); }
+      const o = new THREE.Mesh(geo, mat); o.castShadow = o.receiveShadow = true; pecas.add(o);
+    }
+  }
   let dentro = null; // o piso de dentro da igreja (igreja-dentro.js), depois que ele é carregado
   const naMatriz = (x, z) => {
     const [k, lz] = local(cx, cz, ux, uz, x, z);
     if (Math.abs(lz) <= Wc / 2 + .6 && k > -F - .5 && k < F) return dentro ? adro + dentro(k, lz) : Infinity; // dentro da igreja
     if (Math.abs(lz) > Ws / 2 || k < F || k > ate) return null;
     if (k <= F + ADRO) return adro;
-    const degrau = adro - Math.ceil((k - F - ADRO) / PISADA) * espelho;
-    return degrau > sup(x, z) + .15 ? degrau : null; // abaixo do calçamento, anda-se no calçamento
+    return topoDe(Math.min(N - 1, Math.floor((k - F - ADRO) / PISADA)), lz);
   };
 
   // ---------- coreto: base de pedra, escada em meia-lua virada para (cos giro, -sin giro) e o piso ----------

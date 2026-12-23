@@ -325,34 +325,23 @@ export function praca(cena, sup, d, { celular, aniso }) {
     quad([ax - nx2, ya + b2, az - nz2], [bx - nx2, yb + b2, bz - nz2], B, A); // face da calçada (onde não há degrau)
   }
   const fora = (x, z) => sumir(x, z) < .6;
-  // em volta da praça
+  // uma guia só, na beira de cada rua (a praça e a pracinha tinham outra, por dentro: saíam linhas dobradas e pedaços soltos); a da pracinha é amarela
   const fioAmarelo = { p: [] }, fioBranco = fio;
-  for (const ilha of [parque, PRACINHA]) { // o largo não tem meio-fio próprio: o das ruas já o contorna
-    if (ilha === PRACINHA) fio = fioAmarelo; // o pedaco() escreve em fio
-    for (let i = 0; i < ilha.length; i++) {
-      const [ax, az] = ilha[i], [bx, bz] = ilha[(i + 1) % ilha.length], n = Math.max(1, Math.round(Math.hypot(bx - ax, bz - az) / 1.5));
-      for (let q = 0; q < n; q++) {
-        const f0 = q / n, f1 = (q + 1) / n, mx = ax + (bx - ax) * (f0 + f1) / 2, mz = az + (bz - az) * (f0 + f1) / 2;
-        if (beiraRua(mx, mz) > 1.2 || naRua(mx, mz, .08) || [parque, PRACINHA].some(o => o !== ilha && (dentro(o, mx, mz) || aPoligono(o, mx, mz) < 2))) continue; // meio-fio só na beira da rua
-        pedaco(ax + (bx - ax) * f0, az + (bz - az) * f0, ax + (bx - ax) * f1, az + (bz - az) * f1);
-      }
-    }
-    fio = fioBranco;
-  }
-  // dos dois lados de cada rua, menos onde cruza outra rua ou encosta na praça
+  // dos dois lados de cada rua, menos onde cruza outra rua
   for (const rua of ruas) for (const lado of [1, -1]) {
     let antes = null;
     for (let i = 1; i < rua.p.length; i++) {
       const [ax, az] = rua.p[i - 1], [bx, bz] = rua.p[i], l = Math.hypot(bx - ax, bz - az); if (!l) continue;
       const ux = (bx - ax) / l, uz = (bz - az) / l, ox = -uz * lado * rua.w / 2, oz = ux * lado * rua.w / 2;
-      for (let t = 0; t <= l; t += .9) {
-        const x = ax + ux * t + ox, z = az + uz * t + oz;
-        const vale = !fora(x, z) && !naRua(x, z, .08) && ![parque, PRACINHA].some(p => dentro(p, x, z) || aPoligono(p, x, z) < .5);
+      for (let q = 0, n = Math.max(1, Math.ceil(l / .9)); q <= n; q++) {
+        const t = l * q / n, x = ax + ux * t + ox, z = az + uz * t + oz;
+        const vale = !fora(x, z) && !naRua(x, z, .08); fio = dentro(PRACINHA, x, z) || aPoligono(PRACINHA, x, z) < 1.2 ? fioAmarelo : fioBranco;
         if (vale && antes) lado > 0 ? pedaco(antes[0], antes[1], x, z) : pedaco(x, z, antes[0], antes[1]);
         antes = vale ? [x, z] : null;
       }
     }
   }
+  fio = fioBranco;
   const geoFio = new THREE.BufferGeometry(); geoFio.setAttribute('position', new THREE.Float32BufferAttribute(fio.p, 3)); geoFio.computeVertexNormals();
   const meioFio = new THREE.Mesh(geoFio, new THREE.MeshLambertMaterial({ color: '#e9e6de', side: THREE.DoubleSide, ...FRENTE })); meioFio.receiveShadow = true; cena.add(meioFio);
   const geoAmarelo = new THREE.BufferGeometry(); geoAmarelo.setAttribute('position', new THREE.Float32BufferAttribute(fioAmarelo.p, 3)); geoAmarelo.computeVertexNormals();
