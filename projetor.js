@@ -48,8 +48,9 @@ export function projetor(cena, area, tela3d, { x, z, chao, frente, assistindo, i
 
   // ---------- o telão: armação, pano (branco desligado, "buraco" ligado) e o avesso ----------
   const yT = PE + A / 2;
-  for (const l of [-1, 1]) { peca(cil(.035, .035, PE + A + .1, 8), ferro, l * (L / 2 + .06), (PE + A + .1) / 2, -FUNDO); peca(caixa(.08, .05, .8), ferro, l * (L / 2 + .06), .025, -FUNDO); }
-  for (const y of [PE - .05, PE + A + .05]) peca(caixa(L + .2, .07, .06), ferro, 0, y, -FUNDO);
+  // a beira do pano fica dentro dos ferros: sem fresta entre o vídeo e a armação, de qualquer ângulo
+  for (const l of [-1, 1]) { peca(cil(.035, .035, PE + A + .1, 8), ferro, l * (L / 2 + .02), (PE + A + .1) / 2, -FUNDO); peca(caixa(.08, .05, .8), ferro, l * (L / 2 + .02), .025, -FUNDO); }
+  for (const y of [PE - .02, PE + A + .02]) peca(caixa(L + .2, .07, .06), ferro, 0, y, -FUNDO);
   const plano = new THREE.PlaneGeometry(L, A), pano = peca(plano, tinta('#f4f1e8'), 0, yT, -FUNDO);
   const branco = pano.material, anuncio = cartaz(getComputedStyle(area).fontFamily); // desligado, com programação marcada: o cartaz do que vem
   const buraco = peca(plano, new THREE.MeshBasicMaterial({ color: 0, opacity: 0, blending: THREE.NoBlending, fog: false }), 0, yT, -FUNDO); buraco.castShadow = false; buraco.visible = false;
