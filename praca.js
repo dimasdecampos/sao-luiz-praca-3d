@@ -134,9 +134,9 @@ function detalhe() {
 function ramagem() {
   const T = 256, c = document.createElement('canvas'); c.width = c.height = T; const g = c.getContext('2d');
   let s = 17; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
-  g.fillStyle = 'rgb(190,190,190)'; g.fillRect(0, 0, T, T);
+  g.fillStyle = 'rgb(205,205,205)'; g.fillRect(0, 0, T, T);
   for (let i = 0; i < 900; i++) {
-    const v = 175 + Math.floor(r() * 60); g.fillStyle = `rgb(${v},${v},${v})`;
+    const v = 188 + Math.floor(r() * 60); g.fillStyle = `rgb(${v},${v},${v})`;
     g.save(); g.translate(r() * T, r() * T); g.rotate(r() * 6.3); g.beginPath(); g.ellipse(0, 0, 5 + r() * 5, 2.5 + r() * 2, 0, 0, 7); g.fill(); g.restore();
   }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(2, 2);
@@ -278,8 +278,8 @@ export function praca(cena, sup, d, { celular, aniso }) {
     k.beginPath(); k.ellipse(x, z, .2 + r() * .9, .2 + r() * .6, r() * 3, 0, 7); k.fill();
   }
   // touceiras de flores: pontinhos juntos
-  for (let i = 0; i < 60; i++) {
-    const x = -32 + r() * 66, z = -30 + r() * 64, cor = ['#e86a9a', '#f3c93f', '#f6f1e6', '#c5427b', '#e9542f'][Math.floor(r() * 5)];
+  for (let i = 0; i < 160; i++) {
+    const x = -32 + r() * 66, z = -30 + r() * 64, cor = ['#e86a9a', '#f3c93f', '#f6f1e6', '#c5427b', '#e9542f', '#9b6ee0', '#ff7a3d', '#ffd23f'][Math.floor(r() * 8)];
     for (let j = 0; j < 14; j++) { k.fillStyle = j % 3 ? cor : '#3f6b2a'; k.beginPath(); k.arc(x + (r() - .5) * .9, z + (r() - .5) * .9, .05 + r() * .07, 0, 7); k.fill(); }
   }
   g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(cant, 0, 0);
@@ -379,7 +379,7 @@ export function praca(cena, sup, d, { celular, aniso }) {
   const galhos = [], copas = [], esferas = [], arvores = [], tufos = []; // arvores, tufos: onde vão as luzes de Natal (enfeites.js)
   //  // esferas: o volume de cada copa, para a câmera do passeio não entrar nela
   // cores discretas, puxadas para o cinza-verde das fotos de inverno
-  const CORES = { f: ['#5b7343', '#647b48', '#566c40', '#6c8150', '#4f6639'], i: ['#c98aa3', '#d39ab1', '#bd8199'], s: ['#8f8f62', '#868a5c', '#9a9670'] };
+  const CORES = { f: ['#7aa84a', '#8bbb52', '#6a9a42', '#9cc75c', '#78a640', '#a9c95e'], i: ['#ec8fb7', '#f5a6c6', '#e07aa8'], s: ['#a9ab6a', '#9fb062', '#b8b176'] }; // folhagem clara e viva
   const palmas = [], folhaPalma = new THREE.ConeGeometry(.35, 3.2, 4, 1).scale(1, 1, .18).translate(0, 1.6, 0).rotateX(Math.PI / 2); // folha comprida, para +z
   // toda árvore fica dentro de um canteiro: a que cairia no piso (alameda, anel do coreto) vai para o gramado mais perto; as de fora da praça saem
   // (os canteiros são só os gramados retos entre as alamedas e os anéis, como no Street View: nada de canteiro redondo em volta de árvore)
@@ -438,7 +438,7 @@ export function praca(cena, sup, d, { celular, aniso }) {
   const troncos = new THREE.InstancedMesh(madeira, new THREE.MeshLambertMaterial({ color: '#5e5145' }), galhos.length);
   galhos.forEach((m, i) => troncos.setMatrixAt(i, m)); troncos.castShadow = troncos.receiveShadow = true; cena.add(troncos);
   instancias(folhas, new THREE.MeshLambertMaterial({ map: ramagem() }), copas);
-  const palmeiras = new THREE.InstancedMesh(folhaPalma, new THREE.MeshLambertMaterial({ color: '#5f7a3e', side: THREE.DoubleSide }), palmas.length);
+  const palmeiras = new THREE.InstancedMesh(folhaPalma, new THREE.MeshLambertMaterial({ color: '#729a46', side: THREE.DoubleSide }), palmas.length);
   palmas.forEach((m, i) => palmeiras.setMatrixAt(i, m)); palmeiras.castShadow = true; cena.add(palmeiras);
 
   // bancos de ripas vermelhas com pés de ferro, de costas para os canteiros
@@ -525,20 +525,20 @@ export function praca(cena, sup, d, { celular, aniso }) {
   const vizinhos = [[1, 0], [-1, 0], [0, 1], [0, -1], [.7, .7], [-.7, .7], [.7, -.7], [-.7, -.7]];
   let sc = 33; const sorteC = () => (sc = (sc * 16807) % 2147483647) / 2147483647;
   const miolo = (x, z, d) => vizinhos.every(([dx, dz]) => canteiro(x + dx * d, z + dz * d));
-  const VERDES = ['#4f7a35', '#5f8f3c', '#3f6b2a', '#78a047'], FLORES = ['#f6f1e6', '#f6f1e6', '#e86a9a', '#f3c93f', '#c5427b'];
+  const VERDES = ['#62933f', '#74a848', '#558a38', '#8bbb55'], FLORES = ['#f6f1e6', '#e86a9a', '#f3c93f', '#c5427b', '#ff7a3d', '#9b6ee0', '#ff4d6d', '#ffd23f'];
   for (let z = Z0 + 2; z < Z1 - 2; z += 1.3) for (let x = X0 + 2; x < X1 - 2; x += 1.3) {
     const px = x + (sorteC() - .5) * .9, pz = z + (sorteC() - .5) * .9, t = sorteC();
-    if (t > .5 || !canteiro(px, pz) || !miolo(px, pz, .6) || [...bancos].some(([bx, , bz]) => Math.hypot(bx - px, bz - pz) < 1.3)) continue;
+    if (t > .82 || !canteiro(px, pz) || !miolo(px, pz, .6) || [...bancos].some(([bx, , bz]) => Math.hypot(bx - px, bz - pz) < 1.3)) continue;
     const y = altura(px, pz);
     if (t < .09) { // folhagem alta: capim palha ou dracena
       const f = .8 + sorteC() * .7; capins.push([px, y, pz, sorteC() * 6, [f, f, f], ['#b58a4e', '#a97b45', '#8d9a4a', '#a3a552'][Math.floor(sorteC() * 4)]]);
-    } else if (t < .3) { // arbusto redondo
+    } else if (t < .24) { // arbusto redondo
       const rr = .38 + sorteC() * .26;
       arbustos.push([px, y + rr * .45, pz, sorteC() * 6, [rr, rr * .72, rr], VERDES[Math.floor(sorteC() * 4)]]);
     } else { // touceira de flores com folhas
       const cor = FLORES[Math.floor(sorteC() * FLORES.length)];
-      arbustos.push([px, y + .1, pz, sorteC() * 6, [.5, .2, .5], '#3f6b2a']);
-      for (let j = 0; j < 9; j++) flores.push([px + (sorteC() - .5) * .8, y + .24 + sorteC() * .06, pz + (sorteC() - .5) * .8, 0, .06 + sorteC() * .02, cor]);
+      arbustos.push([px, y + .1, pz, sorteC() * 6, [.5, .2, .5], '#4f8235']);
+      for (let j = 0; j < 14; j++) flores.push([px + (sorteC() - .5) * .85, y + .24 + sorteC() * .07, pz + (sorteC() - .5) * .85, 0, .065 + sorteC() * .025, sorteC() < .8 ? cor : FLORES[Math.floor(sorteC() * FLORES.length)]]);
     }
   }
   { // sebe baixa e podada ao longo da faixa de frente para a igreja
