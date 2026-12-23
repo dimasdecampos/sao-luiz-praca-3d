@@ -15,9 +15,10 @@ export function gestos(area, { fazer, fotografar }) {
     ev.currentTarget.blur(); mostrar(false); if (performance.now() - ultimo < INTERVALO) return; ultimo = performance.now(); fazer(n);
   }));
   let tirando = false;
-  novo('button', 'chip', menu, '📷 Foto').addEventListener('click', async () => {
+  const foto = async () => {
     mostrar(false); if (tirando) return; tirando = true; const tela = await fotografar().finally(() => { tirando = false; }), blob = await new Promise(ok => tela.toBlob(ok, 'image/jpeg', .92)); if (blob) revelar(blob);
-  });
+  };
+  novo('button', 'chip', menu, '📷 Foto').addEventListener('click', foto);
 
   // a foto pronta: salvar ou compartilhar
   let fechar = () => {};
@@ -33,4 +34,5 @@ export function gestos(area, { fazer, fotografar }) {
     const tecla = ev => { if (ev.key === 'Escape') fechar(); }; addEventListener('keydown', tecla);
     fechar = () => { el.remove(); removeEventListener('keydown', tecla); URL.revokeObjectURL(url); fechar = () => {}; };
   }
+  return { foto };
 }

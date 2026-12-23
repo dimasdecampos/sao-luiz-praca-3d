@@ -165,8 +165,15 @@ function matriz(m) {
   bloco(.05, 2.7, .1, CREME, F + .2, 6.85, 0); bloco(.05, .1, 1.95 * e, CREME, F + .2, 6.9, 0);
   for (const z of [-7.45, -4, 4, 7.45]) { arco(1.05 * e, 2.4, F - .02, 5.5, z * e, VIDRO); bloco(.05, 2.3, .08, CREME, F + .2, 6.65, z * e); }
   for (const z of [-4, 4]) { arco(1.05 * e, 2.3, F - .02, 1.9, z * e, '#b9b2a2'); imagem(F + .3, 2.15, z * e); }
-  // laterais: janelas
-  for (const lado of [1, -1]) for (const x of [-L * .3, -L * .1, L * .1, L * .27]) arco(1.1, 2.4, x, 5.4, lado * (W / 2 - .02), VIDRO, -lado * Math.PI / 2);
+  // laterais (Street View jul. 2025, R. da Floresta e R. Cônego Costa Bueno): duas fileiras de janelas em arco, uma porta e pilastras entre elas
+  for (const lado of [1, -1]) {
+    const z = lado * (W / 2 - .02), giro = -lado * Math.PI / 2;
+    [-.38, -.24, -.1, .04, .18, .3].forEach((k, i) => {
+      arco(1.1, 2.4, L * k, 5.9, z, VIDRO, giro);
+      if (i === 3) arco(1.5, 3.1, L * k, .1, z, MADEIRA, giro); else arco(1.1, 2.1, L * k, 1.75, z, VIDRO, giro);
+    });
+    for (const k of [-.45, -.31, -.17, -.03, .11, .24, .36]) { bloco(.5, H - 1.3, .2, SOMBRA, L * k, (H - 1.3) / 2 + 1.05, lado * (W / 2 + .02)); bloco(.66, 1.1, .3, PEDRA, L * k, .55, lado * (W / 2 + .1)); }
+  }
 
   // torres
   for (const lado of [1, -1]) {

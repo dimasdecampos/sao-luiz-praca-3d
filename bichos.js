@@ -62,12 +62,15 @@ export function bichos(cena, largo, centro, { carrinho, cachorro, pousos }, { bo
     const modelo = new THREE.Group();
     peca(modelo, bola(.062, .06, .12).rotateX(-.25), '#8d95a3', 0, .115, 0); peca(modelo, bola(.055, .045, .1).rotateX(-.2), '#a9b0bb', 0, .135, -.02); peca(modelo, bola(.036, .06, .036).rotateX(.25), '#4f7a72', 0, .18, .085);
     peca(modelo, bola(.03, .029, .034), '#5d6573', 0, .235, .1); peca(modelo, new THREE.ConeGeometry(.009, .03, 5).rotateX(Math.PI / 2), '#3a3430', 0, .23, .145); peca(modelo, new THREE.BoxGeometry(.06, .012, .11), '#5d6573', 0, .1, -.15);
-    for (const l of [-1, 1]) peca(modelo, new THREE.CylinderGeometry(.006, .006, .07, 4), '#c4574b', l * .022, .035, .01);
+    for (const o of modelo.children) o.position.y += .015; // o corpo acima das pernas
+    for (const l of [-1, 1]) { peca(modelo, new THREE.CylinderGeometry(.007, .007, .09, 5), '#c4574b', l * .024, .045, .01); for (const a of [-.5, 0, .5, Math.PI]) peca(modelo, new THREE.BoxGeometry(.009, .008, .04).translate(0, 0, .02).rotateY(a), '#c4574b', l * .024, .005, .01); } // pernas e dedos
     const corpoGeo = fundir(modelo).children[0], N = 14;
     const asaGeo = new THREE.BufferGeometry(); asaGeo.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, .06, 0, 0, -.07, .15, 0, .05, .15, 0, .05, 0, 0, -.07, .15, 0, -.07, .15, 0, .05, .15, 0, -.07, .29, 0, -.05], 3)); asaGeo.computeVertexNormals();
     const corpos = new THREE.InstancedMesh(corpoGeo.geometry, corpoGeo.material, N), asas = new THREE.InstancedMesh(asaGeo, new THREE.MeshLambertMaterial({ color: '#b4bac4', side: THREE.DoubleSide }), N * 2);
     corpos.frustumCulled = asas.frustumCulled = false; corpos.receiveShadow = true; cena.add(corpos, asas);
-    const r = Math.random, em = p => { const a = r() * 6.28, d = Math.sqrt(r()) * 1.5; return [p.x + Math.cos(a) * d, p.z + Math.sin(a) * d]; };
+    // só no calçamento: a mureta e a terra dos canteiros são mais altas que o piso, e ali o pombo ficava enterrado até a barriga
+    const r = Math.random, pisa = (x, z) => { if (largo.bloqueio(x, z)) return false; for (let a = 0; a < 6.28; a += .785) if (largo.bloqueio(x + Math.cos(a) * .3, z + Math.sin(a) * .3)) return false; return true; };
+    const em = p => { for (let n = 0; n < 20; n++) { const a = r() * 6.28, d = Math.sqrt(r()) * 1.5, x = p.x + Math.cos(a) * d, z = p.z + Math.sin(a) * d; if (pisa(x, z)) return [x, z]; } return [p.x, p.z]; };
     const bandos = [0, 1].map(b => ({ pouso: b })), aves = Array.from({ length: N }, (_, i) => { const bando = bandos[i % 2], [x, z] = em(pousos[bando.pouso]); return { bando, x, z, y: chao(x, z), giro: r() * 6.28, bica: r() * 5, anda: 0, voo: null }; });
     const o = new THREE.Object3D(), asa = new THREE.Object3D(); o.rotation.order = 'YXZ'; let t = 0;
     quadros.push(dt => {
@@ -90,10 +93,10 @@ export function bichos(cena, largo, centro, { carrinho, cachorro, pousos }, { bo
           if (k > 0) { a.giro = Math.atan2(v.para[0] - v.de[0], v.para[2] - v.de[2]); bate = Math.sin(t * (k > .8 ? 22 : 30) + i) * .95; inclina = -.35 * Math.cos(Math.PI * k); } if (k >= 1) a.voo = null;
         } else if (a.anda > 0) { // uns passinhos, sem sair de perto do pouso
           a.anda -= dt; const nx = a.x + Math.sin(a.giro) * .35 * dt, nz = a.z + Math.cos(a.giro) * .35 * dt, p = pousos[a.bando.pouso];
-          if (Math.hypot(nx - p.x, nz - p.z) < 1.8) { a.x = nx; a.z = nz; a.y = chao(nx, nz); } else a.giro += 2.6; inclina = Math.sin(t * 16 + i) * .06;
+          if (Math.hypot(nx - p.x, nz - p.z) < 1.8 && pisa(nx, nz)) { a.x = nx; a.z = nz; a.y = chao(nx, nz); } else a.giro += 2.6; inclina = Math.sin(t * 16 + i) * .06;
         } else { a.bica -= dt; if (a.bica < 0) { a.bica = 1 + r() * 4; if (r() < .6) { a.anda = .6 + r() * 1.4; a.giro += (r() - .5) * 2.4; } } else if (a.bica < .7) inclina = Math.sin((.7 - a.bica) / .7 * Math.PI * 2) ** 2 * .85; } // bicando o chão
         o.position.set(a.x, a.y, a.z); o.rotation.set(inclina, a.giro, 0); o.scale.setScalar(1.15); o.updateMatrix(); corpos.setMatrixAt(i, o.matrix);
-        for (const l of [0, 1]) { asa.position.set(0, .15, .02); asa.rotation.set(0, l ? Math.PI : 0, bate); asa.scale.set(1, 1, 1).multiplyScalar(bate ? 1 : 0.0001); if (l) asa.rotation.set(Math.PI, 0, 0), asa.rotation.set(0, Math.PI, bate); asa.updateMatrix(); asa.matrix.premultiply(o.matrix); asas.setMatrixAt(i * 2 + l, asa.matrix); }
+        for (const l of [0, 1]) { asa.position.set(0, .165, .02); asa.rotation.set(0, l ? Math.PI : 0, bate); asa.scale.set(1, 1, 1).multiplyScalar(bate ? 1 : 0.0001); if (l) asa.rotation.set(Math.PI, 0, 0), asa.rotation.set(0, Math.PI, bate); asa.updateMatrix(); asa.matrix.premultiply(o.matrix); asas.setMatrixAt(i * 2 + l, asa.matrix); }
       });
       corpos.instanceMatrix.needsUpdate = asas.instanceMatrix.needsUpdate = true;
     });

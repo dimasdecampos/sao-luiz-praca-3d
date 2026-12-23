@@ -8,11 +8,16 @@ import { acender } from './noite.js';
 import { desgastar, marcarVao, sorteio } from './tempo.js';
 
 const PERTO_DE_ONDE_SE_ANDA = 24; // além disso é casa solta atrás das fileiras (ou na beira do rio)
-const RAIO = 110; // metros em volta do coreto: as casas que se veem da praça e as do lado da Matriz
+const RAIO = 135; // metros em volta do coreto: as casas que se veem da praça e as do lado da Matriz
 const ALTURA = 1.2; // como os casarões da praça
 const BAIA = 6; // uma porta e uma janela a cada 6 m de parede
 // casas que ficavam soltas nas pontas das fileiras (pedido em dez. 2026): um ponto dentro de cada uma, (x, z)
-const TIRADAS = [[0.3, 55], [-42.7, 30], [4.1, -48.4], [55.5, -17.3], [18.3, 63.7]];
+export const TIRADAS = [[-42.7, 30], [4.1, -48.4], [-21.5, -42]]; // a última: ao lado da Loja Salles não há casa, é a subida da ponte (Street View ago. 2026)
+// ruas que se veem da praça até o fim (R. do Carvalho e atrás da polícia; o calçadão do Coretinho): aqui a distância não esconde a casa, para a
+// fileira não acabar no vazio (pedido em dez. 2026). As plantas são as reais
+const RUA_AFORA = (x, z) => (x > 56 && z < 45) || (x > -6 && x < 48 && z > 44);
+// o que o Street View (jul. 2025) mostra de cada uma: um ponto dentro da casa, pavimentos e cor da parede
+const VISTAS_NA_RUA = [[87, -8, 2, '#a9dcd2'], [92, -5, 2, '#a9dcd2'], [93, -14, 2, '#a9dcd2'], [57, -27, 1, '#ecd08a'], [59, -35, 1, '#efece4'], [69, -47, 1, '#e58fb0'], [100, -25, 1, '#f0b48c'], [105, -24, 1, '#f0b48c'], [18, 64, 2, '#e9d6b4']];
 // as cores das casas do centro (Street View): caiadas, amarelas, verdes, azuis, rosadas
 const CORES = ['#f7f4ec', '#f7f4ec', '#fbfaf5', '#f3d481', '#f1da94', '#cfe4c1', '#d5e6f4', '#f3dacd', '#eedbca', '#e8ac78', '#f6f5f1', '#e9eef0', '#f3ce66', '#bfd9e8'];
 const MOLDURAS = ['#2d4f9c', '#8e2a28', '#2f7d46', '#94673d', '#3768b2', '#86282b', '#5b3a26'];
@@ -74,7 +79,7 @@ function retangulo(p) {
 }
 
 // ponto dentro do polígono (x, z alternados)
-function dentro(p, x, z) {
+export function dentro(p, x, z) {
   let d = false;
   for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) {
     const xi = p[i], zi = p[i + 1], xj = p[j], zj = p[j + 1];
@@ -210,12 +215,13 @@ export function entorno(cena, sup, casas, ocupado, centro, vistas = null, bloque
     return Math.hypot(r.x - ax - dx * t, r.z - az - dz * t);
   }));
   const tirada = r => TIRADAS.some(([x, z]) => { const dx = x - r.x, dz = z - r.z; return Math.abs(dx * r.ux + dz * r.uz) < r.L / 2 && Math.abs(-dx * r.uz + dz * r.ux) < r.D / 2; });
-  const visiveis = (vistas ? primeiraFileira(postos, vistas, bloqueios, ocupado).filter(r => ateAndar(r) <= PERTO_DE_ONDE_SE_ANDA) : postos).filter(r => !tirada(r));
+  const visiveis = (vistas ? primeiraFileira(postos, vistas, bloqueios, ocupado).filter(r => ateAndar(r) <= PERTO_DE_ONDE_SE_ANDA || RUA_AFORA(r.x, r.z)) : postos).filter(r => !tirada(r));
+  const contem = (r, x, z, f = 0) => { const dx = x - r.x, dz = z - r.z; return Math.abs(dx * r.ux + dz * r.uz) < r.L / 2 + f && Math.abs(-dx * r.uz + dz * r.ux) < r.D / 2 + f; };
   for (const r of visiveis) {
-    const cantos = cantosDe(r), longe = r.longe;
-    const andares = longe < 80 && r.D > 7 && r.L > 8 && sorte() < .35 ? 2 : 1, H = (andares === 2 ? 8 : 4.6) * ALTURA;
+    const cantos = cantosDe(r), longe = r.longe, vista = VISTAS_NA_RUA.find(([x, z]) => contem(r, x, z));
+    const andares = vista ? vista[2] : longe < 80 && r.D > 7 && r.L > 8 && sorte() < .35 ? 2 : 1, H = (andares === 2 ? 8 : 4.6) * ALTURA;
     const chao = cantos.map(([x, z]) => sup(x, z)), alto = Math.max(...chao), baixo = Math.min(...chao) - .6;
-    const cor = new THREE.Color(CORES[Math.floor(sorte() * CORES.length)]);
+    const cor = new THREE.Color(vista ? vista[3] : CORES[Math.floor(sorte() * CORES.length)]);
     const pos = [], uv = [], col = [];
     const salto = visiveis.indexOf(r) * 5; // a textura se repete: começar noutra repetição muda só quais janelas acendem
     for (let i = 0; i < 4; i++) {

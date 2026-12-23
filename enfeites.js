@@ -24,7 +24,7 @@ export function enfeitar(por, CORES, BRANCO, { coreto: { x, z, y, R, giro }, pos
   // árvores: pisca-pisca nas folhas e espiral no tronco; cada árvore de um jeito (branca quente ou colorida)
   for (const t of tufos) {
     const branca = t.arvore % 3 !== 1;
-    for (let i = 0, n = Math.round(5 + t.r * 5); i < n; i++) { const a = r() * 6.283, v = r() * 1.7 - .85, c = Math.sqrt(1 - v * v), q = t.r * 1.03; por(t.x + Math.cos(a) * c * q, t.y + v * q * .78, t.z + Math.sin(a) * c * q, branca ? BRANCO : colorida(i), .4, r() * 6.28); }
+    for (let i = 0, n = Math.round(5 + t.r * 5); i < n; i++) { const a = r() * 6.283, v = r() * 1.7 - .85, c = Math.sqrt(1 - v * v), q = t.r * 1.03; por(t.x + Math.cos(a) * c * q, t.y + v * t.alto * .84, t.z + Math.sin(a) * c * q, branca ? BRANCO : colorida(i), .4, r() * 6.28); }
   }
   for (const a of arvores) for (let h = .5; h < a.alto; h += .13) por(a.x + Math.cos(h * 7) * (a.grossura * .9 + .03), a.y + h, a.z + Math.sin(h * 7) * (a.grossura * .9 + .03), BRANCO, .32, r() * 6.28);
   // a Matriz: o contorno das torres, do frontão, das volutas e da porta. ponto(y, lado) está no plano da fachada

@@ -10,13 +10,14 @@ import { painel } from './painel.js';
 import { guardado, guardar, sortear } from './perfil.js';
 import { praca as montarPraca, CENTRO, POLICIA, EIXO, FRENTE_IGREJA } from './praca.js';
 import { escadas } from './escadas.js';
-import { entorno } from './entorno.js';
+import { entorno, TIRADAS, dentro as naPlanta } from './entorno.js';
 import { projetor } from './projetor.js';
 import { fundir } from './leve.js';
 import { noite } from './noite.js';
 import { planta } from './tempo.js';
 import { enfeitar } from './enfeites.js';
 import { bichos, lugares } from './bichos.js';
+import { cameraLivre } from './camera-livre.js';
 import { gestos, GESTO } from './gestos.js';
 import { podeCapturar, capturar } from './captura.js';
 
@@ -38,7 +39,14 @@ export async function criarCidade(area) {
   const escalaIgreja = nome => (/Matriz|Mercês/.test(nome) ? 1.15 : 1.4);
   // o miolo da praça é plano (fotos): o relevo só volta aos poucos dos 15 aos 36 m do coreto; sem isso o chão subia e enterrava a base dele
   const base = funcaoRelevo(relevo), PLANO = base(CENTRO.x, CENTRO.z) * ALTO + .3;
-  const alt = (x, z) => { const h = base(x, z) * ALTO, t = Math.min(1, Math.max(0, (Math.hypot(x - CENTRO.x, z - CENTRO.z) - 15) / 21)); return PLANO + (h - PLANO) * t * t * (3 - 2 * t); };
+  // o rio corre num nível só, abaixo da praça: o relevo (um ponto a cada 20 m) punha trechos dele acima da cidade. Leito plano e barrancos suaves
+  const RIO = PLANO - 9, trechosRio = d.rios.filter(r => r.w > 10).flatMap(r => r.p.slice(1).map(([bx, bz], i) => ({ ax: r.p[i][0], az: r.p[i][1], dx: bx - r.p[i][0], dz: bz - r.p[i][1], meia: r.w / 2 })));
+  const aoRio = (x, z) => trechosRio.reduce((m, q) => { const k = Math.min(1, Math.max(0, ((x - q.ax) * q.dx + (z - q.az) * q.dz) / (q.dx * q.dx + q.dz * q.dz || 1))); return Math.min(m, Math.hypot(x - q.ax - q.dx * k, z - q.az - q.dz * k) - q.meia); }, Infinity);
+  const alt = (x, z) => { const h = comRio(x, z, base(x, z) * ALTO), t = Math.min(1, Math.max(0, (Math.hypot(x - CENTRO.x, z - CENTRO.z) - 15) / 21)); return PLANO + (h - PLANO) * t * t * (3 - 2 * t); };
+  function comRio(x, z, h) {
+    if (Math.hypot(x - CENTRO.x, z - CENTRO.z) < 40) return h;
+    const k = Math.min(1, Math.max(0, (aoRio(x, z) - 2) / 18)); return k >= 1 ? h : RIO + (h - RIO) * k * k * (3 - 2 * k);
+  }
   let s = 3; const sorte = () => (s = (s * 16807) % 2147483647) / 2147483647;
   const um = l => l[Math.floor(sorte() * l.length)];
 
@@ -64,10 +72,10 @@ export async function criarCidade(area) {
 
   // ---------- chão: o terreno de verdade pintado com pasto, matas, ruas e o rio ----------
   // Um pedaço do terreno (cerca de 0,5 km) com a mesma grade do relevo; o piso detalhado da praça (praca.js) fica por cima.
-  const R = relevo, W = R.x1 - R.x0, D = R.z1 - R.z0, NX = 215, NZ = 188, celular = area.clientWidth < 700, maxTex = renderer.capabilities.maxTextureSize;
+  const R = relevo, W = R.x1 - R.x0, D = R.z1 - R.z0, NX = 215 * 3, NZ = 188 * 3, celular = area.clientWidth < 700, maxTex = renderer.capabilities.maxTextureSize;
   const manchas = Array.from({ length: 2600 }, () => [um(['rgba(160,185,80,.35)', 'rgba(90,125,50,.3)', 'rgba(185,175,95,.22)', 'rgba(120,150,60,.35)']), R.x0 + sorte() * W, R.z0 + sorte() * D, 6 + sorte() * 45, 4 + sorte() * 25, sorte() * 3]);
   const praca = d.verdes.filter(v => v.t === 'park');
-  const CHAO_CASAS = '#d6d5d1', TELHADO = '#b9b7b1'; // cinza onde há casas
+  const CHAO_CASAS = '#b9bb9c', TELHADO = '#a8826a'; // quintais e telhados, como no satélite
   function pintar(x0, z0, x1, z1, T) {
     const e = T / (x1 - x0), tela = document.createElement('canvas'); tela.width = T; tela.height = Math.round((z1 - z0) * e);
     const g = tela.getContext('2d');
@@ -81,19 +89,22 @@ export async function criarCidade(area) {
     // a área urbana inteira em cinza clarinho (casas, quintais e miolo das quadras); a beira do rio continua verde
     g.beginPath();
     for (const p of d.urbano) { g.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) g.lineTo(p[i], p[i + 1]); g.closePath(); }
-    g.fillStyle = CHAO_CASAS; g.fill('evenodd');
+    // só em volta da praça: ao longe não há casa montada, e quintal ou telhado pintado no morro virava mancha marrom. Dali em diante é verde
+    const some = g.createRadialGradient(CENTRO.x, CENTRO.z, 105, CENTRO.x, CENTRO.z, 165); some.addColorStop(0, CHAO_CASAS); some.addColorStop(1, CHAO_CASAS + '00');
+    const casasPerto = d.casas.filter(p => Math.hypot(p[0] - CENTRO.x, p[1] - CENTRO.z) < 125 && !TIRADAS.some(([x, z]) => naPlanta(p, x, z)));
+    g.fillStyle = some; g.fill('evenodd');
     for (const r of d.rios) linha(r.p, r.w + (r.w > 10 ? 36 : 14), '#7f9e48');
     // as casas, uma a uma (também as da beira do rio e as isoladas): um pouco de quintal em volta e o telhado um tom abaixo.
     // Cada passada é um traço só, para a cor ficar uniforme
     g.beginPath();
-    for (const p of d.casas) { if (p[0] < x0 - 60 || p[0] > x1 + 60 || p[1] < z0 - 60 || p[1] > z1 + 60) continue; g.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) g.lineTo(p[i], p[i + 1]); g.closePath(); }
+    for (const p of casasPerto) { if (p[0] < x0 - 60 || p[0] > x1 + 60 || p[1] < z0 - 60 || p[1] > z1 + 60) continue; g.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) g.lineTo(p[i], p[i + 1]); g.closePath(); }
     g.lineJoin = g.lineCap = 'round'; g.lineWidth = 7; g.strokeStyle = g.fillStyle = CHAO_CASAS; g.stroke(); g.fill();
     for (const v of d.verdes) if (v.t === 'park' || v.t === 'pitch' || v.t === 'cemetery') area_(v.p, { park: '#9cbd5c', pitch: '#7fae55', cemetery: '#b9b7a6' }[v.t]); // praças e campos
     g.beginPath();
-    for (const p of d.casas) { g.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) g.lineTo(p[i], p[i + 1]); g.closePath(); }
+    for (const p of casasPerto) { g.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) g.lineTo(p[i], p[i + 1]); g.closePath(); }
     g.fillStyle = TELHADO; g.fill();
-    for (const r of d.rios) { linha(r.p, r.w + 12, '#5f7d3a'); linha(r.p, r.w, '#8c7a50'); linha(r.p, r.w * .45, '#9a8a60'); }
-    for (const p of d.aguas) area_(p, '#8c7a50');
+    for (const r of d.rios) { linha(r.p, r.w + 12, '#5f7d3a'); linha(r.p, r.w, '#6f6c50'); }
+    for (const p of d.aguas) area_(p, '#6f6c50');
     for (const r of d.ruas) linha(r.p, r.w + 1.6, '#d8cdb8');
     for (const r of d.ruas) linha(r.p, r.w * .85, r.w > 3 ? '#a9a196' : '#c4b79c');
     for (const v of praca) linha(v.p, 3, '#e8dfca');
@@ -114,9 +125,10 @@ export async function criarCidade(area) {
   const col = x => Math.round((x - R.x0) / W * NX), lin = z => Math.round((z - R.z0) / D * NZ);
   const chaoCidade = terreno(col(-260), col(270), lin(-250), lin(270), 1024);
   // a altura exata da malha do terreno (os mesmos triângulos), para o que fica rente ao chão não afundar nem flutuar
+  const nos = new Map(); // as alturas já calculadas dos cantos da malha
   const sup = (x, z) => {
     const fx = (x - R.x0) / W * NX, fz = (z - R.z0) / D * NZ, i = Math.floor(fx), k = Math.floor(fz), u = fx - i, v = fz - k;
-    const no = (a, b) => alt(R.x0 + W * a / NX, R.z0 + D * b / NZ);
+    const no = (a, b) => { const c = b * 4096 + a; let h = nos.get(c); if (h === undefined) nos.set(c, h = alt(R.x0 + W * a / NX, R.z0 + D * b / NZ)); return h; };
     if (u + v <= 1) { const h = no(i, k); return h + (no(i + 1, k) - h) * u + (no(i, k + 1) - h) * v; }
     const h = no(i + 1, k + 1); return h + (no(i, k + 1) - h) * (1 - u) + (no(i + 1, k) - h) * (1 - v);
   };
@@ -143,7 +155,7 @@ export async function criarCidade(area) {
   fundir(subir.pecas);
   // casarões em volta da praça: as peças lisas viram uma malha só; as fachadas têm textura própria
   const casaroes = casario(alt);
-  sombrear(fundir(casaroes.lisos)); sombrear(fundir(casaroes.pintados));
+  const solidos = [sombrear(fundir(casaroes.lisos)), sombrear(fundir(casaroes.pintados))];
 
   // as outras casas em volta da praça e ao lado da Matriz: cada planta que ainda não tem desenho próprio vira uma casa
   const dentroDe = (pol, x, z) => pol.reduce((r, [ax, az], i) => { const [bx, bz] = pol[(i + 1) % pol.length]; return (az > z) !== (bz > z) && x < ax + (z - az) / (bz - az) * (bx - ax) ? !r : r; }, false);
@@ -160,6 +172,49 @@ export async function criarCidade(area) {
   // só a primeira fileira: o que se vê andando pela praça, pelo largo e pela pracinha (casarões e igrejas tapam o que está atrás)
   const bloqueios = ocupados.map(o => ({ x: o.x, z: o.z, ux: o.ax, uz: o.az, L: o.a * 2, D: o.b * 2 }));
   const outras = entorno(cena, sup, d.casas, ocupado, CENTRO, AREA, bloqueios);
+  { // a água, no fundo da calha: uma fita plana (as margens do terreno recortam a beira), e as pontes das ruas que cruzam o rio
+    const pos = [], y = RIO + 1.1, quad = (a, b, c, e) => pos.push(...a, ...b, ...c, ...a, ...c, ...e);
+    for (const r of d.rios) if (r.w > 10) for (let i = 1; i < r.p.length; i++) {
+      let [ax, az] = r.p[i - 1], [bx, bz] = r.p[i]; if (Math.min(Math.hypot(ax, az), Math.hypot(bx, bz)) > 330) continue;
+      const l = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / l, uz = (bz - az) / l, m = r.w / 2 + 9; ax -= ux * 6; az -= uz * 6; bx += ux * 6; bz += uz * 6; // as pontas se cobrem nas curvas
+      quad([ax - uz * m, y, az + ux * m], [bx - uz * m, y, bz + ux * m], [bx + uz * m, y, bz - ux * m], [ax + uz * m, y, az - ux * m]);
+    }
+    const agua = new THREE.BufferGeometry(); agua.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); agua.computeVertexNormals();
+    cena.add(new THREE.Mesh(agua, new THREE.MeshLambertMaterial({ color: '#77775c', side: THREE.DoubleSide })));
+    const ponte = [], mureta = [], quad2 = (l, a, b, c, e) => l.push(...a, ...b, ...c, ...a, ...c, ...e);
+    for (const r of d.ruas) {
+      const pts = []; // a rua de 2 em 2 metros
+      for (let i = 1; i < r.p.length; i++) { const [ax, az] = r.p[i - 1], [bx, bz] = r.p[i], n = Math.max(1, Math.round(Math.hypot(bx - ax, bz - az) / 2)); for (let k = 0; k < n; k++) pts.push([ax + (bx - ax) * k / n, az + (bz - az) * k / n]); }
+      pts.push(r.p[r.p.length - 1]);
+      for (let i = 0; i < pts.length; i++) {
+        if (Math.hypot(...pts[i]) > 260 || aoRio(...pts[i]) >= 0) continue;
+        let a = i, b = i; while (a > 0 && aoRio(...pts[a]) < 21) a--; while (b < pts.length - 1 && aoRio(...pts[b]) < 21) b++;
+        const ya = sup(...pts[a]) + .12, yb = sup(...pts[b]) + .12, m = r.w / 2, lados = [];
+        for (let k = a; k <= b; k++) { const p = pts[Math.max(a, k - 1)], q = pts[Math.min(b, k + 1)], l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, nx = -(q[1] - p[1]) / l * m, nz = (q[0] - p[0]) / l * m, h = ya + (yb - ya) * (k - a) / (b - a || 1); lados.push([[pts[k][0] + nx, h, pts[k][1] + nz], [pts[k][0] - nx, h, pts[k][1] - nz]]); }
+        const sobe = (p, h) => [p[0], p[1] + h, p[2]];
+        for (let k = 1; k < lados.length; k++) { quad2(ponte, lados[k - 1][0], lados[k][0], lados[k][1], lados[k - 1][1]); for (const e of [0, 1]) { const p = lados[k - 1][e], q = lados[k][e]; quad2(mureta, sobe(p, -.9), sobe(q, -.9), sobe(q, 1), sobe(p, 1)); } }
+        i = b;
+      }
+    }
+    for (const [l, cor] of [[ponte, '#8f8b84'], [mureta, '#eceae3']]) if (l.length) { const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(l, 3)); q.computeVertexNormals(); cena.add(new THREE.Mesh(q, new THREE.MeshLambertMaterial({ color: cor, side: THREE.DoubleSide }))); }
+  }
+  { // a mata da beira do rio (Street View, na saída da ponte): copas baixas dos dois lados da água, num desenho só
+    const naRua = (x, z) => d.ruas.some(r => r.p.some(([bx, bz], i) => { if (!i) return false; const [ax, az] = r.p[i - 1], dx = bx - ax, dz = bz - az, k = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(x - ax - dx * k, z - az - dz * k) < r.w / 2 + 3.5; }));
+    const copa = new THREE.IcosahedronGeometry(1, 1), pc = copa.attributes.position, lugares_ = [], naCasa = (x, z) => d.casas.some(p => Math.abs(p[0] - x) < 60 && Math.abs(p[1] - z) < 60 && dentroDe(Array.from({ length: p.length / 2 }, (_, i) => [p[i * 2], p[i * 2 + 1]]), x, z));
+    for (let i = 0; i < pc.count; i++) { const f = 1 + Math.sin(pc.getX(i) * 6.3) * Math.cos(pc.getZ(i) * 5.1 + pc.getY(i) * 4) * .16; pc.setXYZ(i, pc.getX(i) * f, pc.getY(i) * f, pc.getZ(i) * f); }
+    copa.setAttribute('normal', new THREE.BufferAttribute(pc.array.slice(), 3)); copa.normalizeNormals();
+    for (const r of d.rios) if (r.w > 10) for (let i = 1; i < r.p.length; i++) {
+      const [ax, az] = r.p[i - 1], [bx, bz] = r.p[i], l = Math.hypot(bx - ax, bz - az);
+      for (let t = 0; t < l; t += 4.5) for (const lado of [-1, 1]) for (const fila of [0, 1]) {
+        const f = lado * (r.w / 2 + 3 + fila * 5 + sorte() * 3), u = t + sorte() * 3, x = ax + (bx - ax) * u / l - (bz - az) / l * f, z = az + (bz - az) * u / l + (bx - ax) / l * f, longe = Math.hypot(x - CENTRO.x, z - CENTRO.z);
+        if (longe < 45 || longe > 190 || sorte() < .2 || naRua(x, z) || naCasa(x, z)) continue;
+        const q = 2.4 + sorte() * 2.2; lugares_.push([x, sup(x, z) + q * .7, z, q, sorte()]);
+      }
+    }
+    const mata = new THREE.InstancedMesh(copa, new THREE.MeshLambertMaterial(), lugares_.length), o = new THREE.Object3D(), VERDE = ['#5b7343', '#4f6b39', '#6c8150', '#47602f'];
+    lugares_.forEach(([x, y, z, q, k], i) => { o.position.set(x, y, z); o.rotation.y = k * 6; o.scale.set(q, q * (.85 + k * .4), q); o.updateMatrix(); mata.setMatrixAt(i, o.matrix); mata.setColorAt(i, new THREE.Color(VERDE[Math.floor(k * 4)])); });
+    cena.add(mata);
+  }
   largo.escurecer([...subir.pes, ...casaroes.plantas.map(p => ({ p: planta(p.x, p.z, p.fz, -p.fx, p.L + .1, p.D), vai: 1.3, f: .55 })), ...outras.map(r => ({ p: planta(r.x, r.z, r.ux, r.uz, r.L, r.D), vai: 1.2, f: .5 }))]);
   renderer.shadowMap.needsUpdate = true;
 
@@ -214,7 +269,7 @@ export async function criarCidade(area) {
     const px = Math.max(13, Math.round(Math.min(c.width, c.height) * .026)); g.font = `700 ${px}px ${getComputedStyle(area).fontFamily}`; g.textAlign = 'right'; g.fillStyle = '#fff'; g.shadowColor = 'rgba(0,0,0,.7)'; g.shadowBlur = px * .5;
     g.fillText('São Luiz do Paraitinga · 3d.slparaitinga.com', c.width - px, c.height - px);
   };
-  gestos(area, { fazer: n => { eu.gesto(null, n); eu.dizer(GESTO + n); }, fotografar: async () => {
+  const { foto } = gestos(area, { fazer: n => { eu.gesto(null, n); eu.dizer(GESTO + n); }, fotografar: async () => {
     // com o vídeo na tela, no computador: a cena exata, se a pessoa autorizar; senão, a imagem mais próxima que o YouTube oferece
     if (cine.naTela && podeCapturar()) { const c = await capturar(area); if (c) { assinar(c.getContext('2d'), c); return c; } }
     const cena = await cine.cena(); return new Promise(ok => { cine.posar(cena); revelar = tela => { cine.posar(null); ok(tela); }; });
@@ -248,11 +303,15 @@ export async function criarCidade(area) {
 
   // toque sem arrastar: o boneco vai até lá
   let apertou = null;
-  renderer.domElement.addEventListener('pointerdown', e => { apertou = e.isPrimary ? [e.clientX, e.clientY] : null; });
+  renderer.domElement.addEventListener('pointerdown', e => {
+    if (e.pointerType === 'mouse' && e.button === 2 && !cine.vendo && !editando) livreCam.soltar(true); // arrastar com o botão direito já solta a câmera
+    apertou = e.isPrimary ? [e.clientX, e.clientY] : null;
+  });
   renderer.domElement.addEventListener('pointerup', e => {
-    if (editando || !apertou || Math.hypot(e.clientX - apertou[0], e.clientY - apertou[1]) > 6) return;
+    if (editando || e.button !== 0 || !apertou || Math.hypot(e.clientX - apertou[0], e.clientY - apertou[1]) > 6) return;
     const r = renderer.domElement.getBoundingClientRect(), mira = new THREE.Raycaster();
     mira.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2), camera);
+    if (livreCam.solta) { if (!livreCam.mostrar()) focar(mira); return; }
     const laDentro = dentro && naIgreja(eu.posicao);
     const [toque] = mira.intersectObjects([...clicaveis, largo.chao, chaoCidade, ...(laDentro ? [dentro.grupo] : [])], true);
     const banco = acharBanco(mira.ray, toque ? toque.distance + .5 : 300, laDentro ? [...largo.bancos, ...dentro.bancos] : largo.bancos);
@@ -260,6 +319,16 @@ export async function criarCidade(area) {
     else if (toque && cine.eh(toque.object)) { if (cine.perto(eu.posicao)) cine.abrir(); else eu.ir(...cine.diante); }
     else if (toque) eu.ir(toque.point.x, toque.point.z);
   });
+  // câmera livre: o toque escolhe em volta do que ela gira (o boneco, uma árvore, uma fachada, o coreto, o chão)
+  function focar(mira) {
+    const raio = mira.ray, ponto = new THREE.Vector3(), bola = new THREE.Sphere(); let melhor = null, limite = Infinity;
+    const [toque] = mira.intersectObjects([...clicaveis, ...solidos, largo.chao, chaoCidade, ...(dentro && dentro.grupo.visible ? [dentro.grupo] : [])], true);
+    if (toque) { limite = toque.distance; melhor = toque.point.clone(); }
+    const testar = (x, y, z, r, alvo) => { if (raio.intersectSphere(bola.set(ponto.set(x, y, z), r), ponto) && ponto.distanceTo(raio.origin) < limite) { limite = ponto.distanceTo(raio.origin); melhor = alvo; } };
+    for (const t of largo.tufos) { const a = largo.arvores[t.arvore - 1]; testar(t.x, t.y, t.z, t.r * .85, new THREE.Vector3(a.x, t.y, a.z)); }
+    testar(eu.posicao.x, eu.posicao.y + 1, eu.posicao.z, .8, peito());
+    if (melhor) livreCam.mirar(melhor);
+  }
   // o toque pegou num banco? olha onde o raio passa na altura do assento e na do encosto; o mais perto antes de limite
   function acharBanco(raio, limite, bancos) {
     const { origin: o, direction: d } = raio; let melhor = null;
@@ -284,6 +353,13 @@ export async function criarCidade(area) {
   controles.target.copy(eu.posicao).setY(eu.posicao.y + OLHOS);
   camera.position.copy(controles.target).addScaledVector(fora, 15);
 
+  const peito = () => eu.posicao.clone().setY(eu.posicao.y + OLHOS);
+  const livreCam = cameraLivre(area, { camera, controles, foto, centro: CENTRO, boneco: peito, mudou: sim => {
+      teclas.clear(); if (sim) return;
+      const d = v.subVectors(camera.position, controles.target); if (d.length() > 15) camera.position.copy(controles.target).add(d.setLength(15)); // volta para perto do boneco
+    },
+    chao: (x, z) => { const h = piso(x, z); return Number.isFinite(h) ? h : largo.altura(x, z); } });
+
   const medir = () => {
     const r = area.getBoundingClientRect(); if (!r.width) return;
     renderer.setSize(r.width, r.height); camera.aspect = r.width / r.height; ajustarVista();
@@ -296,7 +372,7 @@ export async function criarCidade(area) {
   }
   // editando o personagem: a câmera chega perto, de frente, e fica girando devagar em volta
   function editar(sim) {
-    cine.sair();
+    cine.sair(); livreCam.soltar(false);
     editando = sim; teclas.clear();
     controles.autoRotate = sim; controles.autoRotateSpeed = 1.6;
     if (sim) { camera.position.copy(controles.target).add(new THREE.Vector3(Math.sin(eu.rumo) * 4.6, .35, Math.cos(eu.rumo) * 4.6)); distancia = 4.6; }
@@ -311,6 +387,7 @@ export async function criarCidade(area) {
   // assistindo ao filme do coreto (projetor.js): a câmera gira em volta do telão e depois volta para o boneco
   const guardada = new THREE.Vector3();
   function assistir(sim) {
+    if (sim) livreCam.soltar(false);
     Object.assign(controles, { minDistance: sim ? 1.5 : 3.5, maxDistance: sim ? 25 : 140, minPolarAngle: sim ? .9 : 0, maxPolarAngle: 118 * Math.PI / 180 });
     ajustarVista();
     if (sim) guardada.copy(camera.position).sub(controles.target);
@@ -319,13 +396,15 @@ export async function criarCidade(area) {
   const eixoY = new THREE.Vector3(0, 1, 0), girar = a => camera.position.sub(controles.target).applyAxisAngle(eixoY, a).add(controles.target);
 
   // teclado: ↑/W anda para a frente, ↓/S para trás, ←/A e →/D viram (Shift corre)
-  const MAPA = { ArrowUp: 'f', KeyW: 'f', ArrowDown: 't', KeyS: 't', ArrowLeft: 'e', KeyA: 'e', ArrowRight: 'd', KeyD: 'd' };
+  const MAPA = { ArrowUp: 'f', KeyW: 'f', ArrowDown: 't', KeyS: 't', ArrowLeft: 'e', KeyA: 'e', ArrowRight: 'd', KeyD: 'd' }, ALTURAS = { KeyQ: 'baixo', KeyE: 'cima' }; // Q e E: só com a câmera livre
   const teclas = new Set();
   addEventListener('keydown', ev => {
-    if (editando || !MAPA[ev.code] || ev.target.closest?.('input, textarea')) return;
-    teclas.add(MAPA[ev.code]); if (ev.shiftKey) teclas.add('correr'); ev.preventDefault();
+    if (ev.ctrlKey || ev.metaKey || ev.altKey) return; // atalhos do navegador
+    const qual = MAPA[ev.code] || (livreCam.solta && ALTURAS[ev.code]);
+    if (editando || !qual || ev.target.closest?.('input, textarea')) return;
+    teclas.add(qual); if (ev.shiftKey) teclas.add('correr'); ev.preventDefault();
   });
-  addEventListener('keyup', ev => { if (MAPA[ev.code]) teclas.delete(MAPA[ev.code]); if (ev.key === 'Shift') teclas.delete('correr'); if (![...teclas].some(t => t !== 'correr')) teclas.clear(); });
+  addEventListener('keyup', ev => { teclas.delete(MAPA[ev.code] || ALTURAS[ev.code]); if (ev.key === 'Shift') teclas.delete('correr'); if (![...teclas].some(t => t !== 'correr')) teclas.clear(); });
   addEventListener('blur', () => teclas.clear());
   const frente = new THREE.Vector3(), lado = new THREE.Vector3();
   function andarComTeclas() {
@@ -336,6 +415,22 @@ export async function criarCidade(area) {
     eu.ir(eu.posicao.x + frente.x * f * 2.5, eu.posicao.z + frente.z * f * 2.5, { teclado: true, correr: teclas.has('correr') });
   }
   let dtTeclas = 0;
+
+  // as casas também seguram a câmera (antes ela entrava nelas): a quantos metros de `de`, na direção dir, fica a primeira parede.
+  // soDentro: só vale a casa em que a ponta (a dist metros) caiu dentro; passar por trás de uma pode
+  const CASAS = [...casaroes.plantas.map(p => ({ x: p.x, z: p.z, ux: p.fz, uz: -p.fx, L: p.L + 1, D: p.D + 2 })), ...outras, { x: POLICIA.x, z: POLICIA.z, ux: POLICIA.fz, uz: -POLICIA.fx, L: POLICIA.larg, D: POLICIA.fundo }]
+    .map(c => ({ ...c, topo: sup(c.x, c.z) + 10.5 }));
+  function parede(de, dir, dist, soDentro) {
+    let perto = Infinity;
+    for (const c of CASAS) {
+      const dx = de.x - c.x, dz = de.z - c.z, p = [dx * c.ux + dz * c.uz, -dx * c.uz + dz * c.ux], d = [dir.x * c.ux + dir.z * c.uz, -dir.x * c.uz + dir.z * c.ux], m = [c.L / 2, c.D / 2];
+      let t0 = 0, t1 = Infinity;
+      for (const i of [0, 1]) { if (Math.abs(d[i]) < 1e-6) { if (Math.abs(p[i]) > m[i]) t1 = -1; continue; } const a = (-m[i] - p[i]) / d[i], b = (m[i] - p[i]) / d[i]; t0 = Math.max(t0, Math.min(a, b)); t1 = Math.min(t1, Math.max(a, b)); }
+      if (t0 >= t1 || t0 <= 0 || t0 > dist || t0 >= perto || de.y + dir.y * (soDentro ? dist : t0) > c.topo || (soDentro && t1 < dist)) continue; // t0 = 0: já parte de dentro
+      perto = t0;
+    }
+    return perto;
+  }
 
   const v = new THREE.Vector3(), passo = new THREE.Vector3();
   let antes = 0, distancia = 9;
@@ -354,7 +449,7 @@ export async function criarCidade(area) {
       }
     }
     ceu.quadro(t, camera);
-    dtTeclas = dt; if (teclas.size) { cine.sair(); andarComTeclas(); }
+    dtTeclas = dt; if (teclas.size && !livreCam.solta) { cine.sair(); andarComTeclas(); }
     eu.andar(dt); animais.quadro(dt); igrejaQuadro(dt);
     if (FILME && filme.livre) { // câmera do roteiro do filme, sem a de seguir o boneco
       filme.livre(camera); eu.grupo.visible = filme.boneco !== false; renderer.render(cena, camera); papo.quadro(camera, false); ui.quadro(camera); return;
@@ -372,18 +467,21 @@ export async function criarCidade(area) {
       camera.position.copy(escolhida); return;
     }
     // andando, a câmera vai sozinha para trás do boneco, olhando para onde ele vai (menos andando de ré)
-    if (eu.movendo && !teclas.has('t') && !arrastando && t - soltou > 1500) {
+    if (livreCam.solta) livreCam.quadro(dt, teclas);
+    else if (eu.movendo && !teclas.has('t') && !arrastando && t - soltou > 1500) {
       const az = Math.atan2(camera.position.x - controles.target.x, camera.position.z - controles.target.z), quer = eu.rumo + Math.PI;
       girar(Math.atan2(Math.sin(quer - az), Math.cos(quer - az)) * Math.min(1, dt * 2.2));
     }
     // a câmera acompanha o boneco
-    passo.copy(eu.posicao).setY(eu.posicao.y + OLHOS).sub(controles.target).multiplyScalar(Math.min(1, dt * 6));
-    controles.target.add(passo); camera.position.add(passo);
+    if (!livreCam.solta) {
+      passo.copy(eu.posicao).setY(eu.posicao.y + OLHOS).sub(controles.target).multiplyScalar(Math.min(1, dt * 6));
+      controles.target.add(passo); camera.position.add(passo);
+    }
     // modo drone: afastar (pinça ou scroll) sobe até 140 m, e a câmera vai se inclinando para o chão conforme sobe
-    const alto = THREE.MathUtils.clamp((distancia - 15) / 45, 0, 1);
+    const alto = livreCam.solta ? 0 : THREE.MathUtils.clamp((distancia - 15) / 45, 0, 1); // solta, ela pode ficar baixa mesmo longe
     controles.maxPolarAngle = THREE.MathUtils.degToRad(118 - 78 * alto);
     cena.fog.near = 110 + distancia; cena.fog.far = 290 + distancia; // a neblina acompanha a altura do drone
-    controles.update();
+    controles.update(dt);
     distancia = camera.position.distanceTo(controles.target);
     escolhida.copy(camera.position); // onde a pessoa pôs a câmera (as colisões abaixo só valem para este quadro)
     // câmera de terceira pessoa: chega mais perto do boneco em vez de entrar numa copa
@@ -391,11 +489,12 @@ export async function criarCidade(area) {
     let livre = distancia;
     const naNave = dentro && dentro.naNave(de.x, de.y, de.z); // dentro da igreja: a câmera fica entre as paredes e debaixo da abóbada
     const perto = distancia < 20 && !naNave; // lá do alto o coreto, as copas e a igreja não puxam a câmera de volta
-    for (const c of perto ? largo.copas : []) {
+    for (const c of perto && !livreCam.solta ? largo.copas : []) {
       const ox = de.x - c.x, oy = de.y - c.y, oz = de.z - c.z, b = ox * dir.x + oy * dir.y + oz * dir.z, cc = ox * ox + oy * oy + oz * oz - c.r * c.r, h = b * b - cc;
       if (h > 0) { const k = -b - Math.sqrt(h); if (k > 0 && k < livre) livre = k; }
     }
     for (let k = .5; perto && k < livre; k += .5) if (subir.naIgreja(de.x + dir.x * k, de.y + dir.y * k, de.z + dir.z * k)) { livre = k; break; }
+    if (!naNave) livre = Math.min(livre, parede(de, dir, distancia, !perto || livreCam.solta));
     if (naNave) for (let k = .25; k < livre; k += .25) if (!dentro.naNave(de.x + dir.x * k, de.y + dir.y * k, de.z + dir.z * k)) { livre = k; break; }
     if (livre < distancia) camera.position.copy(de).addScaledVector(dir, naNave ? Math.max(.4, livre - .2) : Math.max(1.2, livre - .3));
     // não entrar no chão: olhando para o alto, a câmera chega perto do boneco em vez de travar
@@ -406,7 +505,7 @@ export async function criarCidade(area) {
     }
     const chao = chaoEm(camera.position.x, camera.position.z);
     if (camera.position.y < chao) camera.position.y = chao;
-    eu.grupo.visible = camera.position.distanceTo(de) > 1; // muito perto, o boneco some para não tapar a vista
+    eu.grupo.visible = livreCam.solta || camera.position.distanceTo(de) > 1; // muito perto, o boneco some para não tapar a vista
     renderer.render(cena, camera); fotografou();
     papo.quadro(camera, eu.perto()); ui.quadro(camera);
     const naMatriz = naIgreja(eu.posicao);
@@ -418,7 +517,7 @@ export async function criarCidade(area) {
   if (FILME) {
     document.body.classList.add('filme');
     let relogio = 0;
-    Object.assign(filme, { THREE, cine, eu, camera, controles, papo, largo, piso, PORTA, girar, passo: dt => { relogio += dt * 1000; quadro(relogio); }, perfil: p => eu.vestir(p) });
+    Object.assign(filme, { THREE, livreCam, cine, eu, camera, controles, papo, largo, piso, PORTA, girar, passo: dt => { relogio += dt * 1000; quadro(relogio); }, perfil: p => eu.vestir(p) });
     window.__filme = filme;
   } else {
     await renderer.compileAsync(cena, camera).catch(() => {}); // a placa prepara os desenhos sem travar a página

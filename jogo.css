@@ -130,3 +130,15 @@ button:focus-visible, input:focus-visible, .perfil-cor-livre:focus-within { outl
 .foto-botoes { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 .foto-botoes a { color: inherit; text-decoration: none; }
 @media (max-width: 700px) { .assistindo .projetor-barra:not([hidden]) ~ .vista-gestos { bottom: 186px; } }
+
+/* câmera livre (camera-livre.js) */
+.camera-barra { position: absolute; left: 50%; bottom: 28px; transform: translateX(-50%); z-index: 4; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; width: 540px; max-width: calc(100% - 20px); padding: 10px; border-radius: 16px; background: rgba(255,255,255,.94); box-shadow: var(--sombra); }
+.camera-barra .chip { min-height: 40px; min-width: 44px; justify-content: center; padding: 6px 12px; font-size: .82rem; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.camera-dica { flex-basis: 100%; margin: 0; text-align: center; font-size: .78rem; line-height: 1.35; }
+.camera-solta .vista-projetor, .camera-solta .vista-nota, .camera-solta .vista-falar, .camera-solta .vista-frases { display: none; }
+.camera-solta .vista-gestos { bottom: 150px; }
+@media (max-width: 700px) { .camera-solta .vista-gestos { bottom: 214px; } }
+.filme .camera-barra { display: none; }
+.so-cena > :not(canvas, .vista-projecao, .vista-ceu, .camera-volta, .vista-foto) { display: none !important; }
+.camera-volta { position: absolute; left: 50%; bottom: 28px; transform: translateX(-50%); z-index: 4; margin: 0; padding: 8px 16px; border-radius: 16px; background: rgba(29,27,24,.72); color: #fff; font-size: .82rem; white-space: nowrap; pointer-events: none; animation: sumir-aviso .6s 2s forwards; }
+@keyframes sumir-aviso { to { opacity: 0; visibility: hidden; } }
