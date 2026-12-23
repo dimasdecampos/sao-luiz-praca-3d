@@ -280,7 +280,7 @@ export function boneco(cena, chao, perfil) {
   g.add(sombraMole(.95, .95));
 
   const altura = (x, z) => chao(x, z);
-  let x = 0, z = 0, destino = null, fase = 0, rapido = false, virar = 0, rota = [], fim = null, refez = true, toque = false;
+  let x = 0, z = 0, destino = null, fase = 0, mexe = 0, rapido = false, virar = 0, rota = [], fim = null, refez = true, toque = false;
   // banco: querSentar é o banco para onde está indo; assento, o banco em que está (modo: entrando, sentado ou saindo).
   // fila: pontos andados sem colisão, para entrar no banco ou sair dele; etapa: quantos pontos do trilho já passou; sente: 0 em pé, 1 sentado
   let gesto = null, tempoGesto = 0; // 0 acena, 1 dança, 2 bate palmas (gestos.js); andar interrompe
@@ -337,7 +337,7 @@ export function boneco(cena, chao, perfil) {
             if (d <= resta) { x = tx; z = tz; resta -= d; fila.shift(); etapa++; } else { x += dx / d * resta; z += dz / d * resta; resta = 0; }
           }
           if (!fila.length) { if (modo === 'entrando') modo = 'sentado'; else { modo = ''; assento = null; } }
-          fase += dt * PASSO * 2.6;
+          fase += dt * PASSO * .7 * 3.5; // entrando ou saindo do banco, mais devagar
         }
       } else if (destino) {
         // o quadro pode ser longo (celular lento): anda em passos de no máximo 8 cm, para a colisão ser igual em qualquer aparelho
@@ -360,8 +360,8 @@ export function boneco(cena, chao, perfil) {
             if (!refez && fim) { refez = true; rota = caminho(altura, [x, z], fim) || []; proximo(); } else { destino = fim = null; rota = []; }
           } else { virar = Math.atan2(nx - x, nz - z); x = nx; z = nz; }
         }
-        fase += dt * vel * 2.6;
-      } else fase = 0;
+        fase += dt * vel * (rapido ? 2.6 : 3.5); // passos do tamanho certo para a velocidade: o pé não escorrega no chão
+      }
       // chegou na frente do banco: entra
       if (querSentar && !destino && !fila.length) {
         const [cx, cz] = querSentar.trilho[0];
@@ -372,16 +372,23 @@ export function boneco(cena, chao, perfil) {
       // vira devagar, pelo caminho mais curto
       const giro = Math.atan2(Math.sin(virar - g.rotation.y), Math.cos(virar - g.rotation.y));
       g.rotation.y += giro * Math.min(1, dt * 12);
-      const amplo = rapido ? 1 : .6, b = Math.sin(fase) * amplo;
+      // o balanço entra e sai aos poucos: ao parar, as pernas voltam juntas devagar, sem estalo
+      const andando = !!(destino || fila.length); mexe += ((andando ? 1 : 0) - mexe) * Math.min(1, dt * (andando ? 10 : 6));
+      const amplo = (rapido ? 1 : .7) * mexe, b = Math.sin(fase) * amplo;
       pernas.forEach(({ quadril, joelho }, i) => {
-        const s = i ? -b : b; quadril.rotation.x = s * .75;
-        if (saci) { quadril.rotation.x = destino || fila.length ? -.25 - Math.cos(fase) * .3 * amplo : 0; joelho.rotation.x = destino || fila.length ? .35 + Math.cos(fase) * .45 * amplo : 0; return; }
-        joelho.rotation.x = destino || fila.length ? Math.max(0, -Math.sin(fase + (i ? Math.PI : 0) - .9)) * amplo * 1.1 : 0; // dobra o joelho ao levantar o pé (parado, de pé: pernas retas)
+        const p = fase + (i ? Math.PI : 0); quadril.rotation.x = Math.sin(p) * amplo * .75; // positivo: a perna vai para trás
+        if (saci) { quadril.rotation.x = -.25 * mexe - Math.cos(fase) * .3 * amplo; joelho.rotation.x = .35 * mexe + Math.cos(fase) * .45 * amplo; return; }
+        // o joelho dobra quando o pé sai do chão e vem para a frente (no ar), e só um pouco quando o pé pisa
+        joelho.rotation.x = (Math.max(0, -Math.cos(p + .2)) ** 1.5 * (rapido ? 1.5 : 1.1) + .08) * amplo;
       });
-      corpo.rotation.y = corpo.rotation.z = 0;
-      bracos.forEach(({ ombro, cotovelo }, i) => { ombro.rotation.z = (i ? .1 : -.1); cotovelo.rotation.z = 0; ombro.rotation.x = (i ? b : -b) * .7; cotovelo.rotation.x = -.25 - (rapido ? .9 : .1); });
-      corpo.rotation.x = rapido && destino ? .15 : 0;
-      corpo.position.y = destino || fila.length ? Math.abs(Math.cos(fase)) * .05 * amplo - .02 : 0;
+      corpo.rotation.y = -b * .09; corpo.rotation.z = 0; // os ombros giram um tico contra o quadril
+      bracos.forEach(({ ombro, cotovelo }, i) => {
+        const a = (i ? b : -b) * .62; ombro.rotation.z = (i ? .1 : -.1); cotovelo.rotation.z = 0; ombro.rotation.x = a;
+        cotovelo.rotation.x = -.2 - (rapido ? .95 : .12) * mexe - Math.max(0, -a) * .5; // o braço que vai à frente dobra mais o cotovelo
+      });
+      corpo.rotation.x = (rapido ? .16 : .04) * mexe; // inclina um pouco para a frente
+      corpo.position.y = (Math.abs(Math.cos(fase)) * .045 - .022) * amplo; // sobe no meio do passo, desce quando o pé pisa
+      corpo.position.x = -Math.cos(fase) * .018 * amplo; // o peso passa de um pé para o outro
       if (saci && (destino || fila.length)) corpo.position.y = Math.max(0, Math.sin(fase)) * (rapido ? .3 : .2) - .03;
       // sentado: coxas para a frente, canelas para baixo, mãos nas coxas e o quadril na altura do assento
       if (sente > 0 && assento) {
