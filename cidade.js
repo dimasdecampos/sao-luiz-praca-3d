@@ -362,10 +362,18 @@ export async function criarCidade(area) {
   const fora = new THREE.Vector3(-Math.sin(paraIgreja), 0, -Math.cos(paraIgreja)).setY(.1).normalize(); // quase na horizontal: vê-se a Matriz de frente, não só o chão
   controles.target.copy(eu.posicao).setY(eu.posicao.y + OLHOS);
   camera.position.copy(controles.target).addScaledVector(fora, 15);
+  // abertura: o jogo começa do alto e de longe, atrás do boneco, olhando a Matriz, e a câmera desce devagar até atrás dele.
+  // Mexeu (toque, clique, roda, tecla): a descida acelera para não atrapalhar
+  const atras = new THREE.Vector3(-Math.sin(paraIgreja), .2, -Math.cos(paraIgreja)).normalize(), FINAL = 9; // onde a câmera termina
+  let abertura = FILME ? null : { t: 0, pressa: 1, alvo: new THREE.Vector3(PORTA[0], eu.posicao.y + 8, PORTA[1]),
+    olho: eu.posicao.clone().add(new THREE.Vector3(-Math.sin(paraIgreja) * 40, 32, -Math.cos(paraIgreja) * 40)) };
+  if (abertura) { controles.target.copy(abertura.alvo); camera.position.copy(abertura.olho); }
+  const apressar = () => { if (abertura) abertura.pressa = 5; };
+  renderer.domElement.addEventListener('pointerdown', apressar); addEventListener('keydown', apressar); renderer.domElement.addEventListener('wheel', apressar, { passive: true });
 
   const peito = () => eu.posicao.clone().setY(eu.posicao.y + OLHOS);
   const livreCam = cameraLivre(area, { camera, controles, foto, centro: CENTRO, boneco: peito, mudou: sim => {
-      teclas.clear(); if (sim) return;
+      teclas.clear(); abertura = null; if (sim) return;
       const d = v.subVectors(camera.position, controles.target); if (d.length() > 15) camera.position.copy(controles.target).add(d.setLength(15)); // volta para perto do boneco
     },
     chao: (x, z) => { const h = piso(x, z); return Number.isFinite(h) ? h : largo.altura(x, z); } });
@@ -382,6 +390,7 @@ export async function criarCidade(area) {
   }
   // editando o personagem: a câmera chega perto, de frente, e fica girando devagar em volta
   function editar(sim) {
+    abertura = null;
     cine.sair(); livreCam.soltar(false);
     editando = sim; teclas.clear();
     controles.autoRotate = sim; controles.autoRotateSpeed = 1.6;
@@ -460,19 +469,24 @@ export async function criarCidade(area) {
       papo.quadro(camera, eu.perto(12), true); ui.quadro(camera); cine.quadro(camera, dt, eu.posicao); // 12 m: todo o coreto
       camera.position.copy(escolhida); return;
     }
+    if (abertura) { // descendo do alto até atrás do boneco (que já pode estar andando)
+      abertura.t += dt * abertura.pressa; const k = THREE.MathUtils.smootherstep(abertura.t, .8, 6.5), fim = v.copy(eu.posicao).setY(eu.posicao.y + OLHOS);
+      camera.position.lerpVectors(abertura.olho, passo.copy(fim).addScaledVector(atras, FINAL), k); controles.target.lerpVectors(abertura.alvo, fim, k);
+      if (k >= 1) abertura = null;
+    }
     // andando, a câmera vai sozinha para trás do boneco, olhando para onde ele vai (menos andando de ré)
-    if (livreCam.solta) livreCam.quadro(dt, teclas);
+    else if (livreCam.solta) livreCam.quadro(dt, teclas);
     else if (eu.movendo && !teclas.has('t') && !arrastando && t - soltou > 1500) {
       const az = Math.atan2(camera.position.x - controles.target.x, camera.position.z - controles.target.z), quer = eu.rumo + Math.PI;
       girar(Math.atan2(Math.sin(quer - az), Math.cos(quer - az)) * Math.min(1, dt * 2.2));
     }
     // a câmera acompanha o boneco
-    if (!livreCam.solta) {
+    if (!livreCam.solta && !abertura) {
       passo.copy(eu.posicao).setY(eu.posicao.y + OLHOS).sub(controles.target).multiplyScalar(Math.min(1, dt * 6));
       controles.target.add(passo); camera.position.add(passo);
     }
     // modo drone: afastar (pinça ou scroll) sobe até 140 m, e a câmera vai se inclinando para o chão conforme sobe
-    const alto = livreCam.solta ? 0 : THREE.MathUtils.clamp((distancia - 15) / 45, 0, 1); // solta, ela pode ficar baixa mesmo longe
+    const alto = livreCam.solta || abertura ? 0 : THREE.MathUtils.clamp((distancia - 15) / 45, 0, 1); // solta, ela pode ficar baixa mesmo longe
     controles.maxPolarAngle = THREE.MathUtils.degToRad(118 - 78 * alto);
     cena.fog.near = 110 + distancia; cena.fog.far = 290 + distancia; // a neblina acompanha a altura do drone
     controles.update(dt);
