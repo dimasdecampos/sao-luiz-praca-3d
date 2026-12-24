@@ -166,6 +166,8 @@ button:focus-visible, input:focus-visible, .perfil-cor-livre:focus-within { outl
 /* criar vídeo (video.js) */
 .copiando .vista-projecao { z-index: 8; background: #000; }
 .copiando .video-veu { display: none; }
+.vista-projecao { isolation: isolate; } /* o Chrome só copia um elemento coberto se ele for uma camada separada */
+.video-veu.fechado { background: #2b2824; }
 .video-menu { position: absolute; right: 10px; top: 58px; z-index: 7; display: flex; flex-direction: column; gap: 8px; width: 330px; max-width: calc(100% - 20px); padding: 14px; border-radius: 16px; background: #fff; box-shadow: var(--sombra); }
 .video-menu[hidden], .video-menu [hidden], .video-parar[hidden] { display: none; }
 .video-menu > .chip { justify-content: center; min-height: 40px; white-space: normal; }

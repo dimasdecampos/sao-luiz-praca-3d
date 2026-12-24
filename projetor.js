@@ -266,11 +266,12 @@ export function projetor(cena, area, tela3d, { x, z, chao, frente, assistindo, i
     get ligado() { return ligado; },
     get segundo() { return ligado ? seg() : 0; }, // em que ponto do vídeo o telão está
     // para o vídeo da praça (video.js): o tocador vem para a frente, do tamanho da tela, e toca a partir do segundo dado; a página copia o que aparece
-    async copiar(desde) {
+    camada, naFrente: () => area.classList.add('copiando'),
+    async copiar(desde, escondido) { // escondido: o Chrome copia o tocador mesmo coberto pela tela de espera
       copiando = true; const ANTES = 5; // começa um pouco antes: dá tempo de o título do YouTube sumir e a imagem ficar nítida
       if (!quadroYT) passar(passando.video);
       const f = quadroYT, W = area.clientWidth, H = area.clientHeight, w = Math.floor(Math.min(W, H * 16 / 9)), h = Math.round(w * 9 / 16);
-      area.classList.add('copiando'); f.width = w; f.height = h; f.style.visibility = 'visible'; f.style.transform = `translate(${Math.round((W - w) / 2)}px, ${Math.round((H - h) / 2)}px)`;
+      if (!escondido) area.classList.add('copiando'); f.width = w; f.height = h; f.style.visibility = 'visible'; f.style.transform = `translate(${Math.round((W - w) / 2)}px, ${Math.round((H - h) / 2)}px)`;
       const ouvir = () => f.contentWindow?.postMessage(JSON.stringify({ event: 'listening', id: 1, channel: 'widget' }), YOUTUBE);
       const limite = Date.now() + 20000, espera = () => new Promise(ok => setTimeout(ok, 200));
       while (!(situacao === 1 && contou) && Date.now() < limite) { ouvir(); mandar('playVideo'); await espera(); }

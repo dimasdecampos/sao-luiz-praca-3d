@@ -70,13 +70,16 @@ const podeCopiar = () => 'MediaStreamTrackProcessor' in self && !!navigator.medi
 // tem de ser chamada dentro do clique: o navegador só pergunta assim
 const pedirAba = () => navigator.mediaDevices.getDisplayMedia({ video: { displaySurface: 'browser', cursor: 'never', frameRate: 30 }, audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }, preferCurrentTab: true, selfBrowserSurface: 'include', surfaceSwitching: 'exclude' });
 
-async function copiarTelao(telao, fluxo, desde, dura, parou) {
+async function copiarTelao(telao, fluxo, desde, dura, parou, andou) {
   const TL = 1280, TA = 720, pedacos = [], som = [], espera = ms => new Promise(ok => setTimeout(ok, ms)), leitores = [];
   const [faixa] = fluxo.getVideoTracks(), [faixaSom] = fluxo.getAudioTracks(); let erro = null, cod = null, codSom = null, sr = 0, canais = 0;
   try {
     if (faixa.getSettings().displaySurface !== 'browser') throw new Error('na janela do Chrome, escolha esta aba');
     await espera(800); // o navegador abre a faixa de aviso e a página muda de tamanho
-    const toca = await telao.copiar(desde);
+    await faixa.applyConstraints({ frameRate: 30, cursor: 'never' }).catch(() => {}); // na filmagem vinha devagar, para não pesar
+    let escondido = false, chegou = 0; const camada = telao.camada;
+    if ('RestrictionTarget' in self) try { await faixa.restrictTo(await RestrictionTarget.fromElement(camada)); escondido = true; } catch { /* navegador antigo: na frente de tudo */ }
+    const toca = await telao.copiar(desde, escondido), ini = performance.now();
     const falhou = x => { erro = x; }; let config = null;
     const base = { width: TL, height: TA, framerate: 30, latencyMode: 'realtime' }, daPlaca = { ...base, codec: 'avc1.64001f', bitrate: 16e6, bitrateMode: 'constant', hardwareAcceleration: 'prefer-hardware', avc: { format: 'avc' } }; // a placa: o processador já está ocupado com o YouTube
     const placa = await VideoEncoder.isConfigSupported(daPlaca).then(x => x.supported, () => false);
@@ -88,11 +91,12 @@ async function copiarTelao(telao, fluxo, desde, dura, parou) {
     const imagem = async () => {
       const l = new MediaStreamTrackProcessor({ track: faixa }).readable.getReader(); leitores.push(l);
       while (!fim()) {
-        const { value: f, done } = await ler(l); if (done) return; if (!f) continue;
+        if (escondido && !chegou && performance.now() - ini > 2000) { escondido = false; await faixa.restrictTo(null).catch(() => {}); telao.naFrente(); } // escondido não veio imagem: vem para a frente
+        const { value: f, done } = await ler(l); if (done) return; if (!f) continue; chegou++; andou(comecou ? (performance.now() - comecou) / 1000 : 0);
         if (!comecou && toca.segundo() >= desde) comecou = performance.now();
         if (comecou && cod.encodeQueueSize < 8) {
-          const r = toca.tela.getBoundingClientRect(), e = f.visibleRect.width / innerWidth, par = v => Math.floor(v / 2) * 2; // só o tocador, sem as beiras
-          t0 ??= f.timestamp; const q = new VideoFrame(f, { timestamp: f.timestamp - t0, visibleRect: { x: f.visibleRect.x + par(r.left * e), y: f.visibleRect.y + par(r.top * e), width: par(r.width * e), height: par(r.height * e) }, displayWidth: TL, displayHeight: TA }); cod.encode(q, { keyFrame: !n++ }); q.close();
+          const r = toca.tela.getBoundingClientRect(), b = escondido ? camada.getBoundingClientRect() : { left: 0, top: 0, width: innerWidth }, e = f.visibleRect.width / b.width, par = v => Math.floor(v / 2) * 2; // só o tocador, sem as beiras
+          t0 ??= f.timestamp; const q = new VideoFrame(f, { timestamp: f.timestamp - t0, visibleRect: { x: f.visibleRect.x + par((r.left - b.left) * e), y: f.visibleRect.y + par((r.top - b.top) * e), width: par(r.width * e), height: par(r.height * e) }, displayWidth: TL, displayHeight: TA }); cod.encode(q, { keyFrame: !n++ }); q.close();
         }
         f.close();
       }
@@ -162,8 +166,8 @@ export function filmadora(area, jogo) {
   const bTelao = novo('button', 'chip', menu, '📺 Com o vídeo e o som do telão'); bTelao.addEventListener('click', () => { comTelao = !comTelao; bTelao.setAttribute('aria-pressed', comTelao); }); bTelao.setAttribute('aria-pressed', comTelao);
   const opcao = (texto, fazer) => { const b = novo('button', 'chip', menu, texto); b.addEventListener('click', () => { mostrar(false); fazer(); }); return b; };
   opcao('⏺ Filmar agora', filmar);
-  const bAngulos = opcao('📍 Passar pelos ângulos guardados', () => gerar('angulos'));
-  opcao('✨ Tour pronto', () => gerar('tour'));
+  const bAngulos = opcao('📍 Passar pelos ângulos guardados', async () => gerar('angulos', null, await autorizar()));
+  opcao('✨ Tour pronto', async () => gerar('tour', null, await autorizar()));
   novo('p', '', menu, `Filme até ${MAX} segundos andando à vontade. Depois o site monta o vídeo, sem picotar.`);
   function mostrar(sim) {
     menu.hidden = !sim; abrir.setAttribute('aria-expanded', sim); if (!sim) return;
@@ -174,10 +178,20 @@ export function filmadora(area, jogo) {
 
   // ---------- filmando ao vivo ----------
   const parar = novo('button', 'chip video-parar', area); parar.hidden = true; parar.addEventListener('click', cortar);
-  function filmar() { fita = novaFita(camera, jogo.corpo()); inicio = 0; dia = Date.now(); pontoTelao = telao.segundo; parar.textContent = '⏹ Parar 0 s'; parar.hidden = false; }
+  // a pergunta do Chrome vem logo no primeiro clique; daí em diante é só esperar. Sem autorização, gerar() ainda oferece a cópia
+  let aba = null;
+  async function autorizar() {
+    if (!comTelao || !telao.ligado || !podeCopiar()) return null;
+    try { const f = await pedirAba(); f.getVideoTracks()[0].applyConstraints({ frameRate: 1 }).catch(() => {}); return f; } catch { return null; }
+  }
+  const soltarAba = f => { for (const t of f?.getTracks() || []) t.stop(); };
+  let esperando = false;
+  async function filmar() {
+    if (esperando || fita || gerando) return; esperando = true; aba = await autorizar(); if (aba) await new Promise(ok => setTimeout(ok, 800)); esperando = false; // a faixa de aviso muda o tamanho da página
+    fita = novaFita(camera, jogo.corpo()); inicio = 0; dia = Date.now(); pontoTelao = telao.segundo; parar.textContent = '⏹ Parar 0 s'; parar.hidden = false; }
   function cortar() {
     const f = fita; fita = null; parar.hidden = true; parar.blur();
-    if (f && f.dura > .3) gerar('fita', f);
+    const a = aba; aba = null; if (f && f.dura > .3) gerar('fita', f, a); else soltarAba(a);
   }
 
   // ---------- o quadro pronto: o céu, o desenho 3D e o convite no fim do tour ----------
@@ -192,8 +206,8 @@ export function filmadora(area, jogo) {
   }
 
   // ---------- montando o vídeo ----------
-  async function gerar(tipo, rolo = null) {
-    if (gerando) return; gerando = true;
+  async function gerar(tipo, rolo = null, fluxo = null) {
+    if (gerando) { soltarAba(fluxo); return; } gerando = true;
     const n = fps, veu = novo('div', 'video-veu', area), caixa = novo('div', 'video-caixa', veu); caixa.setAttribute('role', 'dialog'); caixa.setAttribute('aria-label', 'Montando o vídeo');
     const titulo = novo('b', '', caixa, 'Preparando…'), barra = novo('progress', '', caixa), falta = novo('p', '', caixa, 'Pode usar outra aba enquanto isso; só não feche esta.'), bCancelar = novo('button', 'chip', caixa, '✕ Cancelar');
     let cancelado = false, comecou = false, cod = null, erro = null; const desistiu = new Promise(ok => { bCancelar.addEventListener('click', () => { cancelado = true; ok(); }); });
@@ -203,12 +217,15 @@ export function filmadora(area, jogo) {
     try {
       if (comTelao && telao.ligado && podeCopiar()) {
         const quanto = rolo ? rolo.dura : livreCam.duracao(tipo), desde = rolo ? pontoTelao : telao.segundo;
-        titulo.textContent = 'O vídeo do telão'; barra.hidden = true; falta.textContent = `O site vai tocar o trecho do telão em tela cheia, por ${Math.ceil(quanto) + 5} s, para copiar a imagem e o som. Na janela do Chrome, deixe o áudio da guia ligado e clique em Compartilhar. Fique nesta aba até acabar.`;
+        if (fluxo?.getVideoTracks()[0].readyState !== 'live') {
+        titulo.textContent = 'O vídeo do telão'; barra.hidden = true; falta.textContent = `O site vai tocar o trecho do telão por trás desta tela, por ${Math.ceil(quanto) + 5} s, para copiar a imagem e o som. Na janela do Chrome, deixe o áudio da guia ligado e clique em Compartilhar. Fique nesta aba até acabar.`;
         const sim = novo('button', 'chip', caixa, '📺 Copiar o telão'), nao = novo('button', 'chip', caixa, 'Seguir sem ele'); caixa.append(bCancelar); sim.focus();
-        const fluxo = await Promise.race([new Promise(ok => { sim.addEventListener('click', () => { sim.disabled = true; pedirAba().then(ok, () => { sim.disabled = false; }); }); nao.addEventListener('click', () => ok(null)); }), desistiu]);
+        fluxo = await Promise.race([new Promise(ok => { sim.addEventListener('click', () => { sim.disabled = true; pedirAba().then(ok, () => { sim.disabled = false; }); }); nao.addEventListener('click', () => ok(null)); }), desistiu]);
         if (cancelado) return; sim.remove(); nao.remove();
-        if (fluxo) { jogo.pausar(true); try { copia = await copiarTelao(telao, fluxo, desde, quanto, () => cancelado); } finally { jogo.pausar(false); } if (cancelado) return; }
-        titulo.textContent = 'Preparando…'; barra.hidden = false; falta.textContent = 'Pode usar outra aba enquanto isso; só não feche esta.';
+        }
+        if (fluxo) { jogo.pausar(true); veu.classList.add('fechado'); barra.hidden = false; barra.max = quanto + 5; titulo.textContent = 'Etapa 1 de 2: copiando o telão'; falta.textContent = `Leva cerca de ${Math.ceil(quanto) + 8} s. Fique nesta aba até a etapa 2.`;
+          try { copia = await copiarTelao(telao, fluxo, desde, quanto, () => cancelado, s => { barra.value = s ? 5 + s : 0; }); } finally { jogo.pausar(false); veu.classList.remove('fechado'); } if (cancelado) return; }
+        titulo.textContent = 'Preparando…'; barra.hidden = false; barra.removeAttribute('value'); falta.textContent = 'Pode usar outra aba enquanto isso; só não feche esta.';
         if (copia) filme = tocarCopia(copia, respirar);
       }
       const pronto = await Promise.race([Promise.all([import(MUXER), escolher(n), jogo.preparar(filme?.material)]), desistiu]);
@@ -231,7 +248,7 @@ export function filmadora(area, jogo) {
         do await respirar(); while (cod.encodeQueueSize > 4 && !erro && !cancelado);
         if (erro) throw erro; if (cancelado) return;
         if (real() - contei > 500) {
-          contei = real(); const resta = (contei - t0) / (i + 1) * (total - i - 1) / 1000; barra.value = i + 1; titulo.textContent = `Montando o vídeo: ${Math.floor((i + 1) / total * 100)}%`;
+          contei = real(); const resta = (contei - t0) / (i + 1) * (total - i - 1) / 1000; barra.value = i + 1; titulo.textContent = `${copia ? 'Etapa 2 de 2: montando' : 'Montando o vídeo:'} ${Math.floor((i + 1) / total * 100)}%`;
           if (i > n / 2) falta.textContent = `Falta ${resta > 90 ? `cerca de ${Math.round(resta / 60)} min` : `menos de ${Math.max(5, Math.ceil(resta / 5) * 5)} s`}. Pode usar outra aba; só não feche esta.`;
         }
       }
@@ -241,7 +258,7 @@ export function filmadora(area, jogo) {
     finally {
       delete performance.now; Date.now = dataReal; removeEventListener('keydown', tecla, true); canal.port1.close();
       if (cod && cod.state !== 'closed') cod.close();
-      filme?.fechar(); if (!comecou) jogo.largar();
+      soltarAba(fluxo); filme?.fechar(); if (!comecou) jogo.largar();
       if (comecou) { if (!rolo) livreCam.mostrar(); jogo.terminar(); }
       c.width = c.height = ceu.width = ceu.height = 1; veu.remove(); gerando = false;
     }
