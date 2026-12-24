@@ -218,7 +218,28 @@ const GORRO = (() => {
   return mergeGeometries([tubo, barra]);
 })();
 const CINTO = new THREE.CylinderGeometry(.146, .146, .036, 14).scale(1, 1, .72), TOCO = capsula(.078, .06).translate(0, -.05, 0);
-const CABELO_LONGO = new THREE.CapsuleGeometry(.1, .2, 3, 8).scale(1, 1, .62), SAIA = new THREE.CylinderGeometry(.13, .23, .34, 14);
+const CABELO_LONGO = new THREE.CapsuleGeometry(.1, .2, 3, 8).scale(1, 1, .62);
+// a saia: um pano até o joelho. Cada anel: [abaixo do quadril, meia largura, meia fundura, quanto acompanha as coxas]
+const SAIA = [[-.12, .15, .108, 0], [-.04, .182, .14, .5], [.05, .2, .155, 1], [.19, .212, .165, 1], [.33, .226, .175, 1], [.48, .24, .185, 1]], GOMOS = 20, panos = {};
+const pano = cor => (panos[cor] ||= new THREE.MeshLambertMaterial({ color: cor, side: THREE.DoubleSide }));
+function fazerSaia(cor) {
+  const n = GOMOS + 1, pos = new THREE.BufferAttribute(new Float32Array(SAIA.length * n * 3), 3), geo = new THREE.BufferGeometry(), idx = []; let antes = null;
+  for (let j = 0; j < SAIA.length - 1; j++) for (let i = 0; i < GOMOS; i++) { const a = j * n + i, b = a + n; idx.push(a, a + 1, b, a + 1, b + 1, b); }
+  geo.setAttribute('position', pos); geo.setIndex(idx); geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, -.1, 0), .8);
+  const malha = new THREE.Mesh(geo, pano(cor)); malha.position.y = .93;
+  // a frente do pano vai com a coxa que está mais à frente, e as costas com a que está mais atrás: a perna nunca sai pelo lado
+  malha.dobrar = (e, d) => {
+    if (antes && Math.abs(antes[0] - e) + Math.abs(antes[1] - d) < .002) return; antes = [e, d];
+    const frente = Math.min(e, d), tras = Math.max(e, d), k = 1 - .4 * Math.min(1, Math.max(0, -(e + d) / Math.PI)); // sentada, o pano assenta nas coxas
+    SAIA.forEach(([y, rx, rz, w], j) => { for (let i = 0; i < n; i++) {
+      const g = i / GOMOS * Math.PI * 2, s = Math.sin(g), f = Math.min(1, Math.max(0, .5 + .8 * s)), a = (tras + (frente - tras) * f) * w, z = s * rz * (1 + (k - 1) * w), c = Math.cos(a), q = Math.sin(a);
+      pos.setXYZ(j * n + i, Math.cos(g) * rx, -y * c - z * q, -y * q + z * c);
+    } });
+    pos.needsUpdate = true; geo.computeVertexNormals();
+    const m = geo.attributes.normal; for (let j = 0; j < SAIA.length; j++) { const a = j * n, b = a + GOMOS, v = [0, 1, 2].map(c => (m.getComponent(a, c) + m.getComponent(b, c)) / 2); m.setXYZ(a, ...v); m.setXYZ(b, ...v); } // sem emenda
+  };
+  malha.dobrar(0, 0); return malha;
+}
 const LENCO = new THREE.TorusGeometry(.068, .02, 6, 12).rotateX(Math.PI / 2), COLAR = new THREE.TorusGeometry(.112, .012, 6, 18).rotateX(Math.PI / 2).scale(1, 1, .86);
 const MASCARA = new THREE.BoxGeometry(.2, .05, .03), PENA = new THREE.ConeGeometry(.015, .1, 5), CAPA = new THREE.BoxGeometry(.36, .78, .025), FAIXA = new THREE.BoxGeometry(.055, .56, .02);
 const CACHIMBO = new THREE.CylinderGeometry(.008, .008, .09, 5).rotateX(Math.PI / 2), FORNILHO = new THREE.CylinderGeometry(.018, .014, .04, 6);
@@ -269,7 +290,6 @@ export function boneco(cena, chao, perfil) {
   if (mulher) { tronco.scale.set(.88, 1, .95); quadril.scale.set(1.12, 1, 1.05); }
   if (saci) peca(corpo, TOCO, calca, -.085, .93);
   if (!p.saia && !saci && tema !== 3) peca(corpo, CINTO, '#3a2c22', 0, 1.03).scale.set(mulher ? .98 : 1.02, 1, 1);
-  const saia = p.saia ? junta(corpo, 0, .95) : null; if (saia) peca(saia, SAIA, calca, 0, -.15); // presa na cintura: dobra junto com as coxas
   const cabeca = junta(corpo, 0, 1.62); peca(cabeca, CABECA, pele, 0, 0);
   if (p.estilo !== 2) peca(cabeca, CABELO, cabelo, 0, .01, -.008).rotation.x = -.5; // inclinado para trás: a testa e os olhos aparecem
   if (p.estilo === 1) peca(cabeca, CABELO_LONGO, cabelo, 0, -.1, -.065);
@@ -294,6 +314,8 @@ export function boneco(cena, chao, perfil) {
   if (tema === 4) { peca(cabeca, CACHIMBO, '#5a3b22', .035, -.045, .14); peca(cabeca, FORNILHO, '#3a2c22', .035, -.025, .185); } // saci: cachimbo
 
   g.traverse(o => { if (o.isGroup) juntas.push(o); }); for (const o of juntas) fundir(o, true); // cada parte que se mexe vira uma ou duas malhas
+  const saia = p.saia ? fazerSaia(calca) : null; if (saia) corpo.add(saia); // depois de juntar as peças: ela muda de forma com as pernas
+  const ajeitarSaia = () => saia?.dobrar(pernas[0].quadril.rotation.x, pernas[pernas.length - 1].quadril.rotation.x);
   g.add(sombraMole(.95, .95));
 
   const altura = (x, z) => chao(x, z);
@@ -388,8 +410,7 @@ export function boneco(cena, chao, perfil) {
     },
     // dt em segundos
     andar(dt) {
-      if (saia) { const a = Math.min(0, (pernas[0].quadril.rotation.x + pernas[pernas.length - 1].quadril.rotation.x) / 2); saia.rotation.x = Math.max(-1.5, a); saia.scale.z = 1 + Math.max(-1.5, a) * .3; }
-      if (voo) { voar(dt); return; }
+      if (voo) { voar(dt); ajeitarSaia(); return; }
       if (Math.hypot(tapa[0], tapa[1]) > .05) {
         const [nx, nz] = aj(x + tapa[0] * dt, z + tapa[1] * dt); if (pode(nx, nz)) { x = nx; z = nz; } else tapa[0] = tapa[1] = 0;
         const k = Math.exp(-dt * 3.5); tapa[0] *= k; tapa[1] *= k; mexe = Math.max(mexe, .6); fase += dt * 9; // tropeça para trás
@@ -491,7 +512,7 @@ export function boneco(cena, chao, perfil) {
           }
         }
       }
-      por();
+      ajeitarSaia(); por();
     },
     remover() { cena.remove(g); g.traverse(o => o.geometry?.dispose()); PESSOAS.delete(eu); },
   };
