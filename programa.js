@@ -59,6 +59,7 @@ export function proximas({ videos, sessoes }, agora, max = 8) {
 
 // a hora do servidor (ms): a mesma em todos os aparelhos, mesmo com o relógio de algum errado
 let diferenca = 0;
+const real = Date.now.bind(Date); // montando um vídeo, o Date.now da página é o da cena (video.js)
 export const horaCerta = () => Date.now() + diferenca;
 
 // aoMudar(): a lista de vídeos ou a programação mudou
@@ -66,11 +67,11 @@ export function programa(aoMudar) {
   let dados = null, texto = '';
   async function ler() {
     try {
-      const antes = Date.now();
+      const antes = real();
       const r = await fetch(`${URL_BASE}/rest/v1/rpc/praca_programacao`, { method: 'POST', headers: { apikey: CHAVE, 'Content-Type': 'application/json' }, body: '{}' });
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
       const { agora, videos, sessoes } = await r.json();
-      diferenca = agora - (antes + Date.now()) / 2;
+      diferenca = agora - (antes + real()) / 2;
       const novo = JSON.stringify([videos, sessoes]);
       if (novo !== texto) { texto = novo; dados = { videos, sessoes }; aoMudar(); }
     } catch (e) { console.warn('Cinema sem a programação:', e); } // fica com o que já tinha

@@ -365,7 +365,7 @@ export function boneco(cena, chao, perfil) {
   }
   const eixo = new THREE.Vector3();
   const eu = {
-    posicao, grupo: g, altura, perfil: p, ajeitarSaia, pressa: 1, ia: null, // pressa e ia (para onde o último aviso mandou): só nos bonecos dos outros
+    posicao, grupo: g, altura, perfil: p, ajeitarSaia, pressa: 1, preso: 0, ia: null, // pressa, preso e ia (para onde o último aviso mandou): só nos bonecos dos outros
     topo(v) { v.setFromMatrixPosition(cabeca.matrixWorld); v.y += (ALTO_CABECA[p.chapeu] ?? .28) * g.scale.y + .04; return v; }, // logo acima da cabeça (ou do chapéu), em pé, sentado ou voando
     get destino() { return voo ? depois?.slice(0, 2) || voo.ate : fim || destino || [x, z]; },
     get voando() { return !!voo; },
@@ -558,9 +558,9 @@ export function passeio(cena, { chao, obstaculos, bloqueio }, perfilInicial, aoM
     b.grupo.visible = velho.grupo.visible; return b;
   };
   // quem já está na praça não pula para o ponto do aviso: vai andando de onde está (mais ligeiro, se ficou para trás).
-  // Só pula se estiver longe demais, ou se ficou preso no caminho e parou antes de chegar
-  const LONGE = 9, daqui = (p, [x, z]) => Math.hypot(p.posicao.x - x, p.posicao.z - z);
-  const chegar = (p, de, novo) => { const d = daqui(p, de); if (novo || d > LONGE || (d > 1.2 && !p.movendo && p.ia && daqui(p, p.ia) > 1.2)) p.colocar(...de); };
+  // Só pula se estiver longe demais, ou se parou preso no caminho por dois avisos seguidos
+  const LONGE = 22, daqui = (p, [x, z]) => Math.hypot(p.posicao.x - x, p.posicao.z - z);
+  const chegar = (p, de, novo) => { const d = daqui(p, de); p.preso = d > 1.2 && !p.movendo && p.ia && daqui(p, p.ia) > 1.2 ? p.preso + 1 : 0; if (novo || d > LONGE || p.preso > 1) { p.colocar(...de); p.preso = 0; } };
   const mesmoBanco = (a, b) => !!a && a.trilho.at(-1).every((n, i) => Math.abs(n - b.trilho.at(-1)[i]) < .05);
   let espera = null; // montando um vídeo: id → último aviso (null: saiu), para ninguém pular no meio da cena
   const recebe = {
@@ -580,7 +580,7 @@ export function passeio(cena, { chao, obstaculos, bloqueio }, perfilInicial, aoM
       else { // sentado: levanta e sai
         if (!p.banco && !p.voando) chegar(p, e.de, mudou);
         const falta = Math.hypot(e.para[0] - e.de[0], e.para[1] - e.de[1]), atras = daqui(p, e.para) - falta;
-        p.ir(...e.para, falta > 12 || atras > .8); p.pressa = Math.min(1.4, Math.max(1, 1 + (atras - .8) * .15)); p.ia = e.para;
+        p.ir(...e.para, falta > 12 || atras > .8); p.pressa = Math.min(2, Math.max(1, 1 + (atras - .8) * .15)); p.ia = e.para;
       }
       if (mudou) aoMudar();
     },

@@ -319,7 +319,9 @@ export function bonecoes(cena, centro, { chao, naPraca, gente, tapa, relogio = (
   }
   const LADO = 1.4;
   function andar(dt) {
-    const certo = relogio(), pulo = !(Math.abs(certo - T) < 2); T = pulo ? certo : T + dt + (certo - T - dt) * Math.min(1, dt); // o relógio da rede treme um pouco: acerta devagar
+    const certo = relogio(), era_ = T, falta = certo - T - dt, pulo = !(Math.abs(falta) < 40);
+    // o relógio da rede treme e o celular engasga: acerta aos poucos, andando mais ligeiro (ou mais devagar), sem saltar. Só salta quem ficou muito tempo fora
+    T = pulo ? certo : T + dt + Math.max(-.6 * dt, Math.min(.8 * dt, falta * dt));
     trabalhar();
     const n = Math.floor(T / VOLTA), plano = planos.get(n); if (!plano) return false;
     const s = T - n * VOLTA, era = vez; vez = s < plano.separa ? 'juntos' : s < VOLTA - OI ? 'soltos' : 'oi';
@@ -348,7 +350,7 @@ export function bonecoes(cena, centro, { chao, naPraca, gente, tapa, relogio = (
       const quer = vez === 'oi' && b.vel < .3 ? Math.atan2(o.pos.x - b.pos.x, o.pos.z - b.pos.z) : v > .15 ? Math.atan2(ax, az) : vez === 'juntos' && b === maria ? joao.rumo : null;
       if (novo) { const p = caminhoDe(i ? 'joao' : vez === 'juntos' ? 'joao' : 'maria', T + .5); if (p) b.rumo = Math.atan2(p[0] - b.pos.x, p[1] - b.pos.z); }
       else if (quer !== null) b.rumo += volta(quer - b.rumo) * Math.min(1, dt * 2.6);
-      if (!b.roda && plano.rodadas[i].some(t => s >= t && s - dt < t)) rodar(b); // a rodada combinada
+      if (!b.roda && plano.rodadas[i].some(t => s >= t && s - (T - era_) < t)) rodar(b); // a rodada combinada
     });
     return true;
   }
