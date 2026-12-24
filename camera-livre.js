@@ -91,6 +91,7 @@ export function cameraLivre(area, { camera, controles, foto, centro, chao, bonec
       { lista: [perto(.98), fora(0, 14, 3.2), fora(-10, 22, 8), fora(-20, 36, 18)], dura: 14 * k, fim: true },
     ];
   }
+  const roteiro = qual => (qual === 'tour' ? noTelao() : [{ lista: angulos }]);
   // cada ângulo vira o ponto de mira mais distância, altura e volta em torno dele: a passagem faz arcos, não corta por dentro
   function preparar({ lista, dura = PASSOS[passo] * (lista.length - 1), fim }) {
     const chaves = lista.map(([px, py, pz, x, y, z]) => {
@@ -149,7 +150,12 @@ export function cameraLivre(area, { camera, controles, foto, centro, chao, bonec
   controles.addEventListener('start', () => { foco = null; parar(); });
 
   return {
-    get solta() { return solta; }, get levando() { return levando; }, soltar, mirar, mostrar,
+    get solta() { return solta; },
+    // para o vídeo (video.js): toca a passagem e diz quantos segundos ela dura
+    get guardados() { return angulos.length; }, get convidando() { return !convite.hidden; },
+    duracao(qual) { return 1 + roteiro(qual).reduce((s, a) => s + (a.dura ?? PASSOS[passo] * (a.lista.length - 1)), 0); },
+    gravar(qual) { soltar(true); tocar(roteiro(qual)); },
+    get levando() { return levando; }, soltar, mirar, mostrar,
     // teclas: as que estão apertadas (cidade.js)
     quadro(dt, teclas) {
       if (levando) { // vai junto com o boneco (menos na passagem dos ângulos guardados, que tem o seu próprio caminho)

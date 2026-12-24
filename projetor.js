@@ -142,6 +142,7 @@ export function projetor(cena, area, tela3d, { x, z, chao, frente, assistindo, i
     if (passando) escolha.value = passando.video.youtube;
   }
   const seg = () => (performance.now() - passando.inicio) / 1000; // em que segundo do vídeo todos estão
+  let copiando = false, semLegendas = 0;
   let palco = false; // no tour da câmera o som fica no volume cheio, mesmo com o boneco longe
   const estado = () => (filme.r ? { ...filme, s: Math.round((performance.now() - inicio) / 100) / 10 } : null);
   function mudar(v) {
@@ -158,6 +159,7 @@ export function projetor(cena, area, tela3d, { x, z, chao, frente, assistindo, i
     filme = { r: f.r, q: f.q, v: f.v }; inicio = performance.now() - f.s * 1000; aplicar();
   }
   function aplicar() {
+    if (copiando) return; // o vídeo da praça está copiando o telão (video.js)
     const agora = performance.now(), v = filme.v && achar(filme.v);
     noAr = prog.agora();
     // fora da programação: vale o que um visitante escolheu (o vídeo até acabar; desligado, por um tempo); senão, o plano de fundo
@@ -261,6 +263,29 @@ export function projetor(cena, area, tela3d, { x, z, chao, frente, assistindo, i
       if (!ligado || situacao !== 1 || !quadroYT || quadroYT.style.visibility === 'hidden') return false;
       const r = quadroYT.getBoundingClientRect(), t = area.getBoundingClientRect(); return r.right > t.left && r.left < t.right && r.bottom > t.top && r.top < t.bottom;
     },
+    get ligado() { return ligado; },
+    get segundo() { return ligado ? seg() : 0; }, // em que ponto do vídeo o telão está
+    // para o vídeo da praça (video.js): o tocador vem para a frente, do tamanho da tela, e toca a partir do segundo dado; a página copia o que aparece
+    async copiar(desde) {
+      copiando = true; const ANTES = 5; // começa um pouco antes: dá tempo de o título do YouTube sumir e a imagem ficar nítida
+      if (!quadroYT) passar(passando.video);
+      const f = quadroYT, W = area.clientWidth, H = area.clientHeight, w = Math.floor(Math.min(W, H * 16 / 9)), h = Math.round(w * 9 / 16);
+      area.classList.add('copiando'); f.width = w; f.height = h; f.style.visibility = 'visible'; f.style.transform = `translate(${Math.round((W - w) / 2)}px, ${Math.round((H - h) / 2)}px)`;
+      const ouvir = () => f.contentWindow?.postMessage(JSON.stringify({ event: 'listening', id: 1, channel: 'widget' }), YOUTUBE);
+      const limite = Date.now() + 20000, espera = () => new Promise(ok => setTimeout(ok, 200));
+      while (!(situacao === 1 && contou) && Date.now() < limite) { ouvir(); mandar('playVideo'); await espera(); }
+      if (situacao !== 1) throw new Error('o vídeo do telão não começou a tocar');
+      mandar('setPlaybackRate', 1); mandar('unMute'); mandar('setVolume', 100); mandar('unloadModule', 'captions');
+      const alvo = Math.max(0, desde - ANTES); mandar('seekTo', alvo, true); await espera(); contou = 0;
+      while ((!contou || segundo < alvo - 1 || segundo > alvo + 4 || situacao !== 1) && Date.now() < limite) await espera();
+      if (!contou || situacao !== 1) throw new Error('o vídeo do telão não chegou ao ponto certo');
+      semLegendas = setInterval(() => { mandar('unloadModule', 'captions'); mandar('unloadModule', 'cc'); }, 400); // às vezes a legenda volta sozinha
+      return { tela: f, segundo: () => segundo + (situacao === 1 ? (performance.now() - contou) / 1000 : 0), acabou: () => situacao === 0 };
+    },
+    largar() { // devolve o tocador ao telão
+      if (!copiando) return; copiando = false; clearInterval(semLegendas); area.classList.remove('copiando');
+      if (quadroYT) { quadroYT.width = PX; quadroYT.height = PX * A / L; } volume = -1; mudoAgora = null; pulou = pulos = 0; aplicar();
+    },
     get vendo() { return vendo; },
     get deslizando() { return desliza; },
     perto: p => longe(p) < PERTO,
@@ -278,6 +303,7 @@ export function projetor(cena, area, tela3d, { x, z, chao, frente, assistindo, i
     // a cada quadro, depois de desenhar: p = onde está o boneco
     // abafado: dentro da igreja
     quadro(camera, dt, p, abafado) {
+      if (copiando) return;
       const d = longe(p);
       const resta = (comeca - performance.now()) / 1000; if (resta <= 0) { comeca = Infinity; olhei = 1; } // chegou a hora
       if ((olhei += dt) > .5) { // começou ou acabou um vídeo da programação?

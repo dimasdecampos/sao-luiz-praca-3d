@@ -364,7 +364,7 @@ export function boneco(cena, chao, perfil) {
   }
   const eixo = new THREE.Vector3();
   const eu = {
-    posicao, grupo: g, altura, perfil: p,
+    posicao, grupo: g, altura, perfil: p, ajeitarSaia,
     topo(v) { v.setFromMatrixPosition(cabeca.matrixWorld); v.y += (ALTO_CABECA[p.chapeu] ?? .28) * g.scale.y + .04; return v; }, // logo acima da cabeça (ou do chapéu), em pé, sentado ou voando
     get destino() { return voo ? depois?.slice(0, 2) || voo.ate : fim || destino || [x, z]; },
     get voando() { return !!voo; },
@@ -594,6 +594,7 @@ export function passeio(cena, { chao, obstaculos, bloqueio }, perfilInicial, aoM
     get sentado() { return !!eu.banco; }, // no banco ou no chão (ou indo sentar)
     get rumo() { return eu.grupo.rotation.y; }, // para onde o boneco está virado
     get grupo() { return eu.grupo; },
+    acompanhar() { eu.posicao.copy(eu.grupo.position); eu.ajeitarSaia(); }, // o vídeo (video.js) pôs o boneco numa pose: o resto vai junto
     olhar: a => eu.olhar(a),
     // aparece na praça (só para mim); entrar() é que põe na sala, depois de escolher o perfil
     mostrar(sim) {
