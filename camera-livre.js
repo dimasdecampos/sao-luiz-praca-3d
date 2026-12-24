@@ -5,7 +5,7 @@ import * as THREE from 'three';
 const LONGE = 92; // metros do coreto: até onde o ponto de mira vai (até o altar da Matriz)
 const TETO = 25; // metros acima do chão
 const PASSOS = [3, 5, 8]; // segundos de um ângulo ao outro (o botão ⏱ alterna)
-const GUARDADOS = 'jogo3d-angulos', MAX = 12; // os ângulos ficam só neste aparelho
+const GUARDADOS = 'jogo3d-angulos', MAX = 20; // os ângulos ficam só neste aparelho
 
 // chao(x, z): altura do piso; boneco(): onde está o meu boneco (altura do peito); mudou(sim): entrou ou saiu
 // lugares: [[rótulo, levar()]]: põe o boneco lá e devolve (ou promete) o rumo dele; semMarcas(sim): esconde os anéis do chão enquanto grava
@@ -66,13 +66,14 @@ export function cameraLivre(area, { camera, controles, foto, centro, chao, bonec
   // os ângulos guardados, um botão numerado para cada: o toque leva a câmera até ele, e aí dá para trocar pelo de agora ou excluir
   const fila = novo('div', 'camera-cena camera-numeros', barra), acoes = novo('div', 'camera-cena', barra); let escolhido = -1, anterior = null; // anterior: a lista antes da última mudança
   fila.setAttribute('role', 'group'); fila.setAttribute('aria-label', 'Ângulos guardados');
-  const bAtualizar = novo('button', 'chip', acoes), bExcluir = novo('button', 'chip', acoes), bVoltar = novo('button', 'chip', acoes, '✕ Voltar'); bVoltar.title = 'Deixar o ângulo como está'; bAtualizar.title = 'Trocar este ângulo pelo que a câmera mostra agora';
+  const bNovo = novo('button', 'chip', acoes), bAtualizar = novo('button', 'chip', acoes), bExcluir = novo('button', 'chip', acoes), bVoltar = novo('button', 'chip', acoes, '✕ Voltar'); bVoltar.title = 'Deixar o ângulo como está'; bAtualizar.title = 'Trocar este ângulo pelo que a câmera mostra agora';
   const linha = novo('div', 'camera-cena', barra);
   new ResizeObserver(() => { if (barra.offsetHeight) area.style.setProperty('--camera', `${barra.offsetHeight}px`); }).observe(barra); // os gestos ficam logo acima (jogo.css)
   const bGuardar = novo('button', 'chip', linha), bTocar = novo('button', 'chip', linha, '▶ Tocar'), bDesfazer = novo('button', 'chip', linha, '↩ Desfazer'), bTempo = novo('button', 'chip', linha), bTelao = novo('button', 'chip', linha, '✨ Tour');
   bGuardar.title = 'Guardar este ângulo'; bTocar.title = 'Passar pelos ângulos guardados, sem os botões'; bDesfazer.title = 'Desfazer a última mudança nos ângulos'; bTempo.title = 'Tempo de um ângulo ao outro'; bTelao.title = 'Um passeio pronto: a volta no coreto com o vídeo que está tocando, terminando no telão';
   function contar() {
-    bGuardar.textContent = `📍 Guardar ângulo${angulos.length ? ` (${angulos.length})` : ''}`; bGuardar.disabled = angulos.length >= MAX;
+    bGuardar.textContent = `📍 Guardar ângulo${angulos.length ? ` (${angulos.length})` : ''}`; bGuardar.disabled = bNovo.disabled = angulos.length >= MAX; if (bGuardar.disabled) bGuardar.textContent = `📍 Cheio: ${MAX} ângulos`;
+    bNovo.textContent = angulos.length >= MAX ? `📍 Cheio: ${MAX} ângulos` : `📍 Novo depois do ${escolhido + 1}`; bNovo.title = 'Guardar o que a câmera mostra agora como um ângulo novo, logo depois deste';
     bTocar.disabled = angulos.length < 2; bDesfazer.hidden = !anterior; bTempo.textContent = `⏱ ${PASSOS[passo]} s`;
     while (fila.children.length > angulos.length) fila.lastChild.remove();
     while (fila.children.length < angulos.length) { const n = fila.children.length, b = novo('button', 'chip', fila, `${n + 1}`); b.title = `Ir para o ângulo ${n + 1}`; b.setAttribute('aria-label', b.title); b.addEventListener('click', () => { b.blur(); escolher(n); }); }
@@ -85,9 +86,10 @@ export function cameraLivre(area, { camera, controles, foto, centro, chao, bonec
   const mudarLista = (nova, qual, aviso) => { anterior = angulos; angulos = nova; escolhido = qual; dica.textContent = aviso; contar(); };
   function escolher(n) {
     parar(); girar(false); foco = null; escolhido = n; const amortece = controles.enableDamping; controles.enableDamping = false; controles.update(); controles.enableDamping = amortece; // sem sobra do último arrasto
-    camera.position.fromArray(angulos[n]); controles.target.fromArray(angulos[n], 3); dica.textContent = `Ângulo ${n + 1}: mova a câmera e toque em Atualizar, ou exclua.`; contar();
+    camera.position.fromArray(angulos[n]); controles.target.fromArray(angulos[n], 3); dica.textContent = `Ângulo ${n + 1}: mova a câmera e guarde um novo ou atualize este.`; contar();
   }
   bGuardar.addEventListener('click', () => { bGuardar.blur(); mudarLista([...angulos, agora()], -1, `Ângulo ${angulos.length + 1} guardado.`); });
+  bNovo.addEventListener('click', () => { bNovo.blur(); const n = escolhido + 1; mudarLista([...angulos.slice(0, n), agora(), ...angulos.slice(n)], -1, `Ângulo ${n + 1} guardado.`); });
   bAtualizar.addEventListener('click', () => { bAtualizar.blur(); mudarLista(angulos.map((a, n) => (n === escolhido ? agora() : a)), -1, `Ângulo ${escolhido + 1} atualizado.`); });
   bVoltar.addEventListener('click', () => { bVoltar.blur(); escolhido = -1; dica.textContent = DICA; contar(); });
   bExcluir.addEventListener('click', () => { bExcluir.blur(); mudarLista(angulos.filter((_, n) => n !== escolhido), -1, `Ângulo ${escolhido + 1} excluído.`); });
