@@ -203,7 +203,7 @@ function* terreno(centro, chao, naPraca, [ix, iz]) {
     for (let a = 0; a < 8; a++) { const px = x + Math.cos(a * Math.PI / 4) * FOLGA, pz = z + Math.sin(a * Math.PI / 4) * FOLGA; if (!livre(px, pz) || !(Math.abs(chao(px, pz) - h) < .3)) return false; }
     return true;
   };
-  for (let c = 0; c < n * n; c++) { if (serve(...xz(c))) ok[c] = 1; if (c % 60 === 59) yield null; }
+  for (let c = 0; c < n * n; c++) { if (serve(...xz(c))) ok[c] = 1; if (c % 6 === 5) yield null; }
   const VIZ = [1, -1, n, -n, n + 1, n - 1, -n + 1, -n - 1];
   const perto = (x, z) => { let m = 0, dm = Infinity; for (const c of cabe) { const [a, b] = xz(c), d = (a - x) ** 2 + (b - z) ** 2; if (d < dm) { dm = d; m = c; } } return m; };
   // de onde cada célula foi alcançada, saindo de c

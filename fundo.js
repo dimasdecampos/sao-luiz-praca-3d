@@ -19,6 +19,7 @@ export function soPerto(malha, centro) {
 export function fundo({ renderer, cena, centro, longe, ceu, luzes }) {
   const foto = new THREE.WebGLRenderTarget(4, 4, { samples: 4, colorSpace: THREE.SRGBColorSpace }), passo = new THREE.Vector2();
   for (const o of [...longe, ...luzes]) o.layers.enable(CAMADA);
+  { const meus = new Map(); for (const o of longe) { if (!meus.has(o.material)) meus.set(o.material, o.material.clone()); o.material = meus.get(o.material); } } // material só do fundo: dividido com o de perto, a placa trocaria de programa a cada quadro
   for (const o of ceu) o.renderOrder = -3;
   const tela = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
     uniforms: { foto: { value: foto.texture }, passo: { value: passo } }, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
@@ -34,7 +35,7 @@ export function fundo({ renderer, cena, centro, longe, ceu, luzes }) {
         gl_FragColor *= c.a;
       }` }));
   tela.name = 'fundo'; tela.renderOrder = -2; tela.frustumCulled = false; tela.raycast = () => {}; cena.add(tela);
-  let antes = '';
+  let antes = '', primeira = true;
   return {
     // a cada quadro, antes de desenhar
     quadro(camera) {
@@ -46,7 +47,8 @@ export function fundo({ renderer, cena, centro, longe, ceu, luzes }) {
       if (agora === antes) return; antes = agora;
       const sombra = renderer.shadowMap.needsUpdate, camadas = camera.layers.mask; renderer.shadowMap.needsUpdate = false;
       for (const o of longe) o.visible = true; tela.visible = false; camera.layers.set(CAMADA);
-      renderer.setRenderTarget(foto); renderer.render(cena, camera); renderer.setRenderTarget(null);
+      if (primeira) { cena.updateMatrixWorld(); primeira = false; } cena.matrixWorldAutoUpdate = false; // nada do fundo se mexe
+      renderer.setRenderTarget(foto); renderer.render(cena, camera); renderer.setRenderTarget(null); cena.matrixWorldAutoUpdate = true;
       camera.layers.mask = camadas; for (const o of longe) o.visible = false; tela.visible = true; renderer.shadowMap.needsUpdate = sombra;
     },
   };

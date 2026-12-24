@@ -165,13 +165,15 @@ export function praca(cena, sup, d, { celular, aniso }) {
   const emVolta = (x, z) => { // na esquina da Prefeitura, 7,5 m: a rua do mapa passa mais longe
     const u = (x - CENTRO.x) * Math.cos(EIXO) + (z - CENTRO.z) * Math.sin(EIXO), v = (z - CENTRO.z) * Math.cos(EIXO) - (x - CENTRO.x) * Math.sin(EIXO); return v < -20 ? 3 : u < -22 && v > 8 && v < 29 ? 7.5 : 4.5; };
   const naRua = (x, z, folga = 0) => !dentro(parque, x, z) && (beiraRua(x, z) < -folga || (Math.hypot(x - CENTRO.x, z - CENTRO.z) < 45 && aPoligono(parque, x, z) < emVolta(x, z) - folga));
+  const ATE_PARQUE = Math.max(...parque.map(([x, z]) => Math.hypot(x - CENTRO.x, z - CENTRO.z))); // a ponta mais longe da praça
   // altura a mais do piso: praça e calçadas sobem um degrau; some na borda do recorte
   const sumir = (x, z) => Math.min(1, Math.max(0, Math.min(x - X0, X1 - x, z - Z0, Z1 - z) / BORDA));
   const degrau = (x, z) => {
     if (x < X0 || x > X1 || z < Z0 || z > Z1) return 0;
-    if (dentro(parque, x, z) || (!naRua(x, z) && aPoligono(parque, x, z) < 7) || ((dentro(PRACINHA, x, z) || dentro(LARGO, x, z)) && !naRua(x, z))) return DEGRAU * sumir(x, z);
-    const b = beiraRua(x, z);
-    return b >= 0 && b < CALCADA + .6 && !naRua(x, z) ? DEGRAU * sumir(x, z) : 0;
+    if (dentro(parque, x, z)) return DEGRAU * sumir(x, z);
+    const b = beiraRua(x, z); if (b < 0) return 0; // na rua
+    const c = Math.hypot(x - CENTRO.x, z - CENTRO.z), a = c > ATE_PARQUE + 7 ? Infinity : aPoligono(parque, x, z); if (c < 45 && a < emVolta(x, z)) return 0;
+    return a < 7 || b < CALCADA + .6 || dentro(PRACINHA, x, z) || dentro(LARGO, x, z) ? DEGRAU * sumir(x, z) : 0;
   };
   const altura = (x, z) => sup(x, z) + degrau(x, z);
 

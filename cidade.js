@@ -44,7 +44,15 @@ export async function criarCidade(area) {
   const base = funcaoRelevo(relevo), PLANO = base(CENTRO.x, CENTRO.z) * ALTO + .3;
   // o rio corre num nível só, abaixo da praça: o relevo (um ponto a cada 20 m) punha trechos dele acima da cidade. Leito plano e barrancos suaves
   const RIO = PLANO - 9, trechosRio = d.rios.filter(r => r.w > 10).flatMap(r => r.p.slice(1).map(([bx, bz], i) => ({ ax: r.p[i][0], az: r.p[i][1], dx: bx - r.p[i][0], dz: bz - r.p[i][1], meia: r.w / 2 })));
-  const aoRio = (x, z) => trechosRio.reduce((m, q) => { const k = Math.min(1, Math.max(0, ((x - q.ax) * q.dx + (z - q.az) * q.dz) / (q.dx * q.dx + q.dz * q.dz || 1))); return Math.min(m, Math.hypot(x - q.ax - q.dx * k, z - q.az - q.dz * k) - q.meia); }, Infinity);
+  // chamada centenas de milhares de vezes na abertura: cada quadrado de 16 m guarda só os trechos do rio que podem ser o mais perto dali
+  const aTrecho = (q, x, z) => { const a = x - q.ax, b = z - q.az, t = (a * q.dx + b * q.dz) / (q.dx * q.dx + q.dz * q.dz || 1), k = t < 0 ? 0 : t > 1 ? 1 : t, ex = a - q.dx * k, ez = b - q.dz * k; return Math.sqrt(ex * ex + ez * ez) - q.meia; };
+  const QUADRA = 16, rioPerto = new Map();
+  const aoRio = (x, z) => {
+    const i = Math.floor(x / QUADRA), k = Math.floor(z / QUADRA), c = i * 4096 + k; let l = rioPerto.get(c), m = Infinity;
+    if (!l) { const cx = (i + .5) * QUADRA, cz = (k + .5) * QUADRA, ds = trechosRio.map(q => aTrecho(q, cx, cz)), limite = Math.min(...ds) + QUADRA * 1.42; rioPerto.set(c, l = trechosRio.filter((q, n) => ds[n] <= limite)); }
+    for (let n = 0; n < l.length; n++) { const d = aTrecho(l[n], x, z); if (d < m) m = d; }
+    return m;
+  };
   // o morro atrás do Supermercado Cursino, medido numa foto tirada do coreto (24/12/2026): [direção em graus, subida em graus até a crista]. 0 é leste, -90 é norte.
   // De CRISTA metros do coreto em diante ele desce de novo
   const CRISTA = 212, PERFIL = [[-186, 5.5], [-175, 7.3], [-167, 8], [-156, 8.5], [-147, 8.8], [-135, 9.6], [-124, 10], [-111, 8.6], [-96, 5.6], [-82, 2.5]];
@@ -105,10 +113,11 @@ export async function criarCidade(area) {
   const rampa = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
   const cidade = (x, z) => { // 1 na cidade, 0 no morro
     let dentro = false, m = 1e9;
-    AREA.forEach(([ax, az], i) => { const [bx, bz] = AREA[(i + 1) % AREA.length], dx = bx - ax, dz = bz - az, k = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz))); m = Math.min(m, Math.hypot(x - ax - dx * k, z - az - dz * k)); if ((az > z) !== (bz > z) && x < ax + (z - az) / (bz - az) * dx) dentro = !dentro; });
+    for (let i = 0; i < AREA.length; i++) { const [ax, az] = AREA[i], [bx, bz] = AREA[(i + 1) % AREA.length], dx = bx - ax, dz = bz - az, k = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz))); m = Math.min(m, Math.hypot(x - ax - dx * k, z - az - dz * k)); if ((az > z) !== (bz > z) && x < ax + (z - az) / (bz - az) * dx) dentro = !dentro; }
     if (dentro) return 1;
-    for (const c of montadas) m = Math.min(m, Math.hypot(x - c.x, z - c.z) - c.r);
-    const varzea = (1 - rampa(3, 7, alt(x, z) - PLANO)) * (1 - rampa(125, 165, Math.hypot(x - CENTRO.x, z - CENTRO.z))); // no plano, até a ponte
+    m = Math.min(m, 20); // de 20 m em diante dá na mesma
+    for (const c of montadas) { const a = Math.abs(x - c.x) - c.r, b = Math.abs(z - c.z) - c.r; if (a < m && b < m) m = Math.min(m, Math.sqrt((x - c.x) ** 2 + (z - c.z) ** 2) - c.r); }
+    const varzea = (1 - rampa(3, 7, sup(x, z) - PLANO)) * (1 - rampa(125, 165, Math.hypot(x - CENTRO.x, z - CENTRO.z))); // no plano, até a ponte
     return Math.max(1 - rampa(5, 20, m), varzea);
   };
   // onde é mato: manchas largas, de contorno irregular (0 a 1)
@@ -178,6 +187,7 @@ export async function criarCidade(area) {
     for (let i = 0; i < pos.count; i++) pos.setY(i, alt(pos.getX(i), pos.getZ(i)));
     geo.computeVertexNormals();
     const m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial(opcoes)); m.receiveShadow = true; cena.add(m);
+    Object.assign(m.userData, { i0, k0, colunas: i1 - i0 + 1, linhas: k1 - k0 + 1 });
     m.userData.pintar = () => { m.material.map = pintar(x0, z0, x1, z1, Math.min(T, maxTex)); m.material.needsUpdate = true; }; // depois de saber onde há casa
     return m;
   }
@@ -191,7 +201,7 @@ export async function criarCidade(area) {
   const nos = new Map(); // as alturas já calculadas dos cantos da malha
   const sup = (x, z) => {
     const fx = (x - R.x0) / W * NX, fz = (z - R.z0) / D * NZ, i = Math.floor(fx), k = Math.floor(fz), u = fx - i, v = fz - k;
-    const no = (a, b) => { const c = b * 4096 + a; let h = nos.get(c); if (h === undefined) nos.set(c, h = alt(R.x0 + W * a / NX, R.z0 + D * b / NZ)); return h; };
+    const no = (a, b) => { const c = b * 4096 + a; let h = nos.get(c); if (h === undefined) { const m = chaoCidade.userData, i = a - m.i0, j = b - m.k0; nos.set(c, h = i >= 0 && j >= 0 && i < m.colunas && j < m.linhas ? chaoCidade.geometry.attributes.position.getY(j * m.colunas + i) : alt(R.x0 + W * a / NX, R.z0 + D * b / NZ)); } return h; };
     if (u + v <= 1) { const h = no(i, k); return h + (no(i + 1, k) - h) * u + (no(i, k + 1) - h) * v; }
     const h = no(i + 1, k + 1); return h + (no(i, k + 1) - h) * (1 - u) + (no(i + 1, k) - h) * (1 - v);
   };
@@ -281,7 +291,7 @@ export async function criarCidade(area) {
     for (const [l, cor] of [[ponte, '#8f8b84'], [mureta, '#eceae3']]) if (l.length) { const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(l, 3)); q.computeVertexNormals(); partir(new THREE.Mesh(q, new THREE.MeshLambertMaterial({ color: cor, side: THREE.DoubleSide }))); }
   }
   { // a mata da beira do rio (Street View, na saída da ponte): copas baixas dos dois lados da água, num desenho só
-    const naRua = (x, z) => d.ruas.some(r => r.p.some(([bx, bz], i) => { if (!i) return false; const [ax, az] = r.p[i - 1], dx = bx - ax, dz = bz - az, k = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(x - ax - dx * k, z - az - dz * k) < r.w / 2 + 3.5; }));
+    const naRua = (x, z) => d.ruas.some(r => r.p.some(([bx, bz], i) => { if (!i) return false; const [ax, az] = r.p[i - 1]; if ((ax < x - 20 && bx < x - 20) || (ax > x + 20 && bx > x + 20) || (az < z - 20 && bz < z - 20) || (az > z + 20 && bz > z + 20)) return false; const dx = bx - ax, dz = bz - az, k = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(x - ax - dx * k, z - az - dz * k) < r.w / 2 + 3.5; }));
     const copa = new THREE.IcosahedronGeometry(1, 1), pc = copa.attributes.position, lugares_ = [], naCasa = (x, z) => d.casas.some(p => Math.abs(p[0] - x) < 60 && Math.abs(p[1] - z) < 60 && dentroDe(Array.from({ length: p.length / 2 }, (_, i) => [p[i * 2], p[i * 2 + 1]]), x, z));
     for (let i = 0; i < pc.count; i++) { const f = 1 + Math.sin(pc.getX(i) * 6.3) * Math.cos(pc.getZ(i) * 5.1 + pc.getY(i) * 4) * .16; pc.setXYZ(i, pc.getX(i) * f, pc.getY(i) * f, pc.getZ(i) * f); }
     copa.setAttribute('normal', new THREE.BufferAttribute(pc.array.slice(), 3)); copa.normalizeNormals();
