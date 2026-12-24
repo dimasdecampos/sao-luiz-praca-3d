@@ -2,19 +2,20 @@
 // Computador: botão direito arrasta de lado, WASD ou setas deslizam, Q e E descem e sobem (Shift: mais rápido). Celular: dois dedos deslizam.
 import * as THREE from 'three';
 
-const LONGE = 75; // metros do coreto: até onde o ponto de mira vai (depois disso não há mais casas)
+const LONGE = 92; // metros do coreto: até onde o ponto de mira vai (até o altar da Matriz)
 const TETO = 25; // metros acima do chão
 const PASSOS = [3, 5, 8]; // segundos de um ângulo ao outro (o botão ⏱ alterna)
 const GUARDADOS = 'jogo3d-angulos', MAX = 12; // os ângulos ficam só neste aparelho
 
 // chao(x, z): altura do piso; boneco(): onde está o meu boneco (altura do peito); mudou(sim): entrou ou saiu
-export function cameraLivre(area, { camera, controles, foto, centro, chao, boneco, telao, mudou }) {
+// lugares: [[rótulo, levar()]]: põe o boneco lá e devolve (ou promete) o rumo dele; semMarcas(sim): esconde os anéis do chão enquanto grava
+export function cameraLivre(area, { camera, controles, foto, centro, chao, boneco, telao, mudou, lugares, semMarcas }) {
   const novo = (tag, classe, pai, texto = '') => { const el = document.createElement(tag); el.className = classe; el.textContent = texto; if (tag === 'button') el.type = 'button'; pai.append(el); return el; };
   const abrir = novo('button', 'chip', area.querySelector('.vista-topo'), '🎥'); abrir.title = 'Câmera livre'; abrir.setAttribute('aria-label', 'Câmera livre'); abrir.setAttribute('aria-pressed', false);
   novo('span', 'so-largo', abrir, 'Câmera');
   const barra = novo('div', 'camera-barra', area); barra.hidden = true; barra.setAttribute('role', 'toolbar'); barra.setAttribute('aria-label', 'Câmera livre');
   const toque = matchMedia('(pointer: coarse)').matches;
-  novo('p', 'camera-dica', barra, toque ? 'Toque em algo para girar em volta. Dois dedos deslizam.' : 'Clique em algo para girar em volta. Botão direito ou WASD desliza, Q e E mudam a altura.');
+  const dica = novo('p', 'camera-dica', barra), DICA = toque ? 'Toque em algo para girar em volta. Dois dedos deslizam.' : 'Clique em algo para girar em volta. Botão direito ou WASD desliza, Q e E mudam a altura.'; dica.textContent = DICA;
   let solta = false, foco = null;
   const segurando = new Set(), frente = new THREE.Vector3(), anda = new THREE.Vector3();
 
@@ -42,7 +43,22 @@ export function cameraLivre(area, { camera, controles, foto, centro, chao, bonec
   const girar = sim => { controles.autoRotate = sim; controles.autoRotateSpeed = 1.6; bGirar.setAttribute('aria-pressed', sim); };
   bGirar.addEventListener('click', () => { girar(!controles.autoRotate); bGirar.blur(); });
   const bBoneco = novo('button', 'chip', barra, '🧍 Boneco'); bBoneco.title = 'Mirar no meu boneco'; bBoneco.addEventListener('click', () => { mirar(boneco()); bBoneco.blur(); });
+  // levar o boneco: o toque no chão manda ele andar (cidade.js), e a câmera vai junto, do mesmo ângulo; os lugares prontos levam na hora
+  const bLevar = novo('button', 'chip', barra, '🚶 Levar boneco'); bLevar.title = 'Tocar no chão para o boneco ir até lá, com a câmera junto';
+  let levando = false; const ondeEstava = new THREE.Vector3();
+  function levar(sim) {
+    levando = sim; bLevar.setAttribute('aria-pressed', sim); destinos.hidden = !sim; area.classList.toggle('levando', sim);
+    dica.textContent = sim ? `${toque ? 'Toque' : 'Clique'} no chão: o boneco anda até lá e a câmera vai junto.` : DICA; bLevar.textContent = sim ? '✓ Pronto' : '🚶 Levar boneco';
+    if (sim) { ondeEstava.copy(boneco()); mirar(ondeEstava); }
+  }
+  bLevar.addEventListener('click', () => { levar(!levando); bLevar.blur(); });
   novo('button', 'chip', barra, '📷 Foto').addEventListener('click', ev => { ev.currentTarget.blur(); foto(); });
+  const destinos = novo('div', 'camera-cena', barra); destinos.hidden = true;
+  for (const [rotulo, por] of lugares) novo('button', 'chip', destinos, rotulo).addEventListener('click', async ev => {
+    ev.currentTarget.blur(); const rumo = await por(); if (rumo === undefined || !solta) return;
+    girar(false); foco = null; ondeEstava.copy(boneco()); controles.target.copy(ondeEstava); // a câmera aparece atrás dele, um pouco de lado
+    camera.position.set(-Math.sin(rumo + .35) * 5.5, 1.3, -Math.cos(rumo + .35) * 5.5).add(ondeEstava);
+  });
   // ---------- cena: ângulos guardados e a passagem automática entre eles ----------
   const um = a => Array.isArray(a) && a.length === 6 && a.every(Number.isFinite);
   let angulos = [], passo = 1, cena = null; // cena: a passagem que está tocando
@@ -115,9 +131,9 @@ export function cameraLivre(area, { camera, controles, foto, centro, chao, bonec
   contar();
   // só a cena na tela, para gravar; um toque (ou Esc) traz os botões de volta
   const volta = novo('p', 'camera-volta', area, 'Toque na tela para os botões voltarem'); volta.hidden = true;
-  const esconder = sim => { area.classList.toggle('so-cena', sim); volta.hidden = !sim; };
+  const esconder = sim => { area.classList.toggle('so-cena', sim); volta.hidden = !sim; semMarcas(sim); };
   const mostrar = () => { const estava = area.classList.contains('so-cena'); parar(); convite.hidden = true; esconder(false); return estava; };
-  const bEsconder = novo('button', 'chip', barra, '🙈 Esconder'); bEsconder.title = 'Esconder os botões para gravar a cena'; bEsconder.addEventListener('click', () => { bEsconder.blur(); esconder(true); });
+  const bEsconder = novo('button', 'chip', barra, '🙈 Esconder'); bLevar.classList.add('fica'); bEsconder.classList.add('fica'); destinos.classList.add('fica'); bEsconder.title = 'Esconder os botões para gravar a cena'; bEsconder.addEventListener('click', () => { bEsconder.blur(); esconder(true); });
   addEventListener('keydown', ev => { if (ev.key === 'Escape' && solta && !area.querySelector('.vista-foto') && !mostrar()) soltar(false); });
   novo('button', 'chip', barra, '✕ Sair').addEventListener('click', () => soltar(false));
   abrir.addEventListener('click', () => { soltar(!solta); abrir.blur(); });
@@ -125,7 +141,7 @@ export function cameraLivre(area, { camera, controles, foto, centro, chao, bonec
   const mirar = p => { foco = p.clone(); };
   function soltar(sim) {
     if (sim === solta) return;
-    solta = sim; foco = null; parar(); convite.hidden = true; esconder(false); if (!sim) telao.soar(false); segurando.clear(); girar(false);
+    solta = sim; foco = null; parar(); convite.hidden = true; esconder(false); if (!sim) telao.soar(false); segurando.clear(); girar(false); levar(false); foco = null;
     controles.enablePan = sim; controles.screenSpacePanning = false; controles.minDistance = sim ? 1.5 : 3.5; // o arrasto de lado corre rente ao chão; a altura tem os seus botões
     barra.hidden = !sim; abrir.setAttribute('aria-pressed', sim); area.classList.toggle('camera-solta', sim); mudou(sim);
   }
@@ -133,9 +149,13 @@ export function cameraLivre(area, { camera, controles, foto, centro, chao, bonec
   controles.addEventListener('start', () => { foco = null; parar(); });
 
   return {
-    get solta() { return solta; }, soltar, mirar, mostrar,
+    get solta() { return solta; }, get levando() { return levando; }, soltar, mirar, mostrar,
     // teclas: as que estão apertadas (cidade.js)
     quadro(dt, teclas) {
+      if (levando) { // vai junto com o boneco (menos na passagem dos ângulos guardados, que tem o seu próprio caminho)
+        anda.copy(boneco()).sub(ondeEstava); ondeEstava.add(anda);
+        if (!cena) { controles.target.add(anda); camera.position.add(anda); if (foco) foco.add(anda); }
+      }
       if (cena) { seguir(dt); return; }
       const tem = q => (teclas.has(q) || segurando.has(q) ? 1 : 0), alvo = controles.target;
       const lado = tem('d') - tem('e'), fundo = tem('f') - tem('t'), alto = tem('cima') - tem('baixo');

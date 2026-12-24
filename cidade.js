@@ -387,27 +387,27 @@ export async function criarCidade(area) {
 
   // ---------- dentro da Matriz: chegando perto da porta, o interior é baixado (igreja-dentro.js) e a porta abre ----------
   const ig = subir.igreja, PORTA = ig.fora(ig.F + 1.5, 0);
-  let dentro = null, baixando = false, porta = 0, aberta = null;
+  let dentro = null, baixando = null, porta = 0, aberta = null;
   const aviso = novo('div', 'vista-aviso-igreja', area, 'Abrindo a porta da Matriz…'); aviso.hidden = true;
   const naIgreja = p => { const [k, lz] = ig.local(p.x, p.z); return k < ig.F && k > -ig.F && Math.abs(lz) < ig.W / 2; };
   const pertoDaPorta = p => Math.hypot(p.x - PORTA[0], p.z - PORTA[1]) < 7 || naIgreja(p);
   function baixar() {
-    baixando = true; aviso.hidden = false;
-    import('./igreja-dentro.js').then(({ montarInterior }) => {
+    aviso.hidden = false;
+    return baixando = import('./igreja-dentro.js').then(({ montarInterior }) => {
       dentro = montarInterior(ig, escalaIgreja(matriz.nome));
       cena.add(dentro.grupo); ig.abrir(dentro.altura); ampliar(dentro.area);
-    }).catch(erro => { console.error(erro); baixando = false; }).finally(() => { aviso.hidden = true; });
+    }).catch(erro => { console.error(erro); baixando = null; }).finally(() => { aviso.hidden = true; });
   }
   function igrejaQuadro(dt) {
     const gente = [eu.posicao, ...eu.pessoas().map(p => eu.onde(p.id)).filter(Boolean)];
-    const alguem = gente.some(pertoDaPorta);
+    const alguem = gente.some(pertoDaPorta) || (livreCam.solta && camera.position.y < ig.adro + 9 && pertoDaPorta(camera.position)); // a câmera livre também abre a porta, para a cena passar por ela
     if (!dentro && !baixando && (alguem || Math.hypot(eu.posicao.x - PORTA[0], eu.posicao.z - PORTA[1]) < 14)) baixar();
     if (!dentro) return;
     // a porta abre devagar com alguém perto ou lá dentro, e fecha quando todos saem
     const quer = alguem ? 1 : 0;
     if (porta !== quer) { porta = quer > porta ? Math.min(1, porta + dt * .9) : Math.max(0, porta - dt * .9); fachada.userData.porta(porta * porta * (3 - 2 * porta)); }
     if (aberta !== porta > .7) { aberta = porta > .7; dentro.abrir(aberta); mudouChao(...ig.fora(ig.F, 0), ig.W / 2); } // o caminho passa (ou não) pela porta
-    dentro.grupo.visible = Math.hypot(eu.posicao.x - ig.x, eu.posicao.z - ig.z) < 90;
+    dentro.grupo.visible = Math.hypot(eu.posicao.x - ig.x, eu.posicao.z - ig.z) < 90 || livreCam.solta;
   }
 
   // toque sem arrastar: o boneco vai até lá
@@ -420,12 +420,13 @@ export async function criarCidade(area) {
     if (editando || e.button !== 0 || !apertou || Math.hypot(e.clientX - apertou[0], e.clientY - apertou[1]) > 6) return;
     const r = renderer.domElement.getBoundingClientRect(), mira = new THREE.Raycaster();
     mira.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2), camera);
-    if (livreCam.solta) { if (!livreCam.mostrar()) focar(mira); return; }
-    const laDentro = dentro && naIgreja(eu.posicao);
-    const [toque] = mira.intersectObjects([...clicaveis, largo.chao, chaoCidade, ...(laDentro ? [dentro.grupo] : [])], true);
+    if (livreCam.solta) { if (livreCam.mostrar()) return; if (!livreCam.levando) { focar(mira); return; } }
+    // com a câmera livre, ela pode estar de um lado da porta e o boneco do outro: a igreja de fora também tapa
+    const livre = livreCam.solta, laDentro = dentro && (naIgreja(eu.posicao) || livre);
+    const [toque] = mira.intersectObjects([...clicaveis, largo.chao, chaoCidade, ...(laDentro ? [dentro.grupo] : []), ...(livre ? [fachada] : [])], true);
     const banco = acharBanco(mira.ray, toque ? toque.distance + .5 : 300, laDentro ? [...largo.bancos, ...dentro.bancos] : largo.bancos);
     if (banco) eu.sentar(banco.b, banco.u);
-    else if (toque && cine.eh(toque.object)) { if (cine.perto(eu.posicao)) cine.abrir(); else eu.ir(...cine.diante); }
+    else if (toque && cine.eh(toque.object)) { if (cine.perto(eu.posicao) && !livre) cine.abrir(); else eu.ir(...cine.diante); }
     else if (toque) eu.ir(toque.point.x, toque.point.z);
   });
   // câmera livre: o toque escolhe em volta do que ela gira (o boneco, uma árvore, uma fachada, o coreto, o chão)
@@ -471,7 +472,15 @@ export async function criarCidade(area) {
   renderer.domElement.addEventListener('pointerdown', apressar); addEventListener('keydown', apressar); renderer.domElement.addEventListener('wheel', apressar, { passive: true });
 
   const peito = () => eu.posicao.clone().setY(eu.posicao.y + OLHOS);
-  const livreCam = cameraLivre(area, { camera, controles, foto, centro: CENTRO, boneco: peito, telao: cine.palco, mudou: sim => {
+  // onde o botão "Levar boneco" põe o boneco na hora: cada um devolve para onde ele fica virado
+  const INICIO = [eu.posicao.x, eu.posicao.z], paraAltar = Math.atan2(ig.x - PORTA[0], ig.z - PORTA[1]), pular = ([x, z], rumo) => { eu.pular(x, z, rumo); return rumo; };
+  const paradas = [
+    ['⛲ Praça', () => pular(INICIO, paraIgreja)],
+    ['🎬 Coreto', () => { const m = cine.palco.de.meio; return pular(cine.diante, Math.atan2(m.x - cine.diante[0], m.z - cine.diante[1])); }],
+    ['🚪 Porta da igreja', () => pular(PORTA, paraAltar)],
+    ['⛪ Dentro da igreja', async () => { if (!dentro) await (baixando || baixar()); if (dentro) return pular(ig.fora(ig.F - 12, 0), paraAltar); }],
+  ];
+  const livreCam = cameraLivre(area, { lugares: paradas, semMarcas: sim => eu.marcas(!sim), camera, controles, foto, centro: CENTRO, boneco: peito, telao: cine.palco, mudou: sim => {
       teclas.clear(); abertura = null;
       if (sim) { // vindo do cinema, a câmera fica onde está em vez de voltar para o boneco
         if (cine.vendo) { const p = camera.position.clone(), a = controles.target.clone(); cine.sair(); camera.position.copy(p); controles.target.copy(a); }

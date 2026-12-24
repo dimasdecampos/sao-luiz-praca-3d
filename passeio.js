@@ -256,8 +256,8 @@ export function boneco(cena, chao, perfil) {
   const junta = (pai, x, y) => { const o = new THREE.Group(); o.position.set(x, y, 0); pai.add(o); return o; };
   const saci = tema === 4; // de uma perna só, calção e pé no chão: anda aos pulos
   const pernas = (saci ? [.035] : [-.09, .09]).map(x => {
-    const quadril = junta(corpo, x, .93); peca(quadril, COXA, calca, 0, 0);
-    const joelho = junta(quadril, 0, -.44); peca(joelho, CANELA, saci ? pele : calca, 0, 0); peca(joelho, PE, saci ? pele : '#3a2c22', 0, -.43);
+    const quadril = junta(corpo, x, .93); peca(quadril, COXA, p.saia && !saci ? pele : calca, 0, 0); // de saia, a perna é cor da pele
+    const joelho = junta(quadril, 0, -.44); peca(joelho, CANELA, saci || p.saia ? pele : calca, 0, 0); peca(joelho, PE, saci ? pele : '#3a2c22', 0, -.43);
     return { quadril, joelho };
   });
   const bracos = [-1, 1].map(l => {
@@ -269,7 +269,7 @@ export function boneco(cena, chao, perfil) {
   if (mulher) { tronco.scale.set(.88, 1, .95); quadril.scale.set(1.12, 1, 1.05); }
   if (saci) peca(corpo, TOCO, calca, -.085, .93);
   if (!p.saia && !saci && tema !== 3) peca(corpo, CINTO, '#3a2c22', 0, 1.03).scale.set(mulher ? .98 : 1.02, 1, 1);
-  if (p.saia) peca(corpo, SAIA, calca, 0, .8);
+  const saia = p.saia ? junta(corpo, 0, .95) : null; if (saia) peca(saia, SAIA, calca, 0, -.15); // presa na cintura: dobra junto com as coxas
   const cabeca = junta(corpo, 0, 1.62); peca(cabeca, CABECA, pele, 0, 0);
   if (p.estilo !== 2) peca(cabeca, CABELO, cabelo, 0, .01, -.008).rotation.x = -.5; // inclinado para trás: a testa e os olhos aparecem
   if (p.estilo === 1) peca(cabeca, CABELO_LONGO, cabelo, 0, -.1, -.065);
@@ -388,6 +388,7 @@ export function boneco(cena, chao, perfil) {
     },
     // dt em segundos
     andar(dt) {
+      if (saia) { const a = Math.min(0, (pernas[0].quadril.rotation.x + pernas[pernas.length - 1].quadril.rotation.x) / 2); saia.rotation.x = Math.max(-1.5, a); saia.scale.z = 1 + Math.max(-1.5, a) * .3; }
       if (voo) { voar(dt); return; }
       if (Math.hypot(tapa[0], tapa[1]) > .05) {
         const [nx, nz] = aj(x + tapa[0] * dt, z + tapa[1] * dt); if (pode(nx, nz)) { x = nx; z = nz; } else tapa[0] = tapa[1] = 0;
@@ -579,6 +580,10 @@ export function passeio(cena, { chao, obstaculos, bloqueio }, perfilInicial, aoM
       if (!sim) { rede.sair(); eu.colocar(eu.posicao.x, eu.posicao.z); alvo.visible = false; }
     },
     entrar() { rede.entrar(); },
+    // aparece direto em (px, pz), virado para rumo
+    pular(px, pz, rumo) { eu.colocar(px, pz); eu.olhar(rumo); eu.grupo.rotation.y = rumo; alvo.visible = false; rede.avisar(); },
+    // os anéis do chão (embaixo do boneco e no destino): sem eles enquanto se grava uma cena
+    marcas(sim) { sob.material.visible = alvo.material.visible = sim; },
     // vai até perto de quem está na sala (um passo e meio antes, para não ficar em cima)
     irAte(id) {
       const p = gente.get(id); if (!p) return false;
