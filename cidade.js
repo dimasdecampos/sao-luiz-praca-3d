@@ -688,10 +688,10 @@ export async function criarCidade(area) {
         camera, livreCam, tela: renderer.domElement, corpo: () => eu.grupo, pintar: ceu.pintar,
         telao: cine, pausar: sim => renderer.setAnimationLoop(sim ? null : rodar), // copiando o telão, a placa fica só para o vídeo
         preparar: async material => { cine.sair(); cine.dormir(true); cine.posar(material || await cine.cena()); },
-        comecar(t) {
+        comecar(t, L, A) {
           vista.p.copy(camera.position); vista.a.copy(controles.target); vista.solta = livreCam.solta;
           renderer.setAnimationLoop(null); gravando = true; teclas.clear(); abertura = null; antes = t; controles.enabled = false; eu.marcas(false);
-          renderer.setPixelRatio(1); renderer.setSize(1920, 1080, false); camera.aspect = 16 / 9; camera.clearViewOffset(); camera.updateProjectionMatrix();
+          renderer.setPixelRatio(1); renderer.setSize(L, A, false); camera.aspect = L / A; camera.clearViewOffset(); camera.updateProjectionMatrix();
         },
         passo: quadro, largar: () => { cine.posar(null); cine.dormir(false); },
         terminar() {

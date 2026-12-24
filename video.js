@@ -6,11 +6,12 @@
 import { CanvasTexture, MeshBasicMaterial, Quaternion, SRGBColorSpace, Vector3 } from 'three';
 
 const MUXER = 'https://cdn.jsdelivr.net/npm/mp4-muxer@5.2.2/build/mp4-muxer.mjs'; // só é baixado na hora de gerar
-const L = 1920, A = 1080, MAX = 60; // segundos: o mais longo que se filma ao vivo (o arquivo é montado na memória)
-const QUADROS = { 120: 40e6, 60: 26e6, 30: 16e6 }; // quadros por segundo: bits por segundo
+const CEL = /Android/.test(navigator.userAgent); // no celular: sem a cópia do telão (o navegador não deixa), menos memória, e em pé se ele estiver em pé
+let L = 1920, A = 1080; const MAX = CEL ? 30 : 60; // segundos: o mais longo que se filma ao vivo (o arquivo é montado na memória)
+const QUADROS = CEL ? { 60: 26e6, 30: 16e6 } : { 120: 40e6, 60: 26e6, 30: 16e6 }; // quadros por segundo: bits por segundo
 const SUAVE = .05, SALTO = 3; // segundos em volta para alisar os trancos da filmagem; metros de um quadro ao outro que contam como corte
 
-export const podeFilmar = () => 'VideoEncoder' in self && 'VideoFrame' in self && matchMedia('(pointer: fine)').matches;
+export const podeFilmar = () => 'VideoEncoder' in self && 'VideoFrame' in self && (CEL || matchMedia('(pointer: fine)').matches);
 
 // ---------- a fita: por onde a câmera e o boneco passaram ----------
 function novaFita(camera, corpo) {
@@ -52,7 +53,9 @@ function novaFita(camera, corpo) {
 
 // ---------- o codificador: o do navegador; o da placa de vídeo só na falta dele (na Intel ele entrega um décimo dos bits pedidos, e a imagem sai em blocos) ----------
 async function escolher(fps) {
-  for (const hardwareAcceleration of ['prefer-software', 'prefer-hardware']) for (const codec of ['avc1.640033', 'avc1.4d0033', 'avc1.420033']) {
+  const jeitos = ['prefer-software', 'prefer-hardware'], codecs = ['avc1.640033', 'avc1.4d0033', 'avc1.420033'];
+  if (CEL) { jeitos.reverse(); codecs.push('avc1.64002a', 'avc1.4d002a', 'avc1.42002a'); } // no celular a placa dá conta, e o processador não
+  for (const hardwareAcceleration of jeitos) for (const codec of codecs) {
     const jeito = { codec, width: L, height: A, bitrate: QUADROS[fps], framerate: fps, hardwareAcceleration, bitrateMode: hardwareAcceleration === 'prefer-hardware' ? 'constant' : 'variable', latencyMode: 'quality', avc: { format: 'avc' } };
     try {
       if (!(await VideoEncoder.isConfigSupported(jeito)).supported) continue;
@@ -66,7 +69,7 @@ async function escolher(fps) {
 }
 
 // ---------- a cópia do telão: imagem (comprimida pela placa de vídeo, na memória) e som (já em AAC) ----------
-const podeCopiar = () => 'MediaStreamTrackProcessor' in self && !!navigator.mediaDevices?.getDisplayMedia;
+const podeCopiar = () => !CEL && 'MediaStreamTrackProcessor' in self && !!navigator.mediaDevices?.getDisplayMedia;
 // tem de ser chamada dentro do clique: o navegador só pergunta assim
 const pedirAba = () => navigator.mediaDevices.getDisplayMedia({ video: { displaySurface: 'browser', cursor: 'never', frameRate: 30 }, audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }, preferCurrentTab: true, selfBrowserSurface: 'include', surfaceSwitching: 'exclude' });
 
@@ -153,8 +156,9 @@ function tocarCopia({ pedacos, config, L: l, A: a }, respirar) {
 export function filmadora(area, jogo) {
   const novo = (tag, classe, pai, texto = '') => { const el = document.createElement(tag); el.className = classe; el.textContent = texto; if (tag === 'button') el.type = 'button'; pai.append(el); return el; };
   const { camera, livreCam, tela, telao } = jogo;
+  const PODE = CEL ? 'Deixe esta tela aberta até acabar.' : 'Pode usar outra aba enquanto isso; só não feche esta.';
   let comTelao = true, pontoTelao = 0; // pontoTelao: em que segundo o vídeo do telão estava quando a filmagem começou
-  let fita = null, inicio = 0, dia = 0, fps = 120, gerando = false;
+  let fita = null, inicio = 0, dia = 0, fps = CEL ? 60 : 120, gerando = false;
 
   const abrir = novo('button', 'chip', area.querySelector('.vista-topo'), '🎬'); abrir.title = 'Criar vídeo'; abrir.setAttribute('aria-label', 'Criar vídeo'); abrir.setAttribute('aria-expanded', false); novo('span', 'so-largo', abrir, 'Vídeo');
   const menu = novo('div', 'video-menu', area); menu.hidden = true; menu.setAttribute('role', 'dialog'); menu.setAttribute('aria-label', 'Criar vídeo');
@@ -169,7 +173,7 @@ export function filmadora(area, jogo) {
   opcao('⏺ Filmar agora', filmar);
   const bAngulos = opcao('📍 Passar pelos ângulos guardados', () => gerar('angulos'));
   opcao('✨ Tour pronto', () => gerar('tour'));
-  novo('p', '', menu, `Filme até ${MAX} segundos andando à vontade. Depois você escolhe o trecho do telão e o site monta o vídeo, sem picotar.`);
+  novo('p', '', menu, `Filme até ${MAX} segundos andando à vontade. Depois ${CEL ? 'o site monta o vídeo, sem picotar: em pé ou deitado, como estiver o celular. O telão sai como imagem parada e sem som.' : 'você escolhe o trecho do telão e o site monta o vídeo, sem picotar.'}`);
   function mostrar(sim) {
     menu.hidden = !sim; abrir.setAttribute('aria-expanded', sim); if (!sim) return;
     bTelao.hidden = !telao.ligado || !podeCopiar(); bAngulos.disabled = livreCam.guardados < 2; bAngulos.title = bAngulos.disabled ? 'Guarde pelo menos 2 ângulos no botão 🎥 Câmera' : '';
@@ -242,14 +246,14 @@ export function filmadora(area, jogo) {
 
   // ---------- montando o vídeo ----------
   async function gerar(tipo, rolo = null) {
-    if (gerando) return; const quanto = rolo ? rolo.dura : livreCam.duracao(tipo); let fluxo = null;
+    if (gerando) return; [L, A] = CEL && area.clientHeight > area.clientWidth ? [1080, 1920] : [1920, 1080]; const quanto = rolo ? rolo.dura : livreCam.duracao(tipo); let fluxo = null;
     gerando = true;
     const n = fps, veu = novo('div', 'video-veu', area), caixa = novo('div', 'video-caixa', veu); caixa.setAttribute('role', 'dialog'); caixa.setAttribute('aria-label', 'Montando o vídeo');
-    const titulo = novo('b', '', caixa, 'Preparando…'), barra = novo('progress', '', caixa), falta = novo('p', '', caixa, 'Pode usar outra aba enquanto isso; só não feche esta.'), bCancelar = novo('button', 'chip', caixa, '✕ Cancelar');
+    const titulo = novo('b', '', caixa, 'Preparando…'), barra = novo('progress', '', caixa), falta = novo('p', '', caixa, PODE), bCancelar = novo('button', 'chip', caixa, '✕ Cancelar');
     let cancelado = false, comecou = false, cod = null, erro = null; const desistiu = new Promise(ok => { bCancelar.addEventListener('click', () => { cancelado = true; ok(); }); });
     const tecla = ev => { ev.stopImmediatePropagation(); if (ev.key === 'Escape') { ev.preventDefault(); bCancelar.click(); } }; addEventListener('keydown', tecla, true); // o boneco não anda enquanto isso
     const real = performance.now.bind(performance), dataReal = Date.now, canal = new MessageChannel(), respirar = () => new Promise(ok => { canal.port1.onmessage = ok; canal.port2.postMessage(0); }); // não para com a aba escondida
-    let copia = null, filme = null;
+    let copia = null, filme = null; const acesa = CEL ? navigator.wakeLock?.request('screen').catch(() => null) : null; // a tela não apaga no meio
     try {
       if (comTelao && telao.ligado && podeCopiar()) {
         jogo.pausar(true); // nesta parte a placa fica só para o vídeo do YouTube
@@ -261,7 +265,7 @@ export function filmadora(area, jogo) {
             copia = await copiarTelao(telao, fluxo, trecho.desde, quanto, () => cancelado, s => { barra.value = s ? 5 + s : 0; }); if (cancelado) return;
           }
         } finally { telao.largar(); jogo.pausar(false); veu.classList.remove('fechado'); }
-        titulo.textContent = 'Preparando…'; barra.hidden = false; barra.removeAttribute('value'); falta.textContent = 'Pode usar outra aba enquanto isso; só não feche esta.';
+        titulo.textContent = 'Preparando…'; barra.hidden = false; barra.removeAttribute('value'); falta.textContent = PODE;
         if (copia) filme = tocarCopia(copia, respirar);
       }
       const pronto = await Promise.race([Promise.all([import(MUXER), escolher(n), jogo.preparar(filme?.material)]), desistiu]);
@@ -274,7 +278,7 @@ export function filmadora(area, jogo) {
 
       const t0 = real(), d0 = rolo ? dia : dataReal(); let relogio = t0;
       performance.now = () => relogio; Date.now = () => d0 + (relogio - t0); // o relógio do jogo é o do vídeo
-      comecou = true; jogo.comecar(relogio);
+      comecou = true; jogo.comecar(relogio, L, A);
       if (!rolo) livreCam.gravar(tipo);
       const total = Math.max(1, Math.round(quanto * n)); barra.max = total;
       let contei = -1e9;
@@ -285,7 +289,7 @@ export function filmadora(area, jogo) {
         if (erro) throw erro; if (cancelado) return;
         if (real() - contei > 500) {
           contei = real(); const resta = (contei - t0) / (i + 1) * (total - i - 1) / 1000; barra.value = i + 1; titulo.textContent = `${copia ? 'Etapa 2 de 2: montando' : 'Montando o vídeo:'} ${Math.floor((i + 1) / total * 100)}%`;
-          if (i > n / 2) falta.textContent = `Falta ${resta > 90 ? `cerca de ${Math.round(resta / 60)} min` : `menos de ${Math.max(5, Math.ceil(resta / 5) * 5)} s`}. Pode usar outra aba; só não feche esta.`;
+          if (i > n / 2) falta.textContent = `Falta ${resta > 90 ? `cerca de ${Math.round(resta / 60)} min` : `menos de ${Math.max(5, Math.ceil(resta / 5) * 5)} s`}. ${CEL ? 'Deixe esta tela aberta.' : 'Pode usar outra aba; só não feche esta.'}`;
         }
       }
       await cod.flush(); if (erro) throw erro; mp4.finalize();
@@ -294,7 +298,7 @@ export function filmadora(area, jogo) {
     finally {
       delete performance.now; Date.now = dataReal; removeEventListener('keydown', tecla, true); canal.port1.close();
       if (cod && cod.state !== 'closed') cod.close();
-      soltarAba(fluxo); filme?.fechar(); if (!comecou) jogo.largar();
+      acesa?.then(x => x?.release()); soltarAba(fluxo); filme?.fechar(); if (!comecou) jogo.largar();
       if (comecou) { if (!rolo) livreCam.mostrar(); jogo.terminar(); }
       c.width = c.height = ceu.width = ceu.height = 1; veu.remove(); gerando = false;
     }
@@ -303,7 +307,7 @@ export function filmadora(area, jogo) {
   function entregar(blob, n, dura) {
     const url = URL.createObjectURL(blob), el = novo('div', 'vista-foto video-pronto', area); el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Seu vídeo');
     const v = novo('video', '', el); v.src = url; v.controls = v.loop = v.muted = true; v.playsInline = true;
-    novo('p', '', el, `${Math.round(dura)} s · 1920×1080 · ${n} quadros por segundo · ${Math.max(1, Math.round(blob.size / 1e6))} MB`);
+    novo('p', '', el, `${Math.round(dura)} s · ${L}×${A} · ${n} quadros por segundo · ${Math.max(1, Math.round(blob.size / 1e6))} MB`);
     const linha = novo('div', 'foto-botoes', el), salvar = novo('a', 'chip', linha, '💾 Salvar MP4'); salvar.href = url; salvar.download = `praca-sao-luiz-${n}fps.mp4`;
     novo('button', 'chip', linha, '✕ Fechar').addEventListener('click', () => { el.remove(); v.removeAttribute('src'); v.load(); URL.revokeObjectURL(url); });
     salvar.focus();
