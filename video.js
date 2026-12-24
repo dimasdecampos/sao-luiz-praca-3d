@@ -1,0 +1,267 @@
+// Vídeo em MP4, Full HD, até 120 quadros por segundo, feito no próprio navegador e sem picotar em computador nenhum.
+// Gravar a tela depende da velocidade do computador; aqui não: filmando ao vivo só se anotam os movimentos (a câmera e o boneco), e depois a cena é
+// desenhada de novo, um quadro de cada vez, com o relógio parado entre um e outro. Demora mais que a cena, mas cada quadro sai no tempo certo.
+// O vídeo do telão é do YouTube e a página não pode ler. Com a autorização da pessoa, o Chrome copia a aba: o trecho toca uma vez em tela cheia, com som,
+// e depois entra no telão da praça, no ponto certo. Sem a cópia, fica uma imagem parada, como na foto, e o vídeo sai sem som.
+import { CanvasTexture, MeshBasicMaterial, Quaternion, SRGBColorSpace, Vector3 } from 'three';
+
+const MUXER = 'https://cdn.jsdelivr.net/npm/mp4-muxer@5.2.2/build/mp4-muxer.mjs'; // só é baixado na hora de gerar
+const L = 1920, A = 1080, MAX = 60; // segundos: o mais longo que se filma ao vivo (o arquivo é montado na memória)
+const QUADROS = { 120: 40e6, 60: 26e6, 30: 16e6 }; // quadros por segundo: bits por segundo
+const SUAVE = .05, SALTO = 3; // segundos em volta para alisar os trancos da filmagem; metros de um quadro ao outro que contam como corte
+
+export const podeFilmar = () => 'VideoEncoder' in self && 'VideoFrame' in self && matchMedia('(pointer: fine)').matches;
+
+// ---------- a fita: por onde a câmera e o boneco passaram ----------
+function novaFita(camera, corpo) {
+  const partes = []; corpo.traverse(o => { if (o !== corpo) partes.push(o); });
+  const t = [], cam = [], giro = [], pe = [], rumo = [], pose = [], visto = [], nevoa = [];
+  const q = new Quaternion(), q2 = new Quaternion(), p = new Vector3();
+  let i = 0;
+  // o trecho [i, i + 1] onde cai o segundo s, e quanto dele já passou
+  const achar = s => { while (i < t.length - 2 && t[i + 1] <= s) i++; while (i > 0 && t[i] > s) i--; return Math.min(1, Math.max(0, (s - t[i]) / (t[i + 1] - t[i]))); };
+  const corte = k => cam[k].distanceTo(cam[k + 1]) > SALTO || pe[k].distanceTo(pe[k + 1]) > SALTO;
+  return {
+    get dura() { return t.length > 1 ? t[t.length - 1] : 0; },
+    anotar(s, fundo) {
+      if (t.length && s <= t[t.length - 1]) return;
+      t.push(s); cam.push(camera.position.clone()); giro.push(camera.quaternion.clone()); pe.push(corpo.position.clone()); rumo.push(corpo.quaternion.clone()); visto.push(corpo.visible); nevoa.push(fundo);
+      const v = new Float32Array(partes.length * 7); partes.forEach((o, n) => { o.position.toArray(v, n * 7); o.quaternion.toArray(v, n * 7 + 3); }); pose.push(v);
+    },
+    // põe a câmera e o boneco onde estavam no segundo s; devolve a distância da neblina
+    por(s) {
+      const k = achar(s), a = i, pula = corte(a), perto = pula ? Math.round(k) : k, b = a + 1;
+      let de = 0, ate = t[t.length - 1]; // o alisamento não atravessa um corte
+      for (let n = a; n >= 0 && t[n + 1] > s - SUAVE * 2; n--) if (corte(n)) { de = n === a && k < .5 ? de : t[n + 1]; if (n !== a || k >= .5) break; }
+      for (let n = a; n < t.length - 1 && t[n] < s + SUAVE * 2; n++) if (corte(n) && !(n === a && k >= .5)) { ate = t[n]; break; }
+      camera.position.set(0, 0, 0); corpo.position.set(0, 0, 0); let soma = 0; const g = [0, 0, 0, 0];
+      for (let n = -4; n <= 4; n++) {
+        const u = n / 2, peso = Math.exp(-u * u / 2), f = achar(Math.min(ate, Math.max(de, s + u * SUAVE)));
+        camera.position.addScaledVector(p.lerpVectors(cam[i], cam[i + 1], f), peso); corpo.position.addScaledVector(p.lerpVectors(pe[i], pe[i + 1], f), peso);
+        q.slerpQuaternions(giro[i], giro[i + 1], f); const sinal = g[0] * q.x + g[1] * q.y + g[2] * q.z + g[3] * q.w < 0 ? -peso : peso;
+        g[0] += q.x * sinal; g[1] += q.y * sinal; g[2] += q.z * sinal; g[3] += q.w * sinal; soma += peso;
+      }
+      camera.position.divideScalar(soma); corpo.position.divideScalar(soma); camera.quaternion.set(...g).normalize(); i = a;
+      corpo.quaternion.slerpQuaternions(rumo[a], rumo[b], perto); corpo.visible = visto[perto < .5 ? a : b];
+      const v = pose[a], w = pose[b];
+      partes.forEach((o, n) => { n *= 7; o.position.fromArray(v, n).lerp(p.fromArray(w, n), perto); o.quaternion.copy(q.fromArray(v, n + 3).slerp(q2.fromArray(w, n + 3), perto)); });
+      return nevoa[a] + (nevoa[b] - nevoa[a]) * perto;
+    },
+  };
+}
+
+// ---------- o codificador: o do navegador; o da placa de vídeo só na falta dele (na Intel ele entrega um décimo dos bits pedidos, e a imagem sai em blocos) ----------
+async function escolher(fps) {
+  for (const hardwareAcceleration of ['prefer-software', 'prefer-hardware']) for (const codec of ['avc1.640033', 'avc1.4d0033', 'avc1.420033']) {
+    const jeito = { codec, width: L, height: A, bitrate: QUADROS[fps], framerate: fps, hardwareAcceleration, bitrateMode: hardwareAcceleration === 'prefer-hardware' ? 'constant' : 'variable', latencyMode: 'quality', avc: { format: 'avc' } };
+    try {
+      if (!(await VideoEncoder.isConfigSupported(jeito)).supported) continue;
+      let saiu = 0, erro = null; const e = new VideoEncoder({ output: () => { saiu++; }, error: x => { erro = x; } }); e.configure(jeito);
+      const c = new OffscreenCanvas(L, A); c.getContext('2d').fillRect(0, 0, L, A);
+      for (let n = 0; n < 3; n++) { const f = new VideoFrame(c, { timestamp: Math.round(n * 1e6 / fps) }); e.encode(f); f.close(); }
+      await e.flush(); if (e.state !== 'closed') e.close(); if (saiu === 3 && !erro) return jeito;
+    } catch { /* este não serve: tenta o próximo */ }
+  }
+  throw new Error('este navegador não consegue gravar MP4 em Full HD. Tente no Chrome ou no Edge atualizado');
+}
+
+// ---------- a cópia do telão: imagem (comprimida pela placa de vídeo, na memória) e som (já em AAC) ----------
+const podeCopiar = () => 'MediaStreamTrackProcessor' in self && !!navigator.mediaDevices?.getDisplayMedia;
+// tem de ser chamada dentro do clique: o navegador só pergunta assim
+const pedirAba = () => navigator.mediaDevices.getDisplayMedia({ video: { displaySurface: 'browser', cursor: 'never', frameRate: 30 }, audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }, preferCurrentTab: true, selfBrowserSurface: 'include', surfaceSwitching: 'exclude' });
+
+async function copiarTelao(telao, fluxo, desde, dura, parou) {
+  const TL = 1280, TA = 720, pedacos = [], som = [], espera = ms => new Promise(ok => setTimeout(ok, ms)), leitores = [];
+  const [faixa] = fluxo.getVideoTracks(), [faixaSom] = fluxo.getAudioTracks(); let erro = null, cod = null, codSom = null, sr = 0, canais = 0;
+  try {
+    if (faixa.getSettings().displaySurface !== 'browser') throw new Error('na janela do Chrome, escolha esta aba');
+    await espera(800); // o navegador abre a faixa de aviso e a página muda de tamanho
+    const toca = await telao.copiar(desde);
+    const falhou = x => { erro = x; }; let config = null;
+    const base = { width: TL, height: TA, framerate: 30, latencyMode: 'realtime' }, daPlaca = { ...base, codec: 'avc1.64001f', bitrate: 16e6, bitrateMode: 'constant', hardwareAcceleration: 'prefer-hardware', avc: { format: 'avc' } }; // a placa: o processador já está ocupado com o YouTube
+    const placa = await VideoEncoder.isConfigSupported(daPlaca).then(x => x.supported, () => false);
+    cod = new VideoEncoder({ output: (p, meta) => { config ||= meta?.decoderConfig; pedacos.push(p); }, error: falhou }); cod.configure(placa ? daPlaca : { ...base, codec: 'vp8', bitrate: 10e6 });
+    const limite = performance.now() + (dura + 25) * 1000; let t0 = null, comecou = 0, amostras = 0, n = 0;
+    const fim = () => erro || parou() || faixa.readyState === 'ended' || performance.now() > limite || (comecou && (toca.acabou() || performance.now() - comecou > dura * 1000 + 200));
+    // o próximo pedaço, ou {} se nada chegou em meio segundo (o pedido continua valendo para a próxima vez: nenhum quadro se perde)
+    const pedidos = new Map(), ler = async l => { if (!pedidos.has(l)) pedidos.set(l, l.read()); const r = await Promise.race([pedidos.get(l), espera(500)]); if (r) pedidos.delete(l); return r || {}; };
+    const imagem = async () => {
+      const l = new MediaStreamTrackProcessor({ track: faixa }).readable.getReader(); leitores.push(l);
+      while (!fim()) {
+        const { value: f, done } = await ler(l); if (done) return; if (!f) continue;
+        if (!comecou && toca.segundo() >= desde) comecou = performance.now();
+        if (comecou && cod.encodeQueueSize < 8) {
+          const r = toca.tela.getBoundingClientRect(), e = f.visibleRect.width / innerWidth, par = v => Math.floor(v / 2) * 2; // só o tocador, sem as beiras
+          t0 ??= f.timestamp; const q = new VideoFrame(f, { timestamp: f.timestamp - t0, visibleRect: { x: f.visibleRect.x + par(r.left * e), y: f.visibleRect.y + par(r.top * e), width: par(r.width * e), height: par(r.height * e) }, displayWidth: TL, displayHeight: TA }); cod.encode(q, { keyFrame: !n++ }); q.close();
+        }
+        f.close();
+      }
+    };
+    const audio = async () => {
+      if (!faixaSom || !('AudioEncoder' in self)) return;
+      const l = new MediaStreamTrackProcessor({ track: faixaSom }).readable.getReader(); leitores.push(l);
+      while (!fim()) {
+        const { value: a, done } = await ler(l); if (done) return; if (!a) continue;
+        if (comecou && (!sr || amostras / sr < dura)) {
+          if (!codSom) {
+            sr = a.sampleRate; canais = Math.min(2, a.numberOfChannels); const jeito = { codec: 'mp4a.40.2', sampleRate: sr, numberOfChannels: canais, bitrate: 192000 };
+            if (!(await AudioEncoder.isConfigSupported(jeito)).supported) { a.close(); return; }
+            codSom = new AudioEncoder({ output: (p, meta) => som.push([p, meta]), error: falhou }); codSom.configure(jeito);
+          }
+          const m = a.numberOfFrames, dados = new Float32Array(m * canais); for (let k = 0; k < canais; k++) a.copyTo(dados.subarray(k * m, k * m + m), { planeIndex: k, format: 'f32-planar' });
+          const b = new AudioData({ format: 'f32-planar', sampleRate: sr, numberOfFrames: m, numberOfChannels: canais, timestamp: Math.round(amostras / sr * 1e6), data: dados }); amostras += m; codSom.encode(b); b.close();
+        }
+        a.close();
+      }
+    };
+    await Promise.all([imagem(), audio()]); if (erro) throw erro; if (parou()) return null;
+    await cod.flush(); await codSom?.flush(); if (!pedacos.length) throw new Error('a cópia do telão veio vazia');
+    return { pedacos, config, som: som.length ? { pacotes: som, sr, canais } : null, L: TL, A: TA };
+  } finally {
+    for (const l of leitores) l.cancel().catch(() => {}); // o quadro que ainda vinha é largado
+    for (const t of fluxo.getTracks()) t.stop();
+    for (const x of [cod, codSom]) if (x && x.state !== 'closed') x.close(); telao.largar();
+  }
+}
+
+// o telão da praça tocando a cópia: em(s) põe nele a imagem do segundo s
+function tocarCopia({ pedacos, config, L: l, A: a }, respirar) {
+  const c = document.createElement('canvas'); c.width = l; c.height = a; const g = c.getContext('2d', { alpha: false }), mapa = new CanvasTexture(c); mapa.colorSpace = SRGBColorSpace; mapa.anisotropy = 4;
+  const material = new MeshBasicMaterial({ map: mapa, toneMapped: false, fog: false }), prontos = []; let i = 0, esvaziou = false, erro = null, posto = null;
+  const d = new VideoDecoder({ output: f => prontos.push(f), error: x => { erro = x; } }); d.configure(config || { codec: 'vp8', codedWidth: l, codedHeight: a });
+  return {
+    material,
+    async em(s) {
+      for (;;) {
+        if (erro) throw erro;
+        while (prontos.length > 1 && prontos[1].timestamp <= s * 1e6) prontos.shift().close();
+        if (prontos.length > 1) break;
+        if (i < pedacos.length) { if (d.decodeQueueSize < 4) d.decode(pedacos[i++]); await respirar(); } else if (!esvaziou) { esvaziou = true; await d.flush(); } else break;
+      }
+      if (prontos[0] && prontos[0] !== posto) { posto = prontos[0]; g.drawImage(posto, 0, 0, l, a); mapa.needsUpdate = true; }
+    },
+    fechar() { for (const f of prontos) f.close(); prontos.length = 0; if (d.state !== 'closed') d.close(); mapa.dispose(); material.dispose(); },
+  };
+}
+
+// jogo (cidade.js): telao (projetor.js), pausar(sim), camera, corpo() (o grupo do boneco), tela (o canvas do 3D), pintar(g, w, h) (o céu), livreCam,
+// preparar() (promessa), comecar(relogio), passo(relogio, fita, segundo), terminar()
+export function filmadora(area, jogo) {
+  const novo = (tag, classe, pai, texto = '') => { const el = document.createElement(tag); el.className = classe; el.textContent = texto; if (tag === 'button') el.type = 'button'; pai.append(el); return el; };
+  const { camera, livreCam, tela, telao } = jogo;
+  let comTelao = true, pontoTelao = 0; // pontoTelao: em que segundo o vídeo do telão estava quando a filmagem começou
+  let fita = null, inicio = 0, dia = 0, fps = 120, gerando = false;
+
+  const abrir = novo('button', 'chip', area.querySelector('.vista-topo'), '🎬'); abrir.title = 'Criar vídeo'; abrir.setAttribute('aria-label', 'Criar vídeo'); abrir.setAttribute('aria-expanded', false); novo('span', 'so-largo', abrir, 'Vídeo');
+  const menu = novo('div', 'video-menu', area); menu.hidden = true; menu.setAttribute('role', 'dialog'); menu.setAttribute('aria-label', 'Criar vídeo');
+  novo('b', '', menu, 'Criar vídeo em Full HD');
+  const linhaFps = novo('div', 'video-linha', menu), botoesFps = Object.keys(QUADROS).map(Number).sort((a, b) => b - a).map(n => {
+    const b = novo('button', 'chip', linhaFps, `${n} quadros`); b.addEventListener('click', () => { fps = n; marcar(); }); return [n, b];
+  });
+  const marcar = () => { for (const [n, b] of botoesFps) b.setAttribute('aria-pressed', n === fps); }; marcar();
+  const bTelao = novo('button', 'chip', menu, '📺 Com o vídeo e o som do telão'); bTelao.addEventListener('click', () => { comTelao = !comTelao; bTelao.setAttribute('aria-pressed', comTelao); }); bTelao.setAttribute('aria-pressed', comTelao);
+  const opcao = (texto, fazer) => { const b = novo('button', 'chip', menu, texto); b.addEventListener('click', () => { mostrar(false); fazer(); }); return b; };
+  opcao('⏺ Filmar agora', filmar);
+  const bAngulos = opcao('📍 Passar pelos ângulos guardados', () => gerar('angulos'));
+  opcao('✨ Tour pronto', () => gerar('tour'));
+  novo('p', '', menu, `Filme até ${MAX} segundos andando à vontade. Depois o site monta o vídeo, sem picotar.`);
+  function mostrar(sim) {
+    menu.hidden = !sim; abrir.setAttribute('aria-expanded', sim); if (!sim) return;
+    bTelao.hidden = !telao.ligado || !podeCopiar(); bAngulos.disabled = livreCam.guardados < 2; bAngulos.title = bAngulos.disabled ? 'Guarde pelo menos 2 ângulos no botão 🎥 Câmera' : '';
+  }
+  abrir.addEventListener('click', () => { abrir.blur(); if (!fita && !gerando) mostrar(menu.hidden); });
+  tela.addEventListener('pointerdown', () => mostrar(false));
+
+  // ---------- filmando ao vivo ----------
+  const parar = novo('button', 'chip video-parar', area); parar.hidden = true; parar.addEventListener('click', cortar);
+  function filmar() { fita = novaFita(camera, jogo.corpo()); inicio = 0; dia = Date.now(); pontoTelao = telao.segundo; parar.textContent = '⏹ Parar 0 s'; parar.hidden = false; }
+  function cortar() {
+    const f = fita; fita = null; parar.hidden = true; parar.blur();
+    if (f && f.dura > .3) gerar('fita', f);
+  }
+
+  // ---------- o quadro pronto: o céu, o desenho 3D e o convite no fim do tour ----------
+  const c = document.createElement('canvas'), ceu = document.createElement('canvas'); let g = null, pintado = -1e9, convite = 0;
+  function compor(relogio, dt) {
+    if (relogio - pintado > 5000) { pintado = relogio; jogo.pintar(ceu.getContext('2d'), L, A); }
+    g.drawImage(ceu, 0, 0); g.drawImage(tela, 0, 0, L, A);
+    convite = livreCam.convidando ? Math.min(1, convite + dt) : 0; if (!convite) return;
+    const letra = getComputedStyle(area).fontFamily, x = L / 2, y = A * .66;
+    g.save(); g.globalAlpha = convite; g.fillStyle = 'rgba(29,27,24,.78)'; g.beginPath(); g.roundRect(x - 290, y - 82, 580, 164, 34); g.fill();
+    g.fillStyle = '#fff'; g.textAlign = 'center'; g.font = `400 34px ${letra}`; g.fillText('Visite', x, y - 20); g.font = `700 48px ${letra}`; g.fillText('3d.slparaitinga.com', x, y + 42); g.restore();
+  }
+
+  // ---------- montando o vídeo ----------
+  async function gerar(tipo, rolo = null) {
+    if (gerando) return; gerando = true;
+    const n = fps, veu = novo('div', 'video-veu', area), caixa = novo('div', 'video-caixa', veu); caixa.setAttribute('role', 'dialog'); caixa.setAttribute('aria-label', 'Montando o vídeo');
+    const titulo = novo('b', '', caixa, 'Preparando…'), barra = novo('progress', '', caixa), falta = novo('p', '', caixa, 'Pode usar outra aba enquanto isso; só não feche esta.'), bCancelar = novo('button', 'chip', caixa, '✕ Cancelar');
+    let cancelado = false, comecou = false, cod = null, erro = null; const desistiu = new Promise(ok => { bCancelar.addEventListener('click', () => { cancelado = true; ok(); }); });
+    const tecla = ev => { ev.stopImmediatePropagation(); if (ev.key === 'Escape') { ev.preventDefault(); bCancelar.click(); } }; addEventListener('keydown', tecla, true); // o boneco não anda enquanto isso
+    const real = performance.now.bind(performance), dataReal = Date.now, canal = new MessageChannel(), respirar = () => new Promise(ok => { canal.port1.onmessage = ok; canal.port2.postMessage(0); }); // não para com a aba escondida
+    let copia = null, filme = null;
+    try {
+      if (comTelao && telao.ligado && podeCopiar()) {
+        const quanto = rolo ? rolo.dura : livreCam.duracao(tipo), desde = rolo ? pontoTelao : telao.segundo;
+        titulo.textContent = 'O vídeo do telão'; barra.hidden = true; falta.textContent = `O site vai tocar o trecho do telão em tela cheia, por ${Math.ceil(quanto) + 5} s, para copiar a imagem e o som. Na janela do Chrome, deixe o áudio da guia ligado e clique em Compartilhar. Fique nesta aba até acabar.`;
+        const sim = novo('button', 'chip', caixa, '📺 Copiar o telão'), nao = novo('button', 'chip', caixa, 'Seguir sem ele'); caixa.append(bCancelar); sim.focus();
+        const fluxo = await Promise.race([new Promise(ok => { sim.addEventListener('click', () => { sim.disabled = true; pedirAba().then(ok, () => { sim.disabled = false; }); }); nao.addEventListener('click', () => ok(null)); }), desistiu]);
+        if (cancelado) return; sim.remove(); nao.remove();
+        if (fluxo) { jogo.pausar(true); try { copia = await copiarTelao(telao, fluxo, desde, quanto, () => cancelado); } finally { jogo.pausar(false); } if (cancelado) return; }
+        titulo.textContent = 'Preparando…'; barra.hidden = false; falta.textContent = 'Pode usar outra aba enquanto isso; só não feche esta.';
+        if (copia) filme = tocarCopia(copia, respirar);
+      }
+      const pronto = await Promise.race([Promise.all([import(MUXER), escolher(n), jogo.preparar(filme?.material)]), desistiu]);
+      if (cancelado) return;
+      const [{ Muxer, ArrayBufferTarget }, jeito] = pronto;
+      const alvo = new ArrayBufferTarget(), mp4 = new Muxer({ target: alvo, fastStart: false, video: { codec: 'avc', width: L, height: A, frameRate: n }, ...(copia?.som && { audio: { codec: 'aac', numberOfChannels: copia.som.canais, sampleRate: copia.som.sr } }) });
+      for (const [pacote, meta] of copia?.som?.pacotes || []) mp4.addAudioChunk(pacote, meta);
+      cod = new VideoEncoder({ output: (pedaco, meta) => mp4.addVideoChunk(pedaco, meta), error: x => { erro = x; } }); cod.configure(jeito);
+      c.width = ceu.width = L; c.height = ceu.height = A; g = c.getContext('2d', { alpha: false }); pintado = -1e9; convite = 0;
+
+      const t0 = real(), d0 = rolo ? dia : dataReal(); let relogio = t0;
+      performance.now = () => relogio; Date.now = () => d0 + (relogio - t0); // o relógio do jogo é o do vídeo
+      comecou = true; jogo.comecar(relogio);
+      const dura = rolo ? rolo.dura : livreCam.duracao(tipo); if (!rolo) livreCam.gravar(tipo);
+      const total = Math.max(1, Math.round(dura * n)); barra.max = total;
+      let contei = -1e9;
+      for (let i = 0; i < total; i++) {
+        relogio = t0 + (i + 1) * 1000 / n; await filme?.em(i / n); jogo.passo(relogio, rolo, i / n); compor(relogio, 1 / n);
+        const f = new VideoFrame(c, { timestamp: Math.round(i * 1e6 / n), duration: Math.round(1e6 / n) }); cod.encode(f, { keyFrame: i % (n * 2) === 0 }); f.close();
+        do await respirar(); while (cod.encodeQueueSize > 4 && !erro && !cancelado);
+        if (erro) throw erro; if (cancelado) return;
+        if (real() - contei > 500) {
+          contei = real(); const resta = (contei - t0) / (i + 1) * (total - i - 1) / 1000; barra.value = i + 1; titulo.textContent = `Montando o vídeo: ${Math.floor((i + 1) / total * 100)}%`;
+          if (i > n / 2) falta.textContent = `Falta ${resta > 90 ? `cerca de ${Math.round(resta / 60)} min` : `menos de ${Math.max(5, Math.ceil(resta / 5) * 5)} s`}. Pode usar outra aba; só não feche esta.`;
+        }
+      }
+      await cod.flush(); if (erro) throw erro; mp4.finalize();
+      entregar(new Blob([alvo.buffer], { type: 'video/mp4' }), n, total / n);
+    } catch (x) { console.error(x); avisar(`Não deu para criar o vídeo: ${x.message || x}.`); }
+    finally {
+      delete performance.now; Date.now = dataReal; removeEventListener('keydown', tecla, true); canal.port1.close();
+      if (cod && cod.state !== 'closed') cod.close();
+      filme?.fechar(); if (!comecou) jogo.largar();
+      if (comecou) { if (!rolo) livreCam.mostrar(); jogo.terminar(); }
+      c.width = c.height = ceu.width = ceu.height = 1; veu.remove(); gerando = false;
+    }
+  }
+  function avisar(texto) { const el = novo('div', 'vista-foto', area); novo('p', '', el, texto); const x = novo('button', 'chip', el, '✕ Fechar'); x.addEventListener('click', () => el.remove()); x.focus(); }
+  function entregar(blob, n, dura) {
+    const url = URL.createObjectURL(blob), el = novo('div', 'vista-foto video-pronto', area); el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Seu vídeo');
+    const v = novo('video', '', el); v.src = url; v.controls = v.loop = v.muted = true; v.playsInline = true;
+    novo('p', '', el, `${Math.round(dura)} s · 1920×1080 · ${n} quadros por segundo · ${Math.max(1, Math.round(blob.size / 1e6))} MB`);
+    const linha = novo('div', 'foto-botoes', el), salvar = novo('a', 'chip', linha, '💾 Salvar MP4'); salvar.href = url; salvar.download = `praca-sao-luiz-${n}fps.mp4`;
+    novo('button', 'chip', linha, '✕ Fechar').addEventListener('click', () => { el.remove(); v.removeAttribute('src'); v.load(); URL.revokeObjectURL(url); });
+    salvar.focus();
+  }
+
+  return {
+    // depois de cada quadro desenhado na tela (t em ms)
+    anotar(t, fundo) {
+      if (!fita) return; inicio ||= t; const s = (t - inicio) / 1000; fita.anotar(s, fundo);
+      const texto = `⏹ Parar ${Math.floor(s)} s`; if (parar.textContent !== texto) parar.textContent = texto;
+      if (s >= MAX) cortar();
+    },
+  };
+}

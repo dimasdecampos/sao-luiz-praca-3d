@@ -26,6 +26,11 @@ import { podeCapturar, capturar } from './captura.js';
 
 const VERSAO = new URL(import.meta.url).search; // o ?v= do index.html vale também para os dados
 const carregar = nome => fetch(`data/${nome}.json${VERSAO}`).then(r => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))));
+// o botão 🎬 Vídeo só aparece para quem abriu o endereço com ?gravar; o navegador lembra (?gravar=0 esquece). É só discrição, não é uma tranca
+const GRAVAR = (() => {
+  const q = new URLSearchParams(location.search).get('gravar');
+  try { if (q === '0') localStorage.removeItem('jogo3d-gravar'); else if (q !== null) localStorage.setItem('jogo3d-gravar', '1'); return localStorage.getItem('jogo3d-gravar') === '1'; } catch { return q !== null && q !== '0'; }
+})();
 const FILME = new URLSearchParams(location.search).has('filme'); // ?filme: a gravação do vídeo (filme/gravar.py) leva o jogo quadro a quadro
 if (FILME) { let a = 20261211; Math.random = () => ((a = (a * 1664525 + 1013904223) >>> 0) / 4294967296); } // o filme sai igual a cada gravação
 const PE_CORETO = .12; // o pé do coreto: rente ao calçamento, que fica 15 cm acima do terreno
@@ -370,7 +375,7 @@ export async function criarCidade(area) {
   // a foto sai logo depois de um quadro desenhado (antes disso a imagem ainda não existe, depois já foi embora)
   let revelar = null;
   const fotografou = () => {
-    if (!revelar) return; const d = renderer.domElement, c = document.createElement('canvas'), g = c.getContext('2d'); c.width = d.width; c.height = d.height;
+    video?.anotar(antes, cena.fog.far); if (!revelar) return; const d = renderer.domElement, c = document.createElement('canvas'), g = c.getContext('2d'); c.width = d.width; c.height = d.height;
     ceu.pintar(g, c.width, c.height); g.drawImage(d, 0, 0);
     assinar(g, c); revelar(c); revelar = null;
   };
@@ -480,6 +485,7 @@ export async function criarCidade(area) {
     ['🚪 Porta da igreja', () => pular(PORTA, paraAltar)],
     ['⛪ Dentro da igreja', async () => { if (!dentro) await (baixando || baixar()); if (dentro) return pular(ig.fora(ig.F - 12, 0), paraAltar); }],
   ];
+  let video = null, gravando = false; // video.js
   const livreCam = cameraLivre(area, { lugares: paradas, semMarcas: sim => eu.marcas(!sim), camera, controles, foto, centro: CENTRO, boneco: peito, telao: cine.palco, mudou: sim => {
       teclas.clear(); abertura = null;
       if (sim) { // vindo do cinema, a câmera fica onde está em vez de voltar para o boneco
@@ -491,6 +497,7 @@ export async function criarCidade(area) {
     chao: (x, z) => { const h = piso(x, z); return Number.isFinite(h) ? h : largo.altura(x, z); } });
 
   const medir = () => {
+    if (gravando) return; // o vídeo tem o seu próprio tamanho
     const r = area.getBoundingClientRect(); if (!r.width) return;
     renderer.setSize(r.width, r.height); camera.aspect = r.width / r.height; ajustarVista();
   };
@@ -550,11 +557,11 @@ export async function criarCidade(area) {
   const v = new THREE.Vector3(), passo = new THREE.Vector3();
   let antes = 0, distancia = 9;
   const escolhida = new THREE.Vector3();
-  const quadro = t => {
-    if (!FILME && t - antes < 10) return; // tela de 120 Hz ou mais: metade dos quadros basta e poupa a bateria
+  const quadro = (t, fita, segundo) => { // fita e segundo: só no vídeo (video.js)
+    if (!FILME && !gravando && t - antes < 10) return; // tela de 120 Hz ou mais: metade dos quadros basta e poupa a bateria
     const bruto = t - antes, dt = Math.min(.1, bruto / 1000); antes = t;
     // a cada 45 quadros: lento (< 38 fps) baixa a resolução; muito folgado (> 58 fps) por uns 10 s sobe de volta
-    if (!FILME && !document.hidden && bruto < 500) {
+    if (!FILME && !gravando && !document.hidden && bruto < 500) {
       somaDt += bruto; quadros++;
       if (quadros === 45) {
         const media = somaDt / quadros; somaDt = quadros = 0;
@@ -563,9 +570,13 @@ export async function criarCidade(area) {
         else if (media >= 17.5) calmo = 0;
       }
     }
-    ceu.quadro(t, camera); largo.cuidar(eu.posicao, camera.position, nivel / Math.max(1, ESCALAS.length - 1), horaCerta());
+    ceu.quadro(t, camera); largo.cuidar(eu.posicao, camera.position, gravando ? 0 : nivel / Math.max(1, ESCALAS.length - 1), horaCerta());
     dtTeclas = dt; if (teclas.size && !livreCam.solta) { cine.sair(); andarComTeclas(); }
     eu.andar(dt); animais.quadro(dt); igrejaQuadro(dt);
+    if (gravando && fita) { // o vídeo do que foi filmado ao vivo: a câmera e o boneco refazem o caminho anotado
+      const longe = fita.por(segundo); eu.acompanhar(); cena.fog.far = longe; cena.fog.near = longe - 310;
+      morros.quadro(camera); renderer.render(cena, camera); return;
+    }
     if (FILME && filme.livre) { // câmera do roteiro do filme, sem a de seguir o boneco
       filme.livre(camera); eu.grupo.visible = filme.boneco !== false; morros.quadro(camera); renderer.render(cena, camera); papo.quadro(camera, false); ui.quadro(camera); return;
     }
@@ -620,8 +631,9 @@ export async function criarCidade(area) {
     const chao = chaoEm(camera.position.x, camera.position.z);
     if (camera.position.y < chao) camera.position.y = chao;
     eu.grupo.visible = livreCam.solta || camera.position.distanceTo(de) > 1; // muito perto, o boneco some para não tapar a vista
-    morros.quadro(camera); renderer.render(cena, camera); fotografou();
-    papo.quadro(camera, eu.perto()); ui.quadro(camera);
+    morros.quadro(camera); renderer.render(cena, camera);
+    if (gravando) { camera.position.copy(escolhida); return; }
+    fotografou(); papo.quadro(camera, eu.perto()); ui.quadro(camera);
     const naMatriz = naIgreja(eu.posicao);
     cine.quadro(camera, dt, eu.posicao, naMatriz);
     camera.position.copy(escolhida); // o scroll e o arrasto partem da distância escolhida
@@ -635,7 +647,27 @@ export async function criarCidade(area) {
     window.__filme = filme;
   } else {
     await renderer.compileAsync(cena, camera).catch(() => {}); // a placa prepara os desenhos sem travar a página
-    renderer.setAnimationLoop(quadro);
+    const rodar = t => quadro(t);
+    const gravador = GRAVAR ? await import('./video.js').catch(() => null) : null; // null, e não false: o ?. abaixo só pula o que é nulo
+    if (gravador?.podeFilmar()) {
+      const vista = { p: new THREE.Vector3(), a: new THREE.Vector3(), solta: false };
+      video = gravador.filmadora(area, {
+        camera, livreCam, tela: renderer.domElement, corpo: () => eu.grupo, pintar: ceu.pintar,
+        telao: cine, pausar: sim => renderer.setAnimationLoop(sim ? null : rodar), // copiando o telão, a placa fica só para o vídeo
+        preparar: async material => { cine.sair(); cine.posar(material || await cine.cena()); },
+        comecar(t) {
+          vista.p.copy(camera.position); vista.a.copy(controles.target); vista.solta = livreCam.solta;
+          renderer.setAnimationLoop(null); gravando = true; teclas.clear(); abertura = null; antes = t; controles.enabled = false; eu.marcas(false);
+          renderer.setPixelRatio(1); renderer.setSize(1920, 1080, false); camera.aspect = 16 / 9; camera.clearViewOffset(); camera.updateProjectionMatrix();
+        },
+        passo: quadro, largar: () => cine.posar(null),
+        terminar() {
+          gravando = false; cine.posar(null); livreCam.soltar(vista.solta); camera.position.copy(vista.p); controles.target.copy(vista.a); controles.enabled = true; eu.marcas(true);
+          renderer.setPixelRatio(ESCALAS[nivel]); medir(); antes = performance.now(); renderer.setAnimationLoop(rodar);
+        },
+      });
+    }
+    renderer.setAnimationLoop(rodar);
     guardar(eu.perfil); eu.entrar(); // abre direto na praça, andando; o botão 🧑 Personagem abre o editor
   }
 }
