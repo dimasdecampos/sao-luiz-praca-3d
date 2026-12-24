@@ -38,7 +38,7 @@ button { font: inherit; color: inherit; }
 .vista-nomes .vista-bloco { background: var(--cor); color: #fff; border: 2px solid #fff; }
 .vista-aviso-igreja { position: absolute; left: 50%; top: 64px; transform: translateX(-50%); z-index: 4; padding: 6px 14px; border-radius: 999px; background: rgba(0,0,0,.6); color: #fff; font-size: .8rem; pointer-events: none; white-space: nowrap; }
 .vista-aviso-igreja[hidden] { display: none; }
-.vista-credito { position: absolute; left: 8px; bottom: 6px; font-size: .6rem; color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.75); pointer-events: none; }
+.vista-credito { position: absolute; left: 38px; bottom: 9px; transition: opacity .8s, visibility .8s; font-size: .6rem; color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.75); pointer-events: none; }
 @media (max-width: 700px) { .vista-nomes button { font-size: .68rem; padding: 4px 8px; } .vista-barra { bottom: 56px; } }
 
 /* texto livre da conversa */
@@ -119,7 +119,7 @@ button:focus-visible, input:focus-visible, .perfil-cor-livre:focus-within { outl
 .projetor-nome { flex-basis: 100%; margin: 0; text-align: center; font-size: .82rem; font-weight: 700; line-height: 1.3; }
 
 /* ?filme (gravação do vídeo): sem botões e avisos por cima da imagem */
-.filme .vista-topo, .filme .vista-passear, .filme .vista-credito, .filme .vista-nota, .filme .vista-falar, .filme .vista-projetor, .filme .vista-frases { display: none !important; }
+.filme .vista-topo, .filme .vista-passear, .filme .vista-credito, .filme .credito-abrir, .filme .credito-caixa, .filme .vista-nota, .filme .vista-falar, .filme .vista-projetor, .filme .vista-frases { display: none !important; }
 
 /* gestos e foto (gestos.js) */
 .vista-gestos { position: absolute; right: 10px; bottom: 84px; z-index: 3; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
@@ -179,3 +179,11 @@ button:focus-visible, input:focus-visible, .perfil-cor-livre:focus-within { outl
 .video-caixa progress { width: 100%; accent-color: #e5243b; }
 .video-caixa p, .video-pronto p { margin: 0; font-size: .85rem; line-height: 1.4; }
 .video-pronto video { display: block; width: min(720px, 100%); max-height: 62vh; border-radius: 4px; background: #000; }
+/* créditos do mapa (cidade.js) */
+.vista-credito.some { opacity: 0; visibility: hidden; }
+.credito-abrir { position: absolute; left: 8px; bottom: 5px; z-index: 4; width: 22px; height: 22px; padding: 0; border: 1.5px solid #fff; border-radius: 50%; background: rgba(29,27,24,.6); color: #fff; font: italic 700 .8rem/1 Georgia, serif; cursor: pointer; }
+.credito-abrir::after { content: ''; position: absolute; inset: -9px; } /* área de toque maior que o desenho */
+.credito-caixa { position: absolute; left: 8px; bottom: 36px; z-index: 7; width: 290px; max-width: calc(100% - 16px); padding: 12px 14px; border-radius: 14px; background: #fff; box-shadow: var(--sombra); font-size: .82rem; line-height: 1.45; }
+.credito-caixa[hidden] { display: none; }
+.credito-caixa p { margin: 5px 0 0; }
+.credito-caixa a { color: #14539a; }

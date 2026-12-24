@@ -36,12 +36,30 @@ if (FILME) { let a = 20261211; Math.random = () => ((a = (a * 1664525 + 10139042
 const PE_CORETO = .12; // o pé do coreto: rente ao calçamento, que fica 15 cm acima do terreno
 const PERTO = 120; // metros do coreto: só o que se vê andando na praça é montado em 3D (a Matriz)
 
+// De onde vêm os dados do mapa. A licença (ODbL) pede o crédito: a linha aparece ao abrir, por mais de 5 segundos, e depois fica só o botão ⓘ
+// (osmfoundation.org/wiki/Licence/Attribution_Guidelines)
+function creditos(area, novo) {
+  const linha = novo('small', 'vista-credito', area, '© OpenStreetMap · Microsoft Building Footprints · ODbL');
+  const abrir = novo('button', 'credito-abrir', area, 'i'), caixa = novo('div', 'credito-caixa', area); caixa.hidden = true;
+  abrir.title = 'Créditos do mapa'; abrir.setAttribute('aria-label', 'Créditos do mapa'); abrir.setAttribute('aria-expanded', false); caixa.setAttribute('role', 'region'); caixa.setAttribute('aria-label', 'Créditos do mapa');
+  const link = (pai, texto, url) => { const a = novo('a', '', pai, texto); a.href = url; a.target = '_blank'; a.rel = 'noopener'; };
+  novo('b', '', caixa, 'Dados do mapa');
+  const ruas = novo('p', '', caixa, 'Ruas e praça: © colaboradores do '); link(ruas, 'OpenStreetMap', 'https://www.openstreetmap.org/copyright');
+  const casas = novo('p', '', caixa, 'Construções: '); link(casas, 'Microsoft Building Footprints', 'https://github.com/microsoft/GlobalMLBuildingFootprints');
+  const licenca = novo('p', '', caixa, 'Licença: '); link(licenca, 'Open Database License (ODbL)', 'https://opendatacommons.org/licenses/odbl/1-0/');
+  const mostrar = sim => { caixa.hidden = !sim; abrir.setAttribute('aria-expanded', sim); };
+  abrir.addEventListener('click', () => { mostrar(caixa.hidden); abrir.blur(); });
+  addEventListener('pointerdown', ev => { if (!caixa.hidden && !caixa.contains(ev.target) && ev.target !== abrir) mostrar(false); }, true);
+  addEventListener('keydown', ev => { if (ev.key === 'Escape') mostrar(false); });
+  setTimeout(() => linha.classList.add('some'), 12000);
+}
+
 // area: elemento com a classe .vista
 export async function criarCidade(area) {
   const [d, marcos, relevo] = await Promise.all(['vista', 'marcos', 'relevo'].map(carregar));
   const novo = (tag, classe, pai, texto = '') => { const el = document.createElement(tag); el.className = classe; el.textContent = texto; if (tag === 'button') el.type = 'button'; pai.append(el); return el; };
   const nomes = novo('div', 'vista-nomes', area);
-  novo('small', 'vista-credito', area, 'Construções: Microsoft Building Footprints (ODbL) · OpenStreetMap');
+  creditos(area, novo);
   const ALTO = 1.25; // morros um pouco exagerados
   // igrejas um pouco maiores, como no mapa; a Matriz e as Mercês menos, para não passarem por cima das ruas
   const escalaIgreja = nome => (/Matriz|Mercês/.test(nome) ? 1.15 : 1.4);
