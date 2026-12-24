@@ -319,6 +319,7 @@ export function boneco(cena, chao, perfil) {
   g.add(sombraMole(.95, .95));
 
   const altura = (x, z) => chao(x, z);
+  let mirado = null, perto = 0, preso = 0; // preso: há quantos segundos anda sem chegar mais perto do destino
   let x = 0, z = 0, destino = null, fase = 0, mexe = 0, corre = 0, rapido = false, virar = 0, rota = [], fim = null, refez = true, toque = false;
   // banco: querSentar é o banco para onde está indo; assento, o banco em que está (modo: entrando, sentado ou saindo).
   // fila: pontos andados sem colisão, para entrar no banco ou sair dele; etapa: quantos pontos do trilho já passou; sente: 0 em pé, 1 sentado
@@ -408,6 +409,8 @@ export function boneco(cena, chao, perfil) {
       destino = rota.shift();
       return fim;
     },
+    // soltou a tecla: para onde está (quem vai por toque segue até o destino)
+    soltarTecla() { if (toque || !destino || modo) return false; destino = fim = null; rota = []; return true; },
     // dt em segundos
     andar(dt) {
       if (voo) { voar(dt); ajeitarSaia(); return; }
@@ -451,6 +454,12 @@ export function boneco(cena, chao, perfil) {
           if (Math.hypot(nx - x, nz - z) < p * .3 || !pode(nx, nz)) {
             if (!refez && fim) { refez = true; rota = caminho(altura, [x, z], fim) || []; proximo(); } else { destino = fim = null; rota = []; }
           } else { virar = Math.atan2(nx - x, nz - z); x = nx; z = nz; }
+        }
+        // raspando num obstáculo sem sair do lugar: no toque tenta outro caminho uma vez; senão desiste e para
+        if (destino) {
+          const d = Math.hypot(destino[0] - x, destino[1] - z); if (destino !== mirado) { mirado = destino; perto = Infinity; preso = 0; }
+          if (d < perto - .05) { perto = d; preso = 0; }
+          else if ((preso += dt) > .7) { if (!refez && fim) { refez = true; rota = caminho(altura, [x, z], fim) || []; proximo(); } else { destino = fim = null; rota = []; } }
         }
         fase += dt * vel * (rapido ? 2.1 : 3.5); // passos do tamanho certo para a velocidade: o pé não escorrega no chão
       }
@@ -619,6 +628,7 @@ export function passeio(cena, { chao, obstaculos, bloqueio }, perfilInicial, aoM
       alvo.position.set(cx, a.chao + .05, cz); alvo.visible = true;
       rede.avisar();
     },
+    soltarTecla() { if (eu.soltarTecla()) rede.avisar(); },
     // teclado: sem o anel do destino (ele muda a cada passo)
     ir(px, pz, { teclado = false, correr = false } = {}) {
       const [x, z] = eu.ir(px, pz, correr || (!teclado && Math.hypot(px - eu.posicao.x, pz - eu.posicao.z) > 25), teclado);

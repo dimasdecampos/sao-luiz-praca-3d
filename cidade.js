@@ -482,7 +482,10 @@ export async function criarCidade(area) {
 
   // ---------- câmera: atrás do boneco, dá para girar e aproximar em volta dele ----------
   const controles = new OrbitControls(camera, renderer.domElement);
-  Object.assign(controles, { enableDamping: true, dampingFactor: .08, minDistance: 3.5, maxDistance: 140, enablePan: false, maxPolarAngle: 118 * Math.PI / 180 }); // passa do horizontal: dá para olhar para o alto
+  Object.assign(controles, { enableDamping: true, dampingFactor: .08, minDistance: 3.5, maxDistance: 140, enablePan: false, screenSpacePanning: false, maxPolarAngle: 118 * Math.PI / 180 }); // passa do horizontal: dá para olhar para o alto
+  // arrastar de lado (Shift ou botão direito; dois dedos no celular): a câmera desliza rente ao chão e fica a essa distância do boneco (desvio) até ele andar
+  const desvio = new THREE.Vector3(), mirava = new THREE.Vector3(), atualizar = controles.update;
+  controles.update = dt => { mirava.copy(controles.target); const mudou = atualizar(dt); if (controles.enablePan) desvio.add(controles.target).sub(mirava); return mudou; };
   const OLHOS = 1.5; // a câmera mira a altura do peito do boneco
   // abre com o boneco virado para a Matriz e a câmera atrás dele, mais afastada (vê-se a igreja de frente)
   const paraIgreja = Math.atan2(PORTA[0] - eu.posicao.x, PORTA[1] - eu.posicao.z);
@@ -565,8 +568,9 @@ export async function criarCidade(area) {
     if (editando || !qual || ev.target.closest?.('input, textarea')) return;
     teclas.add(qual); if (ev.shiftKey) teclas.add('correr'); ev.preventDefault();
   });
-  addEventListener('keyup', ev => { teclas.delete(MAPA[ev.code] || ALTURAS[ev.code]); if (ev.key === 'Shift') teclas.delete('correr'); if (![...teclas].some(t => t !== 'correr')) teclas.clear(); });
-  addEventListener('blur', () => teclas.clear());
+  addEventListener('keyup', ev => { teclas.delete(MAPA[ev.code] || ALTURAS[ev.code]); if (ev.key === 'Shift') teclas.delete('correr'); if (![...teclas].some(t => t !== 'correr')) teclas.clear(); pararTeclas(); });
+  addEventListener('blur', () => { teclas.clear(); pararTeclas(); });
+  const pararTeclas = () => { if (!teclas.has('f') && !teclas.has('t')) eu.soltarTecla(); }; // soltou: o boneco para na hora
   const frente = new THREE.Vector3(), lado = new THREE.Vector3();
   function andarComTeclas() {
     camera.getWorldDirection(frente); frente.y = 0; frente.normalize(); lado.set(-frente.z, 0, frente.x);
@@ -604,6 +608,7 @@ export async function criarCidade(area) {
       filme.livre(camera); eu.grupo.visible = filme.boneco !== false; morros.quadro(camera); renderer.render(cena, camera); papo.quadro(camera, false); ui.quadro(camera); return;
     }
     if (cine.vendo) {
+      controles.enablePan = false; desvio.set(0, 0, 0);
       cine.camera(camera, controles.target, dt);
       controles.update(); escolhida.copy(camera.position);
       // gira livre, 360 graus: olhando muito de cima ou de baixo, chega mais perto do telão em vez de atravessar o teto ou o piso do coreto
@@ -627,8 +632,13 @@ export async function criarCidade(area) {
       girar(Math.atan2(Math.sin(quer - az), Math.cos(quer - az)) * Math.min(1, dt * 2.2));
     }
     // a câmera acompanha o boneco
-    if (!livreCam.solta && !abertura) {
-      passo.copy(eu.posicao).setY(eu.posicao.y + OLHOS).sub(controles.target).multiplyScalar(Math.min(1, dt * 6));
+    controles.enablePan = livreCam.solta || !(abertura || editando);
+    if (livreCam.solta || abertura || editando) desvio.set(0, 0, 0);
+    else {
+      if (eu.movendo && !arrastando) desvio.multiplyScalar(Math.exp(-dt * 3)); // andou: a câmera volta para ele
+      passo.copy(eu.posicao).add(desvio).sub(v.set(CENTRO.x, 0, CENTRO.z)).setY(0).clampLength(0, 92).add(v); // não sai da praça
+      desvio.subVectors(passo, eu.posicao).setY(0); const h = piso(passo.x, passo.z), solo = Number.isFinite(h) ? h : largo.altura(passo.x, passo.z);
+      passo.setY(desvio.lengthSq() > .01 ? Math.max(eu.posicao.y + OLHOS, solo + .5) : eu.posicao.y + OLHOS).sub(controles.target).multiplyScalar(Math.min(1, dt * 6));
       controles.target.add(passo); camera.position.add(passo);
     }
     // modo drone: afastar (pinça ou scroll) sobe até 140 m, e a câmera vai se inclinando para o chão conforme sobe

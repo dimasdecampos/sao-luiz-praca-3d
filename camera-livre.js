@@ -1,5 +1,5 @@
 // Câmera livre, para fazer cenas: ela se solta do boneco, desliza para os lados, sobe, desce e gira em volta de qualquer ponto da praça.
-// Computador: botão direito arrasta de lado, WASD ou setas deslizam, Q e E descem e sobem (Shift: mais rápido). Celular: dois dedos deslizam.
+// Computador: Shift (ou botão direito) arrasta de lado, WASD ou setas deslizam, Q e E descem e sobem (Shift: mais rápido). Celular: dois dedos deslizam.
 import * as THREE from 'three';
 
 const LONGE = 92; // metros do coreto: até onde o ponto de mira vai (até o altar da Matriz)
@@ -15,7 +15,7 @@ export function cameraLivre(area, { camera, controles, foto, centro, chao, bonec
   novo('span', 'so-largo', abrir, 'Câmera');
   const barra = novo('div', 'camera-barra', area); barra.hidden = true; barra.setAttribute('role', 'toolbar'); barra.setAttribute('aria-label', 'Câmera livre');
   const toque = matchMedia('(pointer: coarse)').matches;
-  const dica = novo('p', 'camera-dica', barra), DICA = toque ? 'Toque em algo para girar em volta. Dois dedos deslizam.' : 'Clique em algo para girar em volta. Botão direito ou WASD desliza, Q e E mudam a altura.'; dica.textContent = DICA;
+  const dica = novo('p', 'camera-dica', barra), DICA = toque ? 'Toque em algo para girar em volta. Dois dedos deslizam.' : 'Clique em algo para girar em volta. Shift e arrastar (ou WASD) desliza, Q e E mudam a altura.'; dica.textContent = DICA;
   let solta = false, foco = null;
   const segurando = new Set(), frente = new THREE.Vector3(), anda = new THREE.Vector3();
 
@@ -143,7 +143,7 @@ export function cameraLivre(area, { camera, controles, foto, centro, chao, bonec
   function soltar(sim) {
     if (sim === solta) return;
     solta = sim; foco = null; parar(); convite.hidden = true; esconder(false); if (!sim) telao.soar(false); segurando.clear(); girar(false); levar(false); foco = null;
-    controles.enablePan = sim; controles.screenSpacePanning = false; controles.minDistance = sim ? 1.5 : 3.5; // o arrasto de lado corre rente ao chão; a altura tem os seus botões
+    controles.minDistance = sim ? 1.5 : 3.5; // o arrasto de lado corre rente ao chão; a altura tem os seus botões
     barra.hidden = !sim; abrir.setAttribute('aria-pressed', sim); area.classList.toggle('camera-solta', sim); mudou(sim);
   }
   addEventListener('blur', () => segurando.clear());

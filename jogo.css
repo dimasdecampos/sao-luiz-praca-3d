@@ -167,6 +167,20 @@ button:focus-visible, input:focus-visible, .perfil-cor-livre:focus-within { outl
 .copiando .vista-projecao { z-index: 8; background: #000; }
 .copiando .video-veu { display: none; }
 .vista-projecao { isolation: isolate; } /* o Chrome só copia um elemento coberto se ele for uma camada separada */
+.previa .vista-projecao { z-index: 10; pointer-events: none; } /* o tocador por cima da janela de escolher o trecho */
+.previa .vista-projecao iframe { pointer-events: none; }
+.video-caixa.larga { width: 640px; max-height: calc(100% - 16px); overflow: auto; gap: 9px; padding: 14px 20px; }
+.video-caixa [hidden] { display: none; }
+.video-lugar { flex: none; width: min(100%, 71vh); aspect-ratio: 16 / 9; background: #000; }
+.video-caixa input[type=range] { appearance: none; flex: none; width: 100%; height: 26px; margin: 0; border-radius: 8px; background: #e6e1d8; cursor: pointer; }
+.video-caixa input[type=range]::-webkit-slider-thumb { appearance: none; width: var(--trecho, 16px); height: 26px; border: 0; border-radius: 8px; background: #b3261e; cursor: grab; }
+.video-caixa input[type=range]:active::-webkit-slider-thumb { cursor: grabbing; }
+.video-pontas { display: flex; justify-content: space-between; width: 100%; font-size: .9rem; font-weight: 700; }
+.video-dura { font-weight: 400; color: #6b655b; }
+.video-caixa .video-linha { justify-content: center; flex-wrap: wrap; }
+.video-caixa .video-linha .chip { flex: none; padding: 6px 12px; }
+.video-caixa .chip:disabled { opacity: .45; cursor: default; }
+.video-caixa .chip.principal { background: #b3261e; border-color: #b3261e; color: #fff; }
 .video-veu.fechado { background: #2b2824; }
 .video-menu { position: absolute; right: 10px; top: 58px; z-index: 7; display: flex; flex-direction: column; gap: 8px; width: 330px; max-width: calc(100% - 20px); padding: 14px; border-radius: 16px; background: #fff; box-shadow: var(--sombra); }
 .video-menu[hidden], .video-menu [hidden], .video-parar[hidden] { display: none; }

@@ -142,7 +142,9 @@ export function projetor(cena, area, tela3d, { x, z, chao, frente, assistindo, i
     if (passando) escolha.value = passando.video.youtube;
   }
   const seg = () => (performance.now() - passando.inicio) / 1000; // em que segundo do vídeo todos estão
-  let copiando = false, dormindo = false, semLegendas = 0;
+  let copiando = false, dormindo = false, semLegendas = 0, previsto = null, duracao = 0; // previsto: a janela de escolher o trecho está aberta; duracao: a que o tocador contou
+  // o YouTube escolhe a nitidez pelo tamanho do tocador: ele fica em Full HD e é só encolhido para caber na largura w, com o canto em x, y
+  const emFullHD = (f, x, y, w) => { if (+f.width !== 1920) { f.width = 1920; f.height = 1080; } f.style.visibility = 'visible'; f.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px) scale(${w / 1920})`; };
   let palco = false; // no tour da câmera o som fica no volume cheio, mesmo com o boneco longe
   const estado = () => (filme.r ? { ...filme, s: Math.round((performance.now() - inicio) / 100) / 10 } : null);
   function mudar(v) {
@@ -195,19 +197,21 @@ export function projetor(cena, area, tela3d, { x, z, chao, frente, assistindo, i
     if (Number.isInteger(i.playerState)) {
       if (i.playerState === 1 && situacao !== 1) { firme = performance.now(); if (!mediu) { mediu = true; carga = Math.min(8, Math.max(1, (firme - abriu) / 1000)); } } // carga: quanto o tocador leva para começar
       situacao = i.playerState; // firme: desde quando toca sem parar
-      if (meu && i.playerState === 0 && passando.video === meu) { largarLink(); return; } // o link acabou
+      if (meu && i.playerState === 0 && passando.video === meu && !previsto) { largarLink(); return; } // o link acabou
     }
+    if (i.duration > 0) duracao = i.duration;
     if (Number.isFinite(i.currentTime)) { segundo = i.currentTime; contou = performance.now(); }
   });
 
+  const ouvir = () => quadroYT?.contentWindow?.postMessage(JSON.stringify({ event: 'listening', id: 1, channel: 'widget' }), YOUTUBE); // pede para o tocador contar o que faz
   listar();
-  function passar(v) {
+  function passar(v, de = Math.floor(seg() + (v === meu ? 0 : carga))) { // de: em que segundo começa
     comControles = area.classList.contains('mexendo');
     quadroYT = document.createElement('iframe');
-    quadroYT.src = `${YOUTUBE}/embed/${v.youtube}?autoplay=1&playsinline=1&rel=0&controls=${comControles ? 1 : 0}&enablejsapi=1&mute=${mudo || semToque ? 1 : 0}&start=${Math.max(0, Math.min(Math.floor(seg() + (v === meu ? 0 : carga)), v.dura - 2))}&origin=${encodeURIComponent(location.origin)}`;
+    quadroYT.src = `${YOUTUBE}/embed/${v.youtube}?autoplay=1&playsinline=1&rel=0&controls=${comControles ? 1 : 0}&enablejsapi=1&mute=${mudo || semToque ? 1 : 0}&start=${Math.max(0, Math.min(de, v.dura - 2))}&origin=${encodeURIComponent(location.origin)}`;
     quadroYT.title = v.nome; quadroYT.allow = 'autoplay; encrypted-media; picture-in-picture'; quadroYT.referrerPolicy = 'strict-origin-when-cross-origin';
     quadroYT.width = PX; quadroYT.height = PX * A / L;
-    camada.replaceChildren(quadroYT); volume = -1; pausado = false; mudoAgora = mudo || semToque; situacao = null; contou = pulou = pulos = firme = 0; ritmo = 1; mediu = false; abriu = performance.now(); insistiu = false; semLegenda = 0;
+    camada.replaceChildren(quadroYT); volume = -1; pausado = false; mudoAgora = mudo || semToque; situacao = null; contou = pulou = pulos = firme = 0; ritmo = 1; mediu = false; abriu = performance.now(); insistiu = false; semLegenda = 0; duracao = 0;
   }
   // a câmera vai para a frente do telão e passa a girar em volta dele, ou volta para o boneco
   function ver(sim) {
@@ -267,24 +271,43 @@ export function projetor(cena, area, tela3d, { x, z, chao, frente, assistindo, i
     get segundo() { return ligado ? seg() : 0; }, // em que ponto do vídeo o telão está
     // para o vídeo da praça (video.js): o tocador vem para a frente, do tamanho da tela, e toca a partir do segundo dado; a página copia o que aparece
     camada, naFrente: () => area.classList.add('copiando'),
+    // a janela de escolher o trecho (video.js): o tocador aparece em cima do elemento lugar. Ele não pode mudar de lugar na página (recarregaria): só é posto por cima
+    previa(lugar) {
+      copiando = true; if (!quadroYT) passar(passando.video);
+      let toca = true, alvo = null, pedi = performance.now(); // alvo: o segundo pedido por último, e quando
+      const por = () => { const r = lugar.getBoundingClientRect(), a = area.getBoundingClientRect(); emFullHD(quadroYT, r.left - a.left, r.top - a.top, r.width); };
+      area.classList.add('previa'); por();
+      const vigia = setInterval(() => {
+        por(); if (!contou) ouvir(); if (situacao === 1) { pedi = performance.now(); if (volume !== 70) { volume = 70; mandar('setPlaybackRate', 1); mandar(mudo ? 'mute' : 'unMute'); mandar('setVolume', 70); } mandar('unloadModule', 'captions'); }
+        else if (toca && performance.now() - pedi > 6000) { pedi = performance.now(); passar(passando.video, Math.floor(alvo ?? seg())); por(); } // travou carregando: abre de novo, já no ponto
+        else if (toca && situacao !== 3) mandar('playVideo');
+      }, 250);
+      previsto = { fechar() { clearInterval(vigia); area.classList.remove('previa'); previsto = null; } };
+      return {
+        ir(s) { alvo = s; pedi = performance.now(); mandar('seekTo', s, true); }, tocar(sim) { toca = sim; pedi = performance.now(); mandar(sim ? 'playVideo' : 'pauseVideo'); }, fechar: previsto.fechar,
+        get segundo() { return contou && situacao === 1 ? segundo + (performance.now() - contou) / 1000 : null; }, // null: carregando ou parado
+        get dura() { return duracao || (passando.video === meu ? 0 : passando.video.dura); }, // 0: ainda não se sabe
+      };
+    },
     async copiar(desde, escondido) { // escondido: o Chrome copia o tocador mesmo coberto pela tela de espera
-      copiando = true; const ANTES = 5; // começa um pouco antes: dá tempo de o título do YouTube sumir e a imagem ficar nítida
+      previsto?.fechar(); copiando = true; const ANTES = 5; // começa um pouco antes: dá tempo de o título do YouTube sumir e a imagem ficar nítida
       if (!quadroYT) passar(passando.video);
-      const f = quadroYT, W = area.clientWidth, H = area.clientHeight, w = Math.floor(Math.min(W, H * 16 / 9)), h = Math.round(w * 9 / 16);
-      if (!escondido) area.classList.add('copiando'); f.width = w; f.height = h; f.style.visibility = 'visible'; f.style.transform = `translate(${Math.round((W - w) / 2)}px, ${Math.round((H - h) / 2)}px)`;
-      const ouvir = () => f.contentWindow?.postMessage(JSON.stringify({ event: 'listening', id: 1, channel: 'widget' }), YOUTUBE);
-      const limite = Date.now() + 20000, espera = () => new Promise(ok => setTimeout(ok, 200));
-      while (!(situacao === 1 && contou) && Date.now() < limite) { ouvir(); mandar('playVideo'); await espera(); }
-      if (situacao !== 1) throw new Error('o vídeo do telão não começou a tocar');
+      const W = area.clientWidth, H = area.clientHeight, w = Math.floor(Math.min(W, H * 16 / 9)), alvo = Math.max(0, desde - ANTES), por = () => emFullHD(quadroYT, (W - w) / 2, (H - w * 9 / 16) / 2, w);
+      if (!escondido) area.classList.add('copiando'); por();
+      const espera = () => new Promise(ok => setTimeout(ok, 200)), noPonto = () => contou && situacao === 1 && segundo > alvo - 1.5 && segundo < Math.max(desde - 1, alvo + .5);
+      // vai ao ponto e espera tocar; se travar carregando, abre o tocador de novo já no ponto
+      for (let vez = 0; ; vez++) {
+        if (vez) { passar(passando.video, Math.floor(alvo)); por(); } else { mandar('seekTo', alvo, true); mandar('playVideo'); await espera(); contou = 0; }
+        const limite = performance.now() + (vez ? 15000 : 7000);
+        while (!noPonto() && performance.now() < limite) { if (!contou) ouvir(); if (situacao !== 1 && situacao !== 3) mandar('playVideo'); await espera(); }
+        if (noPonto()) break; if (vez === 2) throw new Error('o vídeo do telão não começou a tocar');
+      }
       mandar('setPlaybackRate', 1); mandar('unMute'); mandar('setVolume', 100); mandar('unloadModule', 'captions');
-      const alvo = Math.max(0, desde - ANTES); mandar('seekTo', alvo, true); await espera(); contou = 0;
-      while ((!contou || segundo < alvo - 1 || segundo > alvo + 4 || situacao !== 1) && Date.now() < limite) await espera();
-      if (!contou || situacao !== 1) throw new Error('o vídeo do telão não chegou ao ponto certo');
       semLegendas = setInterval(() => { mandar('unloadModule', 'captions'); mandar('unloadModule', 'cc'); }, 400); // às vezes a legenda volta sozinha
-      return { tela: f, segundo: () => segundo + (situacao === 1 ? (performance.now() - contou) / 1000 : 0), acabou: () => situacao === 0 };
+      return { tela: quadroYT, segundo: () => segundo + (situacao === 1 ? (performance.now() - contou) / 1000 : 0), acabou: () => situacao === 0 };
     },
     largar() { // devolve o tocador ao telão
-      if (!copiando) return; copiando = false; clearInterval(semLegendas); area.classList.remove('copiando');
+      previsto?.fechar(); if (!copiando) return; copiando = false; clearInterval(semLegendas); area.classList.remove('copiando');
       if (quadroYT) { quadroYT.width = PX; quadroYT.height = PX * A / L; } volume = -1; mudoAgora = null; pulou = pulos = 0; aplicar();
     },
     // montando o vídeo da praça: o tocador para, com som e tudo, e o computador fica só para o desenho; depois volta ao ponto em que a sala está
@@ -333,7 +356,7 @@ export function projetor(cena, area, tela3d, { x, z, chao, frente, assistindo, i
       // o som diminui com a distância; longe demais, pausa e continua quando a pessoa volta
       if ((vez += dt) < .25) return; vez = 0;
       const agora = performance.now();
-      if (!contou) quadroYT.contentWindow?.postMessage(JSON.stringify({ event: 'listening', id: 1, channel: 'widget' }), YOUTUBE); // pede para ele contar
+      if (!contou) ouvir();
       // o navegador barrou o vídeo com som: tenta uma vez mudo (o botão liga o som)
       if (!insistiu && agora - abriu > 6000) { insistiu = true; if (situacao === -1 || situacao === 5) { semToque = true; mudoAgora = null; mandar('mute'); mandar('playVideo'); } }
       if (semLegenda < 20 && situacao === 1) { semLegenda++; mandar('unloadModule', 'captions'); } // legenda desligada (insiste nos primeiros segundos: às vezes ela carrega depois); quem quiser liga nos controles
