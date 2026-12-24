@@ -244,6 +244,7 @@ const anel = (cena, r1, r2, cor) => {
   cena.add(o); o.visible = false; return o;
 };
 
+const ALTO_CABECA = [.135, .18, .17, .215, .28, .25]; // do meio da cabeça até o topo de cada chapéu (0: sem chapéu)
 // um boneco que anda: o meu e o de cada pessoa na sala. chao(x, z): altura do piso; perfil: corpo, cores, chapéu e tema (perfil.js)
 export function boneco(cena, chao, perfil) {
   const p = limparPerfil(perfil), mulher = p.sexo === 1;
@@ -342,6 +343,7 @@ export function boneco(cena, chao, perfil) {
   const eixo = new THREE.Vector3();
   const eu = {
     posicao, grupo: g, altura, perfil: p,
+    topo(v) { v.setFromMatrixPosition(cabeca.matrixWorld); v.y += (ALTO_CABECA[p.chapeu] ?? .28) * g.scale.y + .04; return v; }, // logo acima da cabeça (ou do chapéu), em pé, sentado ou voando
     get destino() { return voo ? depois?.slice(0, 2) || voo.ate : fim || destino || [x, z]; },
     get voando() { return !!voo; },
     get movendo() { return !!destino || fila.length > 0; },
@@ -549,6 +551,7 @@ export function passeio(cena, { chao, obstaculos, bloqueio }, perfilInicial, aoM
     get posicao() { return eu.posicao; },
     tapa(vx, vz) { const v = eu.tapa(vx, vz); if (v) { alvo.visible = false; rede.voar(v.de, v.ate); } }, // os outros também veem o voo
     onde: id => (id === null ? eu : gente.get(id))?.posicao,
+    topo: (id, v) => (id === null ? eu : gente.get(id))?.topo(v), // onde ficam o balão e o apelido
     // quem está na sala: [{ id, nome }]
     pessoas: () => [...gente].map(([id, p]) => ({ id, nome: p.perfil.nome })),
     perto: (alcance = ALCANCE) => [...gente.values()].some(p => p.posicao.distanceTo(eu.posicao) < alcance),

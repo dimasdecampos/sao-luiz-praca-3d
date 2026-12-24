@@ -361,7 +361,7 @@ export async function criarCidade(area) {
   clicaveis.push(cine.grupo); largo.obstaculos.push(...cine.obstaculos);
   const eu = passeio(cena, { chao: piso, obstaculos: largo.obstaculos, bloqueio: largo.bloqueio }, guardado() || sortear(), () => ui.listar(),
     (id, n, texto) => { if (n >= GESTO) { if (!ui.mudo(id)) eu.gesto(id, n - GESTO); return; } if (!ui.mudo(id) && (texto || FRASES[n])) papo.falou(id, n, texto); }, cine);
-  const papo = conversa(area, nomes, { onde: eu.onde, dizer: eu.dizer, nome: id => eu.pessoas().find(p => p.id === id)?.nome });
+  const papo = conversa(area, nomes, { topo: eu.topo, dizer: eu.dizer, nome: id => (id === null ? eu.perfil.nome : eu.pessoas().find(p => p.id === id)?.nome) });
   let editando = false;
   const ui = painel(area, nomes, eu, { editando: sim => editar(sim), entrou: () => eu.entrar() });
   eu.mostrar(true);

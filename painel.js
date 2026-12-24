@@ -159,7 +159,7 @@ export function painel(area, camada, eu, { editando, entrou }) {
       for (const [id, el] of etiquetas) {
         const p = eu.onde(id);
         if (!p) { el.hidden = true; continue; }
-        v.copy(p); v.y += 2.1; v.project(camera);
+        eu.topo(id, v); v.project(camera);
         const x = (v.x + 1) / 2 * W, y = (1 - v.y) / 2 * H;
         el.hidden = v.z > 1 || x < -40 || x > W + 40 || y < 0 || y > H || camera.position.distanceTo(p) > 45;
         if (!el.hidden) el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%)`;

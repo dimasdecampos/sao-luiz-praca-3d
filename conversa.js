@@ -7,8 +7,8 @@ import { conferir, MAX_FALA } from './moderacao.js';
 export const FRASES = ['Oi! 👋', 'Tchau! 👋', 'Vamos ver um vídeo no coreto? 🎬']; // só o básico: o resto a pessoa escreve no campo de texto
 const DURA = 5000, INTERVALO = 1500; // ms: quanto o balão fica, e o mínimo entre duas falas
 
-// area: a vista; camada: onde vão os balões; onde(id): posição do boneco (id null = o meu), ou undefined; dizer(n): avisa os outros; nome(id): o apelido
-export function conversa(area, camada, { onde, dizer, nome }) {
+// area: a vista; camada: onde vão os balões; topo(id, v): põe em v o alto da cabeça do boneco (id null = o meu), ou undefined; dizer(n): avisa os outros; nome(id): o apelido, se tiver
+export function conversa(area, camada, { topo, dizer, nome }) {
   const novo = (tag, classe, pai, texto = '') => { const el = document.createElement(tag); el.className = classe; el.textContent = texto; if (tag === 'button') el.type = 'button'; pai.append(el); return el; };
   const abrir = novo('button', 'chip vista-falar', area, '💬 Falar'), menu = novo('div', 'vista-frases', area);
   // texto livre: uma linha, com aviso se a moderação barrar
@@ -57,14 +57,14 @@ export function conversa(area, camada, { onde, dizer, nome }) {
       abrir.hidden = !perto; if (!perto && !menu.hidden) mostrarMenu(false);
       const W = camada.clientWidth, H = camada.clientHeight;
       for (const [id, b] of baloes) {
-        const p = onde(id);
+        const p = topo(id, v);
         if (!p || performance.now() > b.ate) { apagar(id); continue; }
-        v.copy(p); v.y += 2.4; v.project(camera);
+        v.project(camera);
         const x = (v.x + 1) / 2 * W, y = (1 - v.y) / 2 * H;
         const fora = v.z > 1 || x < 0 || x > W || y < 0 || y > H || (vendo && (x < 90 || x > W - 90 || y < 90)), pai = vendo && fora ? canto : camada;
         if (b.el.parentNode !== pai) { pai.append(b.el); b.el.dataset.nome = id === null ? 'Você' : nome(id) || 'Visitante'; }
         b.el.hidden = fora && !vendo; if (pai === canto) { b.el.style.transform = ''; continue; }
-        b.el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%) translateY(-22px)`;
+        b.el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%) translateY(${nome(id) ? -30 : -8}px)`; // o biquinho encosta na cabeça, ou no apelido quando há um;
       }
     },
     fechar() { abrir.hidden = true; mostrarMenu(false); for (const id of [...baloes.keys()]) apagar(id); },
