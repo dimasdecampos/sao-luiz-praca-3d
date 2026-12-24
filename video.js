@@ -324,6 +324,7 @@ export function filmadora(area, jogo) {
       const t0 = real(), d0 = rolo ? dia : dataReal(); let relogio = t0;
       performance.now = () => relogio; Date.now = () => d0 + (relogio - t0); // o relógio do jogo é o do vídeo
       comecou = true; jogo.comecar(relogio, L, A); rolo?.abrir(jogo.cena, jogo.outros());
+      c.className = 'video-quadro'; veu.prepend(c); veu.classList.add('montando'); // o próprio quadro do vídeo na tela, e o progresso numa faixa embaixo
       if (!rolo) livreCam.gravar(tipo);
       const total = Math.max(1, Math.round(quanto * n)); barra.max = total;
       let contei = -1e9;

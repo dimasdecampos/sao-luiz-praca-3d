@@ -142,17 +142,17 @@ button:focus-visible, input:focus-visible, .perfil-cor-livre:focus-within { outl
 .camera-barra { position: absolute; left: 50%; bottom: 28px; transform: translateX(-50%); z-index: 4; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; width: 540px; max-width: calc(100% - 20px); padding: 10px; border-radius: 16px; background: rgba(255,255,255,.94); box-shadow: var(--sombra); }
 .camera-barra .chip { min-height: 40px; min-width: 44px; justify-content: center; padding: 6px 12px; font-size: .82rem; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .camera-cena { flex-basis: 100%; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
-.camera-cena[hidden] { display: none; }
+.camera-cena[hidden], .camera-cena .chip[hidden] { display: none; }
+.camera-numeros { flex-wrap: nowrap; justify-content: safe center; overflow-x: auto; min-width: 0; scrollbar-width: none; }
+.camera-numeros .chip { flex: none; touch-action: pan-x; }
 .camera-cena .chip:disabled { opacity: .45; }
 .camera-dica { flex-basis: 100%; margin: 0; text-align: center; font-size: .78rem; line-height: 1.35; }
 .camera-solta .vista-projetor, .camera-solta .vista-nota, .camera-solta .vista-falar, .camera-solta .vista-frases { display: none; }
-.camera-solta .vista-gestos { bottom: 196px; }
+.camera-solta .vista-gestos { bottom: calc(var(--camera, 156px) + 40px); } /* logo acima do painel, que muda de altura */
 /* levando o boneco: só o essencial, para sobrar chão para tocar */
 .levando .camera-barra > .chip:not(.fica), .levando .camera-cena:not(.fica) { display: none; }
 .levando .camera-barra > .chip { order: 1; }
 .levando .camera-barra .chip { min-height: 36px; padding: 5px 10px; font-size: .78rem; }
-.camera-solta.levando .vista-gestos { bottom: 160px; }
-@media (max-width: 700px) { .camera-solta .vista-gestos { bottom: 356px; } .camera-solta.levando .vista-gestos { bottom: 206px; } }
 .filme .camera-barra { display: none; }
 .so-cena > :not(canvas, .vista-projecao, .vista-ceu, .camera-volta, .camera-convite, .vista-foto, .video-parar, .video-veu) { display: none !important; }
 .camera-convite { position: absolute; left: 50%; top: 62%; transform: translateX(-50%); z-index: 4; width: max-content; margin: 0; padding: 14px 24px; border-radius: 18px; background: rgba(29,27,24,.78); color: #fff; text-align: center; font-size: 1rem; line-height: 1.5; pointer-events: none; animation: convite-entra 1s both; }
@@ -182,6 +182,13 @@ button:focus-visible, input:focus-visible, .perfil-cor-livre:focus-within { outl
 .video-caixa .chip:disabled { opacity: .45; cursor: default; }
 .video-caixa .chip.principal { background: #b3261e; border-color: #b3261e; color: #fff; }
 .video-veu.fechado { background: #2b2824; }
+/* montando: o vídeo aparece enquanto é feito, e o progresso fica numa faixa embaixo, sem tapar a cena */
+.video-veu.montando { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 8px; background: #1d1b18; }
+.vista .video-quadro { flex: 1 1 0; min-height: 0; width: 100%; object-fit: contain; cursor: default; }
+.montando .video-caixa { flex: none; display: grid; grid-template-columns: 1fr auto; gap: 4px 14px; width: 720px; max-width: 100%; padding: 8px 14px; text-align: left; }
+.montando .video-caixa > * { grid-column: 1; }
+.montando .video-caixa .chip { grid-area: 1 / 2 / span 3; align-self: center; }
+.montando .video-caixa p { font-size: .78rem; }
 .video-menu { position: absolute; right: 10px; top: 58px; z-index: 7; display: flex; flex-direction: column; gap: 8px; width: 330px; max-width: calc(100% - 20px); padding: 14px; border-radius: 16px; background: #fff; box-shadow: var(--sombra); }
 .video-menu[hidden], .video-menu [hidden], .video-parar[hidden] { display: none; }
 .video-menu > .chip { justify-content: center; min-height: 40px; white-space: normal; }

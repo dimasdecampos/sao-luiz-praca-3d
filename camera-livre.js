@@ -63,17 +63,35 @@ export function cameraLivre(area, { camera, controles, foto, centro, chao, bonec
   const um = a => Array.isArray(a) && a.length === 6 && a.every(Number.isFinite);
   let angulos = [], passo = 1, cena = null; // cena: a passagem que está tocando
   try { angulos = (JSON.parse(localStorage.getItem(GUARDADOS)) || []).filter(um).slice(0, MAX); } catch { /* sem armazenamento */ }
+  // os ângulos guardados, um botão numerado para cada: o toque leva a câmera até ele, e aí dá para trocar pelo de agora ou excluir
+  const fila = novo('div', 'camera-cena camera-numeros', barra), acoes = novo('div', 'camera-cena', barra); let escolhido = -1, anterior = null; // anterior: a lista antes da última mudança
+  fila.setAttribute('role', 'group'); fila.setAttribute('aria-label', 'Ângulos guardados');
+  const bAtualizar = novo('button', 'chip', acoes), bExcluir = novo('button', 'chip', acoes), bVoltar = novo('button', 'chip', acoes, '✕ Voltar'); bVoltar.title = 'Deixar o ângulo como está'; bAtualizar.title = 'Trocar este ângulo pelo que a câmera mostra agora';
   const linha = novo('div', 'camera-cena', barra);
-  const bGuardar = novo('button', 'chip', linha), bTocar = novo('button', 'chip', linha, '▶ Tocar'), bApagar = novo('button', 'chip', linha, '↩ Apagar'), bTempo = novo('button', 'chip', linha), bTelao = novo('button', 'chip', linha, '✨ Tour');
-  bGuardar.title = 'Guardar este ângulo'; bTocar.title = 'Passar pelos ângulos guardados, sem os botões'; bApagar.title = 'Apagar o último ângulo'; bTempo.title = 'Tempo de um ângulo ao outro'; bTelao.title = 'Um passeio pronto: a volta no coreto com o vídeo que está tocando, terminando no telão';
+  new ResizeObserver(() => { if (barra.offsetHeight) area.style.setProperty('--camera', `${barra.offsetHeight}px`); }).observe(barra); // os gestos ficam logo acima (jogo.css)
+  const bGuardar = novo('button', 'chip', linha), bTocar = novo('button', 'chip', linha, '▶ Tocar'), bDesfazer = novo('button', 'chip', linha, '↩ Desfazer'), bTempo = novo('button', 'chip', linha), bTelao = novo('button', 'chip', linha, '✨ Tour');
+  bGuardar.title = 'Guardar este ângulo'; bTocar.title = 'Passar pelos ângulos guardados, sem os botões'; bDesfazer.title = 'Desfazer a última mudança nos ângulos'; bTempo.title = 'Tempo de um ângulo ao outro'; bTelao.title = 'Um passeio pronto: a volta no coreto com o vídeo que está tocando, terminando no telão';
   function contar() {
     bGuardar.textContent = `📍 Guardar ângulo${angulos.length ? ` (${angulos.length})` : ''}`; bGuardar.disabled = angulos.length >= MAX;
-    bTocar.disabled = angulos.length < 2; bApagar.disabled = !angulos.length; bTempo.textContent = `⏱ ${PASSOS[passo]} s`;
+    bTocar.disabled = angulos.length < 2; bDesfazer.hidden = !anterior; bTempo.textContent = `⏱ ${PASSOS[passo]} s`;
+    while (fila.children.length > angulos.length) fila.lastChild.remove();
+    while (fila.children.length < angulos.length) { const n = fila.children.length, b = novo('button', 'chip', fila, `${n + 1}`); b.title = `Ir para o ângulo ${n + 1}`; b.setAttribute('aria-label', b.title); b.addEventListener('click', () => { b.blur(); escolher(n); }); }
+    [...fila.children].forEach((b, n) => b.setAttribute('aria-pressed', n === escolhido));
+    fila.hidden = !angulos.length; acoes.hidden = escolhido < 0; linha.hidden = escolhido >= 0; // um ângulo escolhido: só as ações dele, para o painel não crescer
+    bAtualizar.textContent = `💾 Atualizar o ${escolhido + 1}`; bExcluir.textContent = `🗑 Excluir o ${escolhido + 1}`;
     try { localStorage.setItem(GUARDADOS, JSON.stringify(angulos)); } catch { /* sem armazenamento */ }
   }
-  const agora = () => [...camera.position.toArray(), ...controles.target.toArray()];
-  bGuardar.addEventListener('click', () => { angulos.push(agora().map(n => +n.toFixed(3))); contar(); bGuardar.blur(); });
-  bApagar.addEventListener('click', () => { angulos.pop(); contar(); bApagar.blur(); });
+  const agora = () => [...camera.position.toArray(), ...controles.target.toArray()].map(n => +n.toFixed(3));
+  const mudarLista = (nova, qual, aviso) => { anterior = angulos; angulos = nova; escolhido = qual; dica.textContent = aviso; contar(); };
+  function escolher(n) {
+    parar(); girar(false); foco = null; escolhido = n; const amortece = controles.enableDamping; controles.enableDamping = false; controles.update(); controles.enableDamping = amortece; // sem sobra do último arrasto
+    camera.position.fromArray(angulos[n]); controles.target.fromArray(angulos[n], 3); dica.textContent = `Ângulo ${n + 1}: mova a câmera e toque em Atualizar, ou exclua.`; contar();
+  }
+  bGuardar.addEventListener('click', () => { bGuardar.blur(); mudarLista([...angulos, agora()], -1, `Ângulo ${angulos.length + 1} guardado.`); });
+  bAtualizar.addEventListener('click', () => { bAtualizar.blur(); mudarLista(angulos.map((a, n) => (n === escolhido ? agora() : a)), -1, `Ângulo ${escolhido + 1} atualizado.`); });
+  bVoltar.addEventListener('click', () => { bVoltar.blur(); escolhido = -1; dica.textContent = DICA; contar(); });
+  bExcluir.addEventListener('click', () => { bExcluir.blur(); mudarLista(angulos.filter((_, n) => n !== escolhido), -1, `Ângulo ${escolhido + 1} excluído.`); });
+  bDesfazer.addEventListener('click', () => { bDesfazer.blur(); angulos = anterior; anterior = null; escolhido = -1; dica.textContent = 'Mudança desfeita.'; contar(); });
   bTempo.addEventListener('click', () => { passo = (passo + 1) % PASSOS.length; contar(); bTempo.blur(); });
   bTocar.addEventListener('click', () => { bTocar.blur(); if (angulos.length > 1) tocar([{ lista: angulos }]); });
   bTelao.addEventListener('click', () => { bTelao.blur(); telao.soar(true); tocar(noTelao()); });
@@ -144,7 +162,7 @@ export function cameraLivre(area, { camera, controles, foto, centro, chao, bonec
     if (sim === solta) return;
     solta = sim; foco = null; parar(); convite.hidden = true; esconder(false); if (!sim) telao.soar(false); segurando.clear(); girar(false); levar(false); foco = null;
     controles.minDistance = sim ? 1.5 : 3.5; // o arrasto de lado corre rente ao chão; a altura tem os seus botões
-    barra.hidden = !sim; abrir.setAttribute('aria-pressed', sim); area.classList.toggle('camera-solta', sim); mudou(sim);
+    escolhido = -1; anterior = null; contar(); barra.hidden = !sim; abrir.setAttribute('aria-pressed', sim); area.classList.toggle('camera-solta', sim); mudou(sim);
   }
   addEventListener('blur', () => segurando.clear());
   controles.addEventListener('start', () => { foco = null; parar(); });
