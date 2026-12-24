@@ -8,6 +8,8 @@ import { telhado, pintarTelhas } from './casario.js';
 import { fundir } from './leve.js';
 import { brilho, iluminar } from './noite.js';
 import { assentar, planta } from './tempo.js';
+import { bosque } from './arvores.js';
+import { PLANTA } from './praca-planta.js'; // canteiros, árvores, bancos, postes, lixeiras e piso do miolo da praça: mudar em planta/planta.py
 
 // recorte detalhado (metros): a praça, os quarteirões em volta e a frente da Matriz
 const X0 = -78, X1 = 92, Z0 = -72, Z1 = 72, BORDA = 12; // na borda o desenho some aos poucos no chão da cidade
@@ -18,20 +20,13 @@ export const EIXO = 23 * Math.PI / 180, ANEL = 17.2;
 const VERMELHO = '#b07465', CALCAMENTO = '#c2b9a5'; // o bloquete da praça e a calçada em volta
 const CALCADA = 2.1, DEGRAU = .15; // largura e altura das calçadas
 
-// árvores, medidas na foto de satélite (x, z, raio da copa, tipo): f folhagem, i ipê-rosa, s semidesfolhada (inverno)
+// árvores fora do miolo da praça (x, z, raio da copa, tipo): f folhagem, i ipê-rosa, p palmeira
 const ARVORES = [
-  [-8.6, -19, 9.5, 'f'], [-22.5, 1.7, 4.5, 'f'], [-25, 11.4, 6.5, 'f'], [-12.8, 16.2, 3, 'f'], [-12.8, 20.5, 4.2, 'i'],
-  [2.3, 18.6, 3.6, 'f'], [7.2, 18.6, 2.6, 's'], [2.3, 27, 5, 'f'], [15.6, 24.7, 3.6, 'f'], [12, 27, 3.5, 'i'],
-  [21, -11.7, 4.2, 'f'], [26.5, 2.3, 4, 'f'], [15, .5, 3.6, 'f'], [9.6, -6.2, 2.7, 's'], [-20, -14, 3.4, 'f'],
   // Praça José Maria Domingos, à esquerda da Matriz (Street View jul. 2025): três palmeiras juntas atrás do busto, árvores finas e o ipê junto da igreja
   [46.9, 5.6, 0, 'p', 1], [49.4, 8.6, 0, 'p', 1], [51.3, 6.9, 0, 'p', 1], [56, 9.9, 3, 'f', 1], [57.3, 13.3, 2.7, 'i', 1],
   // em volta da casa da Polícia Militar
   [89, 15.5, 6, 'f', 1], [80, -1, 0, 'p', 1], [82.3, -2.2, 0, 'p', 1],
   [16.8, 45.6, 0, 'p', 1], // na calçada da Smidi Magazine
-  // no canteiro de frente para a Matriz, junto do meio-fio (Street View): árvores entre os bancos; o 5º valor dispensa a folga de 1,7 m (a faixa é estreita)
-  [17.6, 21.5, 3.2, 'f', 1], [25.1, 5.8, 3.2, 's', 1],
-  // Largo do Coretinho (OpenStreetMap)
-  [13.2, 68.9, 3.5, 'f'], [18.3, 69.7, 3.5, 'f'], [22.4, 72.9, 3.2, 'i'], [6.6, 81.8, 3.5, 'f'], [11.2, 86.4, 3.5, 'f'], [15.8, 86.5, 3.2, 'f'],
 ];
 // a pracinha à esquerda da Matriz (entre as ruas), com dois canteiros elevados de concreto
 export const PRACINHA = [[34, -4.5], [60, 6.6], [62.5, 11], [59.5, 17], [46, 11.5], [36, 8]];
@@ -45,9 +40,9 @@ const CANTEIROS = [
 ];
 const MURETA = .5, BUSTO_BRANCO = { x: 45.5, z: 5.7 };
 const nosCanteiros = (x, z, folga = 0) => CANTEIROS.some(p => dentro(p, x, z) || (folga && aPoligono(p, x, z) < folga));
-// a beirada da praça voltada para a Matriz (Street View): faixa de canteiro com sebe junto da rua, 4 bancos virados para a praça
+// a beirada da praça voltada para a Matriz: a pipoqueira se orienta por ela (bichos.js)
 export const FRENTE_IGREJA = { a: [15.7, 29.6], c: [30.2, -.7], dentro: [-.9, -.43] }; // a: ponta sul, c: ponta norte, dentro: para o miolo da praça
-const BUSTO = { x: -17.8, z: -3.9 }; // Dr. Oswaldo Cruz (OpenStreetMap), de frente para o coreto
+const BUSTO = { x: PLANTA.busto[0], z: PLANTA.busto[1] }; // Dr. Oswaldo Cruz, no meio da entrada da Prefeitura, de frente para o coreto
 // faixas de pedestre (OpenStreetMap)
 const FAIXAS = [[61.7, 2.8], [15.7, 43], [36.6, -4.6], [-35.4, 10.5], [-17.2, -25.4], [20.7, -15.1], [-9.7, -29.5]];
 
@@ -70,36 +65,6 @@ function aLinha(p, x, z) {
 const fechados = new Map(), fechar = pol => fechados.get(pol) || fechados.set(pol, [...pol, pol[0]]).get(pol);
 const aPoligono = (pol, x, z) => aLinha(fechar(pol), x, z)[0];
 
-// o contorno liso das manchas de um desenho (canteiros): reduz para uma grade de 25 cm, desfoca e segue a linha do meio (marching squares).
-// Devolve voltas fechadas [[x, z], ...]; as pontinhas e sobras com menos de 5 m² ficam de fora
-function contornar(desenho) {
-  const Q = .25, w = Math.round((X1 - X0) / Q), h = Math.round((Z1 - Z0) / Q), c = document.createElement('canvas'); c.width = w; c.height = h;
-  const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(desenho, 0, 0, w, h);
-  let f = new Float32Array(w * h); { const d = g.getImageData(0, 0, w, h).data; for (let i = 0; i < f.length; i++) f[i] = d[i * 4 + 3] / 255; }
-  for (let v = 0; v < 4; v++) { const n = new Float32Array(w * h), p = v % 2 ? 1 : w; for (let i = 2 * w; i < w * (h - 2); i++) n[i] = (f[i - 2 * p] + f[i - p] + f[i] + f[i + p] + f[i + 2 * p]) / 5; f = n; }
-  const segue = new Map(), ponto = new Map();
-  for (let j = 0; j < h - 1; j++) for (let i = 0; i < w - 1; i++) {
-    const n0 = j * w + i, cheio = f[n0] >= .5; if (cheio === f[n0 + 1] >= .5 && cheio === f[n0 + w] >= .5 && cheio === f[n0 + w + 1] >= .5) continue; // longe da beira
-    const q = [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]], v = q.map(([a, b]) => f[b * w + a]);
-    const entra = [], sai = [];
-    for (let l = 0; l < 4; l++) {
-      const m = (l + 1) % 4, A = v[l] >= .5, B = v[m] >= .5; if (A === B) continue;
-      const id = l % 2 ? `v${Math.max(q[l][0], q[m][0])},${j}` : `h${i},${q[l][1]}`, t = (.5 - v[l]) / (v[m] - v[l]);
-      ponto.set(id, [X0 + (q[l][0] + (q[m][0] - q[l][0]) * t + .5) * Q, Z0 + (q[l][1] + (q[m][1] - q[l][1]) * t + .5) * Q]); (B ? entra : sai).push([l, id]);
-    }
-    for (const [l, id] of entra) segue.set(id, sai.reduce((m, s) => ((s[0] - l + 4) % 4 < (m[0] - l + 4) % 4 ? s : m))[1]);
-  }
-  const voltas = [];
-  while (segue.size) {
-    const ini = segue.keys().next().value; let id = ini, p = [];
-    while (segue.has(id)) { p.push(ponto.get(id)); const n = segue.get(id); segue.delete(id); id = n; }
-    for (let v = 0; v < 3; v++) p = p.map((a, i) => { const b = p[(i + 1) % p.length], c2 = p[(i + p.length - 1) % p.length]; return [(a[0] * 2 + b[0] + c2[0]) / 4, (a[1] * 2 + b[1] + c2[1]) / 4]; });
-    p = p.filter((_, i) => i % 2 === 0);
-    const area = p.reduce((s, [x, z], i) => { const [bx, bz] = p[(i + 1) % p.length]; return s + x * bz - bx * z; }, 0) / 2;
-    if (Math.abs(area) > 5) voltas.push(area > 0 ? p : p.reverse());
-  }
-  return voltas;
-}
 // para fora da volta no ponto i
 const normal = (p, i) => { const [ax, az] = p[(i + p.length - 1) % p.length], [bx, bz] = p[(i + 1) % p.length], l = Math.hypot(bx - ax, bz - az) || 1; return [(bz - az) / l, -(bx - ax) / l]; };
 // chama f(x, z, nx, nz) a cada `passo` metros da volta, com passos iguais até fechar
@@ -182,14 +147,8 @@ function policia(y) {
 
 // cena, sup(x, z): altura da malha do terreno; d: data/vista.json
 export function praca(cena, sup, d, { celular, aniso }) {
-  const parque = d.verdes.filter(v => v.t === 'park').map(v => v.p).find(p => dentro(p, 0, 0));
+  const parque = PLANTA.calcada; // a praça inteira, até a guia
   const ruas = d.ruas.filter(r => r.w > 2 && r.p.some(([x, z]) => x > X0 - 30 && x < X1 + 30 && z > Z0 - 30 && z < Z1 + 30));
-  // as alamedas (do anel do coreto até passar da beira) e o anel de fora, regulares
-  const raio = (a, r) => [CENTRO.x + Math.cos(a) * r, CENTRO.z + Math.sin(a) * r];
-  const caminhos = [
-    ...Array.from({ length: 8 }, (_, k) => ({ p: [raio(EIXO + k * Math.PI / 4, 9.5), raio(EIXO + k * Math.PI / 4, 70)] })),
-    { p: Array.from({ length: 33 }, (_, i) => raio(EIXO + i / 32 * Math.PI * 2, ANEL)) },
-  ];
   // trechos de rua numa grade de 8 m, para achar depressa a rua mais perto de um ponto
   const CEL = 8, grade = new Map(), chave = (i, j) => i * 10007 + j;
   for (const r of ruas) for (let i = 1; i < r.p.length; i++) {
@@ -201,14 +160,18 @@ export function praca(cena, sup, d, { celular, aniso }) {
   }
   // quanto o ponto está fora da rua mais perto (negativo: dentro dela)
   const beiraRua = (x, z) => (grade.get(chave(Math.floor(x / CEL), Math.floor(z / CEL))) || []).reduce((m, t) => Math.min(m, aLinha(t.p, x, z)[0] - t.w / 2), Infinity);
-  const naRua = (x, z, folga = 0) => beiraRua(x, z) < -folga;
+  // a praça tem a forma da planta: por dentro nada é rua, e uma faixa em volta dela é sempre rua, até a rua do mapa: 4,5 m, ou 3 m no lado norte, onde a
+  // calçada das casas é mais perto
+  const emVolta = (x, z) => { // na esquina da Prefeitura, 7,5 m: a rua do mapa passa mais longe
+    const u = (x - CENTRO.x) * Math.cos(EIXO) + (z - CENTRO.z) * Math.sin(EIXO), v = (z - CENTRO.z) * Math.cos(EIXO) - (x - CENTRO.x) * Math.sin(EIXO); return v < -20 ? 3 : u < -22 && v > 8 && v < 29 ? 7.5 : 4.5; };
+  const naRua = (x, z, folga = 0) => !dentro(parque, x, z) && (beiraRua(x, z) < -folga || (Math.hypot(x - CENTRO.x, z - CENTRO.z) < 45 && aPoligono(parque, x, z) < emVolta(x, z) - folga));
   // altura a mais do piso: praça e calçadas sobem um degrau; some na borda do recorte
   const sumir = (x, z) => Math.min(1, Math.max(0, Math.min(x - X0, X1 - x, z - Z0, Z1 - z) / BORDA));
   const degrau = (x, z) => {
     if (x < X0 || x > X1 || z < Z0 || z > Z1) return 0;
     if (dentro(parque, x, z) || (!naRua(x, z) && aPoligono(parque, x, z) < 7) || ((dentro(PRACINHA, x, z) || dentro(LARGO, x, z)) && !naRua(x, z))) return DEGRAU * sumir(x, z);
     const b = beiraRua(x, z);
-    return b >= 0 && b < CALCADA + .6 ? DEGRAU * sumir(x, z) : 0;
+    return b >= 0 && b < CALCADA + .6 && !naRua(x, z) ? DEGRAU * sumir(x, z) : 0;
   };
   const altura = (x, z) => sup(x, z) + degrau(x, z);
 
@@ -231,6 +194,8 @@ export function praca(cena, sup, d, { celular, aniso }) {
   traco(g, parque, true); g.lineWidth = 14; g.strokeStyle = CALCAMENTO; g.stroke(); // a calçada da praça vai até a guia da rua
   for (const r of ruas) linha(g, r.p, r.w + .5, '#77736d');
   for (const r of ruas) linha(g, r.p, r.w - .3, '#8f8b84');
+  g.lineJoin = 'round'; g.strokeStyle = '#8f8b84'; traco(g, parque, true); g.lineWidth = 6; g.stroke();
+  for (const [larg, ...area] of [[9, -60, -20, 120, 80], [15, -60, 8, 38, 21]]) { g.save(); g.translate(CENTRO.x, CENTRO.z); g.rotate(EIXO); g.beginPath(); g.rect(...area); g.clip(); metros(g); traco(g, parque, true); g.lineWidth = larg; g.stroke(); g.restore(); }
   // faixas de pedestre: listras ao longo da rua, de um meio-fio ao outro
   for (const [x, z] of FAIXAS) {
     let melhor = null;
@@ -240,34 +205,15 @@ export function praca(cena, sup, d, { celular, aniso }) {
     for (let k = -w / 2 + .35; k < w / 2 - .3; k += .9) g.fillRect(-1.5, k, 3, .45);
     g.restore();
   }
-  // a praça (Street View e satélite): bloquete avermelhado em volta do coreto, nas alamedas e junto dos canteiros de fora; ocre no caminho em anel
-  // e no lado da prefeitura; na beira, a calçada bege com a linha amarela
-  traco(g, parque, true); g.fillStyle = VERMELHO; g.fill();
-  g.save(); traco(g, parque, true); g.clip();
-  g.strokeStyle = g.fillStyle = '#cdb583'; g.lineWidth = 2.6; g.beginPath(); g.arc(CENTRO.x, CENTRO.z, ANEL, 0, 7); g.stroke();
-  g.beginPath(); g.arc(CENTRO.x, CENTRO.z, ANEL + 1, 2.97, 4.97); g.arc(CENTRO.x, CENTRO.z, 8.8, 4.97, 2.97, true); g.fill();
-  linha(g, [raio(EIXO, 8), raio(EIXO, 40)], 6.6, VERMELHO); // a entrada larga, da escada do coreto até a rua da Matriz
-  for (const [w, cor] of [[4.6, CALCAMENTO], [2.4, '#d3b061'], [1.8, CALCAMENTO]]) { traco(g, parque, true); g.lineWidth = w; g.strokeStyle = cor; g.stroke(); }
+  // a praça: calçada bege com a guia amarela para cegos em toda a volta; dentro, piso vermelho com a faixa curva amarela e a cinza
+  for (const [p, cor] of [[parque, CALCAMENTO], [PLANTA.piso, VERMELHO]]) { traco(g, p, true); g.fillStyle = cor; g.fill(); }
+  g.save(); traco(g, PLANTA.piso, true); g.clip();
+  for (const [p, cor] of [[PLANTA.amarelo, '#cdb06a'], [PLANTA.cinza, '#aaa59b']]) { traco(g, p, true); g.fillStyle = cor; g.fill(); }
   g.restore();
-  for (const c of CANTEIROS) { g.save(); g.translate(c.x, c.z); g.rotate(EIXO); g.fillStyle = '#6d6a64'; g.fillRect(-c.r - .3, -c.r - .3, 2 * c.r + .6, 2 * c.r + .6); g.restore(); }
-  // canteiros: o miolo da praça menos o anel do coreto, o caminho em volta e as alamedas
+  traco(g, PLANTA.guia, true); g.lineWidth = .4; g.strokeStyle = '#d3a83f'; g.stroke();
+  const contornos = PLANTA.canteiros;
   const cant = document.createElement('canvas'); cant.width = tela.width; cant.height = tela.height;
   const k = cant.getContext('2d'); metros(k);
-  traco(k, parque, true); k.fillStyle = '#5f8f3c'; k.fill();
-  k.globalCompositeOperation = 'destination-out';
-  traco(k, parque, true); k.lineWidth = 6.4; k.stroke();
-  k.beginPath(); k.arc(CENTRO.x, CENTRO.z, 10.4, 0, 7); k.fill();
-  k.beginPath(); k.arc(CENTRO.x, CENTRO.z, ANEL, 0, 7); k.lineWidth = 2.4; k.stroke();
-  { // faixa do canteiro de frente para a igreja, a 1,8 m da beira (devolve o que o recorte da borda tirou)
-    const { a, c, dentro: [ix, iz] } = FRENTE_IGREJA, ponta = (t, d = 1.8) => [a[0] + (c[0] - a[0]) * t + ix * d, a[1] + (c[1] - a[1]) * t + iz * d];
-    linha(k, [ponta(-.03, 5.9), ponta(1.03, 5.9)], 6.4, '#000'); // o gramado do miolo termina antes: entre a faixa e o coreto é piso, para os bancos
-    k.globalCompositeOperation = 'source-over'; linha(k, [ponta(.03), ponta(.97)], 1.7, '#5f8f3c'); k.globalCompositeOperation = 'destination-out';
-  }
-  for (const c of caminhos) linha(k, c.p, 3.6, '#000');
-  linha(k, [raio(EIXO, 21), raio(EIXO, 60)], 6.6, '#000'); // a entrada do lado da Matriz é mais larga (Street View)
-  k.beginPath(); k.arc(BUSTO.x, BUSTO.z, 3.6, 0, 7); k.fill();
-  const contornos = contornar(cant); // os canteiros com a beira lisa e os cantos arredondados, como a guia de concreto da praça
-  k.globalCompositeOperation = 'source-over'; k.clearRect(X0, Z0, X1 - X0, Z1 - Z0);
   for (const c of contornos) { traco(k, c, true); k.fillStyle = '#6f843f'; k.fill(); }
   // grama rala, com manchas secas, e flores
   k.globalCompositeOperation = 'source-atop';
@@ -335,13 +281,18 @@ export function praca(cena, sup, d, { celular, aniso }) {
       const ux = (bx - ax) / l, uz = (bz - az) / l, ox = -uz * lado * rua.w / 2, oz = ux * lado * rua.w / 2;
       for (let q = 0, n = Math.max(1, Math.ceil(l / .9)); q <= n; q++) {
         const t = l * q / n, x = ax + ux * t + ox, z = az + uz * t + oz;
-        const vale = !fora(x, z) && !naRua(x, z, .08); fio = dentro(PRACINHA, x, z) || aPoligono(PRACINHA, x, z) < 1.2 ? fioAmarelo : fioBranco;
+        const vale = !fora(x, z) && !naRua(x, z, .08) && !dentro(parque, x, z); fio = dentro(PRACINHA, x, z) || aPoligono(PRACINHA, x, z) < 1.2 ? fioAmarelo : fioBranco;
         if (vale && antes) lado > 0 ? pedaco(antes[0], antes[1], x, z) : pedaco(x, z, antes[0], antes[1]);
         antes = vale ? [x, z] : null;
       }
     }
   }
   fio = fioBranco;
+  // e em toda a volta da praça
+  parque.forEach(([ax, az], i) => {
+    const [bx, bz] = parque[(i + 1) % parque.length], l = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.ceil(l / .9));
+    for (let q = 0; q < n; q++) { const em = t => [ax + (bx - ax) * t / n, az + (bz - az) * t / n], a = em(q), b = em(q + 1); pedaco(...a, ...b); }
+  });
   const geoFio = new THREE.BufferGeometry(); geoFio.setAttribute('position', new THREE.Float32BufferAttribute(fio.p, 3)); geoFio.computeVertexNormals();
   const meioFio = new THREE.Mesh(geoFio, new THREE.MeshLambertMaterial({ color: '#e9e6de', side: THREE.DoubleSide, ...FRENTE })); meioFio.receiveShadow = true; cena.add(meioFio);
   const geoAmarelo = new THREE.BufferGeometry(); geoAmarelo.setAttribute('position', new THREE.Float32BufferAttribute(fioAmarelo.p, 3)); geoAmarelo.computeVertexNormals();
@@ -370,33 +321,19 @@ export function praca(cena, sup, d, { celular, aniso }) {
     m.castShadow = sombra; m.receiveShadow = true; cena.add(m); return m;
   };
 
-  // árvores: tronco e galhos num desenho, as copas (bolos de folhas) em outro
+  // árvores; os bolos de folhas (folhas) são só dos arbustos
   let sa = 5; const sorte = () => (sa = (sa * 16807) % 2147483647) / 2147483647;
   const folhas = new THREE.IcosahedronGeometry(1, 1), p = folhas.attributes.position;
   for (let i = 0; i < p.count; i++) { v3.fromBufferAttribute(p, i); const f = 1 + (Math.sin(v3.x * 7.1) * Math.cos(v3.y * 5.3 + v3.z * 3.7)) * .16; p.setXYZ(i, v3.x * f, v3.y * f * .8, v3.z * f); }
   folhas.setAttribute('normal', new THREE.BufferAttribute(p.array.slice(), 3)); folhas.normalizeNormals(); // luz arredondada: sem isso cada tufo parecia uma pedra lapidada
-  const madeira = new THREE.CylinderGeometry(.6, 1, 1, 7).translate(0, .5, 0);
-  const galhos = [], copas = [], esferas = [], arvores = [], tufos = []; // arvores, tufos: onde vão as luzes de Natal (enfeites.js)
+  const madeira = new THREE.CylinderGeometry(.6, 1, 1, 6, 1, true).translate(0, .5, 0);
+  const galhos = [], esferas = [], arvores = [], tufos = []; // arvores, tufos: onde vão as luzes de Natal (enfeites.js)
   //  // esferas: o volume de cada copa, para a câmera do passeio não entrar nela
-  // cores discretas, puxadas para o cinza-verde das fotos de inverno
-  const CORES = { f: ['#7aa84a', '#8bbb52', '#6a9a42', '#9cc75c', '#78a640', '#a9c95e'], i: ['#ec8fb7', '#f5a6c6', '#e07aa8'], s: ['#a9ab6a', '#9fb062', '#b8b176'] }; // folhagem clara e viva
   const palmas = [], folhaPalma = new THREE.ConeGeometry(.35, 3.2, 4, 1).scale(1, 1, .18).translate(0, 1.6, 0).rotateX(Math.PI / 2); // folha comprida, para +z
-  // toda árvore fica dentro de um canteiro: a que cairia no piso (alameda, anel do coreto) vai para o gramado mais perto; as de fora da praça saem
-  // (os canteiros são só os gramados retos entre as alamedas e os anéis, como no Street View: nada de canteiro redondo em volta de árvore)
-  const noCanteiro = (x, z) => nosCanteiros(x, z) ||
-    [[0, 0], ...Array.from({ length: 8 }, (_, i) => [Math.cos(i * Math.PI / 4) * 1.7, Math.sin(i * Math.PI / 4) * 1.7])].every(([dx, dz]) => canteiro(x + dx, z + dz));
+  // as árvores de folhas recortadas (arvores.js); r: a redonda, novinha (na planta ela é p, de pequena; aqui p é palmeira)
+  const mata = bosque(cena), JEITO = { f: 'densa', s: 'rala', i: 'ipe', a: 'amarelo', r: 'redonda' };
   const plantadas = [];
-  for (const [x0, z0, R, tipo, naFaixa] of ARVORES) {
-    let x = x0, z = z0;
-    if (!naFaixa && !noCanteiro(x, z)) {
-      if (!dentro(parque, x0, z0)) continue;
-      let achou = false;
-      for (let r = .5; r < 9 && !achou; r += .5) for (let a = 0; a < 6.28 && !achou; a += .3) {
-        const qx = x0 + Math.cos(a) * r, qz = z0 + Math.sin(a) * r;
-        if (noCanteiro(qx, qz) && plantadas.every(([px, pz]) => Math.hypot(px - qx, pz - qz) > 3)) { x = qx; z = qz; achou = true; }
-      }
-      if (!achou) continue;
-    }
+  for (const [x, z, R, tipo, , alturaCerta] of [...ARVORES, ...PLANTA.arvores.map(([x, z, R, h, t]) => [x, z, R, t === 'p' ? 'r' : t, 1, h])]) {
     plantadas.push([x, z]);
     if (sumir(x, z) <= 0) continue;
     if (tipo === 'p') { // palmeira: tronco fino e alto, folhas em leque caídas
@@ -409,35 +346,13 @@ export function praca(cena, sup, d, { celular, aniso }) {
       }
       continue;
     }
-    // altura: o alto da copa fica abaixo das fachadas (térreas ≈ 5,5 m, sobrados ≈ 8,6 m); copa larga e achatada, como as
-    // sibipirunas e oitis de praça, em vez de crescer para cima; cada árvore um pouco diferente
-    const y = altura(x, z), H = Math.min(7.4, 3.6 + R * .7) * (.9 + sorte() * .15), base = H * (.3 + sorte() * .08), grossura = .12 + R * .03;
-    obstaculos.push({ x, z, r: grossura + .45 });
-    const tronco = new THREE.Object3D(); tronco.position.set(x, y - .1, z); tronco.scale.set(grossura, base + .6, grossura); tronco.rotation.set((sorte() - .5) * .12, 0, (sorte() - .5) * .12); tronco.updateMatrix();
-    galhos.push(tronco.matrix.clone());
-    const topo = new THREE.Vector3(0, base + .5, 0).applyEuler(tronco.rotation).add(tronco.position); // de onde saem os galhos: a ponta do tronco (inclinado)
-    const baixo = base + .4, faixa = H - baixo; // a copa vai da ponta do tronco até H
-    esferas.push({ x, y: y + baixo + faixa * .5, z, r: R * .95 }); arvores.push({ x, y, z, alto: base + .4, grossura });
-    // copa aberta: tufos afastados uns dos outros, deixando ver o céu e os galhos
-    const volta = tipo === 's' ? 5 : R > 5 ? Math.floor(R * 2.4) : 6 + Math.floor(R * .8), blocos = volta + (tipo === 's' ? 2 : R > 5 ? Math.floor(R) : 4), grande = R > 5 ? .62 : 1; // as duas árvores grandes: mais tufos e menores, senão viram blocos enormes
-    // volta: os tufos em volta e, por cima, os do meio, que arredondam a copa
-    for (let b = 0; b < blocos; b++) {
-      const a = b / blocos * 6.28 + sorte() * .8, meio = b >= volta, rr = R * (meio ? .08 + sorte() * (R > 5 ? .45 : .3) : .4 + sorte() * .42);
-      // os de fora pendem um pouco (mais baixos quanto mais longe do tronco); os do meio fazem o alto da copa
-      const alto = baixo + faixa * (meio ? .55 + sorte() * .25 : .2 + sorte() * .45 - (rr / R - .4) * .25);
-      const tam = R * (meio ? .36 : .24 + sorte() * .14) * (tipo === 's' ? .75 : grande);
-      // tufo achatado, e nunca passando do topo H nem descendo à altura da cabeça de quem passa
-      const deitado = Math.max(.5, Math.min(tam * (.62 + sorte() * .14), (H - alto) / .93, (alto - 2.1) / .93));
-      // um galho da ponta do tronco até dentro de cada tufo: nenhuma folha solta no ar
-      const o = new THREE.Object3D(), rumo = new THREE.Vector3(x + Math.cos(a) * rr, y + alto, z + Math.sin(a) * rr).sub(topo), comprido = rumo.length();
-      o.position.copy(topo); o.quaternion.setFromUnitVectors(o.up, rumo.divideScalar(comprido)); o.scale.set(grossura * .42, comprido, grossura * .42); o.updateMatrix(); galhos.push(o.matrix);
-      tufos.push({ x: x + Math.cos(a) * rr, y: y + alto, z: z + Math.sin(a) * rr, r: tam, alto: deitado, arvore: arvores.length });
-      copas.push([x + Math.cos(a) * rr, y + alto, z + Math.sin(a) * rr, sorte() * 6, [tam, deitado, tam * (.88 + sorte() * .2)], CORES[tipo][Math.floor(sorte() * CORES[tipo].length)]]);
-    }
+    const y = altura(x, z), H = alturaCerta || Math.min(7.4, 3.6 + R * .7), { moitas, forquilha, grossura } = mata.plantar({ x, y, z, R, H, jeito: JEITO[tipo], semente: plantadas.length, chao: (px, pz) => altura(px, pz) + (nosCanteiros(px, pz) ? MURETA : 0) });
+    obstaculos.push({ x, z, r: grossura + .45 }); arvores.push({ x, y, z, alto: forquilha, grossura }); esferas.push({ x, y: y + (forquilha + H) / 2, z, r: R * .95 });
+    for (const m of moitas) tufos.push({ x: m.x, y: m.y, z: m.z, r: m.r, alto: m.r * .7, arvore: arvores.length });
   }
+  mata.pronto();
   const troncos = new THREE.InstancedMesh(madeira, new THREE.MeshLambertMaterial({ color: '#5e5145' }), galhos.length);
   galhos.forEach((m, i) => troncos.setMatrixAt(i, m)); troncos.castShadow = troncos.receiveShadow = true; cena.add(troncos);
-  instancias(folhas, new THREE.MeshLambertMaterial({ map: ramagem() }), copas);
   const palmeiras = new THREE.InstancedMesh(folhaPalma, new THREE.MeshLambertMaterial({ color: '#729a46', side: THREE.DoubleSide }), palmas.length);
   palmas.forEach((m, i) => palmeiras.setMatrixAt(i, m)); palmeiras.castShadow = true; cena.add(palmeiras);
 
@@ -449,53 +364,9 @@ export function praca(cena, sup, d, { celular, aniso }) {
     new THREE.BoxGeometry(.05, .44, .05).translate(x, .22, .2), new THREE.BoxGeometry(.05, .98, .05).translate(x, .49, 0).rotateX(-.2).translate(0, 0, -.27),
     new THREE.BoxGeometry(.05, .05, .55).translate(x, .43, -.04), new THREE.BoxGeometry(.05, .05, .5).translate(x, .68, .02), new THREE.BoxGeometry(.05, .26, .05).translate(x, .56, .22),
   ]).concat([new THREE.BoxGeometry(1.6, .04, .04).translate(0, .38, -.02)]));
-  const bancos = [], postes = [];
-  // a frente da escada do coreto (virada para a Matriz) fica sem banco nem poste
-  const escada = (x, z) => Math.hypot(x - 2.5 - 7 * Math.cos(EIXO), z - 4.5 - 7 * Math.sin(EIXO)) < 5.5;
-  const livre = (x, z, dist) => !escada(x, z) && [...bancos, ...postes].every(([bx, , bz]) => Math.hypot(bx - x, bz - z) > dist);
-  // encosta o banco na beira do canteiro, paralelo a ela: mede a distância até a grama no meio e nas duas pontas,
-  // seguindo (nx, nz), e gira até ficarem iguais; null onde a beira faz canto
-  const encostar = (x, z, nx2, nz2) => {
-    const ate = u => { for (let v = 0; v < 3; v += .04) if (canteiro(x - nz2 * u + nx2 * v, z + nx2 * u + nz2 * v)) return v; return null; };
-    for (let volta = 0; volta < 5; volta++) {
-      const a = ate(-.8), b = ate(.8); if (a === null || b === null) return null;
-      const s2 = (b - a) / 1.6, mx = nx2 + nz2 * s2, mz = nz2 - nx2 * s2, m = Math.hypot(mx, mz);
-      nx2 = mx / m; nz2 = mz / m;
-    }
-    const a = ate(-.8), b = ate(0), c = ate(.8);
-    if (a === null || b === null || c === null || Math.abs(a - c) > .2 || Math.abs(b - (a + c) / 2) > .2) return null;
-    const v = (a + b + c) / 3 - .8; // o encosto (inclinado) fica um palmo longe do meio-fio
-    return [x + nx2 * v, z + nz2 * v, Math.atan2(-nx2, -nz2)];
-  };
-  const sentar = (x, z, nx2, nz2, dist) => {
-    const b = encostar(x, z, nx2, nz2);
-    if (b && dentro(parque, b[0], b[1]) && livre(b[0], b[1], dist)) bancos.push([b[0], altura(b[0], b[1]), b[1], b[2]]);
-  };
-  for (const c of caminhos) for (let i = 1; i < c.p.length; i++) {
-    const [ax, az] = c.p[i - 1], [bx, bz] = c.p[i], l = Math.hypot(bx - ax, bz - az); if (l < 3) continue;
-    const ux = (bx - ax) / l, uz = (bz - az) / l;
-    for (let t = 1.5; t < l - 1; t += .5) for (const lado of [1, -1]) {
-      const nx2 = -uz * lado, nz2 = ux * lado, x = ax + ux * t + nx2 * 2.1, z = az + uz * t + nz2 * 2.1;
-      // o banco fica no piso, com o canteiro logo atrás
-      if (canteiro(x, z) || !canteiro(x + nx2 * 1.1, z + nz2 * 1.1)) continue;
-      sentar(x, z, nx2, nz2, 4.5);
-    }
-  }
-  // os 4 bancos de frente para a igreja, de costas para a sebe, virados para a praça
-  { const { a, c, dentro: [ix, iz] } = FRENTE_IGREJA;
-    for (const t of [.14, .34, .66, .86]) sentar(a[0] + (c[0] - a[0]) * t + ix * 3.8, a[1] + (c[1] - a[1]) * t + iz * 3.8, -ix, -iz, 3); }
-  // em volta do coreto, olhando para ele
-  for (let a = 0; a < 6.28; a += .26) {
-    const x = CENTRO.x + Math.cos(a) * 10.9, z = CENTRO.z + Math.sin(a) * 10.9;
-    if (canteiro(x, z) || !canteiro(x + Math.cos(a) * 1.3, z + Math.sin(a) * 1.3)) continue;
-    sentar(x, z, Math.cos(a), Math.sin(a), 4);
-  }
-  // de costas para os canteiros, virados para a calçada de fora
-  for (const c of contornos) aoLongo(c, .7, (x, z, nx2, nz2) => {
-    if (Math.hypot(x - CENTRO.x, z - CENTRO.z) > 19 && (nx2 * (x - CENTRO.x) + nz2 * (z - CENTRO.z)) / Math.hypot(x - CENTRO.x, z - CENTRO.z) > .55) sentar(x + nx2 * 1.2, z + nz2 * 1.2, -nx2, -nz2, 3.6);
-  });
+  const com = ([x, z, giro]) => [x, altura(x, z), z, giro], bancos = PLANTA.bancos.map(com), postes = PLANTA.postes.map(com);
   // a guia baixa de concreto e a cerquinha: hastes finas de ferro com dois arames
-  const guia = [], hastes = [], arames = [], lixeiras = [];
+  const guia = [], hastes = [], arames = [], lixeiras = PLANTA.lixeiras.filter(l => l[2] === 'r').map(([x, z]) => com([x, z, 0])), telas = PLANTA.lixeiras.filter(l => l[2] === 't').map(([x, z]) => com([x, z, 0]));
   for (const c of contornos) {
     const n = c.length, N = c.map((_, i) => normal(c, i)), y = c.map(([x, z]) => altura(x, z));
     const em = (i, d, h) => [c[i][0] + N[i][0] * d, y[i] + h, c[i][1] + N[i][1] * d];
@@ -503,8 +374,6 @@ export function praca(cena, sup, d, { celular, aniso }) {
       for (const [d0, h0, d1, h1] of [[-.02, 0, -.02, .15], [-.02, .15, .15, .15], [.15, .15, .15, -.1]]) guia.push(...em(i, d0, h0), ...em(i, d1, h1), ...em(j, d1, h1), ...em(i, d0, h0), ...em(j, d1, h1), ...em(j, d0, h0)); }
     const pe = []; aoLongo(c, 1.8, (x, z, nx2, nz2) => pe.push([x - nx2 * .3, z - nz2 * .3]));
     pe.forEach(([x, z], i) => { const [bx, bz] = pe[(i + 1) % pe.length], ya = altura(x, z), yb = altura(bx, bz); hastes.push([x, ya, z]); for (const h of [.45, .82]) arames.push(x, ya + h, z, bx, yb + h, bz); });
-    // lampiões dentro dos canteiros, junto da guia
-    aoLongo(c, 1, (x, z, nx2, nz2) => { const px = x - nx2 * .6, pz = z - nz2 * .6; if (canteiro(px, pz) && !escada(px, pz) && postes.every(([bx, , bz]) => Math.hypot(bx - px, bz - pz) > 8.5)) postes.push([px, altura(px, pz), pz, Math.atan2(nx2, nz2)]); });
   }
   const geoGuia = new THREE.BufferGeometry(); geoGuia.setAttribute('position', new THREE.Float32BufferAttribute(guia, 3)); geoGuia.computeVertexNormals();
   const malhaGuia = new THREE.Mesh(geoGuia, new THREE.MeshLambertMaterial({ color: '#8f8d87', side: THREE.DoubleSide, ...FRENTE })); malhaGuia.castShadow = malhaGuia.receiveShadow = true; cena.add(malhaGuia);
@@ -513,13 +382,10 @@ export function praca(cena, sup, d, { celular, aniso }) {
   // a pracinha: bancos encostados nas muretas, virados para a passagem, e o lampião no meio (Street View)
   for (const [x, z, fx, fz] of [[53.35, 9.6, .96, .27], [54.0, 10.2, -.97, -.24], [56.3, 8.1, .36, -.93]].filter((_, i) => i !== 1)) bancos.push([x + fx * .35, altura(x, z), z + fz * .35, Math.atan2(fx, fz)]);
   postes.push([53.6, altura(53.6, 7.1), 7.1, .4]);
-  // lixeiras de ripas ao lado de alguns bancos
-  bancos.forEach(([x, , z, giro], i) => {
-    if (i % 3) return; const px = x + Math.cos(giro) * 1.5, pz = z - Math.sin(giro) * 1.5;
-    if (!canteiro(px, pz) && dentro(parque, px, pz) && bancos.every(([bx, , bz]) => Math.hypot(bx - px, bz - pz) > 1.3)) lixeiras.push([px, altura(px, pz), pz, giro]);
-  });
+  // lixeiras: as de ripas, nas pontas dos canteiros, e as pretas de tela, nos recantos
   instancias(mergeGeometries([...Array.from({ length: 10 }, (_, i) => new THREE.BoxGeometry(.11, .6, .03).translate(0, .72, .2).rotateY(i * Math.PI / 5))]), new THREE.MeshLambertMaterial({ color: '#8b3a2b' }), lixeiras);
   instancias(mergeGeometries([new THREE.CylinderGeometry(.03, .03, .5, 6).translate(0, .25, 0), new THREE.CylinderGeometry(.23, .23, .05, 10).translate(0, 1.04, 0), new THREE.CylinderGeometry(.18, .18, .5, 8).translate(0, .72, 0)]), new THREE.MeshLambertMaterial({ color: '#26262a' }), lixeiras);
+  instancias(mergeGeometries([...Array.from({ length: 12 }, (_, i) => new THREE.BoxGeometry(.05, .85, .02).translate(0, .47, .24).rotateY(i * Math.PI / 6)), new THREE.CylinderGeometry(.26, .26, .05, 12, 1, true).translate(0, .88, 0), new THREE.CylinderGeometry(.21, .21, .78, 10).translate(0, .45, 0)]), new THREE.MeshLambertMaterial({ color: '#2b2c2e' }), telas);
   // canteiros do miolo da praça (Street View): arbustos redondos podados e touceiras de flores
   const arbustos = [], flores = [], capins = [];
   const vizinhos = [[1, 0], [-1, 0], [0, 1], [0, -1], [.7, .7], [-.7, .7], [.7, -.7], [-.7, -.7]];
@@ -528,7 +394,7 @@ export function praca(cena, sup, d, { celular, aniso }) {
   const VERDES = ['#62933f', '#74a848', '#558a38', '#8bbb55'], FLORES = ['#f6f1e6', '#e86a9a', '#f3c93f', '#c5427b', '#ff7a3d', '#9b6ee0', '#ff4d6d', '#ffd23f'];
   for (let z = Z0 + 2; z < Z1 - 2; z += 1.3) for (let x = X0 + 2; x < X1 - 2; x += 1.3) {
     const px = x + (sorteC() - .5) * .9, pz = z + (sorteC() - .5) * .9, t = sorteC();
-    if (t > .82 || !canteiro(px, pz) || !miolo(px, pz, .6) || [...bancos].some(([bx, , bz]) => Math.hypot(bx - px, bz - pz) < 1.3)) continue;
+    if (t > .82 || !canteiro(px, pz) || !miolo(px, pz, .32) || [...bancos].some(([bx, , bz]) => Math.hypot(bx - px, bz - pz) < 1.3)) continue;
     const y = altura(px, pz);
     if (t < .09) { // folhagem alta: capim palha ou dracena
       const f = .8 + sorteC() * .7; capins.push([px, y, pz, sorteC() * 6, [f, f, f], ['#b58a4e', '#a97b45', '#8d9a4a', '#a3a552'][Math.floor(sorteC() * 4)]]);
@@ -541,14 +407,6 @@ export function praca(cena, sup, d, { celular, aniso }) {
       for (let j = 0; j < 14; j++) flores.push([px + (sorteC() - .5) * .85, y + .24 + sorteC() * .07, pz + (sorteC() - .5) * .85, 0, .065 + sorteC() * .025, sorteC() < .8 ? cor : FLORES[Math.floor(sorteC() * FLORES.length)]]);
     }
   }
-  { // sebe baixa e podada ao longo da faixa de frente para a igreja
-    const { a, c, dentro: [ix, iz] } = FRENTE_IGREJA, l = Math.hypot(c[0] - a[0], c[1] - a[1]);
-    for (let u = 1; u < l - 1; u += .6) {
-      const px = a[0] + (c[0] - a[0]) * u / l + ix * 1.8, pz = a[1] + (c[1] - a[1]) * u / l + iz * 1.8, rr = .46 + sorteC() * .1;
-      if (!canteiro(px, pz)) continue;
-      arbustos.push([px, altura(px, pz) + rr * .4, pz, sorteC() * 6, [rr, rr * .6, rr * 1.1], VERDES[Math.floor(sorteC() * 4)]]);
-    }
-  }
   // os arbustos grandes da pracinha (x, z, raio)
   for (const [x, z, rr] of [[48.7, 6.1, 1.05], [50.6, 9.4, .8], [47.4, 7.7, .7], [55.6, 12.6, .8], [57.9, 11.2, .75], [55.3, 8.9, .5]]) arbustos.push([x, altura(x, z) + MURETA + rr * .6, z, x, [rr, rr * .95, rr], VERDES[Math.round(x) % 3]]);
   instancias(folhas, new THREE.MeshLambertMaterial({ map: ramagem() }), arbustos);
@@ -557,7 +415,7 @@ export function praca(cena, sup, d, { celular, aniso }) {
   instancias(ripas, new THREE.MeshLambertMaterial({ color: '#9c4333' }), bancos);
   instancias(pes, new THREE.MeshLambertMaterial({ color: '#2f2d2b' }), bancos);
 
-  // lampiões coloniais pretos, de dois braços, e os postes altos de globo dos dois lados da entrada que dá para a Matriz
+  // lampiões coloniais pretos, de dois braços, e os postes altos de refletores dos dois lados da entrada que dá para a Matriz
   const ferro = mergeGeometries([
     new THREE.CylinderGeometry(.13, .17, .4, 8).translate(0, .2, 0), new THREE.CylinderGeometry(.045, .06, 3, 6).translate(0, 1.7, 0), new THREE.BoxGeometry(.9, .05, .05).translate(0, 3.1, 0),
     ...[-.42, .42].flatMap(x => [new THREE.CylinderGeometry(.1, .05, .1, 6).translate(x, 3.17, 0), new THREE.ConeGeometry(.23, .2, 6).translate(x, 3.68, 0), new THREE.ConeGeometry(.03, .14, 5).translate(x, 3.83, 0)]),
@@ -565,12 +423,11 @@ export function praca(cena, sup, d, { celular, aniso }) {
   const vidros = mergeGeometries([-.42, .42].map(x => new THREE.CylinderGeometry(.19, .1, .36, 6).translate(x, 3.4, 0)));
   const preto = new THREE.MeshLambertMaterial({ color: '#1f2022' }), aceso = brilho(new THREE.MeshLambertMaterial({ color: '#f7f3e8', emissive: '#ffe2ae' }), .35, 1);
   instancias(ferro, preto, postes); instancias(vidros, aceso, postes, false);
-  const altos = [];
-  { const { a, c, dentro: [ix, iz] } = FRENTE_IGREJA; for (const t of [.3, .74]) { const x = a[0] + (c[0] - a[0]) * t + ix * 1.8, z = a[1] + (c[1] - a[1]) * t + iz * 1.8; altos.push([x, altura(x, z), z, Math.atan2(ix, iz)]); } }
+  const altos = PLANTA.altos.map(com);
   instancias(mergeGeometries([new THREE.BoxGeometry(.5, .35, .5).translate(0, .17, 0), new THREE.CylinderGeometry(.06, .09, 6.4, 8).translate(0, 3.2, 0), new THREE.BoxGeometry(1.3, .06, .06).translate(0, 6.3, 0)].map(q => q.toNonIndexed())), preto, altos);
-  instancias(mergeGeometries([-.6, .6].map(x => new THREE.SphereGeometry(.27, 12, 8).translate(x, 6.6, 0))), aceso, altos, false);
+  instancias(mergeGeometries([-.6, .6].map(x => new THREE.CylinderGeometry(.29, .29, .1, 16).rotateX(Math.PI / 2).translate(x, 6.6, 0))), aceso, altos, false); // refletores redondos (foto da escadaria, jan. 2025)
   for (const [x, , z] of postes) if (!canteiro(x, z)) obstaculos.push({ x, z, r: .35 });
-  for (const [x, , z] of lixeiras) obstaculos.push({ x, z, r: .35 });
+  for (const [x, , z] of [...lixeiras, ...telas]) obstaculos.push({ x, z, r: .35 });
   for (const [x, , z, giro] of bancos) for (const k of [-.55, .55]) obstaculos.push({ x: x + Math.cos(giro) * k, z: z - Math.sin(giro) * k, r: .55 }); // as duas pontas do banco
 
   cena.add(policia(sup(POLICIA.x, POLICIA.z)));
@@ -599,7 +456,7 @@ export function praca(cena, sup, d, { celular, aniso }) {
   escurecer([
     ...contornos.map(p => ({ p, vai: .5, f: .34 })), ...CANTEIROS.map(p => ({ p, vai: .8 })),
     ...plantadas.map(([x, z]) => ({ x, z, r: .4, vai: 1.3, f: .55 })), ...arbustos.map(([x, , z, , [rr]]) => ({ x, z, r: rr * .8, vai: rr * .8, f: .42 })),
-    ...bancos.map(([x, , z, a]) => ({ p: planta(x, z, ...giro2(a), 1.5, .2), vai: .5, f: .4 })), ...postes.map(([x, , z]) => ({ x, z, r: .17, vai: .5, f: .5 })), ...altos.map(([x, , z]) => ({ x, z, r: .3, vai: .6, f: .5 })), ...lixeiras.map(([x, , z]) => ({ x, z, r: .2, vai: .4 })),
+    ...bancos.map(([x, , z, a]) => ({ p: planta(x, z, ...giro2(a), 1.5, .2), vai: .5, f: .4 })), ...postes.map(([x, , z]) => ({ x, z, r: .17, vai: .5, f: .5 })), ...altos.map(([x, , z]) => ({ x, z, r: .3, vai: .6, f: .5 })), ...[...lixeiras, ...telas].map(([x, , z]) => ({ x, z, r: .2, vai: .4 })),
     { p: planta(BUSTO.x, BUSTO.z, ...giro2(busto.rotation.y), 2.4, 2.4), vai: .8, f: .5 }, { p: planta(POLICIA.x, POLICIA.z, POLICIA.fz, -POLICIA.fx, POLICIA.larg, POLICIA.fundo), vai: 1.1, f: .5 },
   ]);
 
@@ -616,5 +473,5 @@ export function praca(cena, sup, d, { celular, aniso }) {
       },
     };
   });
-  return { escurecer, postes, altos, arvores, tufos, chao, altura, obstaculos, copas: esferas, naPraca: (x, z) => dentro(parque, x, z), bloqueio: (x, z) => canteiro(x, z) || nosCanteiros(x, z, .4), bancos: sentaveis }; // bloqueio(x, z): dentro de um canteiro (o boneco não entra)
+  return { cuidar: mata.cuidar, escurecer, postes, altos, arvores, tufos, chao, altura, obstaculos, copas: esferas, naPraca: (x, z) => dentro(parque, x, z), bloqueio: (x, z) => canteiro(x, z) || nosCanteiros(x, z, .4), bancos: sentaveis }; // bloqueio(x, z): dentro de um canteiro (o boneco não entra)
 }

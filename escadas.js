@@ -60,7 +60,7 @@ export function escadas(cena, sup, matriz, escala, coreto) {
   };
 
   // ---------- coreto: base de pedra, escada em meia-lua virada para (cos giro, -sin giro) e o piso ----------
-  const { x: ox, z: oz, raio: R, giro, base: yc } = coreto, PISO = 1.81, n = Math.round(PISO / .31), h = PISO / n;
+  const { x: ox, z: oz, raio: R, giro, base: yc } = coreto, PISO = 1.81, n = Math.round(PISO / .31), h = PISO / (n + 1); // o último degrau fica um espelho abaixo do piso
   const apoio = R * Math.cos(Math.PI / 8), cg = Math.cos(giro), sg = -Math.sin(giro); // a escada fica para (cg, sg)
   const raioDegrau = k => R * .19 + (n - 1 - k) * .36;
   const noCoreto = (x, z) => {

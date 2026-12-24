@@ -60,9 +60,10 @@ const LADOS = [
     // Loja Salles (Street View ago. 2026): amarelo-claro, molduras azuis, barrado vermelho alto, duas portas largas abertas
     casa(9, 2, '#f5e4ae', '#2f5fae', '#8b3a30', 'OO', { sacada: '#2f5fae', estandartes: '#86222c', letreiro: { texto: 'Loja Salles', fundo: '#f5e4ae', cor: '#9a2f26', solto: true, cursiva: true } }),
   ] },
-  // O sobrado de esquina à direita da Matriz: a frente, com as lojas, olha para a praça; a lateral sobe a Rua Cônego Costa Bueno
+  // O sobrado de esquina à direita da Matriz: a frente, com as lojas, olha para a praça; a lateral sobe a Rua Cônego Costa Bueno.
+  // lateralLisa (foto aérea do Carnaval, mandada pelo usuário): parede lisa embaixo, sem porta nem sacada; só as janelas de cima e uma porta em arco, na parte alta da ladeira
   { a: [23.1, 38.6], b: [15.5, 54.9], recuo: 0, de: 0, ate: 18, elevacao: .62, casas: [
-    casa(18, 2, '#ece8de', '#a32f2b', '#b23a30', 'RROOJO', { sacada: '#8f857c', paredeCima: '#b9b19f', ogiva: true, lateral: 'JJPJPPPPP', fundo: 22, toldo: '#f4f2ec', letreiro: { texto: 'SMIDI MAGAZINE', fundo: '#f4f2ec', cor: '#4a4440' } }),
+    casa(18, 2, '#ece8de', '#a32f2b', '#b23a30', 'RROOJO', { sacada: '#8f857c', paredeCima: '#b9b19f', ogiva: true, lateral: 'JJPJJJJJ', lateralLisa: true, fundo: 22, toldo: '#f4f2ec', letreiro: { texto: 'SMIDI MAGAZINE', fundo: '#f4f2ec', cor: '#4a4440' } }),
   ] },
   // rua acima, do mesmo lado: casas térreas brancas de frente para a lateral da igreja
   { a: [75.7, 63], b: [32.6, 43], recuo: 0, de: 0, ate: 36, semVista: true, casas: [ // até onde acaba a lateral do sobrado de esquina
@@ -179,9 +180,10 @@ function pintarFachada(c, L, H) {
 
   const n = c.terreo.length, passo = (L - .8) / n, w = Math.min(1.35, passo * .64), eixo = i => .4 + passo * (i + .5);
   const piso = sobrado ? H - 4 : 0; // linha do segundo pavimento
-  if (sobrado) { ret(g, 0, piso - .08, L, .2, c.moldura); ret(g, 0, piso + .12, L, .07, 'rgba(0,0,0,.2)'); }
+  if (sobrado && !c.lisa) { ret(g, 0, piso - .08, L, .2, c.moldura); ret(g, 0, piso + .12, L, .07, 'rgba(0,0,0,.2)'); }
   for (let i = 0; i < n; i++) {
     const tipo = c.terreo[i], cx = eixo(i);
+    if (c.lisa) { if (tipo === 'P') vao(g, c, 'A', cx, w * 1.1, chao - c.lisa(cx) - 3.3, chao - c.lisa(cx), r); else vao(g, c, 'J', cx, w, piso - 2.6, piso - .75, r); continue; } // lisa(x): a altura da rua ali
     if (c.mercado && tipo === 'O') { // a entrada larga do mercado
       ret(g, cx - 1.9, chao - 3, 3.8, 3, '#1f1a18');
       for (let k = 0; k < 3; k++) for (let j = 0; j < 12; j++) ret(g, cx - 1.75 + j * .29, chao - 2.2 + k * .62, .2, .3, ['#d8b13c', '#c0392b', '#2e86ab', '#eee6d2', '#5b8c3e'][(j * 2 + k) % 5]);
@@ -287,7 +289,8 @@ export function casario(alt) {
       peca(arte, telhado(L + .1, F * 2 + 1, 2.4), telhas, 0, H + .15, 0);
 
       if (c.lateral) { // casa de esquina: a lateral esquerda também é fachada
-        const o = peca(arte, new THREE.PlaneGeometry(F * 2, H), textura(pintarFachada({ ...c, terreo: c.lateral, letreiro: null, paredeCima: null }, F * 2, H), {}, 1), -L / 2 - .03, H / 2, 0);
+        const ruaAo = q => { const fz2 = q - F, lx = -L / 2 - .5; return Math.max(.06, (alt(x + fz * lx + fx * fz2, z - fx * lx + fz * fz2) - y) / (ALTURA * (c.alto || 1)) + .12); }; // q: metros a partir dos fundos
+        const o = peca(arte, new THREE.PlaneGeometry(F * 2, H), textura(pintarFachada({ ...c, terreo: c.lateral, letreiro: null, paredeCima: null, ...(c.lateralLisa && { lisa: ruaAo, moldura: '#cfcabd', cunhal: c.moldura, barrado: '#d8d3c7', portas: '#4b2f27', ogiva: false, faixas: ['#e2ddd1', c.parede, '#e2ddd1'] }) }, F * 2, H), {}, 1), -L / 2 - .03, H / 2, 0);
         o.rotation.y = -Math.PI / 2;
       }
       if (c.lateralDireita) { // a outra esquina: da frente para os fundos
@@ -313,7 +316,7 @@ export function casario(alt) {
           peca(arte, new THREE.PlaneGeometry(w, 1), ferro, px, 4.58, F + .58);
           for (const lado2 of [-1, 1]) caixa(.05, 1, .56, c.sacada, px + lado2 * w / 2, 4.58, F + .3);
         }
-        if (c.lateral && c.andares === 2) { // as sacadas da lateral também
+        if (c.lateral && !c.lateralLisa && c.andares === 2) { // as sacadas da lateral também
           const m = c.lateral.length, p2 = (F * 2 - .8) / m, w2 = Math.min(1.35, p2 * .64) + .5;
           for (let i = 0; i < m; i++) {
             const pz = -F + .4 + p2 * (i + .5);

@@ -114,7 +114,7 @@ function cruzam(a, b, folga = .3) {
 }
 
 // os lotes de uma planta: casa sozinha (planta quase retangular e pequena) ou fileira de casas de frente para cada rua da quadra
-function lotes(p, sorte) {
+export function lotes(p, sorte) {
   const r = retangulo(p); if (!r) return [];
   const area = Math.abs(areaDe(p));
   if (area > r.L * r.D * .82 && r.L <= 18 && r.D <= 14) return [r];

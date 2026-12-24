@@ -422,6 +422,16 @@ function granito() {
   return new THREE.MeshLambertMaterial({ map: t });
 }
 
+// o granito cinza dos degraus: salpicado, com as emendas das pedras no espelho; 1,2 m que se repetem
+function pedraDegrau(cor, emendas) {
+  const c = document.createElement('canvas'); c.width = c.height = 256; const p = c.getContext('2d'); let s = emendas ? 17 : 29; const sorte = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  p.fillStyle = cor; p.fillRect(0, 0, 256, 256);
+  for (let k = 0; k < 2600; k++) { p.fillStyle = k % 2 ? 'rgba(30,28,26,.2)' : 'rgba(255,252,245,.16)'; const t = 1 + sorte() * 3; p.fillRect(sorte() * 256, sorte() * 256, t, t); }
+  if (emendas) for (const x of [40, 150]) { p.fillStyle = 'rgba(35,32,28,.5)'; p.fillRect(x, 0, 2, 256); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4;
+  return new THREE.MeshLambertMaterial({ map: t });
+}
+
 // a grade de ferro: barras com arcos nas pontas entre duas faixas de argolas, desenhada num trecho de 48 cm que se repete (o resto é vazado)
 function gradil(cor) {
   const c = document.createElement('canvas'); c.width = 256; c.height = 512; // 48 cm x 96 cm
@@ -496,8 +506,22 @@ export function coreto(m) {
   const PISO = HB + .16;
 
   // escadaria em meia-lua
-  const degraus = Math.round(PISO / .31), apoio = R * Math.cos(meio);
-  for (let k = 0; k < degraus; k++) {
+  const degraus = Math.round(PISO / .31), apoio = R * .985 * Math.cos(meio) - .02; // entra 2 cm na parede da base (.985): sem isso ficava um vão atrás dos degraus
+  // a do Elpídio (fotos do usuário): o último degrau para um espelho abaixo do piso, e a pedra não tem beirada sobrando
+  if (E.metal) {
+    const espelho = pedraDegrau('#827f7a', true), piso = pedraDegrau('#97938c', false), h = PISO / (degraus + 1);
+    for (let k = 0; k < degraus; k++) {
+      const r = R * .19 + (degraus - 1 - k) * .36, frente = new THREE.CylinderGeometry(r, r, h, 36, 1, true, 0, Math.PI), cima = new THREE.CircleGeometry(r, 36, -Math.PI / 2, Math.PI);
+      const a = frente.attributes.uv, b = cima.attributes.uv; for (let i = 0; i < a.count; i++) a.setXY(i, a.getX(i) * Math.PI * r / 1.2 + k * .37, a.getY(i) * h / 1.2 + k * .21); for (let i = 0; i < b.count; i++) b.setXY(i, b.getX(i) * r / .6, b.getY(i) * r / .6);
+      por(g, new THREE.Mesh(frente, espelho), apoio, h * (k + .5), 0); por(g, new THREE.Mesh(cima, piso), apoio, h * (k + 1), 0).rotation.x = -Math.PI / 2;
+      // os degraus de baixo são mais largos que a face do coreto, e a parede vira para trás na quina: um pedaço reto fecha até ela
+      const passa = r - R * .985 * Math.sin(meio); if (passa <= 0) continue;
+      const fundo = passa * Math.tan(meio * 2) + .06, tampa = new THREE.PlaneGeometry(fundo, r * 2), lado = new THREE.PlaneGeometry(fundo, h);
+      for (const [geo, w, l] of [[tampa, fundo, r * 2], [lado, fundo, h]]) { const u = geo.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, u.getX(i) * w / 1.2, u.getY(i) * l / 1.2); }
+      por(g, new THREE.Mesh(tampa, piso), apoio - fundo / 2, h * (k + 1), 0).rotation.x = -Math.PI / 2;
+      for (const z of [1, -1]) por(g, new THREE.Mesh(lado, espelho), apoio - fundo / 2, h * (k + .5), z * r).rotation.y = z > 0 ? 0 : Math.PI;
+    }
+  } else for (let k = 0; k < degraus; k++) {
     const r = R * .19 + (degraus - 1 - k) * .36, h = PISO / degraus;
     por(g, new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 20, 1, false, 0, Math.PI), mat(E.pedras[k % 2 ? 2 : 0])), apoio, h * (k + .5), 0);
     por(g, new THREE.Mesh(new THREE.CylinderGeometry(r + .05, r + .05, .07, 20, 1, false, 0, Math.PI), mat('#bdb5a4')), apoio, h * (k + 1) - .03, 0);

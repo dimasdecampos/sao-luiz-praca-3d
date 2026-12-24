@@ -122,7 +122,7 @@ export function noite({ cena, area, renderer, ceu: { hemisferio, sol }, chao, la
   }
   acertar();
   return {
-    get noite() { return comum.noite.value; },
+    get noite() { return comum.noite.value; }, astros: [ceuEstrelado, lua],
     // o mesmo céu num canvas, para a foto
     pintar(g, w, h) {
       const faixa = (forca, ...l) => { const d = g.createLinearGradient(0, 0, 0, h); l.forEach(([k, c]) => d.addColorStop(k, c)); g.globalAlpha = forca; g.fillStyle = d; g.fillRect(0, 0, w, h); g.globalAlpha = 1; };
