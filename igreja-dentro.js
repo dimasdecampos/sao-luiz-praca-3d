@@ -7,6 +7,7 @@
 // k para a frente (a porta), lz para o lado, y a partir do piso do adro.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { semSoleira } from './modelos.js';
 
 // igreja: o sistema da Matriz (escadas.js); escala: a da Matriz em cidade.js
 export function montarInterior(igreja, escala) {
@@ -58,9 +59,9 @@ export function montarInterior(igreja, escala) {
   { // frente, com o vão da porta
     const f = new THREE.Shape(); f.moveTo(-WI, 0); f.lineTo(WI, 0); f.lineTo(WI, CUME + .3); f.lineTo(-WI, CUME + .3); f.lineTo(-WI, 0);
     f.holes.push(arco(DW, DH, new THREE.Path()));
-    const geo = new THREE.ExtrudeGeometry(f, { depth: .03, bevelEnabled: false, curveSegments: 12 }); geo.rotateY(Math.PI / 2); geo.translate(kF - .03, 0, 0); por(geo, M.parede);
+    const geo = new THREE.ExtrudeGeometry(f, { depth: .03, bevelEnabled: false, curveSegments: 12 }); geo.rotateY(Math.PI / 2); geo.translate(kF - .03, 0, 0); por(semSoleira(geo), M.parede);
     const moldura = arco(DW + .5, DH + .25, new THREE.Shape()); moldura.holes.push(arco(DW, DH, new THREE.Path()));
-    const g2 = new THREE.ExtrudeGeometry(moldura, { depth: .08, bevelEnabled: false, curveSegments: 12 }); g2.rotateY(Math.PI / 2); g2.translate(kF - .1, 0, 0); por(g2, M.madeira);
+    const g2 = new THREE.ExtrudeGeometry(moldura, { depth: .08, bevelEnabled: false, curveSegments: 12 }); g2.rotateY(Math.PI / 2); g2.translate(kF - .1, 0, 0); por(semSoleira(g2), M.madeira);
   }
   // as arcadas: parede sobre os pilares, com os arcos vazados, de um lado e do outro da nave
   dosLados(s => {

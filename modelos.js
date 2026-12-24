@@ -122,6 +122,13 @@ function merces(m) {
 }
 
 
+// tira de uma peça sem índice as faces deitadas no chão (y = 0): no vão da porta elas ficavam na mesma altura do piso e piscavam
+export function semSoleira(geo) {
+  const p = geo.attributes.position, fica = []; for (let i = 0; i < p.count; i += 3) if (Math.max(Math.abs(p.getY(i)), Math.abs(p.getY(i + 1)), Math.abs(p.getY(i + 2))) > 1e-4) fica.push(i, i + 1, i + 2);
+  for (const n in geo.attributes) { const a = geo.attributes[n], k = a.itemSize; geo.setAttribute(n, new THREE.Float32BufferAttribute(fica.flatMap(i => Array.from(a.array.subarray(i * k, i * k + k))), k)); }
+  geo.clearGroups(); return geo;
+}
+
 // Igreja Matriz São Luís de Tolosa, a partir de fotos da fachada reconstruída: toda branca (molduras e pilastras brancas, Street View 2025), base cinza,
 // porta e cinco janelas em arco, duas imagens em nichos, frontão com nicho entre volutas e duas torres com cúpula (relógio na da esquerda).
 function matriz(m) {
@@ -149,7 +156,7 @@ function matriz(m) {
   const arcoForma = (w, h, f = new THREE.Path()) => { f.moveTo(-w / 2, 0); f.lineTo(w / 2, 0); f.lineTo(w / 2, h - w / 2); f.absarc(0, h - w / 2, w / 2, 0, Math.PI, false); f.lineTo(-w / 2, 0); return f; };
   const comVao = (esp, cor, x, y, contorno) => { // peça plana de frente para +x com o vão da porta
     contorno.holes.push(arcoForma(PW, PH));
-    const geo = new THREE.ExtrudeGeometry(contorno, { depth: esp, bevelEnabled: false, curveSegments: 12 }); geo.rotateY(Math.PI / 2);
+    const geo = new THREE.ExtrudeGeometry(contorno, { depth: esp, bevelEnabled: false, curveSegments: 12 }); geo.rotateY(Math.PI / 2); semSoleira(geo);
     return por(new THREE.Mesh(geo, mat(cor)), x, y, 0);
   };
   { const f = new THREE.Shape(); f.moveTo(-W / 2, 0); f.lineTo(W / 2, 0); f.lineTo(W / 2, H); f.lineTo(-W / 2, H); f.lineTo(-W / 2, 0); comVao(.6, BRANCO, F - .6, 0, f); }
@@ -244,7 +251,7 @@ function matriz(m) {
   const geoFolha = new THREE.ExtrudeGeometry(folha, { depth: .1, bevelEnabled: false }); geoFolha.rotateY(-Math.PI / 2);
   const madeira = mat('#7a3b24', { side: THREE.DoubleSide }), friso = mat('#5e2c1a', { side: THREE.DoubleSide });
   const folhas = [-1, 1].map(s => {
-    const eixo = new THREE.Group(); eixo.position.set(F - .22, 0, s * r);
+    const eixo = new THREE.Group(); eixo.position.set(F - .22, .015, s * r); // um dedo acima do piso
     const f = new THREE.Mesh(geoFolha, madeira); f.scale.z = -s; eixo.add(f);
     for (const y of [1.1, 2.6]) { const p = caixa(.03, 1.1, r * .62, friso); p.position.set(.01, y, -s * r * .5); eixo.add(p); } // almofadas
     g.add(eixo); return { eixo, s };
