@@ -142,7 +142,7 @@ export function projetor(cena, area, tela3d, { x, z, chao, frente, assistindo, i
     if (passando) escolha.value = passando.video.youtube;
   }
   const seg = () => (performance.now() - passando.inicio) / 1000; // em que segundo do vídeo todos estão
-  let copiando = false, semLegendas = 0;
+  let copiando = false, dormindo = false, semLegendas = 0;
   let palco = false; // no tour da câmera o som fica no volume cheio, mesmo com o boneco longe
   const estado = () => (filme.r ? { ...filme, s: Math.round((performance.now() - inicio) / 100) / 10 } : null);
   function mudar(v) {
@@ -286,6 +286,11 @@ export function projetor(cena, area, tela3d, { x, z, chao, frente, assistindo, i
       if (!copiando) return; copiando = false; clearInterval(semLegendas); area.classList.remove('copiando');
       if (quadroYT) { quadroYT.width = PX; quadroYT.height = PX * A / L; } volume = -1; mudoAgora = null; pulou = pulos = 0; aplicar();
     },
+    // montando o vídeo da praça: o tocador para, com som e tudo, e o computador fica só para o desenho; depois volta ao ponto em que a sala está
+    dormir(sim) {
+      if (sim === dormindo) return; dormindo = sim;
+      mandar(sim ? 'pauseVideo' : 'playVideo'); pausado = sim; if (!sim) { volume = -1; pulou = pulos = 0; }
+    },
     get vendo() { return vendo; },
     get deslizando() { return desliza; },
     perto: p => longe(p) < PERTO,
@@ -303,7 +308,7 @@ export function projetor(cena, area, tela3d, { x, z, chao, frente, assistindo, i
     // a cada quadro, depois de desenhar: p = onde está o boneco
     // abafado: dentro da igreja
     quadro(camera, dt, p, abafado) {
-      if (copiando) return;
+      if (copiando || dormindo) return;
       const d = longe(p);
       const resta = (comeca - performance.now()) / 1000; if (resta <= 0) { comeca = Infinity; olhei = 1; } // chegou a hora
       if ((olhei += dt) > .5) { // começou ou acabou um vídeo da programação?

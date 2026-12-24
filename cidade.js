@@ -91,13 +91,18 @@ export async function criarCidade(area) {
     let i = 1; while (i < PERFIL_LESTE.length - 1 && PERFIL_LESTE[i][0] < g) i++; const [a, ta] = PERFIL_LESTE[i - 1], [b, tb] = PERFIL_LESTE[i], u = Math.min(1, Math.max(0, (g - a) / (b - a)));
     const topo = PLANO + 3.5 + Math.tan((ta + (tb - ta) * u) * Math.PI / 180) * CRISTA_LESTE; return h + (topo - h) * k * suave(140, CRISTA_LESTE + 10, d) * (1 - .3 * suave(CRISTA_LESTE + 8, CRISTA_LESTE + 90, d));
   }
+  // atrás das casas do Santander, o relevo punha uma serra alta na neblina que da praça não se vê (o usuário, 24/12/2026): ali o horizonte fica baixo
+  function semSerra(x, z, h) {
+    const dx = x - CENTRO.x, dz = z - CENTRO.z, d = Math.hypot(dx, dz), g = (Math.atan2(dz, dx) * 180 / Math.PI + 360) % 360, k = suave(80, 96, g) * (1 - suave(164, 182, g)) * suave(90, 130, d);
+    const teto = PLANO + 1 + d * .012; return k && h > teto ? h + (teto + (h - teto) * .07 - h) * k : h;
+  }
   function morroDaFoto(x, z, h) {
     const { d, g, k } = oeste(x, z); if (d < 90 || !k) return h;
     let i = 1; while (i < PERFIL.length - 1 && PERFIL[i][0] < g) i++; const [a, ta] = PERFIL[i - 1], [b, tb] = PERFIL[i], u = Math.min(1, Math.max(0, (g - a) / (b - a)));
     const topo = PLANO + 3.5 + Math.tan((ta + (tb - ta) * u) * Math.PI / 180) * CRISTA, pe = Math.min(h, PLANO - 3), sobe = suave(98, CRISTA + 12, d) * (1 - .45 * suave(CRISTA + 8, CRISTA + 130, d));
     return h + (pe + (topo - pe) * sobe - h) * k * suave(90, 118, d);
   }
-  const alt = (x, z) => { const h = comRio(x, z, morroDasTorres(x, z, morroDaFoto(x, z, base(x, z) * ALTO))), t = Math.min(1, Math.max(0, (Math.hypot(x - CENTRO.x, z - CENTRO.z) - 15) / 21)); return PLANO + (h - PLANO) * t * t * (3 - 2 * t); };
+  const alt = (x, z) => { const h = comRio(x, z, morroDasTorres(x, z, morroDaFoto(x, z, semSerra(x, z, base(x, z) * ALTO)))), t = Math.min(1, Math.max(0, (Math.hypot(x - CENTRO.x, z - CENTRO.z) - 15) / 21)); return PLANO + (h - PLANO) * t * t * (3 - 2 * t); };
   function comRio(x, z, h) {
     if (Math.hypot(x - CENTRO.x, z - CENTRO.z) < 40) return h;
     const k = Math.min(1, Math.max(0, (aoRio(x, z) - 2) / 10)); return k >= 1 ? h : RIO + (h - RIO) * k * k * (3 - 2 * k);
@@ -672,15 +677,15 @@ export async function criarCidade(area) {
       video = gravador.filmadora(area, {
         camera, livreCam, tela: renderer.domElement, corpo: () => eu.grupo, pintar: ceu.pintar,
         telao: cine, pausar: sim => renderer.setAnimationLoop(sim ? null : rodar), // copiando o telão, a placa fica só para o vídeo
-        preparar: async material => { cine.sair(); cine.posar(material || await cine.cena()); },
+        preparar: async material => { cine.sair(); cine.dormir(true); cine.posar(material || await cine.cena()); },
         comecar(t) {
           vista.p.copy(camera.position); vista.a.copy(controles.target); vista.solta = livreCam.solta;
           renderer.setAnimationLoop(null); gravando = true; teclas.clear(); abertura = null; antes = t; controles.enabled = false; eu.marcas(false);
           renderer.setPixelRatio(1); renderer.setSize(1920, 1080, false); camera.aspect = 16 / 9; camera.clearViewOffset(); camera.updateProjectionMatrix();
         },
-        passo: quadro, largar: () => cine.posar(null),
+        passo: quadro, largar: () => { cine.posar(null); cine.dormir(false); },
         terminar() {
-          gravando = false; cine.posar(null); livreCam.soltar(vista.solta); camera.position.copy(vista.p); controles.target.copy(vista.a); controles.enabled = true; eu.marcas(true);
+          gravando = false; cine.posar(null); cine.dormir(false); livreCam.soltar(vista.solta); camera.position.copy(vista.p); controles.target.copy(vista.a); controles.enabled = true; eu.marcas(true);
           renderer.setPixelRatio(ESCALAS[nivel]); medir(); antes = performance.now(); renderer.setAnimationLoop(rodar);
         },
       });
