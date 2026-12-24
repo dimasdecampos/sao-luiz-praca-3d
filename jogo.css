@@ -151,7 +151,7 @@ button:focus-visible, input:focus-visible, .perfil-cor-livre:focus-within { outl
 .camera-solta.levando .vista-gestos { bottom: 160px; }
 @media (max-width: 700px) { .camera-solta .vista-gestos { bottom: 356px; } .camera-solta.levando .vista-gestos { bottom: 206px; } }
 .filme .camera-barra { display: none; }
-.so-cena > :not(canvas, .vista-projecao, .vista-ceu, .camera-volta, .camera-convite, .vista-foto, .video-parar, .video-veu) { display: none !important; }
+.so-cena > :not(canvas, .vista-projecao, .vista-ceu, .camera-volta, .camera-convite, .vista-foto) { display: none !important; }
 .camera-convite { position: absolute; left: 50%; top: 62%; transform: translateX(-50%); z-index: 4; width: max-content; margin: 0; padding: 14px 24px; border-radius: 18px; background: rgba(29,27,24,.78); color: #fff; text-align: center; font-size: 1rem; line-height: 1.5; pointer-events: none; animation: convite-entra 1s both; }
 .camera-convite b { display: block; font-size: 1.35rem; }
 .camera-convite[hidden] { display: none; }
@@ -160,19 +160,3 @@ button:focus-visible, input:focus-visible, .perfil-cor-livre:focus-within { outl
 @keyframes volta-some { to { opacity: 0; visibility: hidden; } }
 .camera-volta { position: absolute; left: 50%; bottom: 28px; transform: translateX(-50%); z-index: 4; margin: 0; padding: 8px 16px; border-radius: 16px; background: rgba(29,27,24,.72); color: #fff; font-size: .82rem; white-space: nowrap; pointer-events: none; animation: sumir-aviso .6s 2s forwards; }
 @keyframes sumir-aviso { to { opacity: 0; visibility: hidden; } }
-/* criar vídeo (video.js) */
-.copiando .vista-projecao { z-index: 8; background: #000; }
-.copiando .video-veu { display: none; }
-.video-menu { position: absolute; right: 10px; top: 58px; z-index: 7; display: flex; flex-direction: column; gap: 8px; width: 330px; max-width: calc(100% - 20px); padding: 14px; border-radius: 16px; background: #fff; box-shadow: var(--sombra); }
-.video-menu[hidden], .video-menu [hidden], .video-parar[hidden] { display: none; }
-.video-menu > .chip { justify-content: center; min-height: 40px; white-space: normal; }
-.video-menu .chip:disabled { opacity: .45; cursor: default; }
-.video-menu p { margin: 0; font-size: .8rem; line-height: 1.4; color: #6b655b; }
-.video-linha { display: flex; gap: 6px; }
-.video-linha .chip { flex: 1; justify-content: center; padding: 6px 4px; font-size: .8rem; }
-.video-parar { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); z-index: 7; background: #b3261e; border-color: #b3261e; color: #fff; box-shadow: var(--sombra); font-variant-numeric: tabular-nums; }
-.video-veu { position: absolute; inset: 0; z-index: 9; display: grid; place-items: center; background: rgba(29,27,24,.82); }
-.video-caixa { display: flex; flex-direction: column; align-items: center; gap: 12px; width: 360px; max-width: calc(100% - 20px); padding: 20px; border-radius: 16px; background: #fff; text-align: center; font-variant-numeric: tabular-nums; }
-.video-caixa progress { width: 100%; accent-color: #e5243b; }
-.video-caixa p, .video-pronto p { margin: 0; font-size: .85rem; line-height: 1.4; }
-.video-pronto video { display: block; width: min(720px, 100%); max-height: 62vh; border-radius: 4px; background: #000; }
