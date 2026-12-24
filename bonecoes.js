@@ -383,5 +383,5 @@ export function bonecoes(cena, centro, { chao, naPraca, gente, tapa, relogio = (
       b.pernas.forEach((p, i) => { p.rotation.x = Math.sin(f) * .42 * (i ? 1 : -1) * k; });
     }
   };
-  return { quadro, onde: par.map(b => b.pos), get vez() { return vez; } };
+  return { quadro, outros: par.map(b => ({ grupo: b.raiz, depois: () => b.pos.copy(b.raiz.position) })), onde: par.map(b => b.pos), get vez() { return vez; } };
 }

@@ -31,7 +31,7 @@ const bola = (a, b, c) => new THREE.SphereGeometry(1, 10, 8).scale(a, b, c);
 
 // boneco: função que cria um (passeio.js); gente(): posições de quem está na praça; noite(): 0 a 1
 export function bichos(cena, largo, centro, { carrinho, cachorro, pousos }, { boneco, chao, gente, noite, tapa, filme }) {
-  const quadros = [];
+  const quadros = []; let naFita = false; // no vídeo, os cachorros e os bonecões refazem o que foi filmado (video.js)
 
   if (carrinho) {
     const g = new THREE.Group(), { x, z } = carrinho; g.position.set(x, chao(x, z), z); g.rotation.y = carrinho.giro;
@@ -56,9 +56,9 @@ export function bichos(cena, largo, centro, { carrinho, cachorro, pousos }, { bo
     quadros.push(dt => { v.andar(dt); if ((espera -= dt) < 0) { espera = 12; if (gente().some(p => Math.hypot(p.x - x, p.z - z) < 7)) v.gesto(0); } }); // acena para quem passa
   }
 
-  const latas = caes(cena, largo, centro, cachorro, { chao, gente }); quadros.push(dt => latas.quadro(dt)); // os cachorros (caes.js)
+  const latas = caes(cena, largo, centro, cachorro, { chao, gente }); quadros.push(dt => { if (!naFita) latas.quadro(dt); }); // os cachorros (caes.js)
   let hora = 5; // no filme, o relógio é o da gravação
-  const gigantes = bonecoes(cena, centro, { chao, naPraca: largo.naPraca, gente, tapa, ...(filme && { relogio: () => hora }) }); quadros.push(dt => { hora += dt; gigantes.quadro(dt); }); // João Paulino e Maria Angu (bonecoes.js)
+  const gigantes = bonecoes(cena, centro, { chao, naPraca: largo.naPraca, gente, tapa, ...(filme && { relogio: () => hora }) }); quadros.push(dt => { hora += dt; if (!naFita) gigantes.quadro(dt); }); // João Paulino e Maria Angu (bonecoes.js)
 
   if (pousos.length > 1) {
     // pombo de 30 cm, olhando para +z; as asas abertas só aparecem voando
@@ -104,5 +104,5 @@ export function bichos(cena, largo, centro, { carrinho, cachorro, pousos }, { bo
       corpos.instanceMatrix.needsUpdate = asas.instanceMatrix.needsUpdate = true;
     });
   }
-  return { quadro(dt) { for (const f of quadros) f(dt); } };
+  return { outros: [...latas.outros, ...gigantes.outros], quadro(dt, fita = false) { naFita = fita; for (const f of quadros) f(dt); } };
 }

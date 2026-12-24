@@ -365,7 +365,7 @@ export function boneco(cena, chao, perfil) {
   }
   const eixo = new THREE.Vector3();
   const eu = {
-    posicao, grupo: g, altura, perfil: p, ajeitarSaia,
+    posicao, grupo: g, altura, perfil: p, ajeitarSaia, pressa: 1, ia: null, // pressa e ia (para onde o último aviso mandou): só nos bonecos dos outros
     topo(v) { v.setFromMatrixPosition(cabeca.matrixWorld); v.y += (ALTO_CABECA[p.chapeu] ?? .28) * g.scale.y + .04; return v; }, // logo acima da cabeça (ou do chapéu), em pé, sentado ou voando
     get destino() { return voo ? depois?.slice(0, 2) || voo.ate : fim || destino || [x, z]; },
     get voando() { return !!voo; },
@@ -418,7 +418,7 @@ export function boneco(cena, chao, perfil) {
         const [nx, nz] = aj(x + tapa[0] * dt, z + tapa[1] * dt); if (pode(nx, nz)) { x = nx; z = nz; } else tapa[0] = tapa[1] = 0;
         const k = Math.exp(-dt * 3.5); tapa[0] *= k; tapa[1] *= k; mexe = Math.max(mexe, .6); fase += dt * 9; // tropeça para trás
       }
-      const vel = rapido ? CORRIDA : PASSO;
+      const vel = (rapido ? CORRIDA : PASSO) * eu.pressa;
       const meta = modo === 'sentado' ? 1 : 0;
       if (sente !== meta) sente = meta > sente ? Math.min(1, sente + dt * 2.2) : Math.max(0, sente - dt * 2.2);
       if (fila.length) {
@@ -557,28 +557,43 @@ export function passeio(cena, { chao, obstaculos, bloqueio }, perfilInicial, aoM
     b.colocar(velho.posicao.x, velho.posicao.z); b.grupo.rotation.y = velho.grupo.rotation.y; b.olhar(velho.grupo.rotation.y);
     b.grupo.visible = velho.grupo.visible; return b;
   };
-  const rede = sala({
+  // quem já está na praça não pula para o ponto do aviso: vai andando de onde está (mais ligeiro, se ficou para trás).
+  // Só pula se estiver longe demais, ou se ficou preso no caminho e parou antes de chegar
+  const LONGE = 9, daqui = (p, [x, z]) => Math.hypot(p.posicao.x - x, p.posicao.z - z);
+  const chegar = (p, de, novo) => { const d = daqui(p, de); if (novo || d > LONGE || (d > 1.2 && !p.movendo && p.ia && daqui(p, p.ia) > 1.2)) p.colocar(...de); };
+  const mesmoBanco = (a, b) => !!a && a.trilho.at(-1).every((n, i) => Math.abs(n - b.trilho.at(-1)[i]) < .05);
+  let espera = null; // montando um vídeo: id → último aviso (null: saiu), para ninguém pular no meio da cena
+  const recebe = {
     estado: () => ({ de: eu.origem, para: eu.destino, perfil, banco: eu.banco, sentado: eu.sentado, filme: filme.estado() }),
     filme: f => filme.receber(f),
     chegou(id, e) {
-      filme.receber(e.filme);
+      filme.receber(e.filme); if (espera) { espera.set(id, e); return; }
       const novo = limparPerfil(e.perfil);
       let p = gente.get(id), mudou = false;
       if (!p) { p = boneco(cena, chao, novo); gente.set(id, p); mudou = true; }
       else if (visual(p.perfil) !== visual(novo)) { p = refazer(p, novo); gente.set(id, p); mudou = true; }
       else if (p.perfil.nome !== novo.nome) { p.perfil.nome = novo.nome; mudou = true; }
       const banco = bancoValido(e.banco);
-      if (banco && e.sentado === true) p.sentarJa(banco);
-      else if (banco) { p.colocar(...e.de); p.sentar(banco); }
-      else { if (!p.banco && !p.voando) p.colocar(...e.de); p.ir(...e.para, Math.hypot(e.para[0] - e.de[0], e.para[1] - e.de[1]) > 12); } // sentado: levanta e sai
+      if (banco && mesmoBanco(p.banco, banco)) { /* já está nele, ou indo */ }
+      else if (banco && e.sentado === true) p.sentarJa(banco);
+      else if (banco) { if (!p.banco) chegar(p, e.de, mudou); p.sentar(banco); }
+      else { // sentado: levanta e sai
+        if (!p.banco && !p.voando) chegar(p, e.de, mudou);
+        const falta = Math.hypot(e.para[0] - e.de[0], e.para[1] - e.de[1]), atras = daqui(p, e.para) - falta;
+        p.ir(...e.para, falta > 12 || atras > .8); p.pressa = Math.min(1.4, Math.max(1, 1 + (atras - .8) * .15)); p.ia = e.para;
+      }
       if (mudou) aoMudar();
     },
-    voou(id, de, ate) { if (Math.hypot(ate[0] - de[0], ate[1] - de[1]) < VOO_MAX && dentro(...de) && dentro(...ate)) gente.get(id)?.voar(de, ate); },
+    voou(id, de, ate) { if (!espera && Math.hypot(ate[0] - de[0], ate[1] - de[1]) < VOO_MAX && dentro(...de) && dentro(...ate)) gente.get(id)?.voar(de, ate); },
     falou: aoFalar,
-    saiu(id) { const p = gente.get(id); if (!p) return; p.remover(); gente.delete(id); aoMudar(); },
-  });
+    saiu(id) { if (espera) { espera.set(id, null); return; } const p = gente.get(id); if (!p) return; p.remover(); gente.delete(id); aoMudar(); },
+  };
+  const rede = sala(recebe);
 
   return {
+    // o vídeo (video.js): os bonecos das outras pessoas; congelar(true) segura os avisos da rede até congelar(false)
+    outros: () => [...gente.values()].map(p => ({ grupo: p.grupo, depois() { p.posicao.copy(p.grupo.position); p.ajeitarSaia(); } })),
+    congelar(sim) { if (sim) { espera ||= new Map(); return; } const avisos = espera || []; espera = null; for (const [id, e] of avisos) if (e) recebe.chegou(id, e); else recebe.saiu(id); },
     get posicao() { return eu.posicao; },
     tapa(vx, vz) { const v = eu.tapa(vx, vz); if (v) { alvo.visible = false; rede.voar(v.de, v.ate); } }, // os outros também veem o voo
     onde: id => (id === null ? eu : gente.get(id))?.posicao,

@@ -6,6 +6,8 @@ import { receber, MAX_FALA } from './moderacao.js';
 
 const LOTACAO = 15, SALAS = 6; // lotadas todas, quem chega passeia sozinho
 const INTERVALO = 700; // ms entre dois avisos do mesmo aparelho
+const AUSENTE = 5000; // ms: a conexão oscila; só some da praça quem ficou fora esse tempo
+const agora = Date.now.bind(Date); // o de verdade: montando um vídeo, o Date.now da página é o da cena (video.js)
 const ponto = p => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite);
 
 // estado(): { de, para, perfil, filme } do meu boneco; chegou(id, estado), saiu(id) e falou(id, frase, texto): os dos outros
@@ -14,15 +16,16 @@ const ponto = p => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite
 export function sala({ estado, chegou, saiu, falou, filme, voou }) {
   const id = Math.random().toString(36).slice(2, 12); // um por aba, sorteado
   let canal = null, banco = null, vez = 0, presentes = new Set(), ultimo = 0, marcado = null;
-  const conhecidos = new Set();
+  const conhecidos = new Set(), ausentes = new Map(); // ausentes: id → o relógio que o tira da praça
 
   const enviar = () => {
-    marcado = null; ultimo = Date.now();
+    marcado = null; ultimo = agora();
     canal?.send({ type: 'broadcast', event: 'ir', payload: { id, ...estado() } });
   };
   // junta toques seguidos: vai só o destino mais novo
-  const avisar = (espera = 0) => { if (canal && !marcado) marcado = setTimeout(enviar, Math.max(espera, ultimo + INTERVALO - Date.now())); };
-  const esquecer = quem => { conhecidos.delete(quem); saiu(quem); };
+  const avisar = (espera = 0) => { if (canal && !marcado) marcado = setTimeout(enviar, Math.max(espera, ultimo + INTERVALO - agora())); };
+  const voltou = quem => { clearTimeout(ausentes.get(quem)); ausentes.delete(quem); };
+  const esquecer = quem => { voltou(quem); conhecidos.delete(quem); saiu(quem); };
 
   function fechar() {
     clearTimeout(marcado); marcado = null;
@@ -33,7 +36,7 @@ export function sala({ estado, chegou, saiu, falou, filme, voou }) {
 
   function abrir(n, minha) {
     if (n > SALAS) return;
-    const desde = Date.now(), c = banco.channel(`jogo3d-passeio${SUFIXO}-${n}`, { config: { presence: { key: id } } });
+    const desde = agora(), c = banco.channel(`jogo3d-passeio${SUFIXO}-${n}`, { config: { presence: { key: id } } });
     let sentado = false;
     canal = c;
     c.on('presence', { event: 'sync' }, () => {
@@ -49,12 +52,13 @@ export function sala({ estado, chegou, saiu, falou, filme, voou }) {
         avisar();
       }
       presentes = new Set(Object.keys(lista));
-      for (const quem of [...conhecidos]) if (!presentes.has(quem)) esquecer(quem);
+      for (const quem of conhecidos) if (presentes.has(quem)) voltou(quem); else if (!ausentes.has(quem)) ausentes.set(quem, setTimeout(esquecer, AUSENTE, quem));
     })
       .on('broadcast', { event: 'oi' }, () => { if (c === canal && sentado) avisar(Math.random() * 2500); })
       .on('broadcast', { event: 'ir' }, ({ payload: p }) => {
         // vem de fora: confere antes de usar, e não aceita mais bonecos do que cabem na sala
         if (c !== canal || !sentado || typeof p?.id !== 'string' || p.id === id || !ponto(p.de) || !ponto(p.para)) return;
+        if (!conhecidos.has(p.id) && conhecidos.size >= LOTACAO && ausentes.size) esquecer(ausentes.keys().next().value); // sala cheia: quem já saiu cede o lugar
         if (!conhecidos.has(p.id) && (!presentes.has(p.id) && presentes.size >= LOTACAO || conhecidos.size >= LOTACAO)) return;
         conhecidos.add(p.id); chegou(p.id, p);
       })

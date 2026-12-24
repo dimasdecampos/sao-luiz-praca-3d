@@ -1,5 +1,5 @@
 // Vídeo em MP4, Full HD, até 120 quadros por segundo, feito no próprio navegador e sem picotar em computador nenhum.
-// Gravar a tela depende da velocidade do computador; aqui não: filmando ao vivo só se anotam os movimentos (a câmera e o boneco), e depois a cena é
+// Gravar a tela depende da velocidade do computador; aqui não: filmando ao vivo só se anotam os movimentos (a câmera e os bonecos), e depois a cena é
 // desenhada de novo, um quadro de cada vez, com o relógio parado entre um e outro. Demora mais que a cena, mas cada quadro sai no tempo certo.
 // O vídeo do telão é do YouTube e a página não pode ler. A pessoa escolhe o trecho e autoriza, e o Chrome copia a aba: o trecho toca uma vez, com som,
 // e depois entra no telão da praça, no ponto certo. Sem a cópia, fica uma imagem parada, como na foto, e o vídeo sai sem som.
@@ -13,8 +13,52 @@ const SUAVE = .05, SALTO = 3; // segundos em volta para alisar os trancos da fil
 
 export const podeFilmar = () => 'VideoEncoder' in self && 'VideoFrame' in self && (CEL || matchMedia('(pointer: fine)').matches);
 
+// ---------- os outros na fita: as pessoas da sala, os bonecões e os cachorros, como apareceram na filmagem ----------
+// só na memória, 30 vezes por segundo e só as juntas (uns 13 KB por segundo de cada um); entre uma anotação e outra, o movimento é completado
+const JUNTA = 10; // números por junta: lugar, giro e tamanho
+function novoElenco() {
+  const t = [], atores = new Map(), q = new Quaternion(), p = new Vector3(); let i = 0, antes = null;
+  const juntas = grupo => { const l = []; grupo.traverse(o => { if (o.isGroup) l.push(o); }); return l; };
+  const ler = l => { const v = new Float32Array(l.length * JUNTA); l.forEach((o, n) => { n *= JUNTA; o.position.toArray(v, n); o.quaternion.toArray(v, n + 3); o.scale.toArray(v, n + 7); }); return v; };
+  const escrever = (l, v, w, k) => l.forEach((o, n) => { n *= JUNTA; o.position.fromArray(v, n).lerp(p.fromArray(w, n), k); o.quaternion.fromArray(v, n + 3).slerp(q.fromArray(w, n + 3), k); o.scale.fromArray(v, n + 7).lerp(p.fromArray(w, n + 7), k); });
+  return {
+    // outros: [{ grupo, depois() }]; depois: o que se acerta quando o grupo muda de lugar
+    anotar(s, outros) {
+      if (t.length && s - t[t.length - 1] < .03) return; const n = t.push(s) - 1;
+      for (const { grupo, depois } of outros) {
+        if (!atores.has(grupo)) atores.set(grupo, { depois, desde: n, partes: juntas(grupo), poses: [] });
+        const a = atores.get(grupo); if (grupo.visible) a.poses[n - a.desde] = ler(a.partes); // sem pose: não estava em cena
+      }
+    },
+    // antes de montar: quem saiu depois da filmagem volta à cena, e quem chegou depois espera escondido
+    abrir(cena, outros) {
+      antes = []; i = 0;
+      for (const [grupo, { partes }] of atores) { const saiu = !grupo.parent; antes.push({ grupo, partes, saiu, visto: grupo.visible, pose: ler(partes) }); if (saiu) cena.add(grupo); }
+      for (const { grupo } of outros) if (!atores.has(grupo)) { antes.push({ grupo, visto: grupo.visible }); grupo.visible = false; }
+    },
+    por(s) {
+      if (!t.length) return; while (i < t.length - 1 && t[i + 1] <= s) i++; while (i > 0 && t[i] > s) i--;
+      const k = i < t.length - 1 ? Math.min(1, Math.max(0, (s - t[i]) / (t[i + 1] - t[i]))) : 0;
+      for (const [grupo, a] of atores) {
+        const v = a.poses[i - a.desde], w = i < t.length - 1 ? a.poses[i + 1 - a.desde] : v, perto = k < .5 ? v : w; grupo.visible = !!perto; if (!perto) continue;
+        if (v && w && Math.hypot(v[0] - w[0], v[1] - w[1], v[2] - w[2]) < SALTO) escrever(a.partes, v, w, k); else escrever(a.partes, perto, perto, 0);
+        a.depois?.();
+      }
+    },
+    // acabou (ou desistiu): todos voltam para onde estavam
+    fechar() {
+      for (const { grupo, partes, saiu, visto, pose } of antes || []) {
+        grupo.visible = visto; if (!pose) continue; escrever(partes, pose, pose, 0); atores.get(grupo).depois?.();
+        if (saiu) { grupo.removeFromParent(); grupo.traverse(o => o.geometry?.dispose()); }
+      }
+      antes = null;
+    },
+  };
+}
+
 // ---------- a fita: por onde a câmera e o boneco passaram ----------
 function novaFita(camera, corpo) {
+  const elenco = novoElenco();
   const partes = []; corpo.traverse(o => { if (o !== corpo) partes.push(o); });
   const t = [], cam = [], giro = [], pe = [], rumo = [], pose = [], visto = [], nevoa = [];
   const q = new Quaternion(), q2 = new Quaternion(), p = new Vector3();
@@ -23,15 +67,16 @@ function novaFita(camera, corpo) {
   const achar = s => { while (i < t.length - 2 && t[i + 1] <= s) i++; while (i > 0 && t[i] > s) i--; return Math.min(1, Math.max(0, (s - t[i]) / (t[i + 1] - t[i]))); };
   const corte = k => cam[k].distanceTo(cam[k + 1]) > SALTO || pe[k].distanceTo(pe[k + 1]) > SALTO;
   return {
+    abrir: elenco.abrir, fechar: elenco.fechar,
     get dura() { return t.length > 1 ? t[t.length - 1] : 0; },
-    anotar(s, fundo) {
-      if (t.length && s <= t[t.length - 1]) return;
+    anotar(s, fundo, outros) {
+      if (t.length && s <= t[t.length - 1]) return; elenco.anotar(s, outros);
       t.push(s); cam.push(camera.position.clone()); giro.push(camera.quaternion.clone()); pe.push(corpo.position.clone()); rumo.push(corpo.quaternion.clone()); visto.push(corpo.visible); nevoa.push(fundo);
       const v = new Float32Array(partes.length * 7); partes.forEach((o, n) => { o.position.toArray(v, n * 7); o.quaternion.toArray(v, n * 7 + 3); }); pose.push(v);
     },
     // põe a câmera e o boneco onde estavam no segundo s; devolve a distância da neblina
     por(s) {
-      const k = achar(s), a = i, pula = corte(a), perto = pula ? Math.round(k) : k, b = a + 1;
+      elenco.por(s); const k = achar(s), a = i, pula = corte(a), perto = pula ? Math.round(k) : k, b = a + 1;
       let de = 0, ate = t[t.length - 1]; // o alisamento não atravessa um corte
       for (let n = a; n >= 0 && t[n + 1] > s - SUAVE * 2; n--) if (corte(n)) { de = n === a && k < .5 ? de : t[n + 1]; if (n !== a || k >= .5) break; }
       for (let n = a; n < t.length - 1 && t[n] < s + SUAVE * 2; n++) if (corte(n) && !(n === a && k >= .5)) { ate = t[n]; break; }
@@ -151,7 +196,7 @@ function tocarCopia({ pedacos, config, L: l, A: a }, respirar) {
   };
 }
 
-// jogo (cidade.js): telao (projetor.js), pausar(sim), camera, corpo() (o grupo do boneco), tela (o canvas do 3D), pintar(g, w, h) (o céu), livreCam,
+// jogo (cidade.js): cena, outros() (quem mais se mexe na praça: [{ grupo, depois() }]), telao (projetor.js), pausar(sim), camera, corpo() (o grupo do boneco), tela (o canvas do 3D), pintar(g, w, h) (o céu), livreCam,
 // preparar() (promessa), comecar(relogio), passo(relogio, fita, segundo), terminar()
 export function filmadora(area, jogo) {
   const novo = (tag, classe, pai, texto = '') => { const el = document.createElement(tag); el.className = classe; el.textContent = texto; if (tag === 'button') el.type = 'button'; pai.append(el); return el; };
@@ -278,7 +323,7 @@ export function filmadora(area, jogo) {
 
       const t0 = real(), d0 = rolo ? dia : dataReal(); let relogio = t0;
       performance.now = () => relogio; Date.now = () => d0 + (relogio - t0); // o relógio do jogo é o do vídeo
-      comecou = true; jogo.comecar(relogio, L, A);
+      comecou = true; jogo.comecar(relogio, L, A); rolo?.abrir(jogo.cena, jogo.outros());
       if (!rolo) livreCam.gravar(tipo);
       const total = Math.max(1, Math.round(quanto * n)); barra.max = total;
       let contei = -1e9;
@@ -299,7 +344,7 @@ export function filmadora(area, jogo) {
       delete performance.now; Date.now = dataReal; removeEventListener('keydown', tecla, true); canal.port1.close();
       if (cod && cod.state !== 'closed') cod.close();
       acesa?.then(x => x?.release()); soltarAba(fluxo); filme?.fechar(); if (!comecou) jogo.largar();
-      if (comecou) { if (!rolo) livreCam.mostrar(); jogo.terminar(); }
+      if (comecou) { if (rolo) rolo.fechar(); else livreCam.mostrar(); jogo.terminar(); }
       c.width = c.height = ceu.width = ceu.height = 1; veu.remove(); gerando = false;
     }
   }
@@ -316,7 +361,7 @@ export function filmadora(area, jogo) {
   return {
     // depois de cada quadro desenhado na tela (t em ms)
     anotar(t, fundo) {
-      if (!fita) return; inicio ||= t; const s = (t - inicio) / 1000; fita.anotar(s, fundo);
+      if (!fita) return; inicio ||= t; const s = (t - inicio) / 1000; fita.anotar(s, fundo, jogo.outros());
       const texto = `⏹ Parar ${Math.floor(s)} s`; if (parar.textContent !== texto) parar.textContent = texto;
       if (s >= MAX) cortar();
     },

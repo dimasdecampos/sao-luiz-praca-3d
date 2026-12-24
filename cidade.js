@@ -599,7 +599,7 @@ export async function criarCidade(area) {
     }
     ceu.quadro(t, camera); largo.cuidar(eu.posicao, camera.position, gravando ? 0 : nivel / Math.max(1, ESCALAS.length - 1), horaCerta());
     dtTeclas = dt; if (teclas.size && !livreCam.solta) { cine.sair(); andarComTeclas(); }
-    eu.andar(dt); animais.quadro(dt); igrejaQuadro(dt);
+    if (!fita) eu.andar(dt); animais.quadro(dt, !!fita); igrejaQuadro(dt);
     if (gravando && fita) { // o vídeo do que foi filmado ao vivo: a câmera e o boneco refazem o caminho anotado
       const longe = fita.por(segundo); eu.acompanhar(); cena.fog.far = longe; cena.fog.near = longe - 310;
       morros.quadro(camera); renderer.render(cena, camera); return;
@@ -663,7 +663,7 @@ export async function criarCidade(area) {
     }
     const chao = chaoEm(camera.position.x, camera.position.z);
     if (camera.position.y < chao) camera.position.y = chao;
-    eu.grupo.visible = livreCam.solta || camera.position.distanceTo(de) > 1; // muito perto, o boneco some para não tapar a vista
+    eu.grupo.visible = livreCam.solta || camera.position.distanceTo(de) > (eu.grupo.visible ? .9 : 1.2); // com folga, para não piscar no limite; muito perto, o boneco some para não tapar a vista
     morros.quadro(camera); renderer.render(cena, camera);
     if (gravando) { camera.position.copy(escolhida); return; }
     fotografou(); papo.quadro(camera, eu.perto()); ui.quadro(camera);
@@ -685,17 +685,17 @@ export async function criarCidade(area) {
     if (gravador?.podeFilmar()) {
       const vista = { p: new THREE.Vector3(), a: new THREE.Vector3(), solta: false };
       video = gravador.filmadora(area, {
-        camera, livreCam, tela: renderer.domElement, corpo: () => eu.grupo, pintar: ceu.pintar,
+        camera, livreCam, cena, outros: () => [...eu.outros(), ...animais.outros], tela: renderer.domElement, corpo: () => eu.grupo, pintar: ceu.pintar,
         telao: cine, pausar: sim => renderer.setAnimationLoop(sim ? null : rodar), // copiando o telão, a placa fica só para o vídeo
         preparar: async material => { cine.sair(); cine.dormir(true); cine.posar(material || await cine.cena()); },
         comecar(t, L, A) {
           vista.p.copy(camera.position); vista.a.copy(controles.target); vista.solta = livreCam.solta;
-          renderer.setAnimationLoop(null); gravando = true; teclas.clear(); abertura = null; antes = t; controles.enabled = false; eu.marcas(false);
+          renderer.setAnimationLoop(null); gravando = true; teclas.clear(); abertura = null; antes = t; controles.enabled = false; eu.marcas(false); eu.congelar(true);
           renderer.setPixelRatio(1); renderer.setSize(L, A, false); camera.aspect = L / A; camera.clearViewOffset(); camera.updateProjectionMatrix();
         },
         passo: quadro, largar: () => { cine.posar(null); cine.dormir(false); },
         terminar() {
-          gravando = false; cine.posar(null); cine.dormir(false); livreCam.soltar(vista.solta); camera.position.copy(vista.p); controles.target.copy(vista.a); controles.enabled = true; eu.marcas(true);
+          gravando = false; cine.posar(null); cine.dormir(false); livreCam.soltar(vista.solta); camera.position.copy(vista.p); controles.target.copy(vista.a); controles.enabled = true; eu.marcas(true); eu.congelar(false);
           renderer.setPixelRatio(ESCALAS[nivel]); medir(); antes = performance.now(); renderer.setAnimationLoop(rodar);
         },
       });

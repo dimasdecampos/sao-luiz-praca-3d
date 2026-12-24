@@ -99,11 +99,11 @@ const girar = (de, para, k) => de + Math.atan2(Math.sin(para - de), Math.cos(par
 
 // caramelo: { x, z } do cochilo; largo, centro, chao(x, z), gente(): posições das pessoas. Devolve o quadro e onde anda o malhado
 export function caes(cena, largo, centro, caramelo, { chao, gente }) {
-  const quadros = [], solto = { x: 0, y: -99, z: 0 };
+  const quadros = [], outros = [], solto = { x: 0, y: -99, z: 0 }; // outros: para o vídeo (video.js)
   const maisPerto = (x, z, y) => gente().reduce((m, p) => { const d = Math.hypot(p.x - x, p.z - z); return d < m.d && Math.abs(p.y - y) < 1.2 ? { d, p } : m; }, { d: 99, p: null });
 
   if (caramelo) { // dorme; com alguém perto acorda, senta, olha para a pessoa e abana o rabo
-    const c = cao({ pelo: '#c98f4e', claro: '#ecd2a4', orelha: '#94602f', coleira: '#2468bd' }), { x, z } = caramelo, y = chao(x, z); c.raiz.position.set(x, y, z); c.raiz.rotation.y = 1.1; c.raiz.scale.setScalar(1.12); cena.add(c.raiz);
+    const c = cao({ pelo: '#c98f4e', claro: '#ecd2a4', orelha: '#94602f', coleira: '#2468bd' }), { x, z } = caramelo, y = chao(x, z); c.raiz.position.set(x, y, z); c.raiz.rotation.y = 1.1; c.raiz.scale.setScalar(1.12); cena.add(c.raiz); outros.push({ grupo: c.raiz });
     let acordado = 0;
     quadros.push(dt => {
       const { d, p } = maisPerto(x, z, y); acordado = d < 3.4 ? Math.min(9, Math.max(acordado, 6) + dt) : acordado - dt; // demora um pouco para voltar a deitar
@@ -118,7 +118,7 @@ export function caes(cena, largo, centro, caramelo, { chao, gente }) {
   const sorte = Math.random; let inicio = null;
   for (let i = 0; i < 300 && !inicio; i++) { const a = sorte() * 6.28, r = 10 + sorte() * 8, x = centro.x + Math.cos(a) * r, z = centro.z + Math.sin(a) * r; if (livre(x, z)) inicio = { x, z }; }
   if (inicio) {
-    const c = cao({ pelo: '#efe8da', claro: '#fbf8f0', orelha: '#6b4630', mancha: '#7d5236', coleira: '#c8262c', emPe: true }); cena.add(c.raiz);
+    const c = cao({ pelo: '#efe8da', claro: '#fbf8f0', orelha: '#6b4630', mancha: '#7d5236', coleira: '#c8262c', emPe: true }); cena.add(c.raiz); outros.push({ grupo: c.raiz, depois() { const p = c.raiz.position; solto.x = p.x; solto.y = p.y; solto.z = p.z; } });
     let { x, z } = inicio, y = chao(x, z), giro = sorte() * 6, vel = 0, alvo = null, faz = 'para', tempo = 1, segue = 0, descanso = 5, olhar = 0;
     const procurar = () => { for (let i = 0; i < 8; i++) { const a = giro + (sorte() - .5) * (i < 5 ? 2.6 : 6.28), d = 3 + sorte() * 10, nx = x + Math.sin(a) * d, nz = z + Math.cos(a) * d; if (reto(x, z, nx, nz)) return { x: nx, z: nz, v: sorte() < .25 ? 1.9 : .75 + sorte() * .35 }; } return null; };
     const parar = () => { const s = sorte(); faz = s < .45 ? 'cheira' : s < .7 ? 'senta' : 'para'; tempo = faz === 'senta' ? 5 + sorte() * 6 : 1.2 + sorte() * 3; alvo = null; olhar = (sorte() - .5) * 1.6; };
@@ -137,5 +137,5 @@ export function caes(cena, largo, centro, caramelo, { chao, gente }) {
       c.quadro(dt, { pose: !alvo && segue < 0 && faz === 'senta' ? 'sentado' : 'pe', vel, olhar: olha, cheira: !vel && !alvo && segue < 0 && faz === 'cheira' && !nele ? 1 : 0, alegre: p && d < 3.5 ? 1 : segue > 0 ? .7 : .15 });
     });
   }
-  return { solto, quadro(dt) { for (const f of quadros) f(dt); } };
+  return { solto, outros, quadro(dt) { for (const f of quadros) f(dt); } };
 }
