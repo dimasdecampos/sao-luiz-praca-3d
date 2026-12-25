@@ -1,5 +1,6 @@
 // Os botões e painéis do passeio: editor do personagem (abre pelo botão 🧑), lista de quem está na praça (clicou, vai até a pessoa),
 // recarregar a página e o apelido flutuando sobre cada boneco.
+import { curvar } from './olho-de-peixe.js';
 import * as THREE from 'three';
 import { PELES, CABELOS, CORES, ESTILOS, CHAPEUS, TEMAS, MAX_NOME, sortear, guardar, conferirNome } from './perfil.js';
 
@@ -159,7 +160,7 @@ export function painel(area, camada, eu, { editando, entrou }) {
       for (const [id, el] of etiquetas) {
         const p = eu.onde(id);
         if (!p) { el.hidden = true; continue; }
-        eu.topo(id, v); v.project(camera);
+        eu.topo(id, v); curvar(v.project(camera), camera);
         const x = (v.x + 1) / 2 * W, y = (1 - v.y) / 2 * H;
         el.hidden = v.z > 1 || x < -40 || x > W + 40 || y < 0 || y > H || camera.position.distanceTo(p) > 45;
         if (!el.hidden) el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%)`;

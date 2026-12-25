@@ -60,7 +60,7 @@ function novoElenco() {
 function novaFita(camera, corpo) {
   const elenco = novoElenco();
   const partes = []; corpo.traverse(o => { if (o !== corpo) partes.push(o); });
-  const t = [], cam = [], giro = [], pe = [], rumo = [], pose = [], visto = [], nevoa = [], abertura = []; // abertura: o campo de visão (a lente)
+  const t = [], cam = [], giro = [], pe = [], rumo = [], pose = [], visto = [], nevoa = [], abertura = [], peixe = []; // abertura e peixe: a lente (o campo de visão e o olho de peixe)
   const q = new Quaternion(), q2 = new Quaternion(), p = new Vector3();
   let i = 0;
   // o trecho [i, i + 1] onde cai o segundo s, e quanto dele já passou
@@ -71,7 +71,7 @@ function novaFita(camera, corpo) {
     get dura() { return t.length > 1 ? t[t.length - 1] : 0; },
     anotar(s, fundo, outros) {
       if (t.length && s <= t[t.length - 1]) return; elenco.anotar(s, outros);
-      t.push(s); cam.push(camera.position.clone()); giro.push(camera.quaternion.clone()); pe.push(corpo.position.clone()); rumo.push(corpo.quaternion.clone()); visto.push(corpo.visible); nevoa.push(fundo); abertura.push(camera.fov);
+      t.push(s); cam.push(camera.position.clone()); giro.push(camera.quaternion.clone()); pe.push(corpo.position.clone()); rumo.push(corpo.quaternion.clone()); visto.push(corpo.visible); nevoa.push(fundo); abertura.push(camera.fov); peixe.push(camera.userData.peixe || 0);
       const v = new Float32Array(partes.length * 7); partes.forEach((o, n) => { o.position.toArray(v, n * 7); o.quaternion.toArray(v, n * 7 + 3); }); pose.push(v);
     },
     // põe a câmera e o boneco onde estavam no segundo s; devolve a distância da neblina
@@ -80,14 +80,14 @@ function novaFita(camera, corpo) {
       let de = 0, ate = t[t.length - 1]; // o alisamento não atravessa um corte
       for (let n = a; n >= 0 && t[n + 1] > s - SUAVE * 2; n--) if (corte(n)) { de = n === a && k < .5 ? de : t[n + 1]; if (n !== a || k >= .5) break; }
       for (let n = a; n < t.length - 1 && t[n] < s + SUAVE * 2; n++) if (corte(n) && !(n === a && k >= .5)) { ate = t[n]; break; }
-      camera.position.set(0, 0, 0); corpo.position.set(0, 0, 0); let soma = 0, graus = 0; const g = [0, 0, 0, 0];
+      camera.position.set(0, 0, 0); corpo.position.set(0, 0, 0); let soma = 0, graus = 0, curvo = 0; const g = [0, 0, 0, 0];
       for (let n = -4; n <= 4; n++) {
         const u = n / 2, peso = Math.exp(-u * u / 2), f = achar(Math.min(ate, Math.max(de, s + u * SUAVE)));
-        camera.position.addScaledVector(p.lerpVectors(cam[i], cam[i + 1], f), peso); graus += (abertura[i] + (abertura[i + 1] - abertura[i]) * f) * peso; corpo.position.addScaledVector(p.lerpVectors(pe[i], pe[i + 1], f), peso);
+        camera.position.addScaledVector(p.lerpVectors(cam[i], cam[i + 1], f), peso); graus += (abertura[i] + (abertura[i + 1] - abertura[i]) * f) * peso; curvo += (peixe[i] + (peixe[i + 1] - peixe[i]) * f) * peso; corpo.position.addScaledVector(p.lerpVectors(pe[i], pe[i + 1], f), peso);
         q.slerpQuaternions(giro[i], giro[i + 1], f); const sinal = g[0] * q.x + g[1] * q.y + g[2] * q.z + g[3] * q.w < 0 ? -peso : peso;
         g[0] += q.x * sinal; g[1] += q.y * sinal; g[2] += q.z * sinal; g[3] += q.w * sinal; soma += peso;
       }
-      camera.position.divideScalar(soma); camera.fov = graus / soma; camera.updateProjectionMatrix(); corpo.position.divideScalar(soma); camera.quaternion.set(...g).normalize(); i = a;
+      camera.position.divideScalar(soma); camera.fov = graus / soma; camera.userData.peixe = curvo / soma; camera.updateProjectionMatrix(); corpo.position.divideScalar(soma); camera.quaternion.set(...g).normalize(); i = a;
       corpo.quaternion.slerpQuaternions(rumo[a], rumo[b], perto); corpo.visible = visto[perto < .5 ? a : b];
       const v = pose[a], w = pose[b];
       partes.forEach((o, n) => { n *= 7; o.position.fromArray(v, n).lerp(p.fromArray(w, n), perto); o.quaternion.copy(q.fromArray(v, n + 3).slerp(q2.fromArray(w, n + 3), perto)); });

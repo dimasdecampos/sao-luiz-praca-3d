@@ -19,6 +19,7 @@ import { exposicao } from './exposicao.js';
 import { rio } from './rio.js';
 import { horaCerta } from './programa.js';
 import { fundir } from './leve.js';
+import { olhoDePeixe, endireitar } from './olho-de-peixe.js';
 import { noite } from './noite.js';
 import { planta } from './tempo.js';
 import { enfeitar } from './enfeites.js';
@@ -119,7 +120,11 @@ export async function criarCidade(area) {
   // começa na nitidez que este aparelho aguentou da última vez, em vez de travar de novo até descobrir
   const lembrada = (() => { try { return +localStorage.getItem('jogo3d-nitidez'); } catch { return 0; } })();
   let nivel = Math.max(0, ESCALAS.indexOf(lembrada)), somaDt = 0, quadros = 0, calmo = 0;
-  const nitidez = n => { nivel = n; calmo = 0; renderer.setPixelRatio(ESCALAS[n]); medir(); try { localStorage.setItem('jogo3d-nitidez', ESCALAS[n]); } catch { /* sem armazenamento: não lembra */ } };
+  // com o olho de peixe o meio da imagem é ampliado: o desenho é feito maior, para não perder nitidez
+  const peixe = olhoDePeixe(renderer); let ampliado = false, ganho = 1.5; // ganho: quanto maior; num aparelho que sofre, é ele que diminui, e não a nitidez do jogo
+  const escala = () => (ampliado ? Math.max(ESCALAS[nivel], Math.min(2.5, ESCALAS[nivel] * ganho)) : ESCALAS[nivel]);
+  const antesDoPeixe = () => { const sim = camera.userData.peixe > .001; if (sim === ampliado) return; ampliado = sim; renderer.setPixelRatio(gravando ? (sim ? 1.7 : 1) : escala()); };
+  const nitidez = n => { nivel = n; calmo = 0; renderer.setPixelRatio(escala()); medir(); try { localStorage.setItem('jogo3d-nitidez', ESCALAS[n]); } catch { /* sem armazenamento: não lembra */ } };
   renderer.setPixelRatio(ESCALAS[nivel]); renderer.debug.checkShaderErrors = false; // conferir erro obriga a esperar a placa
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.shadowMap.autoUpdate = false; // os monumentos não se mexem: as sombras são calculadas uma vez só
@@ -461,7 +466,7 @@ export async function criarCidade(area) {
   renderer.domElement.addEventListener('pointerup', e => {
     if (editando || e.button !== 0 || !apertou || Math.hypot(e.clientX - apertou[0], e.clientY - apertou[1]) > 6) return;
     const r = renderer.domElement.getBoundingClientRect(), mira = new THREE.Raycaster();
-    mira.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2), camera);
+    mira.setFromCamera(endireitar(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2), camera), camera);
     if (roda.aberta) { roda.tocar(mira.ray); return; }
     if (livreCam.solta) { if (livreCam.mostrar()) return; if (!livreCam.levando) { focar(mira); return; } }
     // com a câmera livre, ela pode estar de um lado da porta e o boneco do outro: a igreja de fora também tapa
@@ -633,7 +638,8 @@ export async function criarCidade(area) {
       somaDt += bruto; quadros++;
       if (quadros === 45) {
         const media = somaDt / quadros; somaDt = quadros = 0;
-        if (media > 26 && nivel < ESCALAS.length - 1) nitidez(nivel + 1);
+        if (media > 26 && ampliado && ganho > 1) { ganho -= .25; renderer.setPixelRatio(escala()); }
+        else if (media > 26 && nivel < ESCALAS.length - 1) nitidez(nivel + 1);
         else if (media < 17.5 && nivel > 0 && ++calmo >= 10) nitidez(nivel - 1);
         else if (media >= 17.5) calmo = 0;
       }
@@ -643,7 +649,7 @@ export async function criarCidade(area) {
     if (!fita) eu.andar(dt); animais.quadro(dt, !!fita); igrejaQuadro(dt);
     if (gravando && fita) { // o vídeo do que foi filmado ao vivo: a câmera e o boneco refazem o caminho anotado
       const longe = fita.por(segundo); eu.acompanhar(); cena.fog.far = longe; cena.fog.near = longe - 310;
-      morros.quadro(camera); renderer.render(cena, camera); return;
+      antesDoPeixe(); morros.quadro(camera); renderer.render(cena, camera); peixe.quadro(camera); return;
     }
     if (FILME && filme.livre) { // câmera do roteiro do filme, sem a de seguir o boneco
       filme.livre(camera); eu.grupo.visible = filme.boneco !== false; morros.quadro(camera); renderer.render(cena, camera); papo.quadro(camera, false); ui.quadro(camera); return;
@@ -707,7 +713,7 @@ export async function criarCidade(area) {
     if (camera.position.y < chao) camera.position.y = chao;
     eu.grupo.visible = livreCam.solta || camera.position.distanceTo(de) > (eu.grupo.visible ? .9 : 1.2); // com folga, para não piscar no limite; muito perto, o boneco some para não tapar a vista
     if (!gravando) { for (const q of pontos) q.quadro(dt, eu.posicao, livreCam.solta || editando); roda.quadro(camera, dt); }
-    morros.quadro(camera); renderer.render(cena, camera); if (!gravando) roda.desenhar(camera);
+    antesDoPeixe(); morros.quadro(camera); renderer.render(cena, camera); peixe.quadro(camera); if (!gravando) roda.desenhar(camera);
     if (gravando) { camera.position.copy(escolhida); return; }
     fotografou(); papo.quadro(camera, eu.perto()); ui.quadro(camera);
     const naMatriz = naIgreja(eu.posicao);
@@ -732,14 +738,14 @@ export async function criarCidade(area) {
         telao: cine, pausar: sim => renderer.setAnimationLoop(sim ? null : rodar), // copiando o telão, a placa fica só para o vídeo
         preparar: async material => { cine.sair(); roda.fechar(); cine.dormir(true); cine.posar(material || await cine.cena()); },
         comecar(t, L, A) {
-          vista.p.copy(camera.position); vista.a.copy(controles.target); vista.solta = livreCam.solta; vista.lente = livreCam.lente;
+          vista.p.copy(camera.position); vista.a.copy(controles.target); vista.solta = livreCam.solta; vista.lente = livreCam.lente; vista.peixe = livreCam.peixe;
           renderer.setAnimationLoop(null); gravando = true; teclas.clear(); abertura = null; antes = t; controles.enabled = false; eu.marcas(false); eu.congelar(true);
-          renderer.setPixelRatio(1); renderer.setSize(L, A, false); camera.aspect = L / A; camera.clearViewOffset(); camera.updateProjectionMatrix();
+          ampliado = false; renderer.setPixelRatio(1); renderer.setSize(L, A, false); camera.aspect = L / A; camera.clearViewOffset(); camera.updateProjectionMatrix();
         },
         passo: quadro, largar: () => { cine.posar(null); cine.dormir(false); },
         terminar() {
-          gravando = false; cine.posar(null); cine.dormir(false); livreCam.soltar(vista.solta); livreCam.trocarLente(vista.lente); camera.position.copy(vista.p); controles.target.copy(vista.a); controles.enabled = true; eu.marcas(true); eu.congelar(false);
-          renderer.setPixelRatio(ESCALAS[nivel]); medir(); antes = performance.now(); renderer.setAnimationLoop(rodar);
+          gravando = false; cine.posar(null); cine.dormir(false); livreCam.soltar(vista.solta); livreCam.trocarLente(vista.lente, vista.peixe); camera.position.copy(vista.p); controles.target.copy(vista.a); controles.enabled = true; eu.marcas(true); eu.congelar(false);
+          ampliado = false; renderer.setPixelRatio(ESCALAS[nivel]); medir(); antes = performance.now(); renderer.setAnimationLoop(rodar);
         },
       });
     }

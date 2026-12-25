@@ -1,6 +1,7 @@
 // Conversa no passeio: chegando perto de alguém aparece "💬 Falar", e a frase escolhida sai num balão sobre o boneco.
 // Frases prontas (pela rede vai só o número) ou texto livre, que passa pela moderação (moderacao.js) antes de sair
 // e de novo quando chega (sala.js).
+import { curvar } from './olho-de-peixe.js';
 import * as THREE from 'three';
 import { conferir, MAX_FALA } from './moderacao.js';
 
@@ -59,7 +60,7 @@ export function conversa(area, camada, { topo, dizer, nome }) {
       for (const [id, b] of baloes) {
         const p = topo(id, v);
         if (!p || performance.now() > b.ate) { apagar(id); continue; }
-        v.project(camera);
+        curvar(v.project(camera), camera);
         const x = (v.x + 1) / 2 * W, y = (1 - v.y) / 2 * H;
         const fora = v.z > 1 || x < 0 || x > W || y < 0 || y > H || (vendo && (x < 90 || x > W - 90 || y < 90)), pai = vendo && fora ? canto : camada;
         if (b.el.parentNode !== pai) { pai.append(b.el); b.el.dataset.nome = id === null ? 'Você' : nome(id) || 'Visitante'; }
