@@ -7,7 +7,7 @@ const TETO = 25; // metros acima do chão
 const PASSOS = [3, 5, 8]; // segundos de um ângulo ao outro (o botão ⏱ alterna)
 // lentes, em mm (quadro cheio, 24 mm de altura): menos mm, mais campo de visão. A do jogo (55 graus na vertical) dá 23 mm
 const PADRAO = 12 / Math.tan(THREE.MathUtils.degToRad(55 / 2));
-const LENTES = [[14, 'abre bem o campo de visão'], [20, 'campo aberto'], [PADRAO, 'a normal do jogo'], [35, 'um pouco mais fechada'], [50, 'fechada, como num retrato'], [85, 'traz o fundo para perto']];
+const LENTES = [[10, 'abre tudo; as beiradas esticam'], [14, 'abre bem o campo de visão'], [20, 'campo aberto'], [PADRAO, 'a normal do jogo'], [35, 'um pouco mais fechada'], [50, 'fechada, como num retrato'], [85, 'traz o fundo para perto']];
 const grausDe = mm => THREE.MathUtils.radToDeg(2 * Math.atan(12 / mm));
 const GUARDADOS = 'jogo3d-angulos', MAX = 20; // os ângulos ficam só neste aparelho
 
@@ -70,7 +70,7 @@ export function cameraLivre(area, { camera, controles, foto, centro, chao, bonec
   try { angulos = (JSON.parse(localStorage.getItem(GUARDADOS)) || []).filter(um).slice(0, MAX); } catch { /* sem armazenamento */ }
   // a lente: trocada no botão, ela desliza até a nova; a câmera não sai do lugar
   let lente = PADRAO, lenteAgora = PADRAO; // a escolhida e a que está na câmera neste quadro
-  const filaLentes = novo('div', 'camera-cena camera-numeros camera-lentes', barra); filaLentes.setAttribute('role', 'group'); filaLentes.setAttribute('aria-label', 'Lente da câmera, em milímetros'); novo('span', '', filaLentes, 'Lente (mm)');
+  const filaLentes = novo('div', 'camera-cena camera-numeros camera-lentes', barra); filaLentes.setAttribute('role', 'group'); filaLentes.setAttribute('aria-label', 'Lente da câmera, em milímetros'); novo('span', '', filaLentes, toque ? 'mm' : 'Lente (mm)');
   const botoesLente = LENTES.map(([mm, jeito]) => {
     const b = novo('button', 'chip', filaLentes, `${Math.round(mm)}`); b.title = `Lente ${Math.round(mm)} mm: ${jeito}`; b.setAttribute('aria-label', b.title);
     b.addEventListener('click', () => { b.blur(); parar(); lente = mm; marcarLente(); dica.textContent = `${b.title}.${escolhido >= 0 ? ` Toque em Atualizar o ${escolhido + 1} para ficar com ela.` : ''}`; });
