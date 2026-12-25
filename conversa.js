@@ -1,7 +1,7 @@
 // Conversa no passeio: chegando perto de alguém aparece "💬 Falar", e a frase escolhida sai num balão sobre o boneco.
 // Frases prontas (pela rede vai só o número) ou texto livre, que passa pela moderação (moderacao.js) antes de sair
 // e de novo quando chega (sala.js).
-import { curvar } from './olho-de-peixe.js';
+import { curvar } from './lentes.js';
 import * as THREE from 'three';
 import { conferir, MAX_FALA } from './moderacao.js';
 

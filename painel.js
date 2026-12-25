@@ -1,6 +1,6 @@
 // Os botões e painéis do passeio: editor do personagem (abre pelo botão 🧑), lista de quem está na praça (clicou, vai até a pessoa),
 // recarregar a página e o apelido flutuando sobre cada boneco.
-import { curvar } from './olho-de-peixe.js';
+import { curvar } from './lentes.js';
 import * as THREE from 'three';
 import { PELES, CABELOS, CORES, ESTILOS, CHAPEUS, TEMAS, MAX_NOME, sortear, guardar, conferirNome } from './perfil.js';
 

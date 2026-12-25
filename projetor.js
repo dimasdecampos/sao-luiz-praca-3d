@@ -4,7 +4,7 @@
 // O filme é um só para quem está na sala (sala.js): quem liga, troca ou desliga muda para todos, e cada aparelho acerta o ponto do vídeo
 // para todos verem a mesma cena. Pausar e o som são só de cada um.
 // Sem filme, o telão e o projetor ficam guardados embaixo do piso e o coreto fica livre: sobem quando alguém pede um vídeo ou perto da hora da programação.
-import { noTelao } from './olho-de-peixe.js';
+import { noTelao } from './lentes.js';
 import * as THREE from 'three';
 import { programa } from './programa.js';
 import { cartaz } from './cartaz.js';
@@ -268,7 +268,7 @@ export function projetor(cena, area, tela3d, { x, z, chao, frente, assistindo, i
     quadroYT.style.visibility = afrente ? 'visible' : 'hidden'; if (!afrente) return;
     const W = area.clientWidth, H = area.clientHeight, e = L / PX;
     m.set(W / 2, 0, 0, W / 2, 0, -H / 2, 0, H / 2, 0, 0, 1, 0, 0, 0, 0, 1).multiply(camera.projectionMatrix).multiply(camera.matrixWorldInverse).multiply(buraco.matrixWorld);
-    const curvo = noTelao(camera, m, L, A, W, H), s = curvo?.cresce || 1; if (curvo) m.premultiply(curvo.ajuste); // com o olho de peixe
+    const curvo = noTelao(camera, m, L, A, W, H), s = curvo?.cresce || 1; if (curvo) m.premultiply(curvo.ajuste); // com a grande angular
     m.multiply(t.set(e * s, 0, 0, -L / 2 * s, 0, -e * s, 0, A / 2 * s, 0, 0, e, 0, 0, 0, 0, 1));
     const n = m.elements, w = n[15]; quadroYT.style.transform = `matrix3d(${n.map(k => +(k / w).toFixed(9)).join(',')})`;
   }
