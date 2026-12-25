@@ -145,6 +145,9 @@ button:focus-visible, input:focus-visible, .perfil-cor-livre:focus-within { outl
 .camera-cena[hidden], .camera-cena .chip[hidden] { display: none; }
 .camera-numeros { flex-wrap: nowrap; justify-content: safe center; overflow-x: auto; min-width: 0; scrollbar-width: none; }
 .camera-numeros .chip { flex: none; touch-action: pan-x; }
+.camera-lentes { align-items: center; }
+.camera-lentes span { flex: none; font-size: .78rem; font-weight: 700; }
+@media (max-width: 420px) { .camera-lentes { gap: 3px; } .camera-lentes span { font-size: .72rem; } .camera-lentes .chip { min-width: 38px; padding: 6px; } }
 .camera-cena .chip:disabled { opacity: .45; }
 .camera-dica { flex-basis: 100%; margin: 0; text-align: center; font-size: .78rem; line-height: 1.35; }
 .camera-solta .vista-projetor, .camera-solta .vista-nota, .camera-solta .vista-falar, .camera-solta .vista-frases { display: none; }

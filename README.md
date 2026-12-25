@@ -8,7 +8,7 @@ Testar: `python servidor.py` e abrir http://localhost:8123 (no celular, o IP do 
 
 - `cidade.js`: terreno, construções, câmera que segue o boneco e o teclado.
 - `praca.js`: piso, calçadas e meio-fio, ruas de bloquete, faixas, canteiros, árvores, bancos, postes e o busto (referência: Street View 2025/2026, satélite e OpenStreetMap). `entorno.js`: as outras casas em volta da praça e ao lado da Matriz, levantadas das plantas reais: cada quadra vira uma fileira de lotes de frente para a rua, sem casa por cima de casa, e só entra a primeira fileira (a que se vê andando pela praça, pelo largo e pela pracinha).
-- `camera-livre.js`: a câmera livre (botão 🎥): desliza, sobe, desce e gira em volta do ponto tocado; tem foto e esconde os botões para gravar cenas.
+- `camera-livre.js`: a câmera livre (botão 🎥): desliza, sobe, desce e gira em volta do ponto tocado; tem lentes de 14 a 85 mm, guardadas em cada ângulo e misturadas na passagem; tem foto e esconde os botões para gravar cenas.
 - `modelos.js`: igrejas, coretos e cruzeiro. `casario.js`: casarões da praça (fachadas desenhadas uma a uma).
 - `passeio.js`: o boneco e a área onde se pode andar. `sala.js`: as outras pessoas (Supabase Realtime, nada gravado, salas próprias `jogo3d-`). `conversa.js`: balões com frases prontas.
 - `projetor.js`: o cinema do coreto, projetor e telão com os vídeos do painel, pelo tocador do YouTube; o filme é o mesmo para todos na sala.

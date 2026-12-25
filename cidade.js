@@ -689,13 +689,13 @@ export async function criarCidade(area) {
         telao: cine, pausar: sim => renderer.setAnimationLoop(sim ? null : rodar), // copiando o telão, a placa fica só para o vídeo
         preparar: async material => { cine.sair(); cine.dormir(true); cine.posar(material || await cine.cena()); },
         comecar(t, L, A) {
-          vista.p.copy(camera.position); vista.a.copy(controles.target); vista.solta = livreCam.solta;
+          vista.p.copy(camera.position); vista.a.copy(controles.target); vista.solta = livreCam.solta; vista.lente = livreCam.lente;
           renderer.setAnimationLoop(null); gravando = true; teclas.clear(); abertura = null; antes = t; controles.enabled = false; eu.marcas(false); eu.congelar(true);
           renderer.setPixelRatio(1); renderer.setSize(L, A, false); camera.aspect = L / A; camera.clearViewOffset(); camera.updateProjectionMatrix();
         },
         passo: quadro, largar: () => { cine.posar(null); cine.dormir(false); },
         terminar() {
-          gravando = false; cine.posar(null); cine.dormir(false); livreCam.soltar(vista.solta); camera.position.copy(vista.p); controles.target.copy(vista.a); controles.enabled = true; eu.marcas(true); eu.congelar(false);
+          gravando = false; cine.posar(null); cine.dormir(false); livreCam.soltar(vista.solta); livreCam.trocarLente(vista.lente); camera.position.copy(vista.p); controles.target.copy(vista.a); controles.enabled = true; eu.marcas(true); eu.congelar(false);
           renderer.setPixelRatio(ESCALAS[nivel]); medir(); antes = performance.now(); renderer.setAnimationLoop(rodar);
         },
       });

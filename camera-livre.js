@@ -5,6 +5,10 @@ import * as THREE from 'three';
 const LONGE = 92; // metros do coreto: até onde o ponto de mira vai (até o altar da Matriz)
 const TETO = 25; // metros acima do chão
 const PASSOS = [3, 5, 8]; // segundos de um ângulo ao outro (o botão ⏱ alterna)
+// lentes, em mm (quadro cheio, 24 mm de altura): menos mm, mais campo de visão. A do jogo (55 graus na vertical) dá 23 mm
+const PADRAO = 12 / Math.tan(THREE.MathUtils.degToRad(55 / 2));
+const LENTES = [[14, 'abre bem o campo de visão'], [20, 'campo aberto'], [PADRAO, 'a normal do jogo'], [35, 'um pouco mais fechada'], [50, 'fechada, como num retrato'], [85, 'traz o fundo para perto']];
+const grausDe = mm => THREE.MathUtils.radToDeg(2 * Math.atan(12 / mm));
 const GUARDADOS = 'jogo3d-angulos', MAX = 20; // os ângulos ficam só neste aparelho
 
 // chao(x, z): altura do piso; boneco(): onde está o meu boneco (altura do peito); mudou(sim): entrou ou saiu
@@ -60,9 +64,21 @@ export function cameraLivre(area, { camera, controles, foto, centro, chao, bonec
     camera.position.set(-Math.sin(rumo + .35) * 5.5, 1.3, -Math.cos(rumo + .35) * 5.5).add(ondeEstava);
   });
   // ---------- cena: ângulos guardados e a passagem automática entre eles ----------
-  const um = a => Array.isArray(a) && a.length === 6 && a.every(Number.isFinite);
+  // cada ângulo: posição da câmera, ponto de mira e lente (os guardados antes das lentes não têm a última: valem a normal)
+  const um = a => Array.isArray(a) && (a.length === 6 || (a.length === 7 && a[6] >= 8 && a[6] <= 200)) && a.every(Number.isFinite);
   let angulos = [], passo = 1, cena = null; // cena: a passagem que está tocando
   try { angulos = (JSON.parse(localStorage.getItem(GUARDADOS)) || []).filter(um).slice(0, MAX); } catch { /* sem armazenamento */ }
+  // a lente: trocada no botão, ela desliza até a nova; a câmera não sai do lugar
+  let lente = PADRAO, lenteAgora = PADRAO; // a escolhida e a que está na câmera neste quadro
+  const filaLentes = novo('div', 'camera-cena camera-numeros camera-lentes', barra); filaLentes.setAttribute('role', 'group'); filaLentes.setAttribute('aria-label', 'Lente da câmera, em milímetros'); novo('span', '', filaLentes, 'Lente (mm)');
+  const botoesLente = LENTES.map(([mm, jeito]) => {
+    const b = novo('button', 'chip', filaLentes, `${Math.round(mm)}`); b.title = `Lente ${Math.round(mm)} mm: ${jeito}`; b.setAttribute('aria-label', b.title);
+    b.addEventListener('click', () => { b.blur(); parar(); lente = mm; marcarLente(); dica.textContent = `${b.title}.${escolhido >= 0 ? ` Toque em Atualizar o ${escolhido + 1} para ficar com ela.` : ''}`; });
+    return [mm, b];
+  });
+  const marcarLente = () => { for (const [mm, b] of botoesLente) b.setAttribute('aria-pressed', Math.abs(mm - lente) < .1); };
+  const porLente = mm => { const graus = grausDe(mm); lenteAgora = mm; if (camera.fov === graus) return; camera.fov = graus; camera.updateProjectionMatrix(); };
+  const trocarLente = mm => { lente = mm; porLente(mm); marcarLente(); }; // na hora
   // os ângulos guardados, um botão numerado para cada: o toque leva a câmera até ele, e aí dá para trocar pelo de agora ou excluir
   const fila = novo('div', 'camera-cena camera-numeros', barra), acoes = novo('div', 'camera-cena', barra); let escolhido = -1, anterior = null; // anterior: a lista antes da última mudança
   fila.setAttribute('role', 'group'); fila.setAttribute('aria-label', 'Ângulos guardados');
@@ -76,17 +92,18 @@ export function cameraLivre(area, { camera, controles, foto, centro, chao, bonec
     bNovo.textContent = angulos.length >= MAX ? `📍 Cheio: ${MAX} ângulos` : `📍 Novo depois do ${escolhido + 1}`; bNovo.title = 'Guardar o que a câmera mostra agora como um ângulo novo, logo depois deste';
     bTocar.disabled = angulos.length < 2; bDesfazer.hidden = !anterior; bTempo.textContent = `⏱ ${PASSOS[passo]} s`;
     while (fila.children.length > angulos.length) fila.lastChild.remove();
-    while (fila.children.length < angulos.length) { const n = fila.children.length, b = novo('button', 'chip', fila, `${n + 1}`); b.title = `Ir para o ângulo ${n + 1}`; b.setAttribute('aria-label', b.title); b.addEventListener('click', () => { b.blur(); escolher(n); }); }
+    while (fila.children.length < angulos.length) { const n = fila.children.length, b = novo('button', 'chip', fila, `${n + 1}`); b.addEventListener('click', () => { b.blur(); escolher(n); }); }
     [...fila.children].forEach((b, n) => b.setAttribute('aria-pressed', n === escolhido));
     fila.hidden = !angulos.length; acoes.hidden = escolhido < 0; linha.hidden = escolhido >= 0; // um ângulo escolhido: só as ações dele, para o painel não crescer
     bAtualizar.textContent = `💾 Atualizar o ${escolhido + 1}`; bExcluir.textContent = `🗑 Excluir o ${escolhido + 1}`;
+    [...fila.children].forEach((b, n) => { b.title = `Ir para o ângulo ${n + 1} (lente ${Math.round(angulos[n][6] ?? PADRAO)} mm)`; b.setAttribute('aria-label', b.title); });
     try { localStorage.setItem(GUARDADOS, JSON.stringify(angulos)); } catch { /* sem armazenamento */ }
   }
-  const agora = () => [...camera.position.toArray(), ...controles.target.toArray()].map(n => +n.toFixed(3));
+  const agora = () => [...camera.position.toArray(), ...controles.target.toArray(), lente].map(n => +n.toFixed(3));
   const mudarLista = (nova, qual, aviso) => { anterior = angulos; angulos = nova; escolhido = qual; dica.textContent = aviso; contar(); };
   function escolher(n) {
     parar(); girar(false); foco = null; escolhido = n; const amortece = controles.enableDamping; controles.enableDamping = false; controles.update(); controles.enableDamping = amortece; // sem sobra do último arrasto
-    camera.position.fromArray(angulos[n]); controles.target.fromArray(angulos[n], 3); dica.textContent = `Ângulo ${n + 1}: mova a câmera e guarde um novo ou atualize este.`; contar();
+    camera.position.fromArray(angulos[n]); controles.target.fromArray(angulos[n], 3); trocarLente(angulos[n][6] ?? PADRAO); dica.textContent = `Ângulo ${n + 1}, lente ${Math.round(lente)} mm: mova a câmera, troque a lente e guarde um novo ou atualize este.`; contar();
   }
   bGuardar.addEventListener('click', () => { bGuardar.blur(); mudarLista([...angulos, agora()], -1, `Ângulo ${angulos.length + 1} guardado.`); });
   bNovo.addEventListener('click', () => { bNovo.blur(); const n = escolhido + 1; mudarLista([...angulos.slice(0, n), agora(), ...angulos.slice(n)], -1, `Ângulo ${n + 1} guardado.`); });
@@ -100,7 +117,7 @@ export function cameraLivre(area, { camera, controles, foto, centro, chao, bonec
 
   // o tour pronto, em três atos: chegada rápida dando a volta no coreto, um tempo no telão e a saída devagar, com o endereço do site
   function noTelao() {
-    const { meio, frente: f, largura, coreto, chao: piso_ } = telao.de, tg = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+    const { meio, frente: f, largura, coreto, chao: piso_ } = telao.de, tg = 12 / PADRAO; // o tour é sempre com a lente normal
     const d = Math.max(4.6, largura / 2 / tg / camera.aspect * 1.05), rumo = Math.atan2(f.x, f.z); // em pé, mais longe para o telão caber
     const em = (de, graus, longe, y) => { const a = rumo + THREE.MathUtils.degToRad(graus); return [de.x + Math.sin(a) * longe, y, de.z + Math.cos(a) * longe, de.x, de.y, de.z]; };
     const miolo = coreto.clone().setY(piso_ + 2), fora = (g, r, h) => em(miolo, g, r, piso_ + h); // graus a partir da frente, metros do meio do coreto, metros acima do piso dele
@@ -114,9 +131,9 @@ export function cameraLivre(area, { camera, controles, foto, centro, chao, bonec
   const roteiro = qual => (qual === 'tour' ? noTelao() : [{ lista: angulos }]);
   // cada ângulo vira o ponto de mira mais distância, altura e volta em torno dele: a passagem faz arcos, não corta por dentro
   function preparar({ lista, dura = PASSOS[passo] * (lista.length - 1), fim }) {
-    const chaves = lista.map(([px, py, pz, x, y, z]) => {
+    const chaves = lista.map(([px, py, pz, x, y, z, mm = PADRAO]) => {
       const s = new THREE.Spherical().setFromVector3(anda.set(px - x, py - y, pz - z));
-      return [x, y, z, Math.log(Math.max(.1, s.radius)), s.phi, s.theta];
+      return [x, y, z, Math.log(Math.max(.1, s.radius)), s.phi, s.theta, Math.log(mm)]; // distância e lente na mesma escala: afastando e fechando a lente juntas, o assunto não muda de tamanho e o fundo cresce atrás dele
     });
     for (let i = 1; i < chaves.length; i++) { const d = chaves[i][5] - chaves[i - 1][5]; chaves[i][5] -= Math.round(d / (2 * Math.PI)) * 2 * Math.PI; } // pelo lado mais curto
     return { chaves, dura, fim, t: 0 };
@@ -130,7 +147,7 @@ export function cameraLivre(area, { camera, controles, foto, centro, chao, bonec
     esconder(true);
   }
   const convite = novo('p', 'camera-convite', area, 'Visite'); convite.hidden = true; novo('b', '', convite, '3d.slparaitinga.com'); // aparece no fim do tour
-  const parar = () => { if (!cena) return; cena = null; controles.enableDamping = true; };
+  const parar = () => { if (!cena) return; cena = null; controles.enableDamping = true; marcarLente(); };
   // curva suave que passa por todos os ângulos; acelera no começo e freia no fim
   function seguir(dt) {
     const { chaves, dura } = cena, fim = chaves.length - 1;
@@ -138,11 +155,12 @@ export function cameraLivre(area, { camera, controles, foto, centro, chao, bonec
     const s = THREE.MathUtils.clamp(cena.t / dura, 0, 1), r = Math.min(.25, .8 / fim); // r: parte do tempo acelerando (e a mesma freando)
     const u = fim * (s < r ? s * s / (2 * r) : s > 1 - r ? 1 - r - (1 - s) ** 2 / (2 * r) : s - r / 2) / (1 - r);
     const i = Math.min(fim - 1, Math.floor(u)), k = u - i, k2 = k * k, k3 = k2 * k;
-    const [x, y, z, logR, phi, theta] = chaves[i].map((a, n) => {
-      const b = chaves[i + 1][n], ma = i ? (b - chaves[i - 1][n]) / 2 : b - a, mb = i + 2 <= fim ? (chaves[i + 2][n] - a) / 2 : b - a;
+    const [x, y, z, logR, phi, theta, logMm] = chaves[i].map((a, n) => {
+      const b = chaves[i + 1][n]; let ma = i ? (b - chaves[i - 1][n]) / 2 : b - a, mb = i + 2 <= fim ? (chaves[i + 2][n] - a) / 2 : b - a;
+      if (n === 6) { const d = b - a, freia = m => (m * d <= 0 ? 0 : Math.sign(d) * Math.min(Math.abs(m), 3 * Math.abs(d))); ma = freia(ma); mb = freia(mb); } // a lente nunca passa do ponto: entre dois ângulos com a mesma, ela fica parada
       return (2 * k3 - 3 * k2 + 1) * a + (k3 - 2 * k2 + k) * ma + (-2 * k3 + 3 * k2) * b + (k3 - k2) * mb;
     });
-    controles.target.set(x, y, z);
+    controles.target.set(x, y, z); lente = Math.exp(logMm); porLente(lente);
     camera.position.setFromSphericalCoords(Math.exp(logR), THREE.MathUtils.clamp(phi, .05, 2.05), theta).add(controles.target);
     if (cena.fim && s > .65) convite.hidden = false;
     if (s < 1) return;
@@ -162,7 +180,7 @@ export function cameraLivre(area, { camera, controles, foto, centro, chao, bonec
   const mirar = p => { foco = p.clone(); };
   function soltar(sim) {
     if (sim === solta) return;
-    solta = sim; foco = null; parar(); convite.hidden = true; esconder(false); if (!sim) telao.soar(false); segurando.clear(); girar(false); levar(false); foco = null;
+    solta = sim; foco = null; parar(); convite.hidden = true; esconder(false); if (!sim) telao.soar(false); segurando.clear(); girar(false); levar(false); foco = null; trocarLente(PADRAO);
     controles.minDistance = sim ? 1.5 : 3.5; // o arrasto de lado corre rente ao chão; a altura tem os seus botões
     escolhido = -1; anterior = null; contar(); barra.hidden = !sim; abrir.setAttribute('aria-pressed', sim); area.classList.toggle('camera-solta', sim); mudou(sim);
   }
@@ -175,6 +193,7 @@ export function cameraLivre(area, { camera, controles, foto, centro, chao, bonec
     get guardados() { return angulos.length; }, get convidando() { return !convite.hidden; },
     duracao(qual) { return 1 + roteiro(qual).reduce((s, a) => s + (a.dura ?? PASSOS[passo] * (a.lista.length - 1)), 0); },
     gravar(qual) { soltar(true); tocar(roteiro(qual)); },
+    get lente() { return lente; }, trocarLente,
     get levando() { return levando; }, soltar, mirar, mostrar,
     // teclas: as que estão apertadas (cidade.js)
     quadro(dt, teclas) {
@@ -183,10 +202,11 @@ export function cameraLivre(area, { camera, controles, foto, centro, chao, bonec
         if (!cena) { controles.target.add(anda); camera.position.add(anda); if (foco) foco.add(anda); }
       }
       if (cena) { seguir(dt); return; }
+      if (lenteAgora !== lente) porLente(Math.abs(lenteAgora / lente - 1) < .002 ? lente : lente * (lenteAgora / lente) ** Math.exp(-dt * 7));
       const tem = q => (teclas.has(q) || segurando.has(q) ? 1 : 0), alvo = controles.target;
       const lado = tem('d') - tem('e'), fundo = tem('f') - tem('t'), alto = tem('cima') - tem('baixo');
       if (lado || fundo || alto) {
-        const v = dt * THREE.MathUtils.clamp(camera.position.distanceTo(alvo) * .45, 2.5, 22) * (teclas.has('correr') ? 2.5 : 1); // de longe, passos maiores
+        const v = dt * THREE.MathUtils.clamp(camera.position.distanceTo(alvo) * .45, 2.5, 22) * (teclas.has('correr') ? 2.5 : 1) * Math.min(1, PADRAO / lente); // de longe, passos maiores; com a lente fechada, menores
         deslizar(lado * v, fundo * v, alto * v * .6);
       }
       const perto = tem('mais') - tem('menos'); if (perto) zoom(Math.exp(-perto * dt * 1.4)); // segurando + ou −: o zoom anda sem parar
