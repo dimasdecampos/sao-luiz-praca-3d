@@ -3,6 +3,7 @@
 // numa camada atrás do desenho 3D, na posição exata do telão, e o telão é um "buraco" no desenho: quem passa na frente tapa o vídeo.
 // O filme é um só para quem está na sala (sala.js): quem liga, troca ou desliga muda para todos, e cada aparelho acerta o ponto do vídeo
 // para todos verem a mesma cena. Pausar e o som são só de cada um.
+// Sem filme, o telão e o projetor ficam guardados embaixo do piso e o coreto fica livre: sobem quando alguém pede um vídeo ou perto da hora da programação.
 import * as THREE from 'three';
 import { programa } from './programa.js';
 import { cartaz } from './cartaz.js';
@@ -17,7 +18,8 @@ const YOUTUBE = 'https://www.youtube-nocookie.com';
 const PERTO = 5, LONGE = 48; // metros: até onde aparece o botão; de onde em diante não se ouve mais e o vídeo faz pausa
 const L = 4, A = 2.25, PX = 640; // o telão em metros (16:9) e a largura do tocador em pixels
 const CONTAGEM = 10; // segundos de contagem regressiva antes da programação
-const PAUSA = 30 * 60e3; // alguém desligou o telão: o plano de fundo volta depois disso
+const ANTES_DA_HORA = 5 * 60e3; // o telão sobe, com o cartaz, isso antes da programação
+const SUBIDA = 3; // segundos para subir ou descer
 const FUNDO = 3.7, PE = 1; // do projetor ao telão; do piso à beira de baixo do telão
 
 const COLAR = 'colar'; // a opção da lista que abre o campo do link
@@ -34,12 +36,14 @@ function lerLink(texto) {
 // x, z, chao: o meio do piso do coreto; frente: [x, z] para onde o telão está virado (a escada)
 // assistindo(sim): a câmera passou a girar em volta do telão ou voltou para o boneco; ir(x, z): leva o boneco;
 // eu(): { sentado, sentar(b, u), outros: posições das outras pessoas }
-// avisar(f): conta para a sala que o filme mudou
-export function projetor(cena, area, tela3d, { x, z, chao, frente, assistindo, ir, eu, avisar }) {
+// avisar(f): conta para a sala que o filme mudou; ocupar(sim): o telão começou a subir (ninguém passa por ele) ou acabou de se guardar;
+// parou(): acabou de subir ou de descer (a sombra muda); fixo: sempre em pé (os roteiros de filme/)
+export function projetor(cena, area, tela3d, { x, z, chao, frente, assistindo, ir, eu, avisar, ocupar, parou, fixo }) {
   const [fx, fz] = frente, ponto = (f, l) => [x + fx * f + fz * l, z + fz * f - fx * l]; // f metros para a frente, l para o lado
   const g = new THREE.Group(); g.position.set(x, chao, z); g.rotation.y = Math.atan2(fx, fz); cena.add(g); // +z do grupo é a frente
+  const movel = new THREE.Group(); g.add(movel); // o que sobe e desce: o projetor e o telão
   const tinta = (cor, mais) => new THREE.MeshLambertMaterial({ color: cor, ...mais }), ferro = tinta('#2b2c2f'), cinza = tinta('#6f7276'), latao = tinta('#c99a3a'), madeira = tinta('#6b3f22');
-  const peca = (geo, cor, px, py, pz, pai = g) => { const o = new THREE.Mesh(geo, cor); o.position.set(px, py, pz); o.castShadow = o.receiveShadow = true; pai.add(o); return o; };
+  const peca = (geo, cor, px, py, pz, pai = movel) => { const o = new THREE.Mesh(geo, cor); o.position.set(px, py, pz); o.castShadow = o.receiveShadow = true; pai.add(o); return o; };
   const cil = (r1, r2, h, n = 12) => new THREE.CylinderGeometry(r1, r2, h, n), caixa = (a, b, c) => new THREE.BoxGeometry(a, b, c);
 
   // ---------- o projetor: mesinha, corpo, lente virada para o telão (-z) e os dois rolos ----------
@@ -50,7 +54,7 @@ export function projetor(cena, area, tela3d, { x, z, chao, frente, assistindo, i
   peca(cil(.056, .056, .02), latao, 0, .87, -.35).rotation.x = Math.PI / 2;
   const rolos = [[1.12, -.16], [1.05, .22]].map(([y, pz]) => {
     peca(caixa(.03, .3, .04), ferro, .09, y - .13, pz * .8);
-    const r = new THREE.Group(); r.position.set(.13, y, pz); g.add(r);
+    const r = new THREE.Group(); r.position.set(.13, y, pz); movel.add(r);
     peca(cil(.09, .09, .035, 16), tinta('#17161a'), 0, 0, 0, r).rotation.z = Math.PI / 2; // o filme enrolado
     peca(new THREE.TorusGeometry(.16, .012, 6, 24), cinza, 0, 0, 0, r).rotation.y = Math.PI / 2;
     for (let k = 0; k < 3; k++) peca(caixa(.015, .32, .025), cinza, .02, 0, 0, r).rotation.x = k * Math.PI / 3;
@@ -69,8 +73,24 @@ export function projetor(cena, area, tela3d, { x, z, chao, frente, assistindo, i
   // o facho de luz, da lente às quatro pontas do telão
   const o = [0, .87, -.37], q = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => [a * L / 2, yT + b * A / 2, -FUNDO + .03]);
   const luz = new THREE.BufferGeometry(); luz.setAttribute('position', new THREE.Float32BufferAttribute(q.flatMap((p, i) => [...o, ...p, ...q[(i + 1) % 4]]), 3));
-  const facho = new THREE.Mesh(luz, new THREE.MeshBasicMaterial({ color: '#fff3cf', transparent: true, opacity: .05, side: THREE.DoubleSide, depthWrite: false, fog: false })); facho.visible = false; g.add(facho);
+  const facho = new THREE.Mesh(luz, new THREE.MeshBasicMaterial({ color: '#fff3cf', transparent: true, opacity: .05, side: THREE.DoubleSide, depthWrite: false, fog: false })); facho.visible = false; movel.add(facho);
   g.updateMatrixWorld(true);
+
+  // ---------- subir e descer: começa guardado; guardado, sai da cena (não se desenha nem se toca nele) ----------
+  const FUNDURA = PE + A + .2; let altura = 0, ocupando = false; // altura: 0 guardado, 1 em pé
+  const por = a => { altura = a; movel.position.y = (a * a * (3 - 2 * a) - 1) * FUNDURA; }; por(fixo ? 1 : 0);
+  const emPe = () => fixo || ligado || vendo || palco || !!noAr || comeca - performance.now() < ANTES_DA_HORA;
+  function mover(dt) {
+    const sobe = emPe();
+    if (sobe && !ocupando) {
+      ocupando = true; g.add(movel); ocupar(true);
+      const p = eu(); if (!p.sentado && obstaculos.some(q => Math.hypot(p.onde.x - q.x, p.onde.z - q.z) < q.r + .1)) ir(...ponto(.2, 2)); // estava em cima dele
+    }
+    if (altura !== +sobe) { por(sobe ? Math.min(1, altura + dt / SUBIDA) : Math.max(0, altura - dt / SUBIDA)); if (altura === +sobe) parou(); }
+    if (!altura && !sobe && movel.parent) { g.remove(movel); if (ocupando) { ocupando = false; ocupar(false); } }
+    facho.visible = ligado && altura === 1;
+  }
+  const obstaculos = [{ x, z, r: .6 }, ...[-1.8, -1.2, -.6, 0, .6, 1.2, 1.8].map(l => { const [ox, oz] = ponto(-FUNDO, l); return { x: ox, z: oz, r: .45 }; })];
 
   // ---------- botões e tocador ----------
   const novo = (tag, classe, pai, texto = '') => { const el = document.createElement(tag); el.className = classe; el.textContent = texto; if (tag === 'button') el.type = 'button'; pai.append(el); return el; };
@@ -164,12 +184,11 @@ export function projetor(cena, area, tela3d, { x, z, chao, frente, assistindo, i
     if (copiando) return; // o vídeo da praça está copiando o telão (video.js)
     const agora = performance.now(), v = filme.v && achar(filme.v);
     noAr = prog.agora();
-    // fora da programação: vale o que um visitante escolheu (o vídeo até acabar; desligado, por um tempo); senão, o plano de fundo
-    const escolheu = filme.r && (filme.v ? v && agora - inicio < v.dura * 1000 : agora - inicio < PAUSA), fundo = !noAr && !escolheu && prog.fundo();
+    // fora da programação: só o que um visitante pediu, até acabar; senão, o telão fica guardado
+    const escolheu = v && agora - inicio < v.dura * 1000;
     const novo = noAr ? noAr.video && { chave: noAr.chave, video: noAr.video, inicio: agora - noAr.s * 1000 }
       : meu ? { chave: `meu-${meu.youtube}`, video: meu, inicio: meu.inicio }
-      : escolheu ? v && { chave: `v${filme.r}-${filme.q}`, video: v, inicio }
-      : fundo ? { chave: fundo.chave, video: fundo.video, inicio: agora - fundo.s * 1000 } : null;
+      : escolheu ? { chave: `v${filme.r}-${filme.q}`, video: v, inicio } : null;
     escolha.hidden = bDesligar.hidden = !!noAr;
     const nome = x => (x.artista ? `${x.nome}, ${x.artista}` : x.nome), igual = noAr && (noAr.video || noAr.proximo).nome.replace(/\s+/g, ' ') === noAr.nome.replace(/\s+/g, ' ');
     letreiro.textContent = (noAr ? (igual ? '📅 ' : `📅 ${noAr.nome}: `) : '') + (novo ? nome(novo.video) : noAr ? `já vem ${nome(noAr.proximo)}` : '');
@@ -177,7 +196,7 @@ export function projetor(cena, area, tela3d, { x, z, chao, frente, assistindo, i
     if (meu && noAr) meu = null; // entrou a programação: ela vale para todos
     passando = novo; quadroYT = null; camada.replaceChildren(); // o tocador entra no próximo quadro, se o boneco estiver perto o bastante
     const sim = !!novo; if (sim) escolha.value = novo.video.youtube;
-    if (sim !== ligado) { ligado = sim; pano.visible = !sim; buraco.visible = facho.visible = sim; bSom.hidden = !sim; }
+    if (sim !== ligado) { ligado = sim; pano.visible = !sim; buraco.visible = sim; bSom.hidden = !sim; }
     if (!sim && !noAr) ver(false);
   }
 
@@ -231,9 +250,11 @@ export function projetor(cena, area, tela3d, { x, z, chao, frente, assistindo, i
     desliza = vendo; // assistindo: a câmera recua para mostrar também quem está sentado
   }
   bChao.addEventListener('click', sentar); bChao2.addEventListener('click', sentar);
+  // alguém pediu o telão sem dizer o vídeo: um dos marcados no painel como plano de fundo (cada hora é um), ou o primeiro da lista
+  const pedir = () => { const id = prog.fundo()?.video.youtube || escolha.options[0]?.value; if (id && id !== COLAR) mudar(id); };
   function abrir() {
     if (!eu().sentado) ir(...ponto(.2, 2)); // o boneco fica ao lado do projetor, fora da frente do telão
-    if (!ligado && !jaVem() && escolha.options.length) mudar(escolha.options[0].value); // faltando pouco para a programação, espera por ela
+    if (!ligado && !jaVem()) pedir(); // faltando pouco para a programação, espera por ela
     if (!ligado && !jaVem()) return;
     ver(true);
   }
@@ -257,7 +278,7 @@ export function projetor(cena, area, tela3d, { x, z, chao, frente, assistindo, i
     // para o tour da câmera: onde estão o telão e o coreto; o som cheio durante o tour (o vídeo segue de onde está)
     palco: {
       de: { meio, frente: dir, largura: L, coreto: new THREE.Vector3(x, chao, z), chao },
-      soar(sim) { palco = sim; },
+      soar(sim) { palco = sim; if (sim && !ligado && !jaVem()) pedir(); }, // o tour precisa do telão em pé, com filme
     },
     estado, receber,
     // para a foto: a cena que vai no lugar do vídeo (o desenho não enxerga o tocador), posta só no quadro fotografado
@@ -312,13 +333,13 @@ export function projetor(cena, area, tela3d, { x, z, chao, frente, assistindo, i
     },
     // montando o vídeo da praça: o tocador para, com som e tudo, e o computador fica só para o desenho; depois volta ao ponto em que a sala está
     dormir(sim) {
-      if (sim === dormindo) return; dormindo = sim;
+      if (sim === dormindo) return; dormindo = sim; if (sim && altura) { por(+emPe()); parou(); } // no vídeo ele não fica parado no meio da subida
       mandar(sim ? 'pauseVideo' : 'playVideo'); pausado = sim; if (!sim) { volume = -1; pulou = pulos = 0; }
     },
     get vendo() { return vendo; },
     get deslizando() { return desliza; },
     perto: p => longe(p) < PERTO,
-    obstaculos: [{ x, z, r: .6 }, ...[-1.8, -1.2, -.6, 0, .6, 1.2, 1.8].map(l => { const [ox, oz] = ponto(-FUNDO, l); return { x: ox, z: oz, r: .45 }; })],
+    obstaculos, // só enquanto ele não está guardado (ocupar)
     diante: ponto(1.2, 0),
     eh(obj) { for (; obj; obj = obj.parent) if (obj === g) return true; return false; },
     soltar() { desliza = false; }, // a pessoa arrastou: a câmera é dela
@@ -339,9 +360,10 @@ export function projetor(cena, area, tela3d, { x, z, chao, frente, assistindo, i
         olhei = 0; aplicar();
         const vem = noAr ? (noAr.video ? [] : [{ dia: 'A seguir', hora: '', falta: noAr.falta, nome: noAr.nome, video: noAr.proximo }]) : prog.proximas();
         comeca = vem.length ? performance.now() + vem[0].falta * 1000 : Infinity;
-        if (!ligado && d < LONGE * 2 && !(vem[0]?.falta <= CONTAGEM)) pano.material = anuncio.mostrar(vem) || branco;
+        if (!ligado && movel.parent && d < LONGE * 2 && !(vem[0]?.falta <= CONTAGEM)) pano.material = anuncio.mostrar(vem) || branco;
       }
       if (!ligado && resta > 0 && resta <= CONTAGEM && d < LONGE * 2) pano.material = anuncio.contar(resta);
+      mover(dt);
       botoes.hidden = vendo || d > (ligado || noAr ? LONGE : PERTO); bChao.hidden = d > PERTO;
       if (vendo || !botoes.hidden) {
         const ver = ligado || jaVem() ? '🎬 Ver o telão' : '🎬 Ver vídeo no telão', chao = eu().sentado ? '🧍 Levantar' : '🧘 Sentar no chão';

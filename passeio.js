@@ -93,13 +93,13 @@ function montarGrade() {
   // altura de cada célula e se cada um dos 8 passos dela dá (0: não visto, 1: dá, 2: não dá); guardados entre um toque e outro
   return { x0, z0, nx, nz, ok, alt: new Float32Array(nx * nz).fill(NaN), passo: new Uint8Array(nx * nz * 9) };
 }
-// o chão mudou perto de (x, z) (a porta da igreja abriu ou fechou): esquece as alturas guardadas ali
+// o chão ou os obstáculos mudaram perto de (x, z) (a porta da igreja, o telão do coreto): refaz a grade só ali
 export function mudouChao(x, z, r) {
   if (!grade) return;
-  const { x0, z0, nx, nz, alt, passo } = grade, c = Math.ceil(r / CEL) + 1;
+  const { x0, z0, nx, nz, ok, alt, passo } = grade, c = Math.ceil(r / CEL) + 1;
   const i0 = Math.round((x - x0) / CEL), k0 = Math.round((z - z0) / CEL);
   for (let k = Math.max(0, k0 - c); k <= Math.min(nz - 1, k0 + c); k++) for (let i = Math.max(0, i0 - c); i <= Math.min(nx - 1, i0 + c); i++) {
-    const n = k * nx + i; alt[n] = NaN; passo.fill(0, n * 9, n * 9 + 9);
+    const n = k * nx + i; ok[n] = livre(x0 + i * CEL, z0 + k * CEL) ? 1 : 0; alt[n] = NaN; passo.fill(0, n * 9, n * 9 + 9);
   }
 }
 // a linha reta de a até b está livre (e sem degrau alto)? largada: os primeiros centímetros não precisam de folga

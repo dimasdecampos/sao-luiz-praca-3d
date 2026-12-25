@@ -14,6 +14,9 @@ import { entorno, lotes, TIRADAS, dentro as naPlanta } from './entorno.js';
 import { casinhas } from './casinhas.js';
 import { fundo, soPerto, RAIO_FUNDO } from './fundo.js';
 import { projetor } from './projetor.js';
+import { circulo } from './circulo.js';
+import { exposicao } from './exposicao.js';
+import { rio } from './rio.js';
 import { horaCerta } from './programa.js';
 import { fundir } from './leve.js';
 import { noite } from './noite.js';
@@ -362,7 +365,12 @@ export async function criarCidade(area) {
   const cine = projetor(cena, area, renderer.domElement, {
     x: elpidio.x, z: elpidio.y, chao: CORETO, frente: [Math.cos(EIXO), Math.sin(EIXO)],
     assistindo: sim => assistir(sim), ir: (x, z) => eu.ir(x, z), avisar: f => eu.passarFilme(f),
-    eu: () => ({ sentado: eu.sentado, sentar: eu.sentar, outros: eu.pessoas().map(p => eu.onde(p.id)) }),
+    ocupar: sim => { // em pé, ninguém passa pelo telão nem pelo projetor; guardado, o coreto fica livre
+      if (sim) largo.obstaculos.push(...cine.obstaculos); else for (const o of cine.obstaculos) largo.obstaculos.splice(largo.obstaculos.indexOf(o), 1);
+      mudouChao(elpidio.x, elpidio.y, 5);
+    },
+    fixo: FILME, parou: () => { renderer.shadowMap.needsUpdate = true; },
+    eu: () => ({ onde: eu.posicao, sentado: eu.sentado, sentar: eu.sentar, outros: eu.pessoas().map(p => eu.onde(p.id)) }),
   });
   // a hora do dia: céu, lampiões, janelas acesas e, em dezembro, as luzes de Natal
   const RC = elpidio.raio, giroC = -EIXO, noCanto = (k, r) => { const a = EIXO + Math.PI / 8 + k * Math.PI / 4; return { x: elpidio.x + Math.cos(a) * r, z: elpidio.y + Math.sin(a) * r }; };
@@ -386,7 +394,11 @@ export async function criarCidade(area) {
       });
     },
   });
-  clicaveis.push(cine.grupo); largo.obstaculos.push(...cine.obstaculos);
+  // de um lado da escadaria da Matriz, a câmera da exposição de fotos; do outro, a régua com o nível do rio. As duas abrem o círculo em volta do boneco
+  const roda = circulo(cena, area, renderer, { eu: () => eu }), expo = exposicao(cena, area, { chao: piso, circulo: roda }), regua = rio(cena, area, { chao: piso, circulo: roda }), pontos = [expo, regua];
+  for (const q of pontos) q.botao.addEventListener('click', () => abrirPonto(q));
+  largo.obstaculos.push(...expo.obstaculos, ...regua.obstaculos);
+  clicaveis.push(cine.grupo, expo.grupo, regua.grupo);
   const eu = passeio(cena, { chao: piso, obstaculos: largo.obstaculos, bloqueio: largo.bloqueio }, guardado() || sortear(), () => ui.listar(),
     (id, n, texto) => { if (n >= GESTO) { if (!ui.mudo(id)) eu.gesto(id, n - GESTO); return; } if (!ui.mudo(id) && (texto || FRASES[n])) papo.falou(id, n, texto); }, cine);
   const papo = conversa(area, nomes, { topo: eu.topo, dizer: eu.dizer, nome: id => (id === null ? eu.perfil.nome : eu.pessoas().find(p => p.id === id)?.nome) });
@@ -439,15 +451,18 @@ export async function criarCidade(area) {
   }
 
   // toque sem arrastar: o boneco vai até lá
+  const abrirPonto = q => { teclas.clear(); if (eu.movendo) eu.pular(eu.posicao.x, eu.posicao.z, eu.rumo); q.abrir(distancia); }; // o boneco para onde está
+  const pontoDe = o => { for (; o; o = o.parent) { const q = pontos.find(k => k.grupo === o); if (q) return q; } return null; };
   let apertou = null;
   renderer.domElement.addEventListener('pointerdown', e => {
-    if (e.pointerType === 'mouse' && e.button === 2 && !cine.vendo && !editando) livreCam.soltar(true); // arrastar com o botão direito já solta a câmera
+    if (e.pointerType === 'mouse' && e.button === 2 && !cine.vendo && !editando && !roda.aberta) livreCam.soltar(true); // arrastar com o botão direito já solta a câmera
     apertou = e.isPrimary ? [e.clientX, e.clientY] : null;
   });
   renderer.domElement.addEventListener('pointerup', e => {
     if (editando || e.button !== 0 || !apertou || Math.hypot(e.clientX - apertou[0], e.clientY - apertou[1]) > 6) return;
     const r = renderer.domElement.getBoundingClientRect(), mira = new THREE.Raycaster();
     mira.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2), camera);
+    if (roda.aberta) { roda.tocar(mira.ray); return; }
     if (livreCam.solta) { if (livreCam.mostrar()) return; if (!livreCam.levando) { focar(mira); return; } }
     // com a câmera livre, ela pode estar de um lado da porta e o boneco do outro: a igreja de fora também tapa
     const livre = livreCam.solta, laDentro = dentro && (naIgreja(eu.posicao) || livre);
@@ -455,7 +470,13 @@ export async function criarCidade(area) {
     const banco = acharBanco(mira.ray, toque ? toque.distance + .5 : 300, laDentro ? [...largo.bancos, ...dentro.bancos] : largo.bancos);
     if (banco) eu.sentar(banco.b, banco.u);
     else if (toque && cine.eh(toque.object)) { if (cine.perto(eu.posicao) && !livre) cine.abrir(); else eu.ir(...cine.diante); }
+    else if (toque && pontoDe(toque.object)) { const q = pontoDe(toque.object); if (q.perto(eu.posicao) && !livre) abrirPonto(q); else eu.ir(...q.diante); }
     else if (toque) eu.ir(toque.point.x, toque.point.z);
+  });
+  renderer.domElement.addEventListener('pointermove', e => { // no círculo, a peça embaixo do mouse cresce um pouco
+    if (!roda.aberta || e.pointerType !== 'mouse') return;
+    const r = renderer.domElement.getBoundingClientRect(), mira = new THREE.Raycaster();
+    mira.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2), camera); roda.passarPor(mira.ray);
   });
   // câmera livre: o toque escolhe em volta do que ela gira (o boneco, uma árvore, uma fachada, o coreto, o chão)
   function focar(mira) {
@@ -508,12 +529,32 @@ export async function criarCidade(area) {
   const paradas = [
     ['⛲ Praça', () => pular(INICIO, paraIgreja)],
     ['🎬 Coreto', () => { const m = cine.palco.de.meio; return pular(cine.diante, Math.atan2(m.x - cine.diante[0], m.z - cine.diante[1])); }],
+    ['📷 Exposição de fotos', () => pular(expo.diante, Math.PI / 2)],
+    ['🌊 Nível do rio', () => pular(regua.diante, Math.atan2(.907, .421))],
     ['🚪 Porta da igreja', () => pular(PORTA, paraAltar)],
     ['⛪ Dentro da igreja', async () => { if (!dentro) await (baixando || baixar()); if (dentro) return pular(ig.fora(ig.F - 12, 0), paraAltar); }],
   ];
   let video = null, gravando = false; // video.js
+  // recarregou a página: o boneco continua onde estava, com a câmera no mesmo ângulo e sem a descida da abertura. Vale para esta aba; uma visita nova começa do começo
+  const ONDE = 'jogo3d-onde';
+  if (!FILME) {
+    const lembrar = () => {
+      if (gravando) return; const d = camera.position.clone().sub(controles.target), simples = !livreCam.solta && !cine.vendo && !roda.aberta && !abertura && !editando;
+      try { sessionStorage.setItem(ONDE, JSON.stringify([eu.posicao.x, eu.posicao.z, eu.rumo, ...(simples ? d.toArray() : [])].map(n => +n.toFixed(3)))); } catch { /* sem armazenamento: começa do começo */ }
+    };
+    let volta = null; try { volta = JSON.parse(sessionStorage.getItem(ONDE)); } catch { /* idem */ }
+    if (Array.isArray(volta) && [3, 6].includes(volta.length) && volta.every(Number.isFinite)) {
+      const [x, z, rumo, dx, dy, dz] = volta, naNave = naIgreja({ x, z }), chegar = (px, pz) => {
+        eu.pular(px, pz, rumo); controles.target.copy(eu.posicao).setY(eu.posicao.y + OLHOS);
+        camera.position.copy(controles.target).add(dx === undefined ? new THREE.Vector3(-Math.sin(rumo) * FINAL, 1.8, -Math.cos(rumo) * FINAL) : new THREE.Vector3(dx, dy, dz).clampLength(3.5, 140));
+      };
+      abertura = null; chegar(...(naNave ? PORTA : [x, z]));
+      if (naNave) (baixando || baixar()).then(() => { if (dentro && !eu.movendo && Math.hypot(eu.posicao.x - PORTA[0], eu.posicao.z - PORTA[1]) < 1) chegar(x, z); }).catch(() => {}); // o interior da igreja chega depois
+    }
+    addEventListener('pagehide', lembrar); document.addEventListener('visibilitychange', () => { if (document.hidden) lembrar(); });
+  }
   const livreCam = cameraLivre(area, { lugares: paradas, semMarcas: sim => eu.marcas(!sim), camera, controles, foto, centro: CENTRO, boneco: peito, telao: cine.palco, mudou: sim => {
-      teclas.clear(); abertura = null;
+      teclas.clear(); abertura = null; roda.fechar();
       if (sim) { // vindo do cinema, a câmera fica onde está em vez de voltar para o boneco
         if (cine.vendo) { const p = camera.position.clone(), a = controles.target.clone(); cine.sair(); camera.position.copy(p); controles.target.copy(a); }
         return;
@@ -536,7 +577,7 @@ export async function criarCidade(area) {
   // editando o personagem: a câmera chega perto, de frente, e fica girando devagar em volta
   function editar(sim) {
     abertura = null;
-    cine.sair(); livreCam.soltar(false);
+    cine.sair(); roda.fechar(); livreCam.soltar(false);
     editando = sim; teclas.clear();
     controles.autoRotate = sim; controles.autoRotateSpeed = 1.6;
     if (sim) { camera.position.copy(controles.target).add(new THREE.Vector3(Math.sin(eu.rumo) * 4.6, .35, Math.cos(eu.rumo) * 4.6)); distancia = 4.6; }
@@ -645,6 +686,7 @@ export async function criarCidade(area) {
     const alto = livreCam.solta || abertura ? 0 : THREE.MathUtils.clamp((distancia - 15) / 45, 0, 1); // solta, ela pode ficar baixa mesmo longe
     controles.maxPolarAngle = THREE.MathUtils.degToRad(118 - 78 * alto);
     cena.fog.near = 210 + distancia; cena.fog.far = 520 + distancia; // a neblina acompanha a altura do drone
+    roda.camera(camera, controles.target, dt, controles);
     controles.update(dt);
     distancia = camera.position.distanceTo(controles.target);
     escolhida.copy(camera.position); // onde a pessoa pôs a câmera (as colisões abaixo só valem para este quadro)
@@ -664,7 +706,8 @@ export async function criarCidade(area) {
     const chao = chaoEm(camera.position.x, camera.position.z);
     if (camera.position.y < chao) camera.position.y = chao;
     eu.grupo.visible = livreCam.solta || camera.position.distanceTo(de) > (eu.grupo.visible ? .9 : 1.2); // com folga, para não piscar no limite; muito perto, o boneco some para não tapar a vista
-    morros.quadro(camera); renderer.render(cena, camera);
+    if (!gravando) { for (const q of pontos) q.quadro(dt, eu.posicao, livreCam.solta || editando); roda.quadro(camera, dt); }
+    morros.quadro(camera); renderer.render(cena, camera); if (!gravando) roda.desenhar(camera);
     if (gravando) { camera.position.copy(escolhida); return; }
     fotografou(); papo.quadro(camera, eu.perto()); ui.quadro(camera);
     const naMatriz = naIgreja(eu.posicao);
@@ -687,7 +730,7 @@ export async function criarCidade(area) {
       video = gravador.filmadora(area, {
         camera, livreCam, cena, outros: () => [...eu.outros(), ...animais.outros], tela: renderer.domElement, corpo: () => eu.grupo, pintar: ceu.pintar,
         telao: cine, pausar: sim => renderer.setAnimationLoop(sim ? null : rodar), // copiando o telão, a placa fica só para o vídeo
-        preparar: async material => { cine.sair(); cine.dormir(true); cine.posar(material || await cine.cena()); },
+        preparar: async material => { cine.sair(); roda.fechar(); cine.dormir(true); cine.posar(material || await cine.cena()); },
         comecar(t, L, A) {
           vista.p.copy(camera.position); vista.a.copy(controles.target); vista.solta = livreCam.solta; vista.lente = livreCam.lente;
           renderer.setAnimationLoop(null); gravando = true; teclas.clear(); abertura = null; antes = t; controles.enabled = false; eu.marcas(false); eu.congelar(true);

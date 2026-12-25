@@ -11,8 +11,11 @@ Testar: `python servidor.py` e abrir http://localhost:8123 (no celular, o IP do 
 - `camera-livre.js`: a câmera livre (botão 🎥): desliza, sobe, desce e gira em volta do ponto tocado; tem lentes de 10 a 85 mm, guardadas em cada ângulo e misturadas na passagem; tem foto e esconde os botões para gravar cenas.
 - `modelos.js`: igrejas, coretos e cruzeiro. `casario.js`: casarões da praça (fachadas desenhadas uma a uma).
 - `passeio.js`: o boneco e a área onde se pode andar. `sala.js`: as outras pessoas (Supabase Realtime, nada gravado, salas próprias `jogo3d-`). `conversa.js`: balões com frases prontas.
-- `projetor.js`: o cinema do coreto, projetor e telão com os vídeos do painel, pelo tocador do YouTube; o filme é o mesmo para todos na sala.
+- `projetor.js`: o cinema do coreto, projetor e telão com os vídeos do painel, pelo tocador do YouTube; o filme é o mesmo para todos na sala. Sem filme, fica guardado embaixo do piso; sobe quando alguém pede ou 5 minutos antes da programação.
 - `programa.js`: a lista de vídeos e a programação com horário do cinema, cadastradas em slparaitinga.com/admin (aba Cinema da praça; tabelas `praca_videos` e `praca_sessoes`). No horário, a programação tem prioridade sobre o que os visitantes escolhem.
+- `exposicao.js`: a exposição de fotos na pracinha ao lado da Matriz (uma câmera de tripé que abre o círculo de fotos, 360 graus, em volta do boneco), com as fotos de foto.slparaitinga.com da categoria "Exposição da praça"; sem ela, todas. As categorias do site giram junto, em plaquinhas embaixo das fotos, e filtram o que aparece. Em quadrado, enchendo um globo; as panorâmicas ficam de fora.
+- `circulo.js`: o círculo de fotos ou painéis que flutua em volta do boneco, 360 graus, com a praça esmaecida atrás.
+- `rio.js`: a régua do Rio Paraitinga, com o nível ao vivo da SP Águas (mesmas cotas do portal, `rio-nivel.js`), e os painéis: agora, a bacia (as réguas de cima, cotas de `monitora_rio_slp`), cotas, 24 horas, 30 dias, maiores cheias e meses (do Monitor dos Rios).
 - `cartaz.js`: com o telão desligado, o cartaz da próxima programação (capa do YouTube, dia e hora).
 - `presenca.js`: a conexão com o Supabase usada pela sala.
 - `data/`: ruas, rio, matas e contorno das casas (`vista.json`), monumentos (`marcos.json`) e relevo (`relevo.json`), recortados em volta da praça por `recortar.py` (os da cidade inteira estão no histórico do git). Construções: Microsoft Building Footprints (ODbL).
