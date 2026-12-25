@@ -1,8 +1,9 @@
 // A noite na praça: o céu, a luz e os lampiões seguem o sol de verdade em São Luiz do Paraitinga (nascer e pôr do sol do dia), e em dezembro,
-// até o Dia de Reis, acendem as luzes de Natal. ?hora=20.5 mostra a praça às 20h30; ?natal=1 acende as luzes fora de época.
+// até o Dia de Reis, acendem as luzes de Natal. ?hora=20.5 mostra a praça às 20h30; ?data=2026-12-31 mostra outro dia (a lua daquele dia); ?natal=1 acende as luzes fora de época.
 // Os lampiões não são luzes do three.js (pesariam no celular): quanto cada pedaço da praça recebe de luz fica numa imagem pequena, vista de
 // cima, que todos os materiais consultam ao serem desenhados.
 import * as THREE from 'three';
+import { lua as luaNoCeu } from './lua.js';
 
 const LAT = -23.222, LON = -45.311, GRAU = Math.PI / 180;
 const MAPA = { x0: -112, z0: -112, x1: 124, z1: 116, nx: 384, nz: 372, base: -10, faixa: 50 }; // faixa: alturas de base a base + faixa, em metros
@@ -57,7 +58,8 @@ const QUENTE = [1, .74, .42], CORES_NATAL = ['#ff3b30', '#38d15a', '#ffc53d', '#
 // natal(por): chama por(x, y, z, cor, tam, fase) para cada lâmpada e devolve os fios [x, y, z, x, y, z, ...]
 export function noite({ cena, area, renderer, ceu: { hemisferio, sol }, chao, lampioes, pontos, igreja, natal, filme }) {
   const q = new URLSearchParams(location.search), pedida = q.has('hora') ? Number(q.get('hora')) : filme ? 12 : NaN;
-  const agora = () => { if (!Number.isFinite(pedida)) return Date.now(); const h = 36e5; return Math.floor((Date.now() - 3 * h) / 864e5) * 864e5 + (pedida + 3) * h; }; // São Luiz: 3 horas a menos
+  const h = 36e5, DIA = 24 * h, data = Date.parse(`${q.get('data')}T00:00Z`), fixa = Number.isFinite(pedida);
+  const agora = () => { if (!fixa && !Number.isFinite(data)) return Date.now(); const aqui = Date.now() - 3 * h, hoje = Math.floor(aqui / DIA) * DIA; return (Number.isFinite(data) ? data : hoje) + (fixa ? (pedida + 3) * h : aqui - hoje + 3 * h); }; // São Luiz: 3 horas a menos
   const parado = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   // ---------- a imagem das luzes ----------
@@ -102,9 +104,7 @@ export function noite({ cena, area, renderer, ceu: { hemisferio, sol }, chao, la
   const brilhantes = nuvem(acesos, false);
   let s = 77; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
   const ceuEstrelado = nuvem(Array.from({ length: 420 }, () => { const a = r() * 6.283, h = .06 + r() * .94, c = Math.sqrt(1 - h * h), v = .35 + r() ** 3 * .65; return [Math.cos(a) * c * 380, h * 380, Math.sin(a) * c * 380, new THREE.Color(v, v, v * (.9 + r() * .2)), 2 + r() * r() * 2.6, 0]; }), true);
-  // a lua fica de onde vem a luz (as sombras são as mesmas do sol)
-  const lua = new THREE.Mesh(new THREE.CircleGeometry(9, 28), new THREE.MeshBasicMaterial({ color: '#fbf3dc', transparent: true, fog: false, depthWrite: false })), rumoLua = sol.position.clone().sub(sol.target.position).normalize().multiplyScalar(370);
-  cena.add(lua); ceuEstrelado.frustumCulled = false;
+  const lua = luaNoCeu(cena); ceuEstrelado.frustumCulled = false; // posição e fase de verdade (lua.js); as sombras da noite são as mesmas do sol
 
   // ---------- o céu (atrás do desenho) ----------
   const camada = classe => { const el = document.createElement('div'); el.className = `vista-ceu ${classe}`; area.prepend(el); return el; };
@@ -114,15 +114,16 @@ export function noite({ cena, area, renderer, ceu: { hemisferio, sol }, chao, la
   let vez = -1e9, fracao = [0, 0];
   function acertar() {
     const alto = sol_(agora()), n = 1 - suave(-6, 4, alto), t = Math.exp(-(((alto - .5) / 5) ** 2));
+    const luar = lua.acertar(agora(), LAT, LON, n);
     fracao = [t, n]; comum.noite.value = n; tarde.style.opacity = t.toFixed(3); escuro.style.opacity = n.toFixed(3);
     mistura(cena.fog.color, NEVOA, t, n); mistura(sol.color, SOL, t, n); mistura(hemisferio.color, CEU, t, n); mistura(hemisferio.groundColor, CHAO, t, n);
-    sol.intensity = (2.4 - 1.2 * t) * (1 - n) + .38 * n; hemisferio.intensity = (1.7 - .3 * t) * (1 - n) + .52 * n; // lua mais fraca: os lampiões aparecem
+    sol.intensity = (2.4 - 1.2 * t) * (1 - n) + (.24 + .3 * luar) * n; hemisferio.intensity = (1.7 - .3 * t) * (1 - n) + (.47 + .12 * luar) * n; // noite de lua cheia mais clara, mas fraca: os lampiões aparecem
     for (const [m, dia, noc] of brilhos) m.emissiveIntensity = dia + (noc - dia) * n;
-    brilhantes.visible = n > .02; if (cordoes) cordoes.visible = brilhantes.visible; ceuEstrelado.visible = lua.visible = n > .3; lua.material.opacity = suave(.3, .9, n);
+    brilhantes.visible = n > .02; if (cordoes) cordoes.visible = brilhantes.visible; ceuEstrelado.visible = n > .3;
   }
   acertar();
   return {
-    get noite() { return comum.noite.value; }, astros: [ceuEstrelado, lua],
+    get noite() { return comum.noite.value; }, astros: [ceuEstrelado, lua.malha],
     // o mesmo céu num canvas, para a foto
     pintar(g, w, h) {
       const faixa = (forca, ...l) => { const d = g.createLinearGradient(0, 0, 0, h); l.forEach(([k, c]) => d.addColorStop(k, c)); g.globalAlpha = forca; g.fillStyle = d; g.fillRect(0, 0, w, h); g.globalAlpha = 1; };
@@ -131,9 +132,10 @@ export function noite({ cena, area, renderer, ceu: { hemisferio, sol }, chao, la
     // a cada quadro, antes de desenhar (t em ms)
     quadro(t, camera) {
       if (t - vez > 15000) { vez = t; acertar(); }
+      lua.quadro(camera); // também de dia
       if (!comum.noite.value) return;
       u.tempo.value = parado ? 0 : t / 1000; u.alto.value = renderer.domElement.height;
-      ceuEstrelado.position.copy(camera.position); lua.position.copy(camera.position).add(rumoLua); lua.lookAt(camera.position);
+      ceuEstrelado.position.copy(camera.position);
     },
   };
 }

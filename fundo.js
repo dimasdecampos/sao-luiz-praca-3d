@@ -20,7 +20,7 @@ export function fundo({ renderer, cena, centro, longe, ceu, luzes }) {
   const foto = new THREE.WebGLRenderTarget(4, 4, { samples: 4, colorSpace: THREE.SRGBColorSpace }), passo = new THREE.Vector2();
   for (const o of [...longe, ...luzes]) o.layers.enable(CAMADA);
   { const meus = new Map(); for (const o of longe) { if (!meus.has(o.material)) meus.set(o.material, o.material.clone()); o.material = meus.get(o.material); } } // material só do fundo: dividido com o de perto, a placa trocaria de programa a cada quadro
-  for (const o of ceu) o.renderOrder = -3;
+  ceu.forEach((o, i) => { o.renderOrder = -3 + i * .1; }); // primeiro as estrelas, depois a lua, que as cobre
   const tela = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
     uniforms: { foto: { value: foto.texture }, passo: { value: passo } }, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
     vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, .999999, 1.); }', // no fundo de tudo
