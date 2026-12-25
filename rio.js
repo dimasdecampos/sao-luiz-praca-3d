@@ -33,7 +33,7 @@ function limpas(leituras) {
 
 // ---------- os painéis: papel creme com bandeirinhas ----------
 const LP = 1200, AP = 900, TINTA = '#1d1b18', FRACA = '#655f55', LINHA = '#e3dccd', AGUA = '#2a6f9e', FESTA = ['#e5243b', '#f6b81a', '#1f8a4c', '#2a6fb0', '#e8722a'];
-function painel(letra) {
+export function painel(letra) { // também os da agenda (agenda.js)
   const tela = document.createElement('canvas'); tela.width = LP; tela.height = AP; const c = tela.getContext('2d'), t = new THREE.CanvasTexture(tela); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
   const fonte = (peso, px) => { c.font = `${peso} ${px}px ${letra}`; }, texto = (s, x, y, peso, px, cor = TINTA, lado = 'left') => { fonte(peso, px); c.fillStyle = cor; c.textAlign = lado; c.fillText(s, x, y); };
   const item = { textura: t, razao: LP / AP, titulo: '', grande: () => tela.toDataURL('image/png') };

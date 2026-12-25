@@ -69,7 +69,7 @@ export function circulo(cena, area, renderer, { eu }) {
     const f = itens[foco], n = paginas();
     const dizer = f ? f.titulo : itens.length ? modo.dica : modo.espera(); if (legenda.textContent !== dizer) legenda.textContent = dizer;
     bAntes.hidden = bDepois.hidden = conta.hidden = f ? itens.length < 2 : n < 2; conta.textContent = f ? `${foco + 1} de ${itens.length}` : `${pagina + 1} de ${n}`;
-    const l = f?.link || modo.link; link.hidden = !l; if (l) { link.href = l; link.textContent = modo.textoLink; }
+    const l = f?.link || modo.link; link.hidden = !l; if (l) { link.href = l; link.textContent = f?.textoLink || modo.textoLink; }
     filtros.hidden = !aberta || !!f || filtros.childElementCount < 2; bFechar.textContent = f ? '↩ Voltar' : '✕ Fechar'; bAntes.setAttribute('aria-label', f ? 'Anterior' : 'Página anterior'); bDepois.setAttribute('aria-label', f ? 'Próxima' : 'Próxima página');
   }
   // as categorias: só trocam quais peças entram no anel (cada página continua com no máximo POR_VOLTA imagens carregadas)
@@ -115,7 +115,7 @@ export function circulo(cena, area, renderer, { eu }) {
       const d = o.userData, vale = d.i < m, linha = Math.floor(d.i / colunas), na = linha < linhas - 1 ? colunas : m - colunas * (linhas - 1); // na: quantas há na fileira dela (a última pode ter menos: abre o espaço)
       d.vem = vale ? itens[de + d.i] : null; d.n = vale ? de + d.i : -1; d.espera = ja ? 0 : (d.i % colunas) * .04 + linha * .1;
       if (vale && lugares) { Object.assign(d, lugares[d.i]); if (ja) d.espera = 0; }
-      else if (vale) { d.r = RAIO; d.a = -((d.i % colunas) / na * Math.PI * 2 + (linha % 2) * Math.PI / colunas); d.y = linhas === 1 ? 2.7 : linhas === 2 ? 2.95 - linha * 1.8 : 3.5 - linha * 1.38; d.larg = linhas === 1 ? 3.4 : 2.3; d.alt = linhas === 1 ? 2.4 : linhas === 2 ? 1.65 : 1.28; if (colunas > 8 && linhas === 1) d.larg = 2.5; }
+      else if (vale) { d.r = RAIO; d.a = -((d.i % colunas) / Math.max(na, modo.minimo || 0) * Math.PI * 2 + (linha % 2) * Math.PI / colunas); d.y = linhas === 1 ? 2.7 : linhas === 2 ? 2.95 - linha * 1.8 : 3.5 - linha * 1.38; d.larg = linhas === 1 ? 3.4 : 2.3; d.alt = linhas === 1 ? 2.4 : linhas === 2 ? 1.65 : 1.28; if (colunas > 8 && linhas === 1) d.larg = 2.5; }
       if (ja) por(o);
     }
     limpar(); escrever();
@@ -130,7 +130,7 @@ export function circulo(cena, area, renderer, { eu }) {
     }
     escrever();
   }
-  // o que mostrar. quem: { itens(), dica, espera() (o que dizer sem nada para mostrar), link, textoLink, nome, flash, passeia (roda devagar sozinho), globo (todas em quadrado, enchendo a volta; a escolhida abre inteira), filtros() → [{ nome, n, ativo }] e escolher(nome) (as categorias, girando embaixo das peças) }
+  // o que mostrar. quem: { itens(), minimo (com menos peças que isso, elas não se espalham pela volta inteira), dica, espera() (o que dizer sem nada para mostrar), link, textoLink, nome, flash, passeia (roda devagar sozinho), globo (todas em quadrado, enchendo a volta; a escolhida abre inteira), filtros() → [{ nome, n, ativo }] e escolher(nome) (as categorias, girando embaixo das peças) }
   function abrir(quem, distancia) {
     if (aberta) return; aberta = true; modo = quem; itens = quem.itens(); volta = Math.min(15, distancia || 9); ajeita = 1.6; base = null; giro = embalo = seta = 0; entra = parado ? 0 : -.9;
     cena.traverse(o => { if (o.isLight) o.layers.enable(CAMADA); });

@@ -240,3 +240,6 @@ button:focus-visible, input:focus-visible, .perfil-cor-livre:focus-within { outl
 /* dentro do círculo de fotos ou do rio, só o botão de vídeo fica no alto (para quem pode filmar) */
 .circulo-aberto.pode-filmar .vista-topo { display: flex !important; }
 .circulo-aberto .vista-topo > :not(.video-abrir) { display: none; }
+/* no coreto, a agenda fica por cima dos botões do telão */
+.vista-projetor.agenda-convite { bottom: 144px; }
+.assistindo .agenda-convite { display: none; }

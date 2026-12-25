@@ -17,6 +17,7 @@ Testar: `python servidor.py` e abrir http://localhost:8123 (no celular, o IP do 
 - `circulo.js`: o círculo de fotos ou painéis que flutua em volta do boneco, 360 graus, com a praça esmaecida atrás. Tem a sua fita para o vídeo (`video.js`): anota as peças na filmagem e as desenha de novo na montagem.
 - `rio.js`: a régua do Rio Paraitinga, com o nível ao vivo da SP Águas (mesmas cotas do portal, `rio-nivel.js`), e os painéis: agora, a bacia (as réguas de cima, cotas de `monitora_rio_slp`), cotas, 24 horas, 30 dias, maiores cheias e meses (do Monitor dos Rios).
 - `lua.js`: a lua de verdade sobre São Luiz (posição, fase, inclinação e manchas, de dia e de noite), 3 vezes maior que a real; `noite.js` clareia a praça conforme ela. `?data=2026-12-31&hora=21` mostra outro dia e hora.
+- `agenda.js`: a agenda da cidade no coreto (hoje, próximos 7 dias e cada atração com o cartaz), com os dados e as regras de slparaitinga.com/agenda.html. Sem nada no dia, mostra a próxima atração e o pedido para ajudar a manter o calendário atualizado.
 - `cartaz.js`: com o telão desligado, o cartaz da próxima programação (capa do YouTube, dia e hora).
 - `presenca.js`: a conexão com o Supabase usada pela sala.
 - `data/`: ruas, rio, matas e contorno das casas (`vista.json`), monumentos (`marcos.json`) e relevo (`relevo.json`), recortados em volta da praça por `recortar.py` (os da cidade inteira estão no histórico do git). Construções: Microsoft Building Footprints (ODbL).

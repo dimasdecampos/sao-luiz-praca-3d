@@ -16,6 +16,7 @@ import { fundo, soPerto, RAIO_FUNDO } from './fundo.js';
 import { projetor } from './projetor.js';
 import { circulo } from './circulo.js';
 import { exposicao } from './exposicao.js';
+import { agenda } from './agenda.js';
 import { rio } from './rio.js';
 import { horaCerta } from './programa.js';
 import { fundir } from './leve.js';
@@ -410,7 +411,7 @@ export async function criarCidade(area) {
     },
   });
   // de um lado da escadaria da Matriz, a câmera da exposição de fotos; do outro, a régua com o nível do rio. As duas abrem o círculo em volta do boneco
-  const roda = circulo(cena, area, renderer, { eu: () => eu }), expo = exposicao(cena, area, { chao: piso, circulo: roda }), regua = rio(cena, area, { chao: piso, circulo: roda }), pontos = [expo, regua];
+  const roda = circulo(cena, area, renderer, { eu: () => eu }), expo = exposicao(cena, area, { chao: piso, circulo: roda }), regua = rio(cena, area, { chao: piso, circulo: roda }), noCoreto = agenda(area, { onde: { x: elpidio.x, z: elpidio.y, raio: elpidio.raio }, circulo: roda }), pontos = [expo, regua, noCoreto];
   for (const q of pontos) q.botao.addEventListener('click', () => abrirPonto(q));
   largo.obstaculos.push(...expo.obstaculos, ...regua.obstaculos);
   clicaveis.push(cine.grupo, expo.grupo, regua.grupo);
@@ -466,7 +467,7 @@ export async function criarCidade(area) {
   }
 
   // toque sem arrastar: o boneco vai até lá
-  const abrirPonto = q => { teclas.clear(); if (eu.movendo) eu.pular(eu.posicao.x, eu.posicao.z, eu.rumo); q.abrir(distancia); }; // o boneco para onde está
+  const abrirPonto = q => { teclas.clear(); cine.sair(); if (abertura) abertura.t = 7; /* a câmera ainda descia: chega já, senão um painel fica no caminho dela */ if (eu.movendo) eu.pular(eu.posicao.x, eu.posicao.z, eu.rumo); q.abrir(distancia); }; // o boneco para onde está
   const pontoDe = o => { for (; o; o = o.parent) { const q = pontos.find(k => k.grupo === o); if (q) return q; } return null; };
   let apertou = null;
   renderer.domElement.addEventListener('pointerdown', e => {
