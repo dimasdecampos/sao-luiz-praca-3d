@@ -274,6 +274,27 @@ export function projetor(cena, area, tela3d, { x, z, chao, frente, assistindo, i
   }
 
   const vazado = buraco.material;
+  // para o vídeo da praça (video.js): o telão como estava em cada instante da filmagem (guardado, subindo, tocando), para a montagem repetir
+  function fita() {
+    const t = [], l = []; let i = 0, posto = -1, ligou = null, desligou = Infinity, ponto = 0, filme = null; // ligou, desligou: segundos da filmagem; ponto: em que segundo do vídeo ele estava ao ligar
+    return {
+      get ligou() { return ligou; }, get desligou() { return desligou; }, get ponto() { return ponto; },
+      cena: () => (filme ? cenaDe(filme.id, filme.parte) : null),
+      anotar(s) {
+        t.push(s); l.push({ altura, ligado, pano: pano.material }); if (!ligado) { if (ligou !== null && desligou === Infinity) desligou = s; return; }
+        if (ligou === null) { ligou = s; ponto = seg(); } desligou = Infinity; filme = { id: passando.video.youtube, parte: seg() / passando.video.dura };
+      },
+      abrir() { g.add(movel); i = 0; posto = -1; },
+      por(s) {
+        if (!t.length) return; while (i < t.length - 1 && t[i + 1] <= s) i++; while (i > 0 && t[i] > s) i--;
+        const a = l[i], b = l[i + 1] || a, k = b === a ? 0 : Math.min(1, Math.max(0, (s - t[i]) / (t[i + 1] - t[i]))), h = a.altura + (b.altura - a.altura) * k, video = a.ligado && buraco.material !== vazado; // sem a imagem do vídeo: o pano, e não um buraco
+        por(h); movel.visible = h > 0; pano.visible = !video; buraco.visible = video; facho.visible = a.ligado && h === 1; pano.material = a.pano; if (a.ligado) for (const r of rolos) r.rotation.x = -s * 3;
+        if (h !== posto && (posto < 0 || h === 0 || h === 1)) parou(); posto = h; // a sombra
+      },
+      fechar() { movel.visible = true; por(+emPe()); pano.visible = !ligado; buraco.visible = ligado; if (!altura && !ocupando) g.remove(movel); parou(); },
+    };
+  }
+  const cenaDe = (id, parte) => Promise.race([anuncio.cena(id, parte), new Promise(ok => setTimeout(ok, 2500, null))]);
   const longe = p => Math.hypot(p.x - x, p.z - z), olho = new THREE.Vector3();
   return {
     grupo: g, som: bSom, abrir, sair: () => ver(false),
@@ -284,8 +305,8 @@ export function projetor(cena, area, tela3d, { x, z, chao, frente, assistindo, i
     },
     estado, receber,
     // para a foto: a cena que vai no lugar do vídeo (o desenho não enxerga o tocador), posta só no quadro fotografado
-    cena: () => (ligado ? Promise.race([anuncio.cena(passando.video.youtube, seg() / passando.video.dura), new Promise(ok => setTimeout(ok, 2500, null))]) : null),
-    posar(material) { buraco.material = material && ligado ? material : vazado; },
+    cena: () => (ligado ? cenaDe(passando.video.youtube, seg() / passando.video.dura) : null), fita,
+    posar(material) { buraco.material = material || vazado; },
     get naTela() { // o vídeo está tocando e aparece no quadro?
       if (!ligado || situacao !== 1 || !quadroYT || quadroYT.style.visibility === 'hidden') return false;
       const r = quadroYT.getBoundingClientRect(), t = area.getBoundingClientRect(); return r.right > t.left && r.left < t.right && r.bottom > t.top && r.top < t.bottom;

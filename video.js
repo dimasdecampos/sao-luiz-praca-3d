@@ -72,7 +72,7 @@ function novoElenco() {
 }
 
 // ---------- a fita: por onde a câmera e o boneco passaram ----------
-function novaFita(camera, corpo, circulo) { // circulo: a fita das fotos e dos painéis do rio em volta do boneco (circulo.js)
+function novaFita(camera, corpo, circulo, telao) { // circulo: a fita das fotos e dos painéis em volta do boneco (circulo.js); telao: a do telão, que sobe e desce (projetor.js)
   const elenco = novoElenco();
   const partes = []; corpo.traverse(o => { if (o !== corpo) partes.push(o); });
   const t = [], cam = [], giro = [], pe = [], rumo = [], pose = [], visto = [], nevoa = [], abertura = [], peixe = [], grande = []; // abertura, peixe e grande: a lente (o campo de visão, o olho de peixe e a grande angular)
@@ -82,16 +82,16 @@ function novaFita(camera, corpo, circulo) { // circulo: a fita das fotos e dos p
   const achar = s => { while (i < t.length - 2 && t[i + 1] <= s) i++; while (i > 0 && t[i] > s) i--; return Math.min(1, Math.max(0, (s - t[i]) / (t[i + 1] - t[i]))); };
   const corte = k => cam[k].distanceTo(cam[k + 1]) > SALTO || pe[k].distanceTo(pe[k + 1]) > SALTO;
   return {
-    circulo, abrir: elenco.abrir, fechar: elenco.fechar,
+    circulo, telao, abrir(cena, outros) { elenco.abrir(cena, outros); telao.abrir(); }, fechar() { elenco.fechar(); telao.fechar(); },
     get dura() { return t.length > 1 ? t[t.length - 1] : 0; },
     anotar(s, fundo, outros) {
-      if (t.length && s <= t[t.length - 1]) return; elenco.anotar(s, outros); circulo.anotar(s);
+      if (t.length && s <= t[t.length - 1]) return; elenco.anotar(s, outros); circulo.anotar(s); telao.anotar(s);
       t.push(s); cam.push(camera.position.clone()); giro.push(camera.quaternion.clone()); pe.push(corpo.position.clone()); rumo.push(corpo.quaternion.clone()); visto.push(corpo.visible); nevoa.push(fundo); abertura.push(camera.fov); peixe.push(camera.userData.peixe || 0); grande.push(camera.userData.grande || 0);
       const v = new Float32Array(partes.length * 7); partes.forEach((o, n) => { o.position.toArray(v, n * 7); o.quaternion.toArray(v, n * 7 + 3); }); pose.push(v);
     },
     // põe a câmera e o boneco onde estavam no segundo s; devolve a distância da neblina
     por(s) {
-      elenco.por(s); const k = achar(s), a = i, pula = corte(a), perto = pula ? Math.round(k) : k, b = a + 1;
+      elenco.por(s); telao.por(s); const k = achar(s), a = i, pula = corte(a), perto = pula ? Math.round(k) : k, b = a + 1;
       let de = 0, ate = t[t.length - 1]; // o alisamento não atravessa um corte
       for (let n = a; n >= 0 && t[n + 1] > s - SUAVE * 2; n--) if (corte(n)) { de = n === a && k < .5 ? de : t[n + 1]; if (n !== a || k >= .5) break; }
       for (let n = a; n < t.length - 1 && t[n] < s + SUAVE * 2; n++) if (corte(n) && !(n === a && k >= .5)) { ate = t[n]; break; }
@@ -133,7 +133,8 @@ const podeCopiar = () => !CEL && 'MediaStreamTrackProcessor' in self && !!naviga
 // tem de ser chamada dentro do clique: o navegador só pergunta assim
 const pedirAba = () => navigator.mediaDevices.getDisplayMedia({ video: { displaySurface: 'browser', cursor: 'never', frameRate: 30 }, audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }, preferCurrentTab: true, selfBrowserSurface: 'include', surfaceSwitching: 'exclude' });
 
-async function copiarTelao(telao, fluxo, desde, dura, parou, andou) {
+// silencio: segundos sem som no começo (na filmagem o telão ligou depois)
+async function copiarTelao(telao, fluxo, desde, dura, silencio, parou, andou) {
   const TL = 1280, TA = 720, pedacos = [], som = [], espera = ms => new Promise(ok => setTimeout(ok, ms)), leitores = [];
   const [faixa] = fluxo.getVideoTracks(), [faixaSom] = fluxo.getAudioTracks(); let erro = null, cod = null, codSom = null, sr = 0, canais = 0;
   try {
@@ -169,11 +170,12 @@ async function copiarTelao(telao, fluxo, desde, dura, parou, andou) {
       const l = new MediaStreamTrackProcessor({ track: faixaSom }).readable.getReader(); leitores.push(l);
       while (!fim()) {
         const { value: a, done } = await ler(l); if (done) return; if (!a) continue;
-        if (comecou && (!sr || amostras / sr < dura)) {
+        if (comecou && (!sr || amostras / sr < silencio + dura)) {
           if (!codSom) {
             sr = a.sampleRate; canais = Math.min(2, a.numberOfChannels); const jeito = { codec: 'mp4a.40.2', sampleRate: sr, numberOfChannels: canais, bitrate: 192000 };
             if (!(await AudioEncoder.isConfigSupported(jeito)).supported) { a.close(); return; }
             codSom = new AudioEncoder({ output: (p, meta) => som.push([p, meta]), error: falhou }); codSom.configure(jeito);
+            for (const ate = Math.round(silencio * sr); amostras < ate;) { const m = Math.min(sr, ate - amostras), b = new AudioData({ format: 'f32-planar', sampleRate: sr, numberOfFrames: m, numberOfChannels: canais, timestamp: Math.round(amostras / sr * 1e6), data: new Float32Array(m * canais) }); amostras += m; codSom.encode(b); b.close(); }
           }
           const m = a.numberOfFrames, dados = new Float32Array(m * canais); for (let k = 0; k < canais; k++) a.copyTo(dados.subarray(k * m, k * m + m), { planeIndex: k, format: 'f32-planar' });
           const b = new AudioData({ format: 'f32-planar', sampleRate: sr, numberOfFrames: m, numberOfChannels: canais, timestamp: Math.round(amostras / sr * 1e6), data: dados }); amostras += m; codSom.encode(b); b.close();
@@ -217,7 +219,7 @@ export function filmadora(area, jogo) {
   const novo = (tag, classe, pai, texto = '') => { const el = document.createElement(tag); el.className = classe; el.textContent = texto; if (tag === 'button') el.type = 'button'; pai.append(el); return el; };
   const { camera, livreCam, tela, telao } = jogo;
   const PODE = CEL ? 'Deixe esta tela aberta até acabar.' : 'Pode usar outra aba enquanto isso; só não feche esta.';
-  let comTelao = true, pontoTelao = 0; // pontoTelao: em que segundo o vídeo do telão estava quando a filmagem começou
+  let comTelao = true;
   let fita = null, inicio = 0, dia = 0, fps = CEL ? 60 : 120, gerando = false;
 
   const abrir = novo('button', 'chip', area.querySelector('.vista-topo'), '🎬'); abrir.classList.add('video-abrir'); area.classList.add('pode-filmar'); abrir.title = 'Criar vídeo'; abrir.setAttribute('aria-label', 'Criar vídeo'); abrir.setAttribute('aria-expanded', false); novo('span', 'so-largo', abrir, 'Vídeo');
@@ -255,7 +257,7 @@ export function filmadora(area, jogo) {
   const soltarAba = f => { for (const t of f?.getTracks() || []) t.stop(); };
   function filmar() {
     if (fita || gerando) return;
-    fita = novaFita(camera, jogo.corpo(), jogo.circulo()); inicio = 0; dia = Date.now(); pontoTelao = telao.segundo; parar.textContent = `⏹ Parar 0:00 de ${relogioDe(MAX)}`; parar.hidden = false;
+    fita = novaFita(camera, jogo.corpo(), jogo.circulo(), telao.fita()); inicio = 0; dia = Date.now(); parar.textContent = `⏹ Parar 0:00 de ${relogioDe(MAX)}`; parar.hidden = false;
     acordada = CEL ? navigator.wakeLock?.request('screen').catch(() => null) : null; // a tela não apaga enquanto filma
   }
   let acordada = null;
@@ -318,7 +320,7 @@ export function filmadora(area, jogo) {
 
   // ---------- montando o vídeo ----------
   async function gerar(tipo, rolo = null) {
-    if (gerando) return; [L, A] = CEL && area.clientHeight > area.clientWidth ? [1080, 1920] : [1920, 1080]; const quanto = rolo ? rolo.dura : livreCam.duracao(tipo); let fluxo = null;
+    if (gerando) return; [L, A] = CEL && area.clientHeight > area.clientWidth ? [1080, 1920] : [1920, 1080]; const quanto = rolo ? rolo.dura : livreCam.duracao(tipo), vazio = rolo ? rolo.telao.ligou ?? quanto : 0, tocando = quanto - vazio; let fluxo = null; // vazio: quanto da filmagem passou antes de o telão ligar
     gerando = true;
     const n = fps, veu = novo('div', 'video-veu', area), caixa = novo('div', 'video-caixa', veu); caixa.setAttribute('role', 'dialog'); caixa.setAttribute('aria-label', 'Montando o vídeo');
     const titulo = novo('b', '', caixa, 'Preparando…'), barra = novo('progress', '', caixa), falta = novo('p', '', caixa, PODE), bCancelar = novo('button', 'chip', caixa, '✕ Cancelar');
@@ -327,24 +329,24 @@ export function filmadora(area, jogo) {
     const real = performance.now.bind(performance), dataReal = Date.now, canal = new MessageChannel(), respirar = () => new Promise(ok => { canal.port1.onmessage = ok; canal.port2.postMessage(0); }); // não para com a aba escondida
     let copia = null, filme = null; const acesa = CEL ? navigator.wakeLock?.request('screen').catch(() => null) : null; // a tela não apaga no meio
     try {
-      if (comTelao && telao.ligado && podeCopiar()) {
+      if (comTelao && telao.ligado && tocando > 1 && podeCopiar()) {
         jogo.pausar(true); // nesta parte a placa fica só para o vídeo do YouTube
         try {
-          const trecho = await escolherTrecho(caixa, quanto, rolo ? pontoTelao : telao.segundo, desistiu);
+          const trecho = await escolherTrecho(caixa, tocando, rolo ? rolo.telao.ponto : telao.segundo, desistiu);
           if (cancelado) { trecho?.fluxo && soltarAba(trecho.fluxo); return; } fluxo = trecho.fluxo;
           if (fluxo) {
-            veu.classList.add('fechado'); barra.max = quanto + 5; barra.value = 0; titulo.textContent = 'Etapa 1 de 2: copiando o telão'; falta.textContent = `Leva cerca de ${Math.ceil(quanto) + 8} s. Fique nesta aba até a etapa 2.`;
-            copia = await copiarTelao(telao, fluxo, trecho.desde, quanto, () => cancelado, s => { barra.value = s ? 5 + s : 0; }); if (cancelado) return;
+            veu.classList.add('fechado'); barra.max = tocando + 5; barra.value = 0; titulo.textContent = 'Etapa 1 de 2: copiando o telão'; falta.textContent = `Leva cerca de ${Math.ceil(tocando) + 8} s. Fique nesta aba até a etapa 2.`;
+            copia = await copiarTelao(telao, fluxo, trecho.desde, tocando, vazio, () => cancelado, s => { barra.value = s ? 5 + s : 0; }); if (cancelado) return;
           }
         } finally { telao.largar(); jogo.pausar(false); veu.classList.remove('fechado'); }
         titulo.textContent = 'Preparando…'; barra.hidden = false; barra.removeAttribute('value'); falta.textContent = PODE;
         if (copia) filme = tocarCopia(copia, respirar);
       }
-      const pronto = await Promise.race([Promise.all([import(MUXER), escolher(n), jogo.preparar(filme?.material), rolo?.circulo.preparar()]), desistiu]);
+      const pronto = await Promise.race([Promise.all([import(MUXER), escolher(n), jogo.preparar(filme?.material, rolo?.telao), rolo?.circulo.preparar()]), desistiu]);
       if (cancelado) return;
       const [{ Muxer, StreamTarget }, jeito] = pronto;
       const arquivo = emPedacos(), alvo = new StreamTarget({ onData: arquivo.receber, chunked: true, chunkSize: 4 * 1024 * 1024 }), mp4 = new Muxer({ target: alvo, fastStart: false, video: { codec: 'avc', width: L, height: A, frameRate: n }, ...(copia?.som && { audio: { codec: 'aac', numberOfChannels: copia.som.canais, sampleRate: copia.som.sr } }) });
-      for (const [pacote, meta] of copia?.som?.pacotes || []) mp4.addAudioChunk(pacote, meta);
+      for (const [pacote, meta] of copia?.som?.pacotes || []) if (!(pacote.timestamp >= (rolo?.telao.desligou ?? Infinity) * 1e6)) mp4.addAudioChunk(pacote, meta); // o telão desligou: acabou o som
       cod = new VideoEncoder({ output: (pedaco, meta) => mp4.addVideoChunk(pedaco, meta), error: x => { erro = x; } }); cod.configure(jeito);
       c.width = ceu.width = L; c.height = ceu.height = A; g = c.getContext('2d', { alpha: false }); pintado = -1e9; convite = 0;
 
@@ -356,7 +358,7 @@ export function filmadora(area, jogo) {
       const total = Math.max(1, Math.round(quanto * n)); barra.max = total;
       let contei = -1e9;
       for (let i = 0; i < total; i++) {
-        relogio = t0 + (i + 1) * 1000 / n; await filme?.em(i / n); jogo.passo(relogio, rolo, i / n); compor(relogio, 1 / n);
+        relogio = t0 + (i + 1) * 1000 / n; await filme?.em(Math.max(0, i / n - vazio)); jogo.passo(relogio, rolo, i / n); compor(relogio, 1 / n);
         const f = new VideoFrame(c, { timestamp: Math.round(i * 1e6 / n), duration: Math.round(1e6 / n) }); cod.encode(f, { keyFrame: i % (n * 2) === 0 }); f.close();
         do await respirar(); while (cod.encodeQueueSize > 4 && !erro && !cancelado);
         if (erro) throw erro; if (cancelado) return;

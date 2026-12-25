@@ -747,7 +747,7 @@ export async function criarCidade(area) {
       video = gravador.filmadora(area, {
         camera, livreCam, cena, outros: () => [...eu.outros(), ...animais.outros], tela: renderer.domElement, corpo: () => eu.grupo, circulo: roda.fita, pintar: ceu.pintar,
         telao: cine, pausar: sim => renderer.setAnimationLoop(sim ? null : rodar), // copiando o telão, a placa fica só para o vídeo
-        preparar: async material => { cine.sair(); roda.fechar(); cine.dormir(true); cine.posar(material || await cine.cena()); },
+        preparar: async (material, fita) => { /* fita: a do telão, na filmagem */ cine.sair(); roda.fechar(); cine.dormir(true); cine.posar(material || await (fita || cine).cena()); },
         comecar(t, L, A) {
           vista.p.copy(camera.position); vista.a.copy(controles.target); vista.solta = livreCam.solta; vista.lente = livreCam.lente; vista.peixe = livreCam.peixe; vista.grande = livreCam.grande;
           renderer.setAnimationLoop(null); gravando = true; teclas.clear(); abertura = null; antes = t; controles.enabled = false; eu.marcas(false); eu.congelar(true);
