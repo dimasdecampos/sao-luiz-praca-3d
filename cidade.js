@@ -393,7 +393,7 @@ export async function criarCidade(area) {
     igreja: { alto: subir.alturaIgreja + 14, dentro: (x, z) => { const [k, lz] = igr.local(x, z); return k > -igr.F - 1 && k < igr.F + 3 && Math.abs(lz) < igr.W / 2 + 1.5; } },
     natal: (por, cores, branco) => {
       const v3 = new THREE.Vector3(), F = matriz.comp / 2 + .45; fachada.updateMatrixWorld(true);
-      // os seis mastros vermelhos, onde chegam os cordões da torre: na rua, encostados na guia da praça; cada um desvia do que já está ali
+      // os seis mastros vermelhos, onde chegam os cordões da Matriz: na rua, encostados na guia da praça; cada um desvia do que já está ali
       const { a: sul, c: norte, dentro: pra } = FRENTE_IGREJA, mastros = [], ALTO = 4.6;
       for (let i = 0; i < 6; i++) {
         let melhor = null;
