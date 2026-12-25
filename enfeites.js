@@ -1,13 +1,25 @@
-// As luzes de Natal da praça: beiral e colunas do coreto, cordões do coreto até os lampiões, as copas e os troncos das árvores e o contorno da Matriz.
+// As luzes de Natal da praça: os cordões do alto da torre da Matriz até os postes vermelhos na beira da praça (foto do usuário, 25/12/2026), beiral e colunas do coreto, cordões do coreto até os lampiões, as copas e os troncos das árvores e o contorno da Matriz.
 // Cada lâmpada é um ponto de luz (noite.js): por(x, y, z, cor, tam, fase). Devolve os fios, em pares de pontos.
-export function enfeitar(por, CORES, BRANCO, { coreto: { x, z, y, R, giro }, postes, arvores, tufos, matriz }) {
+export function enfeitar(por, CORES, BRANCO, { coreto: { x, z, y, R, giro }, postes, arvores, tufos, matriz, mastros }) {
   let s = 91; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
   const fios = [], colorida = k => CORES[k % CORES.length];
   // de a até b, com a barriga caindo `cai` metros; uma lâmpada a cada `passo`
   const cordao = (a, b, cai, passo, cor, tam = .42) => {
     const d = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), n = Math.max(2, Math.round(d / passo)), em = t => [0, 1, 2].map(i => a[i] + (b[i] - a[i]) * t - (i === 1 ? cai * 4 * t * (1 - t) : 0));
-    for (let k = 0; k < n; k++) { const p = em((k + .5) / n), f0 = em(k / n), f1 = em((k + 1) / n); fios.push(...f0, ...f1); por(p[0], p[1] - .05, p[2], cor(k), tam, r() * 6.28); }
+    for (let k = 0; k < n; k++) { const p = em((k + .5) / n), f0 = em(k / n), f1 = em((k + 1) / n); fios.push(...f0, ...f1); por(p[0], p[1] - .05 - Math.max(0, tam - .5) * .3, p[2], cor(k), tam, r() * 6.28); }
   };
+  // da torre da Matriz (a do relógio) aos mastros [x, y do chão, z, altura], abertos em leque: laranja e branco frio, e amarelo quente na ponta de baixo
+  const alto = matriz(17.7, 7.45), ALARANJADO = '#ff5a24', FRIO = '#e4eeff', AMARELO = '#ffc55e';
+  mastros.forEach(([mx, my, mz, mh], i) => {
+    const topo = [mx, my + mh, mz], d = Math.hypot(topo[0] - alto[0], topo[1] - alto[1], topo[2] - alto[2]), n = Math.round(d / .95);
+    cordao(alto, topo, d * .022, .95, k => (k > n * .8 ? AMARELO : (k + i) % 2 ? ALARANJADO : FRIO), .95);
+    if (i) { const [ax, ay, az, ah] = mastros[i - 1]; cordao([ax, ay + ah - .15, az], [mx, my + mh - .15, mz], .45, .9, () => AMARELO, .3); } // o fio de um mastro ao outro
+    // o enfeite de néon no alto do mastro: uma vela na guirlanda, vermelha, verde ou branca, virada para a igreja
+    const cor = ['#ff2d22', '#22e05a', '#ff2d22', '#22e05a', '#22e05a', '#dfe8ff'][i % 6], p = mastros.at(-1), q = mastros[0], c = Math.hypot(p[0] - q[0], p[2] - q[2]), ux = (p[0] - q[0]) / c, uz = (p[2] - q[2]) / c;
+    const neon = (l, h) => por(mx + ux * l * 1.5, my + mh - 1 + h * 1.5, mz + uz * l * 1.5, cor, .34, r() * .6);
+    for (let k = 0; k < 16; k++) { const a = k / 16 * 6.283; neon(Math.cos(a) * .3, Math.sin(a) * .3 - .15); }
+    for (let k = 0; k < 7; k++) { neon(-.09, k * .09); neon(.09, k * .09); } neon(0, .66); neon(0, .76); neon(-.05, .7); neon(.05, .7);
+  });
   const canto = (k, raio, h) => { const a = -giro + Math.PI / 8 + k * Math.PI / 4; return [x + Math.cos(a) * raio, y + h, z + Math.sin(a) * raio]; };
   for (let k = 0; k < 8; k++) {
     cordao(canto(k, R * 1.15, 4.42), canto(k + 1, R * 1.15, 4.42), .1, .34, colorida); // beiral

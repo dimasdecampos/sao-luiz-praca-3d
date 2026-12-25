@@ -393,8 +393,18 @@ export async function criarCidade(area) {
     igreja: { alto: subir.alturaIgreja + 14, dentro: (x, z) => { const [k, lz] = igr.local(x, z); return k > -igr.F - 1 && k < igr.F + 3 && Math.abs(lz) < igr.W / 2 + 1.5; } },
     natal: (por, cores, branco) => {
       const v3 = new THREE.Vector3(), F = matriz.comp / 2 + .45; fachada.updateMatrixWorld(true);
+      // os seis mastros vermelhos, onde chegam os cordões da torre: na rua, encostados na guia da praça; cada um desvia do que já está ali
+      const { a: sul, c: norte, dentro: pra } = FRENTE_IGREJA, mastros = [], ALTO = 4.6;
+      for (let i = 0; i < 6; i++) {
+        let melhor = null;
+        for (let k = -8; k <= 8; k++) { const t = .1 + i * .16 + k * .008; let x = sul[0] + (norte[0] - sul[0]) * t, z = sul[1] + (norte[1] - sul[1]) * t, passos = 0; while (passos++ < 80 && largo.naPraca(x, z)) { x -= pra[0] * .1; z -= pra[1] * .1; } x -= pra[0] * .3; z -= pra[1] * .3;
+          const livre = Math.min(1.2, ...largo.obstaculos.map(o => Math.hypot(o.x - x, o.z - z) - (o.r || 0)).filter(Number.isFinite)) - Math.abs(k) * .02; if (!melhor || livre > melhor[0]) melhor = [livre, x, z]; }
+        mastros.push([melhor[1], piso(melhor[1], melhor[2]), melhor[2], ALTO]);
+      }
+      const paus = new THREE.InstancedMesh(new THREE.CylinderGeometry(.045, .06, ALTO, 8).translate(0, ALTO / 2, 0), new THREE.MeshLambertMaterial({ color: '#c8371f' }), mastros.length), lugar = new THREE.Matrix4();
+      mastros.forEach(([x, y, z], i) => { paus.setMatrixAt(i, lugar.makeTranslation(x, y, z)); largo.obstaculos.push({ x, z, r: .12 }); }); paus.name = 'mastros'; paus.castShadow = true; cena.add(paus);
       return enfeitar(por, cores, branco, {
-        coreto: { x: elpidio.x, z: elpidio.y, y: CORETO, R: RC, giro: giroC }, postes: largo.postes, arvores: largo.arvores.filter(a => Math.hypot(a.x - CENTRO.x, a.z - CENTRO.z) < 60), tufos: largo.tufos.filter(a => Math.hypot(a.x - CENTRO.x, a.z - CENTRO.z) < 60),
+        coreto: { x: elpidio.x, z: elpidio.y, y: CORETO, R: RC, giro: giroC }, postes: largo.postes, arvores: largo.arvores.filter(a => Math.hypot(a.x - CENTRO.x, a.z - CENTRO.z) < 60), tufos: largo.tufos.filter(a => Math.hypot(a.x - CENTRO.x, a.z - CENTRO.z) < 60), mastros,
         matriz: (y, l) => fachada.localToWorld(v3.set(F, y, l)).toArray(),
       });
     },
