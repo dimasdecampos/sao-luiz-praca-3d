@@ -7,9 +7,24 @@ import { CanvasTexture, MeshBasicMaterial, Quaternion, SRGBColorSpace, Vector3 }
 
 const MUXER = 'https://cdn.jsdelivr.net/npm/mp4-muxer@5.2.2/build/mp4-muxer.mjs'; // só é baixado na hora de gerar
 const CEL = /Android/.test(navigator.userAgent); // no celular: sem a cópia do telão (o navegador não deixa), menos memória, e em pé se ele estiver em pé
-let L = 1920, A = 1080; const MAX = CEL ? 30 : 60; // segundos: o mais longo que se filma ao vivo (o arquivo é montado na memória)
+let L = 1920, A = 1080; const TEMPOS = [30, 60, 120, 180], LEMBRA = 'jogo3d-video-tempo'; // segundos: até quanto se filma ao vivo, à escolha
+let MAX = 60; try { const n = +localStorage.getItem(LEMBRA); if (TEMPOS.includes(n)) MAX = n; } catch { /* sem armazenamento */ }
 const QUADROS = CEL ? { 60: 26e6, 30: 16e6 } : { 120: 40e6, 60: 26e6, 30: 16e6 }; // quadros por segundo: bits por segundo
 const SUAVE = .05, SALTO = 3; // segundos em volta para alisar os trancos da filmagem; metros de um quadro ao outro que contam como corte
+
+// o arquivo sai em pedaços, que o navegador pode guardar no disco: um vídeo longo não precisa caber na memória do celular
+function emPedacos() {
+  let comeco = null, fim = 0; const partes = [];
+  return {
+    receber(dados, lugar) {
+      if (!comeco) { if (lugar) throw new Error('o arquivo do vídeo saiu fora de ordem'); comeco = dados.slice(); fim = comeco.length; return; }
+      if (lugar + dados.length <= comeco.length) { comeco.set(dados, lugar); return; } // no fim, o tamanho é escrito lá no começo
+      if (lugar !== fim) throw new Error('o arquivo do vídeo saiu fora de ordem');
+      partes.push(new Blob([dados])); fim += dados.length;
+    },
+    juntar: () => new Blob([comeco, ...partes], { type: 'video/mp4' }),
+  };
+}
 
 export const podeFilmar = () => 'VideoEncoder' in self && 'VideoFrame' in self && (CEL || matchMedia('(pointer: fine)').matches);
 
@@ -57,7 +72,7 @@ function novoElenco() {
 }
 
 // ---------- a fita: por onde a câmera e o boneco passaram ----------
-function novaFita(camera, corpo) {
+function novaFita(camera, corpo, circulo) { // circulo: a fita das fotos e dos painéis do rio em volta do boneco (circulo.js)
   const elenco = novoElenco();
   const partes = []; corpo.traverse(o => { if (o !== corpo) partes.push(o); });
   const t = [], cam = [], giro = [], pe = [], rumo = [], pose = [], visto = [], nevoa = [], abertura = [], peixe = [], grande = []; // abertura, peixe e grande: a lente (o campo de visão, o olho de peixe e a grande angular)
@@ -67,10 +82,10 @@ function novaFita(camera, corpo) {
   const achar = s => { while (i < t.length - 2 && t[i + 1] <= s) i++; while (i > 0 && t[i] > s) i--; return Math.min(1, Math.max(0, (s - t[i]) / (t[i + 1] - t[i]))); };
   const corte = k => cam[k].distanceTo(cam[k + 1]) > SALTO || pe[k].distanceTo(pe[k + 1]) > SALTO;
   return {
-    abrir: elenco.abrir, fechar: elenco.fechar,
+    circulo, abrir: elenco.abrir, fechar: elenco.fechar,
     get dura() { return t.length > 1 ? t[t.length - 1] : 0; },
     anotar(s, fundo, outros) {
-      if (t.length && s <= t[t.length - 1]) return; elenco.anotar(s, outros);
+      if (t.length && s <= t[t.length - 1]) return; elenco.anotar(s, outros); circulo.anotar(s);
       t.push(s); cam.push(camera.position.clone()); giro.push(camera.quaternion.clone()); pe.push(corpo.position.clone()); rumo.push(corpo.quaternion.clone()); visto.push(corpo.visible); nevoa.push(fundo); abertura.push(camera.fov); peixe.push(camera.userData.peixe || 0); grande.push(camera.userData.grande || 0);
       const v = new Float32Array(partes.length * 7); partes.forEach((o, n) => { o.position.toArray(v, n * 7); o.quaternion.toArray(v, n * 7 + 3); }); pose.push(v);
     },
@@ -196,7 +211,7 @@ function tocarCopia({ pedacos, config, L: l, A: a }, respirar) {
   };
 }
 
-// jogo (cidade.js): cena, outros() (quem mais se mexe na praça: [{ grupo, depois() }]), telao (projetor.js), pausar(sim), camera, corpo() (o grupo do boneco), tela (o canvas do 3D), pintar(g, w, h) (o céu), livreCam,
+// jogo (cidade.js): cena, outros() (quem mais se mexe na praça: [{ grupo, depois() }]), telao (projetor.js), pausar(sim), camera, corpo() (o grupo do boneco), circulo() (uma fita nova do círculo de fotos), tela (o canvas do 3D), pintar(g, w, h) (o céu), livreCam,
 // preparar() (promessa), comecar(relogio), passo(relogio, fita, segundo), terminar()
 export function filmadora(area, jogo) {
   const novo = (tag, classe, pai, texto = '') => { const el = document.createElement(tag); el.className = classe; el.textContent = texto; if (tag === 'button') el.type = 'button'; pai.append(el); return el; };
@@ -205,20 +220,29 @@ export function filmadora(area, jogo) {
   let comTelao = true, pontoTelao = 0; // pontoTelao: em que segundo o vídeo do telão estava quando a filmagem começou
   let fita = null, inicio = 0, dia = 0, fps = CEL ? 60 : 120, gerando = false;
 
-  const abrir = novo('button', 'chip', area.querySelector('.vista-topo'), '🎬'); abrir.title = 'Criar vídeo'; abrir.setAttribute('aria-label', 'Criar vídeo'); abrir.setAttribute('aria-expanded', false); novo('span', 'so-largo', abrir, 'Vídeo');
+  const abrir = novo('button', 'chip', area.querySelector('.vista-topo'), '🎬'); abrir.classList.add('video-abrir'); area.classList.add('pode-filmar'); abrir.title = 'Criar vídeo'; abrir.setAttribute('aria-label', 'Criar vídeo'); abrir.setAttribute('aria-expanded', false); novo('span', 'so-largo', abrir, 'Vídeo');
   const menu = novo('div', 'video-menu', area); menu.hidden = true; menu.setAttribute('role', 'dialog'); menu.setAttribute('aria-label', 'Criar vídeo');
   novo('b', '', menu, 'Criar vídeo em Full HD');
   const linhaFps = novo('div', 'video-linha', menu), botoesFps = Object.keys(QUADROS).map(Number).sort((a, b) => b - a).map(n => {
     const b = novo('button', 'chip', linhaFps, `${n} quadros`); b.addEventListener('click', () => { fps = n; marcar(); }); return [n, b];
   });
   const relogioDe = s => { const t = Math.floor(s + .05); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; }, segundos = s => `${Math.round(s * 10) / 10} s`.replace('.', ',');
-  const marcar = () => { for (const [n, b] of botoesFps) b.setAttribute('aria-pressed', n === fps); }; marcar();
+  const linhaTempo = novo('div', 'video-linha', menu), botoesTempo = TEMPOS.map(n => {
+    const b = novo('button', 'chip', linhaTempo, n < 60 ? `${n} s` : `${n / 60} min`); b.setAttribute('aria-label', `Filmar até ${n < 60 ? `${n} segundos` : n === 60 ? '1 minuto' : `${n / 60} minutos`}`);
+    b.addEventListener('click', () => { MAX = n; try { localStorage.setItem(LEMBRA, n); } catch { /* sem armazenamento */ } marcar(); }); return [n, b];
+  });
+  linhaTempo.setAttribute('role', 'group'); linhaTempo.setAttribute('aria-label', 'Até quanto tempo filmar');
+  const aviso = document.createElement('p');
+  const marcar = () => {
+    for (const [n, b] of botoesFps) b.setAttribute('aria-pressed', n === fps); for (const [n, b] of botoesTempo) b.setAttribute('aria-pressed', n === MAX);
+    aviso.textContent = `Filme até ${MAX < 60 ? `${MAX} segundos` : MAX === 60 ? '1 minuto' : `${MAX / 60} minutos`} andando à vontade; dá para parar antes. O arquivo fica com até ${Math.round(QUADROS[fps] * MAX / 8e6 / 10) * 10} MB. Depois ${CEL ? 'o site monta o vídeo, sem picotar: em pé ou deitado, como estiver o celular. O telão sai como imagem parada e sem som.' : 'você escolhe o trecho do telão e o site monta o vídeo, sem picotar.'}${CEL && MAX > 60 ? ' Vídeo longo demora para montar: com 30 quadros fica bem mais rápido.' : ''}`;
+  }; marcar();
   const bTelao = novo('button', 'chip', menu, '📺 Com o vídeo e o som do telão'); bTelao.addEventListener('click', () => { comTelao = !comTelao; bTelao.setAttribute('aria-pressed', comTelao); }); bTelao.setAttribute('aria-pressed', comTelao);
   const opcao = (texto, fazer) => { const b = novo('button', 'chip', menu, texto); b.addEventListener('click', () => { mostrar(false); fazer(); }); return b; };
   opcao('⏺ Filmar agora', filmar);
   const bAngulos = opcao('📍 Passar pelos ângulos guardados', () => gerar('angulos'));
   opcao('✨ Tour pronto', () => gerar('tour'));
-  novo('p', '', menu, `Filme até ${MAX} segundos andando à vontade. Depois ${CEL ? 'o site monta o vídeo, sem picotar: em pé ou deitado, como estiver o celular. O telão sai como imagem parada e sem som.' : 'você escolhe o trecho do telão e o site monta o vídeo, sem picotar.'}`);
+  menu.append(aviso);
   function mostrar(sim) {
     menu.hidden = !sim; abrir.setAttribute('aria-expanded', sim); if (!sim) return;
     bTelao.hidden = !telao.ligado || !podeCopiar(); bAngulos.disabled = livreCam.guardados < 2; bAngulos.title = bAngulos.disabled ? 'Guarde pelo menos 2 ângulos no botão 🎥 Câmera' : '';
@@ -231,9 +255,12 @@ export function filmadora(area, jogo) {
   const soltarAba = f => { for (const t of f?.getTracks() || []) t.stop(); };
   function filmar() {
     if (fita || gerando) return;
-    fita = novaFita(camera, jogo.corpo()); inicio = 0; dia = Date.now(); pontoTelao = telao.segundo; parar.textContent = '⏹ Parar 0 s'; parar.hidden = false;
+    fita = novaFita(camera, jogo.corpo(), jogo.circulo()); inicio = 0; dia = Date.now(); pontoTelao = telao.segundo; parar.textContent = `⏹ Parar 0:00 de ${relogioDe(MAX)}`; parar.hidden = false;
+    acordada = CEL ? navigator.wakeLock?.request('screen').catch(() => null) : null; // a tela não apaga enquanto filma
   }
+  let acordada = null;
   function cortar() {
+    acordada?.then(x => x?.release()); acordada = null;
     const f = fita; fita = null; parar.hidden = true; parar.blur(); if (f && f.dura > .3) gerar('fita', f);
   }
 
@@ -313,10 +340,10 @@ export function filmadora(area, jogo) {
         titulo.textContent = 'Preparando…'; barra.hidden = false; barra.removeAttribute('value'); falta.textContent = PODE;
         if (copia) filme = tocarCopia(copia, respirar);
       }
-      const pronto = await Promise.race([Promise.all([import(MUXER), escolher(n), jogo.preparar(filme?.material)]), desistiu]);
+      const pronto = await Promise.race([Promise.all([import(MUXER), escolher(n), jogo.preparar(filme?.material), rolo?.circulo.preparar()]), desistiu]);
       if (cancelado) return;
-      const [{ Muxer, ArrayBufferTarget }, jeito] = pronto;
-      const alvo = new ArrayBufferTarget(), mp4 = new Muxer({ target: alvo, fastStart: false, video: { codec: 'avc', width: L, height: A, frameRate: n }, ...(copia?.som && { audio: { codec: 'aac', numberOfChannels: copia.som.canais, sampleRate: copia.som.sr } }) });
+      const [{ Muxer, StreamTarget }, jeito] = pronto;
+      const arquivo = emPedacos(), alvo = new StreamTarget({ onData: arquivo.receber, chunked: true, chunkSize: 4 * 1024 * 1024 }), mp4 = new Muxer({ target: alvo, fastStart: false, video: { codec: 'avc', width: L, height: A, frameRate: n }, ...(copia?.som && { audio: { codec: 'aac', numberOfChannels: copia.som.canais, sampleRate: copia.som.sr } }) });
       for (const [pacote, meta] of copia?.som?.pacotes || []) mp4.addAudioChunk(pacote, meta);
       cod = new VideoEncoder({ output: (pedaco, meta) => mp4.addVideoChunk(pedaco, meta), error: x => { erro = x; } }); cod.configure(jeito);
       c.width = ceu.width = L; c.height = ceu.height = A; g = c.getContext('2d', { alpha: false }); pintado = -1e9; convite = 0;
@@ -339,12 +366,12 @@ export function filmadora(area, jogo) {
         }
       }
       await cod.flush(); if (erro) throw erro; mp4.finalize();
-      entregar(new Blob([alvo.buffer], { type: 'video/mp4' }), n, total / n);
+      entregar(arquivo.juntar(), n, total / n);
     } catch (x) { console.error(x); avisar(`Não deu para criar o vídeo: ${x.message || x}.`); }
     finally {
       delete performance.now; Date.now = dataReal; removeEventListener('keydown', tecla, true); canal.port1.close();
       if (cod && cod.state !== 'closed') cod.close();
-      acesa?.then(x => x?.release()); soltarAba(fluxo); filme?.fechar(); if (!comecou) jogo.largar();
+      acesa?.then(x => x?.release()); soltarAba(fluxo); filme?.fechar(); if (!comecou) jogo.largar(); rolo?.circulo.fechar();
       if (comecou) { if (rolo) rolo.fechar(); else livreCam.mostrar(); jogo.terminar(); }
       c.width = c.height = ceu.width = ceu.height = 1; veu.remove(); gerando = false;
     }
@@ -363,7 +390,7 @@ export function filmadora(area, jogo) {
     // depois de cada quadro desenhado na tela (t em ms)
     anotar(t, fundo) {
       if (!fita) return; inicio ||= t; const s = (t - inicio) / 1000; fita.anotar(s, fundo, jogo.outros());
-      const texto = `⏹ Parar ${Math.floor(s)} s`; if (parar.textContent !== texto) parar.textContent = texto;
+      const texto = `⏹ Parar ${relogioDe(s)} de ${relogioDe(MAX)}`; if (parar.textContent !== texto) parar.textContent = texto;
       if (s >= MAX) cortar();
     },
   };

@@ -659,7 +659,7 @@ export async function criarCidade(area) {
     if (!fita) eu.andar(dt); animais.quadro(dt, !!fita); igrejaQuadro(dt);
     if (gravando && fita) { // o vídeo do que foi filmado ao vivo: a câmera e o boneco refazem o caminho anotado
       const longe = fita.por(segundo); eu.acompanhar(); cena.fog.far = longe; cena.fog.near = longe - 310;
-      antesDaLente(); morros.quadro(camera); renderer.render(cena, camera); especiais.quadro(camera); return;
+      antesDaLente(); morros.quadro(camera); renderer.render(cena, camera); especiais.quadro(camera); fita.circulo.desenhar(segundo, camera); return;
     }
     if (FILME && filme.livre) { // câmera do roteiro do filme, sem a de seguir o boneco
       filme.livre(camera); eu.grupo.visible = filme.boneco !== false; morros.quadro(camera); renderer.render(cena, camera); papo.quadro(camera, false); ui.quadro(camera); return;
@@ -744,7 +744,7 @@ export async function criarCidade(area) {
     if (gravador?.podeFilmar()) {
       const vista = { p: new THREE.Vector3(), a: new THREE.Vector3(), solta: false };
       video = gravador.filmadora(area, {
-        camera, livreCam, cena, outros: () => [...eu.outros(), ...animais.outros], tela: renderer.domElement, corpo: () => eu.grupo, pintar: ceu.pintar,
+        camera, livreCam, cena, outros: () => [...eu.outros(), ...animais.outros], tela: renderer.domElement, corpo: () => eu.grupo, circulo: roda.fita, pintar: ceu.pintar,
         telao: cine, pausar: sim => renderer.setAnimationLoop(sim ? null : rodar), // copiando o telão, a placa fica só para o vídeo
         preparar: async material => { cine.sair(); roda.fechar(); cine.dormir(true); cine.posar(material || await cine.cena()); },
         comecar(t, L, A) {

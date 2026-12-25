@@ -162,8 +162,66 @@ export function circulo(cena, area, renderer, { eu }) {
   // onde a imagem grande fica na tela (pixels), acima da barra
   function lugar(razao, W, H) { const topo = 20, sobra = H - topo - (barra.offsetHeight || 100) - 40, w = Math.min(W * .94, sobra * razao), h = w / razao; return { x: (W - w) / 2, y: topo + (sobra - h) / 2, w, h }; }
 
+  // desenha a camada do círculo por cima da praça já desenhada
+  function pintar(camera) {
+    const antes = camera.layers.mask, limpa = renderer.autoClear; camera.layers.set(CAMADA); renderer.autoClear = false; cena.matrixWorldAutoUpdate = false;
+    renderer.clearDepth(); renderer.render(cena, camera);
+    cena.matrixWorldAutoUpdate = true; renderer.autoClear = limpa; camera.layers.mask = antes;
+  }
+
+  // ---------- para o vídeo (video.js): o que estava no ar em cada instante, anotado na filmagem e desenhado de novo na montagem, com malhas próprias ----------
+  // cada peça: lugar (3), giro (4), largura, altura, curva, quanto aparece, claridade e quanto já veio para a frente
+  function fita() {
+    const t = [], cenas = [], malhas = new Map(), grandes = new Map(), v = new Float32Array(13); let i = 0, grupo = null, fundo = null;
+    const anotada = o => { const s = o.userData, u = o.material.uniforms; return { foto: u.foto.value, razao: u.imagem.value, item: s.item || null, v: Float32Array.of(...s.cru, u.k.value, u.claro.value, s.z || 0) }; };
+    const malha = o => {
+      if (!malhas.has(o)) { const m = new THREE.Mesh(plano, papel()), placa = !!o.userData.filtro; m.material.uniforms.canto.value = placa ? .5 : .025; m.userData.ordem = placa ? 5 : 0; m.frustumCulled = false; m.layers.set(CAMADA); grupo.add(m); malhas.set(o, m); }
+      return malhas.get(o);
+    };
+    return {
+      anotar(s) {
+        if (t.length && s - t[t.length - 1] < .03) return; t.push(s);
+        cenas.push(holo.visible && brilho ? { k: veu.material.uniforms.k.value, pecas: new Map([...placas, ...fichas].filter(o => o.visible && o.userData.cru && o.material.uniforms.foto.value).map(o => [o, anotada(o)])) } : null);
+      },
+      // antes de montar: as fotos que foram abertas, em tamanho grande (sem elas, vai a miniatura)
+      async preparar() {
+        const abertas = new Set(); for (const c of cenas) if (c) for (const { item, v: x } of c.pecas.values()) if (x[12] > 0 && item && !item.textura) abertas.add(item);
+        await Promise.all([...abertas].map(item => Promise.race([new Promise(ok => setTimeout(ok, 12e3)), (async () => {
+          try {
+            const img = new Image(); img.crossOrigin = 'anonymous'; img.src = typeof item.grande === 'function' ? item.grande() : item.grande; await img.decode();
+            const e = Math.min(1, 1920 / Math.max(img.width, img.height)), c = document.createElement('canvas'); c.width = Math.round(img.width * e); c.height = Math.round(img.height * e); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+            const x = new THREE.CanvasTexture(c); x.colorSpace = THREE.SRGBColorSpace; x.anisotropy = 4; grandes.set(item, x);
+          } catch { /* fica a miniatura */ }
+        })()])));
+      },
+      // por cima da praça, o círculo como estava no segundo s
+      desenhar(s, camera) {
+        if (!t.length) return; while (i < t.length - 1 && t[i + 1] <= s) i++; while (i > 0 && t[i] > s) i--;
+        const f = i < t.length - 1 ? Math.min(1, Math.max(0, (s - t[i]) / (t[i + 1] - t[i]))) : 0, a = cenas[i], b = f ? cenas[i + 1] : a, perto = f < .5 ? a : b; if (!a && !b) return;
+        if (!grupo) { grupo = new THREE.Group(); fundo = new THREE.Mesh(veu.geometry, veu.material.clone()); fundo.frustumCulled = false; fundo.renderOrder = -10; fundo.layers.set(CAMADA); grupo.add(fundo); cena.add(grupo); }
+        fundo.material.uniforms.k.value = (a?.k || 0) * (1 - f) + (b?.k || 0) * f; for (const m of malhas.values()) m.visible = false;
+        for (const o of new Set([...(a?.pecas.keys() || []), ...(b?.pecas.keys() || [])])) {
+          const x = a?.pecas.get(o), y = b?.pecas.get(o), juntas = x && y && x.foto === y.foto, d = juntas ? x : perto?.pecas.get(o); if (!d) continue;
+          v.set(d.v); if (juntas) { const vira = x.v[3] * y.v[3] + x.v[4] * y.v[4] + x.v[5] * y.v[5] + x.v[6] * y.v[6] < 0 ? -1 : 1; for (let n = 0; n < 13; n++) v[n] = x.v[n] * (1 - f) + y.v[n] * f * (n > 2 && n < 7 ? vira : 1); }
+          const m = malha(o), u = m.material.uniforms, z = suave(v[12]); let lado = v[7], altura = v[8]; m.visible = true; m.position.fromArray(v); m.quaternion.fromArray(v, 3).normalize();
+          if (z > 0) { // a escolhida enche o quadro do vídeo: nele não há a barra de botões
+            const D = 1.4, e = 2 * D * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)), h = Math.min(.92, camera.aspect * .94 / d.razao) * e;
+            p2.set(0, 0, -D).applyQuaternion(camera.quaternion).add(camera.position); m.position.lerp(p2, z); m.quaternion.slerp(camera.quaternion, z); lado += (h * d.razao - lado) * z; altura += (h - altura) * z;
+          }
+          m.scale.set(lado, altura, 1); m.renderOrder = z > 0 ? 10 : m.userData.ordem; m.material.depthTest = !z;
+          u.foto.value = (z > 0 && grandes.get(d.item)) || d.foto; u.imagem.value = d.razao; u.razao.value = lado / altura; u.lado.value = lado; u.curva.value = v[9] * (1 - z); u.k.value = v[10]; u.claro.value = v[11];
+        }
+        const estava = holo.visible; holo.visible = false; grupo.visible = true; grupo.updateMatrixWorld(true); pintar(camera); holo.visible = estava; grupo.visible = false;
+      },
+      fechar() { // solta tudo da placa de vídeo; o que ainda estiver no ar volta para ela sozinho
+        for (const c of cenas) if (c) for (const { foto } of c.pecas.values()) foto.dispose();
+        for (const x of grandes.values()) x.dispose(); for (const m of malhas.values()) m.material.dispose(); fundo?.material.dispose(); if (grupo) cena.remove(grupo); grupo = null; malhas.clear(); grandes.clear(); t.length = cenas.length = 0;
+      },
+    };
+  }
+
   return {
-    abrir, fechar, get aberta() { return aberta; },
+    abrir, fechar, fita, get aberta() { return aberta; },
     mudou(quem) { if (aberta && modo === quem) { const n = foco; itens = quem.itens(); filtrar(); paginar(pagina, true); if (n >= 0 && itens[n]) focar(n); } }, // chegaram as fotos ou uma leitura nova
     tocar(raio) { if (foco >= 0) { focar(-1); return; } const o = qual(raio); if (o?.userData.filtro) trocar(o.userData.filtro); else if (o?.userData.item) focar(o.userData.n); },
     passarPor(raio) { sobre = aberta && foco < 0 ? qual(raio) : null; if (aberta) renderer.domElement.style.cursor = sobre ? 'pointer' : ''; },
@@ -197,6 +255,7 @@ export function circulo(cena, area, renderer, { eu }) {
         const s = o.userData, u = o.material.uniforms, a = base + s.a + giro + entra; s.k = ate(s.k, aberta && foco < 0 ? 1 : 0, dt * 2.5); s.luz = ate(s.luz, o === sobre ? 1 : 0, dt * 6); o.visible = s.k > 0; if (!o.visible) continue;
         const h = s.alt * (.6 + .4 * suave(s.k)) * (1 + s.luz * .12); o.position.set(p.x + Math.sin(a) * ANEL, p.y + .21 + Math.sin(tempo * .9 + s.a * 5) * .02, p.z + Math.cos(a) * ANEL);
         olha.set(p.x, o.position.y + .5, p.z); o.quaternion.setFromRotationMatrix(m4.lookAt(olha, o.position, cima)); o.scale.set(h * u.razao.value, h, 1); u.lado.value = h * u.razao.value; u.curva.value = 1 / ANEL; u.k.value = suave(s.k);
+        s.cru = [...o.position.toArray(), ...o.quaternion.toArray(), h * u.razao.value, h, 1 / ANEL];
       }
       for (const o of fichas) {
         const s = o.userData, u = o.material.uniforms, escolhida = foco >= 0 && s.n === foco, a = base + s.a + desloca + giro + entra;
@@ -208,6 +267,7 @@ export function circulo(cena, area, renderer, { eu }) {
         const nasce = suave(s.k), r = s.r * (.55 + .45 * nasce), f = s.item, forma = modo.globo ? 1 : f.razao, h = Math.min(s.larg / forma, s.alt) * (.5 + .5 * nasce) * (1 + s.luz * .06); let lado = h * forma, altura = h;
         p1.set(p.x + Math.sin(a) * r, p.y + 1.6 + (s.y - 1.6) * nasce + Math.sin(tempo * .9 + s.i * 2.1) * .03, p.z + Math.cos(a) * r);
         olha.set(p.x, p1.y + (p.y + 1.8 - p1.y) * .7, p.z); q1.setFromRotationMatrix(m4.lookAt(olha, p1, cima));
+        s.cru = [...p1.toArray(), ...q1.toArray(), lado, altura, 1 / r];
         if (s.z > 0) { // voando até a frente da câmera, no lugar exato em que a imagem grande entra
           const z = suave(s.z), px = lugar(f.razao, W, H), D = 1.4, e = 2 * D * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) / H;
           p2.set((px.x + px.w / 2 - W / 2) * e, (H / 2 - px.y - px.h / 2) * e, -D).applyQuaternion(camera.quaternion).add(camera.position); q2.copy(camera.quaternion);
@@ -223,10 +283,7 @@ export function circulo(cena, area, renderer, { eu }) {
     },
     // depois de desenhar a praça: o círculo por cima dela
     desenhar(camera) {
-      if (!holo.visible) return;
-      const antes = camera.layers.mask, limpa = renderer.autoClear; camera.layers.set(CAMADA); renderer.autoClear = false; cena.matrixWorldAutoUpdate = false;
-      renderer.clearDepth(); renderer.render(cena, camera);
-      cena.matrixWorldAutoUpdate = true; renderer.autoClear = limpa; camera.layers.mask = antes;
+      if (holo.visible) pintar(camera);
     },
   };
 }

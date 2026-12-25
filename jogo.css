@@ -237,3 +237,6 @@ button:focus-visible, input:focus-visible, .perfil-cor-livre:focus-within { outl
 @keyframes circulo-clarao { from { opacity: .85; } to { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .circulo-clarao { animation-duration: .01s; } .circulo-grande { transition: none; } }
 .circulo-aberto .vista-projetor, .circulo-aberto .vista-falar, .circulo-aberto .vista-gestos, .circulo-aberto .vista-frases, .circulo-aberto .vista-nota, .circulo-aberto .vista-nomes, .circulo-aberto .vista-topo, .circulo-aberto .vista-passear { display: none !important; }
+/* dentro do círculo de fotos ou do rio, só o botão de vídeo fica no alto (para quem pode filmar) */
+.circulo-aberto.pode-filmar .vista-topo { display: flex !important; }
+.circulo-aberto .vista-topo > :not(.video-abrir) { display: none; }
