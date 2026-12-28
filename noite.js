@@ -119,6 +119,7 @@ export function noite({ cena, area, renderer, ceu: { hemisferio, sol }, chao, la
     mistura(cena.fog.color, NEVOA, t, n); mistura(sol.color, SOL, t, n); mistura(hemisferio.color, CEU, t, n); mistura(hemisferio.groundColor, CHAO, t, n);
     sol.intensity = (2.4 - 1.2 * t) * (1 - n) + (.24 + .3 * luar) * n; hemisferio.intensity = (1.7 - .3 * t) * (1 - n) + (.47 + .12 * luar) * n; // noite de lua cheia mais clara, mas fraca: os lampiões aparecem
     for (const [m, dia, noc] of brilhos) m.emissiveIntensity = dia + (noc - dia) * n;
+    area.classList.toggle('escura', n > .5); // os botões de vidro escurecem junto (jogo.css)
     brilhantes.visible = n > .02; if (cordoes && cordoes[1].visible !== brilhantes.visible) { for (const o of cordoes) o.visible = brilhantes.visible; luzes(brilhantes.visible); } ceuEstrelado.visible = n > .3;
   }
   acertar();
