@@ -90,8 +90,8 @@ function umaSo(p, e, agora, foto) {
   p.item.link = AGENDA; p.item.textoLink = COMPLETA; p.pronto(`${e.titulo}: ${q.toLowerCase()}${e.local ? `, ${e.local}` : ''}`);
 }
 
-// onde: { x, z, raio }: o coreto
-export function agenda(area, { onde, circulo }) {
+// onde: { x, z }: o coreto; dentro(p): o boneco está nele, a mesma medida do botão de ligar o telão (projetor.js)
+export function agenda(area, { onde, dentro, circulo }) {
   const letra = getComputedStyle(area).fontFamily, fotos = new Map(), paineis = new Map(); let eventos = null, falhou = false, pedi = -1e9, vez = 1, itens = null, chave = '';
   const caixa = document.createElement('div'); caixa.className = 'vista-projetor agenda-convite'; caixa.hidden = true; area.querySelector('.aqui').append(caixa);
   const botao = document.createElement('button'); botao.type = 'button'; botao.className = 'chip'; rotular(botao, 'agenda', 'Agenda da cidade'); caixa.append(botao);
@@ -117,9 +117,10 @@ export function agenda(area, { onde, circulo }) {
   return {
     grupo: new THREE.Group(), botao, obstaculos: [], diante: [onde.x, onde.z],
     abrir(distancia) { montar(); circulo.abrir(quadroAgenda, distancia); if (performance.now() - pedi > 60e3) atualizar(); },
-    perto: p => dista(p) < onde.raio + 1.5,
+    perto: dentro,
     quadro(dt, p, solta) {
-      if ((vez += dt) < .3) return; vez = 0; const d = dista(p); caixa.hidden = solta || circulo.aberta || d > onde.raio + 1.5;
+      caixa.hidden = solta || circulo.aberta || !dentro(p) || area.classList.contains('assistindo'); // com o telão na frente, só os botões dele
+      if ((vez += dt) < .3) return; vez = 0; const d = dista(p);
       if (d < CARREGA && !document.hidden && performance.now() - pedi > (falhou ? 30e3 : RELER)) atualizar();
     },
   };

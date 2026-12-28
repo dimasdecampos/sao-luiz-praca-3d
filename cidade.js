@@ -417,7 +417,7 @@ export async function criarCidade(area) {
     },
   });
   // de um lado da escadaria da Matriz, a câmera da exposição de fotos; do outro, a régua com o nível do rio. As duas abrem o círculo em volta do boneco
-  const roda = circulo(cena, area, renderer, { eu: () => eu }), expo = exposicao(cena, area, { chao: piso, circulo: roda }), regua = rio(cena, area, { chao: piso, circulo: roda }), noCoreto = agenda(area, { onde: { x: elpidio.x, z: elpidio.y, raio: elpidio.raio }, circulo: roda }), pontos = [expo, regua, noCoreto];
+  const roda = circulo(cena, area, renderer, { eu: () => eu }), expo = exposicao(cena, area, { chao: piso, circulo: roda }), regua = rio(cena, area, { chao: piso, circulo: roda }), noCoreto = agenda(area, { onde: { x: elpidio.x, z: elpidio.y }, dentro: cine.perto, circulo: roda }), pontos = [expo, regua, noCoreto];
   for (const q of pontos) q.botao.addEventListener('click', () => abrirPonto(q));
   largo.obstaculos.push(...expo.obstaculos, ...regua.obstaculos);
   clicaveis.push(cine.grupo, expo.grupo, regua.grupo);
