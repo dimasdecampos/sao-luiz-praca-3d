@@ -15,6 +15,7 @@ import { jerivas } from './jerivas.js';
 import { porBancos } from './bancos.js';
 import { porLuminarias } from './luminarias.js';
 import { porFlores } from './flores.js';
+import { monumento, LADO } from './monumento.js';
 import { BRISA, vento } from './vento.js';
 import { ruido } from './nuvens.js';
 import { PLANTA } from './praca-planta.js'; // canteiros, árvores, bancos, postes, lixeiras e piso do miolo da praça: mudar em planta/planta.py
@@ -50,7 +51,7 @@ const MURETA = .5, BUSTO_BRANCO = { x: 45.5, z: 5.7 };
 const nosCanteiros = (x, z, folga = 0) => CANTEIROS.some(p => dentro(p, x, z) || (folga && aPoligono(p, x, z) < folga));
 // a beirada da praça voltada para a Matriz: a pipoqueira se orienta por ela (bichos.js)
 export const FRENTE_IGREJA = { a: [15.7, 29.6], c: [30.2, -.7], dentro: [-.9, -.43] }; // a: ponta sul, c: ponta norte, dentro: para o miolo da praça
-const BUSTO = { x: PLANTA.busto[0], z: PLANTA.busto[1] }; // Dr. Oswaldo Cruz, no meio da entrada da Prefeitura, de frente para o coreto
+const BUSTO = { x: PLANTA.busto[0], z: PLANTA.busto[1] }; // Dr. Oswaldo Cruz, no meio da entrada da Prefeitura (monumento.js)
 // faixas de pedestre (OpenStreetMap)
 const FAIXAS = [[61.7, 2.8], [15.7, 43], [36.6, -4.6], [-35.4, 10.5], [-17.2, -25.4], [20.7, -15.1], [-9.7, -29.5]];
 
@@ -478,13 +479,9 @@ export function praca(cena, sup, d, { sol, rumoSol, celular, aniso }) {
 
   cena.add(policia(sup(POLICIA.x, POLICIA.z)));
 
-  // busto do Dr. Oswaldo Cruz: pedestal de granito e o busto de bronze
-  const busto = new THREE.Group(), granito = new THREE.MeshLambertMaterial({ color: '#9c968c' }), bronze = new THREE.MeshLambertMaterial({ color: '#4d4a3c' });
-  const bloco = (geo2, mat, y) => { const o = new THREE.Mesh(geo2, mat); o.position.y = y; o.castShadow = o.receiveShadow = true; busto.add(o); };
-  bloco(new THREE.BoxGeometry(2.4, .3, 2.4), granito, .15); bloco(new THREE.BoxGeometry(1.5, 1.8, 1.5), granito, 1.2); bloco(new THREE.BoxGeometry(1.8, .25, 1.8), granito, 2.2);
-  bloco(new THREE.CylinderGeometry(.42, .55, .7, 10), bronze, 2.65); bloco(new THREE.SphereGeometry(.3, 10, 8), bronze, 3.25);
-  busto.position.set(BUSTO.x, altura(BUSTO.x, BUSTO.z), BUSTO.z); busto.rotation.y = Math.atan2(CENTRO.x - BUSTO.x, CENTRO.z - BUSTO.z); cena.add(busto);
-  obstaculos.push({ x: BUSTO.x, z: BUSTO.z, r: 1.6 });
+  const busto = monumento(); // o Dr. Oswaldo Cruz: olha para a rua, de costas para o coreto (foto do usuário, 28/12/2026)
+  busto.position.set(BUSTO.x, altura(BUSTO.x, BUSTO.z), BUSTO.z); busto.rotation.y = Math.atan2(BUSTO.x - CENTRO.x, BUSTO.z - CENTRO.z); cena.add(busto);
+  obstaculos.push({ x: BUSTO.x, z: BUSTO.z, r: LADO / 2 + .35 });
 
   { // o busto branco da pracinha, sobre pedestal cinza-escuro, virado para a praça (Street View)
     const { x, z } = BUSTO_BRANCO, b = new THREE.Group(), branco = new THREE.MeshLambertMaterial({ color: '#f1efe9' }), escuro = new THREE.MeshLambertMaterial({ color: '#5d6163' });
@@ -503,7 +500,7 @@ export function praca(cena, sup, d, { sol, rumoSol, celular, aniso }) {
     ...contornos.map(p => ({ p, vai: .5, f: .34 })), ...CANTEIROS.map(p => ({ p, vai: .8 })),
     ...plantadas.map(([x, z]) => ({ x, z, r: .4, vai: 1.3, f: .55 })), ...arbustos.map(([x, , z, , [rr]]) => ({ x, z, r: rr * .8, vai: rr * .8, f: .42 })),
     ...bancos.map(([x, , z, a]) => ({ p: planta(x, z, ...giro2(a), 1.5, .2), vai: .5, f: .4 })), ...postes.map(([x, , z]) => ({ x, z, r: .17, vai: .5, f: .5 })), ...altos.map(([x, , z]) => ({ x, z, r: .3, vai: .6, f: .5 })), ...[...lixeiras, ...telas].map(([x, , z]) => ({ x, z, r: .2, vai: .4 })),
-    { p: planta(BUSTO.x, BUSTO.z, ...giro2(busto.rotation.y), 2.4, 2.4), vai: .8, f: .5 }, { p: planta(POLICIA.x, POLICIA.z, POLICIA.fz, -POLICIA.fx, POLICIA.larg, POLICIA.fundo), vai: 1.1, f: .5 },
+    { p: planta(BUSTO.x, BUSTO.z, ...giro2(busto.rotation.y), LADO, LADO), vai: .8, f: .5 }, { p: planta(POLICIA.x, POLICIA.z, POLICIA.fz, -POLICIA.fx, POLICIA.larg, POLICIA.fundo), vai: 1.1, f: .5 },
   ]);
 
   esferas.push({ x: 2.5, y: sup(2.5, 4.5) + 4, z: 4.5, r: 7 }); // o coreto também segura a câmera
@@ -519,5 +516,5 @@ export function praca(cena, sup, d, { sol, rumoSol, celular, aniso }) {
       },
     };
   });
-  return { rebater: piso => rebater(tela, X0, Z0, X1, Z1, piso), cuidar: mata.cuidar, copasInteiras: mata.inteiras, escurecer, postes, altos, arvores, tufos, chao, altura, obstaculos, copas: esferas, naPraca: (x, z) => dentro(parque, x, z), bloqueio: (x, z) => canteiro(x, z) || nosCanteiros(x, z, .4), bancos: sentaveis }; // bloqueio(x, z): dentro de um canteiro (o boneco não entra)
+  return { rebater: piso => rebater(tela, X0, Z0, X1, Z1, piso), cuidar: mata.cuidar, copasInteiras: mata.inteiras, escurecer, monumento: BUSTO, postes, altos, arvores, tufos, chao, altura, obstaculos, copas: esferas, naPraca: (x, z) => dentro(parque, x, z), bloqueio: (x, z) => canteiro(x, z) || nosCanteiros(x, z, .4), bancos: sentaveis }; // bloqueio(x, z): dentro de um canteiro (o boneco não entra)
 }
