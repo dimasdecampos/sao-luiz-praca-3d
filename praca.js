@@ -14,6 +14,7 @@ import { bosque } from './arvores.js';
 import { jerivas } from './jerivas.js';
 import { porBancos } from './bancos.js';
 import { porLuminarias } from './luminarias.js';
+import { porFlores } from './flores.js';
 import { BRISA, vento } from './vento.js';
 import { ruido } from './nuvens.js';
 import { PLANTA } from './praca-planta.js'; // canteiros, árvores, bancos, postes, lixeiras e piso do miolo da praça: mudar em planta/planta.py
@@ -451,8 +452,8 @@ export function praca(cena, sup, d, { sol, rumoSol, celular, aniso }) {
       arbustos.push([px, y + rr * .45, pz, sorteC() * 6, [rr, rr * .72, rr], VERDES[Math.floor(sorteC() * 4)]]);
     } else { // touceira de flores com folhas
       const cor = FLORES[Math.floor(sorteC() * FLORES.length)];
-      arbustos.push([px, y + .1, pz, sorteC() * 6, [.5, .2, .5], '#4f8235']);
-      for (let j = 0; j < 14; j++) flores.push([px + (sorteC() - .5) * .85, y + .24 + sorteC() * .07, pz + (sorteC() - .5) * .85, 0, .065 + sorteC() * .025, sorteC() < .8 ? cor : FLORES[Math.floor(sorteC() * FLORES.length)]]);
+      arbustos.push([px, y + .04, pz, sorteC() * 6, [.4, .15, .4], '#3d6a2a']); // o miolo escuro, por baixo das folhas (flores.js)
+      flores.push([px, y, pz, cor]); for (let j = 0; j < 14; j++) { for (let k = 0; k < 4; k++) sorteC(); if (sorteC() >= .8) sorteC(); } // estes sorteios sem uso deixam as outras plantas onde sempre estiveram
     }
   }
   // os arbustos grandes da pracinha (x, z, raio)
@@ -462,7 +463,7 @@ export function praca(cena, sup, d, { sol, rumoSol, celular, aniso }) {
     transformed += brisa(instanceMatrix[3].xyz, .22 * position.y * position.y);`); };
   instancias(mergeGeometries(Array.from({ length: 16 }, (_, i) => new THREE.ConeGeometry(.045, 1, 3).translate(0, .5, 0).rotateX(.15 + (i % 4) * .22).rotateY(i * 2.4))), capim, capins);
   tufinhos();
-  instancias(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshLambertMaterial(), flores, false);
+  porFlores(flores, FLORES, instancias, celular);
   porBancos(bancos, instancias); // de costas para os canteiros
 
   // as luminárias de duas lanternas, e os postes altos de refletores dos dois lados da entrada que dá para a Matriz

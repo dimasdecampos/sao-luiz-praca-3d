@@ -10,6 +10,7 @@ const LISTA = [
   ['nuvens', 'Nuvens', 'As que passam devagar no céu'],
   ['bancos', 'Bancos detalhados', 'Quinas quebradas nas ripas e ferro bem curvo'],
   ['luminarias', 'Luminárias detalhadas', 'Saia recortada, voluta e pingente das lanternas'],
+  ['flores', 'Flores detalhadas', 'Mais pétalas nas flores e mais folhas nas touceiras'],
   ['grama', 'Tufos de grama', 'Na beira dos canteiros'],
   ['rebatida', 'Luz rebatida', 'A cor do chão no pé das paredes'],
   ['copas', 'Sombra dentro das copas', 'Folhas de dentro mais escuras'],
