@@ -1,0 +1,88 @@
+// O relevo das fachadas dos casarões: a parede é aberta em cada vão, o vidro e as folhas ficam para dentro, e as molduras, os peitoris, a cimalha e os
+// cantos saltam para fora. Tudo com a mesma pintura (casario.js), numa malha só por fachada: não aumenta o número de desenhos por quadro.
+// A sombra da parede dentro de cada vão não vem do mapa de sombras, grosso demais para 20 cm: é uma conta com a direção do sol, e anda com ele.
+import * as THREE from 'three';
+import { iluminar } from './noite.js';
+import { melhoria, aoMudar } from './melhorias.js';
+
+export const FUNDO = .24; // o maciço da casa recua isto, em metros, para caberem os vãos
+const PARTES = 10; // de cada arco
+
+// Anotações de quem pinta, nas medidas da pintura (x para a direita, y para baixo, em metros).
+// vao: y é o alto do trecho reto (em cima dele vem o arco, se curvo). salto: um contorno convexo que sai d metros da parede
+export const anotar = () => ({ vaos: [], saltos: [], vao(x, y, w, base, curvo, recuo) { this.vaos.push({ x, y, w, base, curvo, recuo }); }, salto(pontos, d) { this.saltos.push([pontos, d]); }, barra(x, y, w, h, d) { this.salto([[x, y], [x + w, y], [x + w, y + h], [x, y + h]], d); } });
+
+// o contorno de um vão, da base esquerda à base direita; mais: folga para fora
+const contorno = ({ x, y, w, base, curvo }, mais = 0) => {
+  const r = w / 2, p = [[x - mais, base]];
+  if (curvo) for (let i = 0; i <= PARTES; i++) { const a = Math.PI * i / PARTES; p.push([x + r - Math.cos(a) * (r + mais), y - Math.sin(a) * (r + mais)]); } else p.push([x - mais, y], [x + w + mais, y]);
+  p.push([x + w + mais, base]); return p;
+};
+
+function geometria(L, H, { vaos, saltos }) {
+  const pos = [], nor = [], uv = [], fundo = [], v = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3();
+  // um triângulo: cantos [x, y, z] da pintura (z para fora), a normal, de onde vem a cor de cada canto e o que há em volta (sombra)
+  const tri = (cantos, n, cores = cantos, f = null) => {
+    const q = cantos.map(([x, y, z]) => [x - L / 2, H - y, z]); a.set(...q[1]).sub(v.set(...q[0])); b.set(...q[2]).sub(v);
+    for (const i of a.cross(b).dot(v.set(...n)) < 0 ? [0, 2, 1] : [0, 1, 2]) { pos.push(...q[i]); nor.push(...n); uv.push(cores[i][0] / L, 1 - cores[i][1] / H); fundo.push(...(f ? f(cantos[i]) : [0, 0, 1e3, 0])); }
+  };
+  const quadra = (p, n, cores = p) => { tri([p[0], p[1], p[2]], n, [cores[0], cores[1], cores[2]]); tri([p[0], p[2], p[3]], n, [cores[0], cores[2], cores[3]]); };
+  // a face de lado entre p e q, de z0 a z1, virada para longe de (cx, cy) ou para perto dele; a cor sai de um pouco para o lado de (mx, my)
+  const lateral = (p, q, z0, z1, [cx, cy], sinal, puxa) => {
+    let nx = -(q[1] - p[1]), ny = -(q[0] - p[0]); const l = Math.hypot(nx, ny); if (l < 1e-4) return; nx /= l; ny /= l; // em metros para cima
+    if ((nx * ((p[0] + q[0]) / 2 - cx) - ny * ((p[1] + q[1]) / 2 - cy)) * sinal < 0) { nx = -nx; ny = -ny; }
+    const cor = ([x, y]) => [x + nx * puxa, y - ny * puxa]; quadra([[...p, z0], [...q, z0], [...q, z1], [...p, z1]], [nx, ny, 0], [cor(p), cor(q), cor(q), cor(p)]);
+  };
+  const chapa = (pontos, furos, z, f) => {
+    const V2 = l => l.map(([x, y]) => new THREE.Vector2(x, -y)), todos = [pontos, ...furos].map(V2);
+    if (THREE.ShapeUtils.isClockWise(todos[0])) todos[0].reverse(); for (const h of todos.slice(1)) if (!THREE.ShapeUtils.isClockWise(h)) h.reverse();
+    const l = todos.flat(); for (const t of THREE.ShapeUtils.triangulateShape(todos[0], todos.slice(1))) tri(t.map(i => [l[i].x, -l[i].y, z]), [0, 0, 1], undefined, f);
+  };
+  const parede = [[0, 0], [L, 0], [L, H], [0, H]], quinas = () => { for (const x of [0, L]) lateral([x, 0], [x, H], -FUNDO - .03, 0, [L / 2, H / 2], 1, -.03); };
+  chapa(parede, vaos.map(o => contorno(o)), 0, ([, y]) => [0, .32 - y, 1e3, .15]); // a cimalha faz sombra na parede
+  quinas();
+  for (const o of vaos) {
+    const p = contorno(o), cx = o.x + o.w / 2, meio = [cx, (o.y + o.base) / 2], hw = o.curvo ? -o.w / 2 : o.w / 2;
+    chapa(p, [], -o.recuo, ([x, y]) => [x - cx, o.y - y, hw, o.recuo]);
+    p.forEach((q, i) => lateral(q, p[(i + 1) % p.length], -o.recuo, 0, i > p.length - 2 ? [cx, o.y] : meio, -1, -.03));
+    if (o.liso) continue;
+    const e = contorno(o, .16), d = .05; // a moldura em volta, saltada
+    for (let i = 0; i < p.length - 1; i++) {
+      if (!o.curvo && i === 1) continue; // em cima do vão reto a verga já salta
+      quadra([[...e[i], d], [...e[i + 1], d], [...p[i + 1], d], [...p[i], d]], [0, 0, 1]);
+      lateral(e[i], e[i + 1], 0, d, meio, 1, -.03); lateral(p[i], p[i + 1], 0, d, meio, -1, -.03);
+    }
+  }
+  for (const [p, d] of saltos) {
+    const c = [p.reduce((s, q) => s + q[0], 0) / p.length, p.reduce((s, q) => s + q[1], 0) / p.length];
+    for (let i = 1; i < p.length - 1; i++) tri([[...p[0], d], [...p[i], d], [...p[i + 1], d]], [0, 0, 1]);
+    p.forEach((q, i) => lateral(q, p[(i + 1) % p.length], 0, d, c, 1, -.02));
+  }
+  const comRelevo = pos.length / 3; chapa(parede, [], 0); quinas(); // e a parede lisa de antes, para quem desligar (melhorias.js)
+  const g = new THREE.BufferGeometry(); for (const [nome, l, n] of [['position', pos, 3], ['normal', nor, 3], ['uv', uv, 2], ['fundo', fundo, 4]]) g.setAttribute(nome, new THREE.Float32BufferAttribute(l, n));
+  aoMudar(() => (melhoria.relevo.value ? g.setDrawRange(0, comRelevo) : g.setDrawRange(comRelevo, pos.length / 3 - comRelevo)));
+  return g;
+}
+
+// fundo: a que distância este ponto está do meio e do alto do vão, a meia largura (negativa: vão em arco) e quanto ele recua
+const comSombra = sh => {
+  iluminar(sh);
+  sh.vertexShader = 'attribute vec4 fundo;\nvarying vec4 vFundo;\nvarying vec2 vDesvio;\n' + sh.vertexShader.replace('#include <shadowmap_vertex>', `
+    vec3 paraFora = normalize(modelMatrix[2].xyz); float bate = dot(rumoSol, paraFora);
+    vFundo = fundo; vDesvio = bate > .02 ? vec2(dot(rumoSol, normalize(modelMatrix[0].xyz)), rumoSol.y / length(modelMatrix[1].xyz)) / bate * fundo.w : vec2(0.);
+    #ifdef USE_SHADOWMAP
+      worldPosition.xyz -= paraFora * position.z; // a sombra das árvores, das sacadas e das casas vale no plano da parede; a do próprio vão é a conta abaixo
+    #endif
+    #include <shadowmap_vertex>`);
+  sh.fragmentShader = 'varying vec4 vFundo;\nvarying vec2 vDesvio;\n' + sh.fragmentShader.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+    if (vFundo.w > .001) {
+      vec2 q = vFundo.xy + vDesvio; float meia = abs(vFundo.z), sai = q.y;
+      if (vFundo.z < 0.) sai = q.y > 0. ? length(q) - meia : -1.;
+      reflectedLight.directDiffuse *= (1. - smoothstep(-.012, .012, sai)) * (1. - smoothstep(-.012, .012, abs(q.x) - meia));
+      if (meia < 100.) reflectedLight.indirectDiffuse *= .84; // lá dentro chega menos céu
+    }`);
+};
+// a fachada pronta, com o pé em y = 0 e a parede em z = 0
+export function fachadaEmRelevo(material, L, H, notas) {
+  material.onBeforeCompile = comSombra; return new THREE.Mesh(geometria(L, H, notas), material);
+}

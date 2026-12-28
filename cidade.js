@@ -279,7 +279,7 @@ export async function criarCidade(area) {
   fundir(subir.pecas);
   // casarões em volta da praça: as peças lisas viram uma malha só; as fachadas têm textura própria
   const casaroes = casario(alt);
-  const solidos = [sombrear(fundir(casaroes.lisos)), sombrear(fundir(casaroes.pintados))];
+  const solidos = [sombrear(fundir(casaroes.lisos)), sombrear(fundir(casaroes.pintados))]; sombrear(casaroes.relevos).traverse(o => { o.castShadow = false; }); // quem faz sombra é o maciço da casa, a sacada e o telhado
 
   // as outras casas em volta da praça e ao lado da Matriz: cada planta que ainda não tem desenho próprio vira uma casa
   const dentroDe = (pol, x, z) => pol.reduce((r, [ax, az], i) => { const [bx, bz] = pol[(i + 1) % pol.length]; return (az > z) !== (bz > z) && x < ax + (z - az) / (bz - az) * (bx - ax) ? !r : r; }, false);

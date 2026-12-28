@@ -5,6 +5,7 @@ import { icone } from './icones.js';
 const LISTA = [
   ['sombras', 'Sombras', 'Das casas e das árvores'],
   ['pessoas', 'Sombra das pessoas', 'De quem anda: gente, cachorros e bonecões'],
+  ['relevo', 'Relevo das fachadas', 'Janelas e portas fundas, molduras saltadas'],
   ['piso', 'Piso variado', 'Manchas, limo e cada bloquete de um tom'],
   ['nuvens', 'Nuvens', 'As que passam devagar no céu'],
   ['grama', 'Tufos de grama', 'Na beira dos canteiros'],
