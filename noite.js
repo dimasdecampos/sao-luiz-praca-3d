@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { lua as luaNoCeu, astros } from './lua.js';
 import { nuvens } from './nuvens.js';
 import { ventar } from './vento.js';
+import { melhoria, aoMudar } from './melhorias.js';
 
 const LAT = -23.222, LON = -45.311, GRAU = Math.PI / 180;
 const MAPA = { x0: -112, z0: -112, x1: 124, z1: 116, nx: 384, nz: 372, base: -10, faixa: 50 }; // faixa: alturas de base a base + faixa, em metros
@@ -165,12 +166,12 @@ export function noite({ cena, area, renderer, ceu: { hemisferio, sol }, moverSol
     mistura(cena.fog.color, NEVOA, t, n); mistura(sol.color, SOL, t, n); mistura(hemisferio.color, CEU, t, n); mistura(hemisferio.groundColor, CHAO, t, n);
     ceuNublado.acertar(t, n, acertarSol(n)); renderer.toneMappingExposure = 1 + .3 * n; // a curva de contraste (cor.js) escureceria a noite
     sol.intensity = (3.3 - 1.5 * t) * (1 - n) + (.24 + .3 * luar) * n; hemisferio.intensity = (1.45 - .2 * t) * (1 - n) + (.47 + .12 * luar) * n; // noite de lua cheia mais clara, mas fraca: os lampiões aparecem
-    rebatida.rebate.value.set(sol.color.r, sol.color.g, sol.color.b).multiplyScalar(n > .98 ? 0 : FORCA * sol.intensity * (1 - n) * Math.max(0, rumo.y) / Math.PI); // o quanto de sol chega no chão
+    rebatida.rebate.value.set(sol.color.r, sol.color.g, sol.color.b).multiplyScalar(n > .98 || !melhoria.rebatida.value ? 0 : FORCA * sol.intensity * (1 - n) * Math.max(0, rumo.y) / Math.PI); // o quanto de sol chega no chão
     for (const [m, dia, noc] of brilhos) m.emissiveIntensity = dia + (noc - dia) * n;
     area.classList.toggle('escura', n > .5); // os botões de vidro escurecem junto (jogo.css)
     brilhantes.visible = n > .02; if (cordoes && cordoes[1].visible !== brilhantes.visible) { for (const o of cordoes) o.visible = brilhantes.visible; luzes(brilhantes.visible); } ceuEstrelado.visible = n > .3;
   }
-  acertar();
+  aoMudar(() => { acertar(); ceuNublado.malha.material.visible = !!melhoria.nuvens.value; });
   return {
     get noite() { return comum.noite.value; }, astros: [ceuEstrelado, lua.malha, ceuNublado.malha],
     // o mesmo céu num canvas, para a foto
@@ -181,7 +182,7 @@ export function noite({ cena, area, renderer, ceu: { hemisferio, sol }, moverSol
     // a cada quadro, antes de desenhar (t em ms)
     quadro(t, camera) {
       if (t - vez > 15000) { vez = t; acertar(); }
-      lua.quadro(camera); ceuNublado.quadro(parado ? 0 : t, camera); ventar(parado ? 0 : t); // também de dia
+      lua.quadro(camera); ceuNublado.quadro(parado ? 0 : t, camera); ventar(parado || !melhoria.vento.value ? 0 : t); // também de dia
       if (!comum.noite.value) return;
       u.tempo.value = parado ? 0 : t / 1000; u.alto.value = renderer.domElement.height;
       ceuEstrelado.position.copy(camera.position);

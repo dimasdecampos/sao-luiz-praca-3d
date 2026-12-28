@@ -2,6 +2,7 @@
 // "ossos" (tronco, pescoço, cabeça, pernas, rabo) que mudam de pose: em pé, sentado e deitado.
 import * as THREE from 'three';
 import { sombraMole } from './tempo.js';
+import { fazSombra } from './sombras.js';
 
 const elipse = (a, b, c) => new THREE.SphereGeometry(1, 12, 9).scale(a, b, c);
 // tubo liso que passa pelos pontos [x, y, z, meia largura, meia altura], fechado nas pontas
@@ -70,7 +71,7 @@ function cao({ pelo, claro, orelha, mancha, coleira, emPe }) {
   geo.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(d.qual, 4));
   const malha = new THREE.SkinnedMesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true })); raiz.add(malha); malha.bind(new THREE.Skeleton(ossos), new THREE.Matrix4());
   malha.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, .35, 0), .9); malha.receiveShadow = true;
-  const mancheta = sombraMole(.55, 1.05); mancheta.position.z = .03; raiz.add(mancheta);
+  const mancheta = sombraMole(.55, 1.05); mancheta.position.z = .03; raiz.add(mancheta); fazSombra(raiz);
 
   const agora = { ...POSES.pe }; let t = Math.random() * 9, passo = 0, vira = 0, baixa = 0, sono = 0, abana = 0;
   return {

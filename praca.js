@@ -7,6 +7,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { telhado, pintarTelhas } from './casario.js';
 import { fundir } from './leve.js';
 import { brilho, iluminar, rebater } from './noite.js';
+import { recebeGente } from './sombras.js';
+import { melhoria, aoMudar } from './melhorias.js';
 import { assentar, planta } from './tempo.js';
 import { bosque } from './arvores.js';
 import { jerivas } from './jerivas.js';
@@ -254,11 +256,12 @@ export function praca(cena, sup, d, { sol, rumoSol, celular, aniso }) {
   const det = detalhe();
   const material = new THREE.MeshLambertMaterial({ map: mapa, vertexColors: true, transparent: true, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
   material.onBeforeCompile = sh => {
-    iluminar(sh, false);
-    sh.uniforms.detalhe = { value: det }; sh.uniforms.repete = { value: new THREE.Vector2((X1 - X0) / 1.6, (Z1 - Z0) / 1.6) };
-    sh.fragmentShader = 'uniform sampler2D detalhe;\nuniform vec2 repete;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+    iluminar(sh, false); recebeGente(sh);
+    sh.uniforms.pisoRico = melhoria.piso; sh.uniforms.detalhe = { value: det }; sh.uniforms.repete = { value: new THREE.Vector2((X1 - X0) / 1.6, (Z1 - Z0) / 1.6) };
+    sh.fragmentShader = 'uniform sampler2D detalhe;\nuniform vec2 repete;\nuniform float pisoRico;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
       vec4 juntas = texture2D(detalhe, vMapUv * repete);
       float verde = smoothstep(.03, .12, (diffuseColor.g - diffuseColor.r) / max(diffuseColor.g, .001)); // proporção: vale também na sombra
+      if (pisoRico < .5) diffuseColor.rgb *= mix(juntas.r, juntas.g, verde) * 1.13; else {
       // manchas largas, em dois tamanhos que nunca coincidem; e cada bloquete com o seu tom, que some ao longe para não cintilar
       float larga = texture2D(detalhe, vMundo.xz * .041).b, media = texture2D(detalhe, vec2(vMundo.z, -vMundo.x) * .163).b, sujeira = larga * .6 + media * .4 - .5;
       vec2 grade = vMapUv * repete * vec2(8., -16.), passa = fwidth(grade); float fila = floor(grade.y), perto = 1. - smoothstep(.2, .8, max(passa.x, passa.y));
@@ -267,7 +270,8 @@ export function praca(cena, sup, d, { sol, rumoSol, celular, aniso }) {
       pedra *= mix(vec3(1.), vec3(.9, .87, .78), smoothstep(.54, .72, media)); // encardido
       float limo = smoothstep(.5, .66, larga) * (1. - smoothstep(.5, .66, juntas.r)) * perto;
       diffuseColor.rgb *= mix(juntas.r * pedra, vec3(juntas.g * (1. - sujeira * .7)), verde) * 1.13;
-      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.075, .09, .035), limo * .55 * (1. - verde));`);
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.075, .09, .035), limo * .55 * (1. - verde));
+      }`);
   };
   // a malha do chão: fina, para o degrau da calçada ficar no lugar
   const passo = celular ? .8 : .55, nx = Math.round((X1 - X0) / passo), nz = Math.round((Z1 - Z0) / passo), pos = [], uv = [], cor = [], idx = [];
@@ -405,6 +409,37 @@ export function praca(cena, sup, d, { sol, rumoSol, celular, aniso }) {
   instancias(mergeGeometries([...Array.from({ length: 10 }, (_, i) => new THREE.BoxGeometry(.11, .6, .03).translate(0, .72, .2).rotateY(i * Math.PI / 5))]), new THREE.MeshLambertMaterial({ color: '#8b3a2b' }), lixeiras);
   instancias(mergeGeometries([new THREE.CylinderGeometry(.03, .03, .5, 6).translate(0, .25, 0), new THREE.CylinderGeometry(.23, .23, .05, 10).translate(0, 1.04, 0), new THREE.CylinderGeometry(.18, .18, .5, 8).translate(0, .72, 0)]), new THREE.MeshLambertMaterial({ color: '#26262a' }), lixeiras);
   instancias(mergeGeometries([...Array.from({ length: 12 }, (_, i) => new THREE.BoxGeometry(.05, .85, .02).translate(0, .47, .24).rotateY(i * Math.PI / 6)), new THREE.CylinderGeometry(.26, .26, .05, 12, 1, true).translate(0, .88, 0), new THREE.CylinderGeometry(.21, .21, .78, 10).translate(0, .45, 0)]), new THREE.MeshLambertMaterial({ color: '#2b2c2e' }), telas);
+  // tufos de grama na beira dos canteiros, por cima da linha reta da guia, e alguns soltos no meio. Cada um tem a cor da grama pintada embaixo dele.
+  // Longe da câmera eles encolhem até sumir: de lá não se veem, e assim não cintilam nem pesam
+  function tufinhos() {
+    let q = 77; const r = () => (q = (q * 16807) % 2147483647) / 2147483647, partes = [[], [], [], []], cor = new THREE.Color();
+    const por = (x, z, y, alto) => {
+      const i = (Math.round((z - Z0) * e) * cant.width + Math.round((x - X0) * e)) * 4, [vr, vg, vb, va] = mascara.subarray(i, i + 4);
+      if (va > 250 && vg > vr && vg > vb * 1.3) cor.setRGB(vr / 255, vg / 255, vb / 255, THREE.SRGBColorSpace); else cor.set('#6f843f'); // em cima de uma flor pintada, o verde da grama
+      cor.multiplyScalar(.9 + r() * .35); if (r() < .12) cor.lerp(PALHA, .35);
+      const largo = alto * (.8 + r() * .5); partes[(x > CENTRO.x) + 2 * (z > CENTRO.z)].push([x, y - .01, z, r() * 6.283, [largo, alto, largo], cor.clone()]);
+    };
+    const PALHA = new THREE.Color('#93904a'), passo = celular ? .3 : .17;
+    for (const c of contornos) aoLongo(c, passo, (x, z, nx2, nz2) => { if (r() < .12) return; const d = .05 + .25 * r() * r(), px = x - nx2 * d, pz = z - nz2 * d; por(px, pz, altura(px, pz), (d < .12 ? .19 : .13) + r() * .13); });
+    for (let i = 0; i < (celular ? 1500 : 3500); i++) { const x = -32 + r() * 66, z = -30 + r() * 64; if (canteiro(x, z)) por(x, z, altura(x, z), .08 + r() * .1); }
+    for (const c of CANTEIROS) aoLongo(c, passo, (x, z, nx2, nz2) => { const d = .34 + .25 * r() * r(), px = x - nx2 * d, pz = z - nz2 * d; if (dentro(c, px, pz)) por(px, pz, altura(px, pz) + MURETA + .04, .13 + r() * .13); });
+    // nove folhinhas, cada uma um triângulo deitado para fora, escuro no pé e claro na ponta; a luz é a do chão (a normal aponta para cima)
+    const p2 = [], c2 = [], n2 = [];
+    for (let i = 0; i < 9; i++) {
+      const a = i * 2.4, sai = .1 + (i % 3) * .24, alto = 1 - (i % 4) * .15, ca = Math.cos(a), sa2 = Math.sin(a), pe = .05 + (i % 3) * .1, w = .075;
+      p2.push(ca * pe - sa2 * w, 0, sa2 * pe + ca * w, ca * pe + sa2 * w, 0, sa2 * pe - ca * w, ca * (pe + sai), alto, sa2 * (pe + sai)); c2.push(.72, .72, .72, .72, .72, .72, 1.5, 1.5, 1.3); for (let j = 0; j < 3; j++) n2.push(0, 1, 0);
+    }
+    const folhinhas = new THREE.BufferGeometry(); for (const [nome, l] of [['position', p2], ['color', c2], ['normal', n2]]) folhinhas.setAttribute(nome, new THREE.Float32BufferAttribute(l, 3));
+    const grama = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
+    grama.onBeforeCompile = sh => {
+      iluminar(sh, false); sh.uniforms.vento = vento;
+      sh.vertexShader = BRISA + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+        transformed *= 1. - smoothstep(20., 30., distance(cameraPosition, instanceMatrix[3].xyz));
+        transformed += brisa(instanceMatrix[3].xyz, .3 * position.y * position.y);`);
+      sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', 'float faceDirection = 1.; vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;'); // os dois lados com a mesma luz
+    };
+    const malhas = partes.filter(l => l.length).map(l => instancias(folhinhas, grama, l, false)); aoMudar(() => { for (const m of malhas) m.visible = !!melhoria.grama.value; }); // em quatro partes: a que está atrás da câmera não é desenhada
+  }
   // canteiros do miolo da praça (Street View): arbustos redondos podados e touceiras de flores
   const arbustos = [], flores = [], capins = [];
   const vizinhos = [[1, 0], [-1, 0], [0, 1], [0, -1], [.7, .7], [-.7, .7], [.7, -.7], [-.7, -.7]];
@@ -432,6 +467,7 @@ export function praca(cena, sup, d, { sol, rumoSol, celular, aniso }) {
   const capim = new THREE.MeshLambertMaterial(); capim.onBeforeCompile = sh => { iluminar(sh, false); sh.uniforms.vento = vento; sh.vertexShader = BRISA + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
     transformed += brisa(instanceMatrix[3].xyz, .22 * position.y * position.y);`); };
   instancias(mergeGeometries(Array.from({ length: 16 }, (_, i) => new THREE.ConeGeometry(.045, 1, 3).translate(0, .5, 0).rotateX(.15 + (i % 4) * .22).rotateY(i * 2.4))), capim, capins);
+  tufinhos();
   instancias(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshLambertMaterial(), flores, false);
   instancias(ripas, new THREE.MeshLambertMaterial({ color: '#9c4333' }), bancos);
   instancias(pes, new THREE.MeshLambertMaterial({ color: '#2f2d2b' }), bancos);

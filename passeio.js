@@ -5,6 +5,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { fundir } from './leve.js';
 import { sala } from './sala.js';
 import { sombraMole } from './tempo.js';
+import { fazSombra, semSombra } from './sombras.js';
 import { PELES, CABELOS, limparPerfil } from './perfil.js';
 
 // onde se pode andar (x, z em metros): o miolo da praça e as ruas em volta, até a frente dos casarões (casario.js)
@@ -316,7 +317,7 @@ export function boneco(cena, chao, perfil) {
   g.traverse(o => { if (o.isGroup) juntas.push(o); }); for (const o of juntas) fundir(o, true); // cada parte que se mexe vira uma ou duas malhas
   const saia = p.saia ? fazerSaia(calca) : null; if (saia) corpo.add(saia); // depois de juntar as peças: ela muda de forma com as pernas
   const ajeitarSaia = () => saia?.dobrar(pernas[0].quadril.rotation.x, pernas[pernas.length - 1].quadril.rotation.x);
-  g.add(sombraMole(.95, .95));
+  g.add(sombraMole(.95, .95)); fazSombra(g);
 
   const altura = (x, z) => chao(x, z);
   let mirado = null, perto = 0, preso = 0; // preso: há quantos segundos anda sem chegar mais perto do destino
@@ -523,7 +524,7 @@ export function boneco(cena, chao, perfil) {
       }
       ajeitarSaia(); por();
     },
-    remover() { cena.remove(g); g.traverse(o => o.geometry?.dispose()); PESSOAS.delete(eu); },
+    remover() { cena.remove(g); semSombra(g); g.traverse(o => o.geometry?.dispose()); PESSOAS.delete(eu); },
   };
   PESSOAS.add(eu);
   return eu;

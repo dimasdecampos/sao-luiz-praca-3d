@@ -29,6 +29,8 @@ import { enfeitar } from './enfeites.js';
 import { bichos, lugares } from './bichos.js';
 import { cameraLivre } from './camera-livre.js';
 import { gestos, GESTO } from './gestos.js';
+import { sombrasDeGente } from './sombras.js';
+import { melhoria, aoMudar, quadroFeito, painelDeMelhorias } from './melhorias.js';
 import { podeCapturar, capturar } from './captura.js';
 
 const VERSAO = new URL(import.meta.url).search; // o ?v= do index.html vale também para os dados
@@ -142,6 +144,7 @@ export async function criarCidade(area) {
   sol.shadow.mapSize.setScalar(celularSombra ? 1536 : 2048); sol.shadow.bias = -.0004; sol.shadow.normalBias = .06; cena.add(sol, sol.target);
   // rumo: para onde está o sol. A caixa da sombra fica justa em volta da praça; vista do sol baixo, a praça é achatada, e a caixa também
   const SOMBRA = 92, rumoSol = new THREE.Vector3(); let largo = null;
+  const sombraDeGente = sombrasDeGente(renderer, cena, rumoSol);
   const refazerSombras = () => { largo?.copasInteiras(); renderer.shadowMap.needsUpdate = true; };
   const moverSol = rumo => {
     if (rumoSol.lengthSq() && rumoSol.angleTo(rumo) < .02) return; // pouco mais de um grau: uns cinco minutos
@@ -375,6 +378,7 @@ export async function criarCidade(area) {
   refazerSombras();
 
   // ---------- o passeio: abre direto na praça; o personagem (sorteado na primeira vez, depois o salvo) se muda pelo botão 🧑 (painel.js) ----------
+  aoMudar(() => { sol.castShadow = !!melhoria.sombras.value; refazerSombras(); });
   // cada pessoa na praça aparece só como o boneco do passeio (sala.js)
   const piso = (x, z) => subir.altura(x, z) ?? largo.altura(x, z);
   largo.rebater((x, z) => { const y = piso(x, z); return Number.isFinite(y) ? y : largo.altura(x, z); }); // a luz que o chão devolve às paredes (noite.js)
@@ -436,7 +440,7 @@ export async function criarCidade(area) {
     (id, n, texto) => { if (n >= GESTO) { if (!ui.mudo(id)) eu.gesto(id, n - GESTO); return; } if (!ui.mudo(id) && (texto || FRASES[n])) papo.falou(id, n, texto); }, cine);
   const papo = conversa(area, nomes, { topo: eu.topo, dizer: eu.dizer, nome: id => (id === null ? eu.perfil.nome : eu.pessoas().find(p => p.id === id)?.nome), doca: casca, sozinho: () => ui.chamar() });
   let editando = false;
-  const ui = painel(area, nomes, eu, { editando: sim => editar(sim), entrou: () => eu.entrar(), doca: casca }); casca.opcao('info', 'Dados do mapa', 'De onde vieram as ruas e as casas', mostrarCreditos);
+  const ui = painel(area, nomes, eu, { editando: sim => editar(sim), entrou: () => eu.entrar(), doca: casca }); casca.opcao('info', 'Dados do mapa', 'De onde vieram as ruas e as casas', mostrarCreditos); if (GRAVAR) painelDeMelhorias(casca);
   eu.mostrar(true);
   const morros = fundo({ renderer, cena, centro: new THREE.Vector3(CENTRO.x, PLANO, CENTRO.z), longe, ceu: ceu.astros, luzes: [hemisferio, sol] });
   const animais = bichos(cena, largo, CENTRO, vida, { boneco, chao: piso, noite: () => ceu.noite, filme: FILME, tapa: (vx, vz) => eu.tapa(vx, vz), gente: () => [eu.posicao, ...eu.pessoas().map(p => eu.onde(p.id)).filter(Boolean)] });
@@ -672,7 +676,7 @@ export async function criarCidade(area) {
   const escolhida = new THREE.Vector3();
   const quadro = (t, fita, segundo) => { // fita e segundo: só no vídeo (video.js)
     if (!FILME && !gravando && t - antes < 10) return; // tela de 120 Hz ou mais: metade dos quadros basta e poupa a bateria
-    const bruto = t - antes, dt = Math.min(.1, bruto / 1000); antes = t;
+    quadroFeito(); const bruto = t - antes, dt = Math.min(.1, bruto / 1000); antes = t;
     // a cada 45 quadros: lento (< 38 fps) baixa a resolução; muito folgado (> 58 fps) por uns 10 s sobe de volta
     if (!FILME && !gravando && !document.hidden && bruto < 500) {
       somaDt += bruto; quadros++;
@@ -686,7 +690,7 @@ export async function criarCidade(area) {
     }
     ceu.quadro(t, camera); largo.cuidar(eu.posicao, camera.position, gravando ? 0 : nivel / Math.max(1, ESCALAS.length - 1), horaCerta());
     dtTeclas = dt; if (teclas.size && !livreCam.solta) { cine.sair(); andarComTeclas(); }
-    if (!fita) eu.andar(dt); animais.quadro(dt, !!fita); igrejaQuadro(dt);
+    if (!fita) eu.andar(dt); animais.quadro(dt, !!fita); igrejaQuadro(dt); sombraDeGente(eu.posicao);
     if (gravando && fita) { // o vídeo do que foi filmado ao vivo: a câmera e o boneco refazem o caminho anotado
       const longe = fita.por(segundo); eu.acompanhar(); cena.fog.far = longe; cena.fog.near = longe - 310;
       antesDaLente(); morros.quadro(camera); renderer.render(cena, camera); especiais.quadro(camera); fita.circulo.desenhar(segundo, camera); return;

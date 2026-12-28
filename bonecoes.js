@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { fundir } from './leve.js';
 import { sombraMole } from './tempo.js';
+import { fazSombra } from './sombras.js';
 import { MOVEIS, livre } from './passeio.js';
 import { ANEL } from './praca.js';
 import { horaCerta } from './programa.js';
@@ -92,7 +93,7 @@ function montar({ roupa, manga, punho, pele, face, enfeitar, janela }) {
     const mao = new THREE.Mesh(new THREE.SphereGeometry(.12, 12, 10).scale(1, 1.15, .85).translate(0, -1.36, 0), mat(pele)); b.add(mao); // a mão pesada
     return b;
   });
-  const sombra = sombraMole(1.5, 1.5); raiz.add(sombra);
+  const sombra = sombraMole(1.5, 1.5); raiz.add(sombra); fazSombra(raiz);
   return { raiz, corpo, bracos, pernas };
 }
 
