@@ -7,11 +7,14 @@
 // k para a frente (a porta), lz para o lado, y a partir do piso do adro.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { iluminar } from './noite.js';
+import { iluminar, QUENTE, NA_IGREJA } from './noite.js';
 
 // aqui dentro a luz vem sempre do mesmo lado: o sol que anda na praça (noite.js) atravessaria as paredes e deixaria o altar no escuro
 const luzDeDentro = sh => {
   iluminar(sh, false);
+  // à noite, a mesma luz do chão à abóbada (o mapa das luzes da praça para no meio da parede, para não clarear o telhado)
+  const deFora = /vec4 lampiao = texture2D[^;]+;\s*float perto = [^;]+;/;
+  sh.fragmentShader = sh.fragmentShader.replace(deFora, `vec4 lampiao = vec4(${QUENTE.map(c => (c * NA_IGREJA).toFixed(4)).join(', ')}, 1.); float perto = 1.;`);
   sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
     #if NUM_DIR_LIGHTS > 0
       reflectedLight.directDiffuse = directionalLights[0].color * .73 * max(0., dot(inverseTransformDirection(normal, viewMatrix), vec3(-.582, .733, -.352))) * BRDF_Lambert(diffuseColor.rgb);
@@ -29,7 +32,7 @@ export function montarInterior(igreja, escala) {
   const kCoro = F - 5.2, kCruz = -11, kPres = -14.5, kAlto = kPres - 2, ALTO = .6; // coro, último pilar, degraus do presbitério e o piso dele
   const PILARES = Array.from({ length: 6 }, (_, i) => kCoro + (kCruz - kCoro) * i / 5);
   const FILEIRAS = []; for (let k = kCruz + 1.6; k <= kCoro - 1.2; k += 1) FILEIRAS.push(k);
-  const BANCOS = [[1, NV - .5], [NV + PIL + .3, NV + PIL + 2.3]]; // de lz a lz (dos dois lados)
+  const BANCOS = [[1, NV - .5]]; // de lz a lz, dos dois lados: só duas fileiras, uma de cada lado do corredor; as naves laterais ficam livres (usuário, 28/12/2026)
   const ALTARES = [9.25, 0, -8]; // altares laterais, encostados nas paredes de fora
   const JANELAS = [13.5, 5, -5].map(k => k * escala / 1.15); // as janelas das laterais, nos mesmos lugares de fora
 
@@ -99,6 +102,7 @@ export function montarInterior(igreja, escala) {
   });
   // forro das laterais e a abóbada da nave (pintada)
   dosLados(s => caixa(kPres, kCoro, FORRO, FORRO + .2, s * (NV + PIL), s * WI, M.pilastra));
+  dosLados(s => caixa(kPres, kCruz - PIL / 2, FORRO, TOPO, s * NV, s * (NV + PIL), M.parede)); // a viga do cruzeiro: sem ela se via o lado de fora por uma fresta
   const meia = NV, flecha = CUME - TOPO, R = (meia * meia + flecha * flecha) / (2 * flecha), ab = Math.asin(meia / R);
   const abobada = new THREE.Mesh(new THREE.CylinderGeometry(R, R, kF - kB, 40, 1, true, Math.PI / 2 - ab, ab * 2), new THREE.MeshLambertMaterial({ map: pintarAbobada(kB, kF, PILARES, kPres, kCoro), emissive: '#ffffff', emissiveIntensity: .18, side: THREE.DoubleSide }));
   abobada.rotation.z = Math.PI / 2; abobada.position.set((kB + kF) / 2, CUME - R, 0);

@@ -91,9 +91,10 @@ function sol_(ms) {
 }
 const suave = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 
-const QUENTE = [1, .74, .42], CORES_NATAL = ['#ff3b30', '#38d15a', '#ffc53d', '#3d8bff', '#ff5fb0'], BRANCO = '#ffd9a0';
+export const QUENTE = [1, .74, .42], NA_IGREJA = .62; // a cor dos lampiões e a força da luz na Matriz
+const CORES_NATAL = ['#ff3b30', '#38d15a', '#ffc53d', '#3d8bff', '#ff5fb0'], BRANCO = '#ffd9a0';
 
-// minimo(x, z): a luz que chega ali mesmo longe de tudo, de 0 a 1; lampioes: { x, z, r (alcance em metros), f (força) }; pontos: halos fixos { x, y, z, tam }; igreja: { dentro(x, z), alto }: a fachada iluminada
+// minimo(x, z): a luz que chega ali mesmo longe de tudo, de 0 a 1; lampioes: { x, z, r (alcance em metros), f (força) }; pontos: halos fixos { x, y, z, tam }; igreja: { dentro(x, z), alto(x, z) }: a Matriz iluminada, e até que altura
 // natal(por): chama por(x, y, z, cor, tam, fase) para cada lâmpada e devolve { fios: [x, y, z, x, y, z, ...], mastros: a malha dos mastros, mudou(sim): as luzes acenderam ou apagaram }
 export function noite({ cena, area, renderer, ceu: { hemisferio, sol }, moverSol, chao, minimo, lampioes, pontos, igreja, natal, filme }) {
   const q = new URLSearchParams(location.search), pedida = q.has('hora') ? Number(q.get('hora')) : filme ? 12 : NaN;
@@ -108,9 +109,9 @@ export function noite({ cena, area, renderer, ceu: { hemisferio, sol }, moverSol
     for (let k = k0; k <= k1; k++) for (let i = i0; i <= i1; i++) { const d = Math.hypot(x0 + (i + .5) * dx - x, z0 + (k + .5) * dz - z) / r; if (d < 1) soma[k * nx + i] += f * 1.25 * (1 - d) ** 3 * (1 + 1.2 * d); } // uma mancha de luz no pé do poste, que apaga depressa para os lados
   }
   for (let k = 0; k < nz; k++) for (let i = 0; i < nx; i++) {
-    const x = x0 + (i + .5) * dx, z = z0 + (k + .5) * dz, n = k * nx + i, naIgreja = igreja.dentro(x, z), m = minimo(x, z), l = Math.max(m + (1 - m) * (1 - Math.exp(-1.5 * soma[n])), naIgreja ? .62 : 0); // as luzes se somam sem estourar
+    const x = x0 + (i + .5) * dx, z = z0 + (k + .5) * dz, n = k * nx + i, naIgreja = igreja.dentro(x, z), m = minimo(x, z), l = Math.max(m + (1 - m) * (1 - Math.exp(-1.5 * soma[n])), naIgreja ? NA_IGREJA : 0); // as luzes se somam sem estourar
     px[n * 4] = 255 * l * QUENTE[0]; px[n * 4 + 1] = 255 * l * QUENTE[1]; px[n * 4 + 2] = 255 * l * QUENTE[2];
-    px[n * 4 + 3] = Math.min(255, Math.max(0, ((naIgreja ? igreja.alto : chao(x, z) + 3) - base) / faixa * 255));
+    px[n * 4 + 3] = Math.min(255, Math.max(0, ((naIgreja ? igreja.alto(x, z) : chao(x, z) + 3) - base) / faixa * 255));
   }
   const mapa = new THREE.DataTexture(px, nx, nz); mapa.magFilter = mapa.minFilter = THREE.LinearFilter; mapa.needsUpdate = true; comum.luzes.value = mapa;
 

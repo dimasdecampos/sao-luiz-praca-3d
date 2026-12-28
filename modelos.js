@@ -3,7 +3,7 @@
 // os modelos com uma câmera igual à perspectiva do CSS, então cada prédio fica em cima da própria planta.
 import * as THREE from 'three';
 import { fundir as juntar } from './leve.js';
-import { brilho } from './noite.js';
+import { brilho, iluminar } from './noite.js';
 import { tira } from './tempo.js';
 import { paredesEmRelevo } from './relevo.js';
 import { materialDeTelha } from './telhados.js';
@@ -166,6 +166,9 @@ function matriz(m) {
   { const f = new THREE.Shape(); f.moveTo(-W / 2, 0); f.lineTo(W / 2, 0); f.lineTo(W / 2, H); f.lineTo(-W / 2, H); f.lineTo(-W / 2, 0); comVao(.3, BRANCO, F - .6, 0, f); }
   comVao(.14, CREME, F - .02, 0, arcoForma(PW + .42, PH + .24, new THREE.Shape())); // moldura da porta
   const t = telhado(L - 1.2, W + .5, 3.5, '#a84d2c', BRANCO); por(t, -.7, H + .25, 0);
+  const telha = materialDeTelha('laranja').clone(); // a luz da fachada não chega ao telhado: à noite, só o luar
+  telha.onBeforeCompile = sh => { iluminar(sh); sh.fragmentShader = sh.fragmentShader.replace('* perto * noite * 1.45', '* 0.'); };
+  for (const o of t.children) if (o.material.map) o.material = telha;
   bloco(.3, 1.05, W + .3, PEDRA, -F, .52, 0); // a base de pedra: atrás e dos lados, com a passagem da porta lateral
   const portaLado = L * .04, meiaPorta = .75 + .21;
   for (const lado of [1, -1]) for (const [a, b] of [[-F - .15, portaLado - meiaPorta], [portaLado + meiaPorta, F + .15]]) bloco(b - a, 1.05, .3, PEDRA, (a + b) / 2, .52, lado * W / 2);

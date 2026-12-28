@@ -426,7 +426,8 @@ export async function criarCidade(area) {
     pontos: [...(carrinho ? [{ x: carrinho.x, y: piso(carrinho.x, carrinho.z) + 1.75, z: carrinho.z, tam: 1.7 }] : []), ...largo.postes.flatMap(([x, y, z, g]) => [-LANTERNA.lado, LANTERNA.lado].map(k => ({ x: x + Math.cos(g) * k, y: y + LANTERNA.y, z: z - Math.sin(g) * k, tam: 2.2 }))),
       ...largo.altos.flatMap(([x, y, z, g]) => [-.6, .6].map(k => ({ x: x + Math.cos(g) * k, y: y + 6.6, z: z - Math.sin(g) * k, tam: 3 }))),
       ...lanternas.map(l => ({ ...l, y: CORETO + 3, tam: 3 })), { x: elpidio.x, y: CORETO + 3.8, z: elpidio.y, tam: 3 }],
-    igreja: { alto: subir.alturaIgreja + 14, dentro: (x, z) => { const [k, lz] = igr.local(x, z); return k > -igr.F - 1 && k < igr.F + 3 && Math.abs(lz) < igr.W / 2 + 1.5; } },
+    // a luz só sobe até o alto na fachada e nas torres; na nave ela para no meio da parede, e o telhado fica no escuro
+    igreja: { alto: (x, z) => { const [k, lz] = igr.local(x, z), T = 4.1 / 19 * igr.W + 1.4; return subir.alturaIgreja + (k > igr.F - .8 || k > igr.F - T && Math.abs(lz) > igr.W / 2 - T ? 14 : 3); }, dentro: (x, z) => { const [k, lz] = igr.local(x, z); return k > -igr.F - 1 && k < igr.F + 3 && Math.abs(lz) < igr.W / 2 + 1.5; } },
     natal: (por, cores, branco) => {
       const v3 = new THREE.Vector3(), F = matriz.comp / 2 + .45; fachada.updateMatrixWorld(true);
       // os seis mastros vermelhos, onde chegam os cordões da Matriz: na rua, encostados na guia da praça; cada um desvia do que já está ali
