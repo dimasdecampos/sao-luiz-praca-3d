@@ -55,7 +55,7 @@ const suave = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a)
 const QUENTE = [1, .74, .42], CORES_NATAL = ['#ff3b30', '#38d15a', '#ffc53d', '#3d8bff', '#ff5fb0'], BRANCO = '#ffd9a0';
 
 // lampioes: { x, z, r (alcance em metros), f (força) }; pontos: halos fixos { x, y, z, tam }; igreja: { dentro(x, z), alto }: a fachada iluminada
-// natal(por): chama por(x, y, z, cor, tam, fase) para cada lâmpada e devolve os fios [x, y, z, x, y, z, ...]
+// natal(por): chama por(x, y, z, cor, tam, fase) para cada lâmpada e devolve { fios: [x, y, z, x, y, z, ...], mastros: a malha dos mastros, mudou(sim): as luzes acenderam ou apagaram }
 export function noite({ cena, area, renderer, ceu: { hemisferio, sol }, chao, lampioes, pontos, igreja, natal, filme }) {
   const q = new URLSearchParams(location.search), pedida = q.has('hora') ? Number(q.get('hora')) : filme ? 12 : NaN;
   const h = 36e5, DIA = 24 * h, data = Date.parse(`${q.get('data')}T00:00Z`), fixa = Number.isFinite(pedida);
@@ -96,10 +96,10 @@ export function noite({ cena, area, renderer, ceu: { hemisferio, sol }, chao, la
   };
   const acesos = pontos.map(p => [p.x, p.y, p.z, '#ffcf8a', p.tam, -1]);
   const hoje = new Date(agora() - 3 * 36e5), epoca = q.get('natal') === '1' || (q.get('natal') !== '0' && !filme && (hoje.getUTCMonth() === 11 || (hoje.getUTCMonth() === 0 && hoje.getUTCDate() <= 6)));
-  let cordoes = null; // os fios pretos das luzes de Natal: só aparecem à noite, junto com as lâmpadas
+  let cordoes = null, luzes = null; // os fios pretos e os mastros das luzes de Natal: só aparecem à noite, junto com as lâmpadas
   if (epoca) {
-    const fios = natal((x, y, z, cor, tam, fase) => acesos.push([x, y, z, cor, tam, fase]), CORES_NATAL, BRANCO), g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(fios, 3)); cordoes = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: '#22302a' })); cena.add(cordoes);
+    const { fios, mastros, mudou } = natal((x, y, z, cor, tam, fase) => acesos.push([x, y, z, cor, tam, fase]), CORES_NATAL, BRANCO), g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(fios, 3)); cordoes = [new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: '#22302a' })), mastros]; cena.add(...cordoes); luzes = mudou; mastros.visible = null; // ainda não se sabe se é noite
   }
   const brilhantes = nuvem(acesos, false);
   let s = 77; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
@@ -119,7 +119,7 @@ export function noite({ cena, area, renderer, ceu: { hemisferio, sol }, chao, la
     mistura(cena.fog.color, NEVOA, t, n); mistura(sol.color, SOL, t, n); mistura(hemisferio.color, CEU, t, n); mistura(hemisferio.groundColor, CHAO, t, n);
     sol.intensity = (2.4 - 1.2 * t) * (1 - n) + (.24 + .3 * luar) * n; hemisferio.intensity = (1.7 - .3 * t) * (1 - n) + (.47 + .12 * luar) * n; // noite de lua cheia mais clara, mas fraca: os lampiões aparecem
     for (const [m, dia, noc] of brilhos) m.emissiveIntensity = dia + (noc - dia) * n;
-    brilhantes.visible = n > .02; if (cordoes) cordoes.visible = brilhantes.visible; ceuEstrelado.visible = n > .3;
+    brilhantes.visible = n > .02; if (cordoes && cordoes[1].visible !== brilhantes.visible) { for (const o of cordoes) o.visible = brilhantes.visible; luzes(brilhantes.visible); } ceuEstrelado.visible = n > .3;
   }
   acertar();
   return {

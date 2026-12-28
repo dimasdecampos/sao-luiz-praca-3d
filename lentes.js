@@ -1,17 +1,17 @@
 // As duas lentes especiais da câmera livre, feitas por cima do desenho pronto:
 // - o olho de peixe (camera.userData.peixe, de 0 a 1): a imagem curva de um vidro bem redondo, com qualquer lente de camera-livre.js;
-// - a grande angular dos fotógrafos (camera.userData.grande, de 0 a 1), 12 mm numa DSLR de quadro cheio: abre bem o campo com as linhas retas, e do vidro
+// - a grande angular dos fotógrafos (camera.userData.grande, de 0 a 1), de 10 a 28 mm numa DSLR de quadro cheio: abre bem o campo com as linhas retas, e do vidro
 //   de verdade vêm a curvinha de nada nas beiradas e os cantos um pouco mais escuros.
 // As contas são em coordenadas da tela, de -1 a 1; o canto da tela nunca sai do lugar.
 import * as THREE from 'three';
 
 const PEIXE = 1.22, ABRE = .8; // olho de peixe: quanto as linhas se curvam (radianos até o canto); quanto a lente abre a mais, para o meio não ficar perto demais
-const MM = 12, GRANDE = .34, CANTO = .42; // grande angular: a lente; a curva (cerca de 2%); quanto o canto escurece
+const GRANDE = .34, CANTO = .42; // grande angular: a curva (cerca de 2%); quanto o canto escurece
 const curva = camera => PEIXE * (camera.userData.peixe || 0) + GRANDE * (camera.userData.grande || 0);
-// tangente da metade do campo na vertical. A tela em pé é a câmera virada: o lado de 36 mm do quadro fica em pé
-const campo = camera => 12 / MM * THREE.MathUtils.clamp(1 / camera.aspect, 1, 1.5);
+// na grande angular, a tela em pé é a câmera virada: o lado de 36 mm do quadro fica em pé
+const virada = camera => THREE.MathUtils.clamp(1 / camera.aspect, 1, 1.5);
 // o campo de visão, em graus, da lente de tantos mm com um tanto de cada uma das duas
-export const grausDe = (mm, peixe, grande, camera) => THREE.MathUtils.radToDeg(2 * Math.atan((grande ? (12 / mm) ** (1 - grande) * campo(camera) ** grande : 12 / mm) * (1 + ABRE * peixe)));
+export const grausDe = (mm, peixe, grande, camera) => THREE.MathUtils.radToDeg(2 * Math.atan(12 / mm * virada(camera) ** grande * (1 + ABRE * peixe)));
 // quanto maior o desenho é feito, para o meio ampliado não perder nitidez
 export const reforco = camera => (camera.userData.peixe > .001 ? 1.5 : camera.userData.grande > .001 ? 1.25 : 1);
 

@@ -404,11 +404,16 @@ export async function criarCidade(area) {
         mastros.push([melhor[1], piso(melhor[1], melhor[2]), melhor[2], ALTO]);
       }
       const paus = new THREE.InstancedMesh(new THREE.CylinderGeometry(.045, .06, ALTO, 8).translate(0, ALTO / 2, 0), new THREE.MeshLambertMaterial({ color: '#c8371f' }), mastros.length), lugar = new THREE.Matrix4();
-      mastros.forEach(([x, y, z], i) => { paus.setMatrixAt(i, lugar.makeTranslation(x, y, z)); largo.obstaculos.push({ x, z, r: .12 }); }); paus.name = 'mastros'; paus.castShadow = true; cena.add(paus);
-      return enfeitar(por, cores, branco, {
+      mastros.forEach(([x, y, z], i) => paus.setMatrixAt(i, lugar.makeTranslation(x, y, z)));
+      paus.name = 'mastros'; paus.castShadow = true; const pes = mastros.map(([x, , z]) => ({ x, z, r: .12 }));
+      const fios = enfeitar(por, cores, branco, {
         coreto: { x: elpidio.x, z: elpidio.y, y: CORETO, R: RC, giro: giroC }, postes: largo.postes, arvores: largo.arvores.filter(a => Math.hypot(a.x - CENTRO.x, a.z - CENTRO.z) < 60), tufos: largo.tufos.filter(a => Math.hypot(a.x - CENTRO.x, a.z - CENTRO.z) < 60), mastros,
         matriz: (y, l) => fachada.localToWorld(v3.set(F, y, l)).toArray(),
       });
+      return { fios, mastros: paus, mudou: sim => { // com as luzes apagadas não há mastro: não se vê, não faz sombra e ninguém esbarra
+        for (const o of pes) { const i = largo.obstaculos.indexOf(o); if (sim && i < 0) largo.obstaculos.push(o); else if (!sim && i >= 0) largo.obstaculos.splice(i, 1); mudouChao(o.x, o.z, 1); }
+        renderer.shadowMap.needsUpdate = true;
+      } };
     },
   });
   // de um lado da escadaria da Matriz, a câmera da exposição de fotos; do outro, a régua com o nível do rio. As duas abrem o círculo em volta do boneco
@@ -425,12 +430,18 @@ export async function criarCidade(area) {
   const morros = fundo({ renderer, cena, centro: new THREE.Vector3(CENTRO.x, PLANO, CENTRO.z), longe, ceu: ceu.astros, luzes: [hemisferio, sol] });
   const animais = bichos(cena, largo, CENTRO, vida, { boneco, chao: piso, noite: () => ceu.noite, filme: FILME, tapa: (vx, vz) => eu.tapa(vx, vz), gente: () => [eu.posicao, ...eu.pessoas().map(p => eu.onde(p.id)).filter(Boolean)] });
   // a foto sai logo depois de um quadro desenhado (antes disso a imagem ainda não existe, depois já foi embora)
-  let revelar = null;
+  let revelar = null, mini = null;
   const fotografou = () => {
-    video?.anotar(antes, cena.fog.far); if (!revelar) return; const d = renderer.domElement, c = document.createElement('canvas'), g = c.getContext('2d'); c.width = d.width; c.height = d.height;
+    video?.anotar(antes, cena.fog.far); if (mini) { mini(miudo()); mini = null; } if (!revelar) return; const d = renderer.domElement, c = document.createElement('canvas'), g = c.getContext('2d'); c.width = d.width; c.height = d.height;
     ceu.pintar(g, c.width, c.height); g.drawImage(d, 0, 0);
     assinar(g, c); revelar(c); revelar = null;
   };
+  // a foto pequena das cenas guardadas (camera-livre.js), 16 por 10, tirada do meio do quadro
+  const miudo = () => {
+    const d = renderer.domElement, c = document.createElement('canvas'), g = c.getContext('2d'); c.width = 224; c.height = 140; ceu.pintar(g, 224, 140);
+    const k = Math.min(d.width / 224, d.height / 140); g.drawImage(d, (d.width - 224 * k) / 2, (d.height - 140 * k) / 2, 224 * k, 140 * k, 0, 0, 224, 140); return c.toDataURL('image/jpeg', .72);
+  };
+  const miniatura = async () => { const filme = await Promise.race([cine.cena(), new Promise(ok => setTimeout(ok, 400, null))]); return new Promise(ok => { cine.posar(filme); mini = f => { cine.posar(null); ok(f); }; }); };
   const assinar = (g, c) => {
     const px = Math.max(13, Math.round(Math.min(c.width, c.height) * .026)); g.font = `700 ${px}px ${getComputedStyle(area).fontFamily}`; g.textAlign = 'right'; g.fillStyle = '#fff'; g.shadowColor = 'rgba(0,0,0,.7)'; g.shadowBlur = px * .5;
     g.fillText('São Luiz do Paraitinga · 3d.slparaitinga.com', c.width - px, c.height - px);
@@ -576,7 +587,7 @@ export async function criarCidade(area) {
     }
     addEventListener('pagehide', lembrar); document.addEventListener('visibilitychange', () => { if (document.hidden) lembrar(); });
   }
-  const livreCam = cameraLivre(area, { lugares: paradas, semMarcas: sim => eu.marcas(!sim), camera, controles, foto, centro: CENTRO, boneco: peito, telao: cine.palco, mudou: sim => {
+  const livreCam = cameraLivre(area, { lugares: paradas, semMarcas: sim => eu.marcas(!sim), camera, controles, foto, miniatura, centro: CENTRO, boneco: peito, telao: cine.palco, mudou: sim => {
       teclas.clear(); abertura = null; roda.fechar();
       if (sim) { // vindo do cinema, a câmera fica onde está em vez de voltar para o boneco
         if (cine.vendo) { const p = camera.position.clone(), a = controles.target.clone(); cine.sair(); camera.position.copy(p); controles.target.copy(a); }

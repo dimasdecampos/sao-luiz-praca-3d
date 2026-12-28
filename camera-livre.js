@@ -12,11 +12,13 @@ const PASSOS = [3, 5, 8]; // segundos de um ângulo ao outro (o botão ⏱ alter
 // lentes, em mm (quadro cheio, 24 mm de altura): menos mm, mais campo de visão. A do jogo (55 graus na vertical) dá 23 mm
 const PADRAO = 12 / Math.tan(THREE.MathUtils.degToRad(55 / 2));
 const LENTES = [[10, 'abre tudo; as beiradas esticam'], [14, 'abre bem o campo de visão'], [20, 'campo aberto'], [PADRAO, 'a normal do jogo'], [35, 'um pouco mais fechada'], [50, 'fechada, como num retrato'], [85, 'traz o fundo para perto']];
+const LARGAS = [[10, 'a mais aberta de todas'], [12, 'bem aberta, a clássica da arquitetura'], [14, 'bem aberta'], [16, 'aberta, boa para fachadas'], [20, 'aberta, boa para paisagem'], [24, 'aberta, boa para ruas'], [28, 'pouco aberta, boa com gente']]; // as da grande angular
 const GUARDADOS = 'jogo3d-angulos', MAX = 20; // os ângulos ficam só neste aparelho
 
 // chao(x, z): altura do piso; boneco(): onde está o meu boneco (altura do peito); mudou(sim): entrou ou saiu
+// miniatura(): promessa da foto pequena do próximo quadro, para a fila de cenas
 // lugares: [[rótulo, levar()]]: põe o boneco lá e devolve (ou promete) o rumo dele; semMarcas(sim): esconde os anéis do chão enquanto grava
-export function cameraLivre(area, { camera, controles, foto, centro, chao, boneco, telao, mudou, lugares, semMarcas }) {
+export function cameraLivre(area, { camera, controles, foto, miniatura, centro, chao, boneco, telao, mudou, lugares, semMarcas }) {
   const novo = (tag, classe, pai, texto = '') => { const el = document.createElement(tag); el.className = classe; el.textContent = texto; if (tag === 'button') el.type = 'button'; pai.append(el); return el; };
   const abrir = rotular(novo('button', 'chip', area.querySelector('.vista-topo')), 'camera', 'Câmera'); abrir.title = 'Câmera livre'; abrir.setAttribute('aria-label', 'Câmera livre'); abrir.setAttribute('aria-pressed', false);
   const barra = novo('div', 'camera-barra folha', area.querySelector('.base')); barra.hidden = true; barra.setAttribute('role', 'toolbar'); barra.setAttribute('aria-label', 'Câmera livre');
@@ -92,58 +94,98 @@ export function cameraLivre(area, { camera, controles, foto, centro, chao, bonec
     camera.position.set(-Math.sin(rumo + .35) * 5.5, 1.3, -Math.cos(rumo + .35) * 5.5).add(ondeEstava);
   });
   // ---------- cena: ângulos guardados e a passagem automática entre eles ----------
-  // cada ângulo: posição da câmera, ponto de mira, lente, olho de peixe e grande angular (os guardados antes não têm os últimos: lente normal, sem eles)
-  const um = a => Array.isArray(a) && (a.length === 6 || (a.length >= 7 && a.length <= 9 && a.slice(7).every(k => k >= 0 && k <= 1) && a[6] >= 8 && a[6] <= 200)) && a.every(Number.isFinite);
+  // cada ângulo: posição da câmera, ponto de mira, lente, olho de peixe e grande angular (os guardados antes não têm os últimos: lente normal, sem eles). O décimo número, 1, diz que a lente vale também na grande angular: antes ela era sempre de 12 mm
+  const um = a => Array.isArray(a) && (a.length === 6 || (a.length >= 7 && a.length <= 10 && a.slice(7).every(k => k >= 0 && k <= 1) && a[6] >= 8 && a[6] <= 200)) && a.every(Number.isFinite);
   let angulos = [], passo = 1, cena = null; // cena: a passagem que está tocando
-  try { angulos = (JSON.parse(localStorage.getItem(GUARDADOS)) || []).filter(um).slice(0, MAX); } catch { /* sem armazenamento */ }
+  try { angulos = (JSON.parse(localStorage.getItem(GUARDADOS)) || []).filter(um).slice(0, MAX).map(a => (a.length === 9 && a[8] > .5 ? [...a.slice(0, 6), 12, a[7], a[8], 1] : a)); } catch { /* sem armazenamento */ }
   // a lente: trocada no botão, ela desliza até a nova; a câmera não sai do lugar
-  let lente = PADRAO, lenteAgora = PADRAO, peixe = 0, peixeAgora = 0, grande = 0, grandeAgora = 0; // a escolhida e a que está na câmera neste quadro; peixe: o olho de peixe, de 0 a 1, com qualquer lente; grande: a grande angular, de 0 a 1, no lugar da lente
+  let lente = PADRAO, lenteAgora = PADRAO, peixe = 0, peixeAgora = 0, grande = 0, grandeAgora = 0; // a escolhida e a que está na câmera neste quadro; peixe: o olho de peixe, de 0 a 1, com qualquer lente; grande: a grande angular, de 0 a 1, com a lente escolhida na fila dela
   const filaLentes = novo('div', 'camera-cena camera-numeros camera-lentes', pLente); filaLentes.setAttribute('role', 'group'); filaLentes.setAttribute('aria-label', 'Lente da câmera, em milímetros'); novo('span', '', filaLentes, toque ? 'mm' : 'Lente (mm)');
-  const botoesLente = LENTES.map(([mm, jeito]) => {
+  let deAntes = PADRAO; // a lente de antes de ligar a grande angular
+  const botoesLente = [...LENTES.map(l => [...l, 0]), ...LARGAS.map(l => [...l, 1])].map(([mm, jeito, larga]) => {
     const b = novo('button', 'chip', filaLentes, `${Math.round(mm)}`); b.title = `Lente ${Math.round(mm)} mm: ${jeito}`; b.setAttribute('aria-label', b.title);
-    b.addEventListener('click', () => { b.blur(); parar(); lente = mm; grande = 0; marcarLente(); dica.textContent = `${b.title}.${falta()}`; });
-    return [mm, b];
+    b.addEventListener('click', () => { b.blur(); parar(); lente = mm; marcarLente(); dica.textContent = `${b.title}.${falta()}`; });
+    return [mm, b, larga];
   });
-  const falta = () => (escolhido >= 0 ? ` Toque em Atualizar o ${escolhido + 1} para guardar.` : '');
+  const falta = () => (escolhido >= 0 ? ` Em Cenas, toque em Atualizar para guardar na cena ${escolhido + 1}.` : '');
   const bPeixe = rotular(novo('button', 'chip', pLente), 'peixe', 'Olho de peixe'); bPeixe.title = 'Curvar a imagem como numa lente olho de peixe, com qualquer lente'; bPeixe.setAttribute('aria-pressed', false);
-  bPeixe.addEventListener('click', () => { bPeixe.blur(); parar(); peixe = peixe > .5 ? 0 : 1; grande = 0; marcarLente(); dica.textContent = `Olho de peixe ${peixe ? 'ligado: vale com qualquer lente' : 'desligado'}.${falta()}`; });
-  const bGrande = rotular(novo('button', 'chip', pLente), 'angular', 'Grande angular'); bGrande.title = 'Grande angular de fotógrafo (12 mm): abre bem o campo, com as linhas retas'; bGrande.setAttribute('aria-pressed', false);
-  bGrande.addEventListener('click', () => { bGrande.blur(); parar(); grande = grande > .5 ? 0 : 1; peixe = 0; marcarLente(); dica.textContent = `${grande ? 'Grande angular: chegue perto de algo, que ele cresce e o resto se afasta' : `De volta à lente ${Math.round(lente)} mm`}.${falta()}`; });
-  const marcarLente = () => { bPeixe.setAttribute('aria-pressed', peixe > .5); bGrande.setAttribute('aria-pressed', grande > .5); for (const [mm, b] of botoesLente) b.setAttribute('aria-pressed', grande <= .5 && Math.abs(mm - lente) < .1); };
+  bPeixe.addEventListener('click', () => { bPeixe.blur(); parar(); peixe = peixe > .5 ? 0 : 1; if (grande > .5) lente = deAntes; grande = 0; marcarLente(); dica.textContent = `Olho de peixe ${peixe ? 'ligado: vale com qualquer lente' : 'desligado'}.${falta()}`; });
+  const bGrande = rotular(novo('button', 'chip', pLente), 'angular', 'Grande angular'); bGrande.title = 'Grande angular de fotógrafo, de 10 a 28 mm: abre bem o campo, com as linhas retas'; bGrande.setAttribute('aria-pressed', false);
+  bGrande.addEventListener('click', () => { bGrande.blur(); parar(); grande = grande > .5 ? 0 : 1; peixe = 0; if (grande) { deAntes = lente; lente = 12; } else lente = deAntes; marcarLente(); dica.textContent = `${grande ? 'Grande angular: escolha a lente. Chegue perto de algo, que ele cresce e o resto se afasta' : `De volta à lente ${Math.round(lente)} mm`}.${falta()}`; });
+  const marcarLente = () => { bPeixe.setAttribute('aria-pressed', peixe > .5); bGrande.setAttribute('aria-pressed', grande > .5); for (const [mm, b, larga] of botoesLente) { b.hidden = !!larga !== grande > .5; b.setAttribute('aria-pressed', Math.abs(mm - lente) < .1); } };
   const porLente = (mm, p, k) => { const graus = grausDe(mm, p, k, camera); lenteAgora = mm; camera.userData.peixe = peixeAgora = p; camera.userData.grande = grandeAgora = k; if (camera.fov === graus) return; camera.fov = graus; camera.updateProjectionMatrix(); };
   const trocarLente = (mm, p = 0, k = 0) => { lente = mm; peixe = p; grande = k; porLente(mm, p, k); marcarLente(); }; // na hora
   // os ângulos guardados, um botão numerado para cada: o toque leva a câmera até ele, e aí dá para trocar pelo de agora ou excluir
-  const fila = novo('div', 'camera-cena camera-numeros', pCenas), acoes = novo('div', 'camera-cena', pCenas); let escolhido = -1, anterior = null; // anterior: a lista antes da última mudança
-  fila.setAttribute('role', 'group'); fila.setAttribute('aria-label', 'Ângulos guardados');
-  const bNovo = novo('button', 'chip', acoes), bAtualizar = novo('button', 'chip', acoes), bExcluir = novo('button', 'chip', acoes), bVoltar = rotular(novo('button', 'chip', acoes), 'desfazer', 'Voltar'); bVoltar.title = 'Deixar o ângulo como está'; bAtualizar.title = 'Trocar este ângulo pelo que a câmera mostra agora';
+  const fila = novo('div', 'camera-cena camera-fila', pCenas), acoes = novo('div', 'camera-cena', pCenas); let escolhido = -1, anterior = null; // anterior: a lista antes da última mudança
+  fila.setAttribute('role', 'group'); fila.setAttribute('aria-label', 'Cenas guardadas');
+  const bAntes = novo('button', 'chip', acoes), bDepois = novo('button', 'chip', acoes), bNovo = novo('button', 'chip', acoes), bAtualizar = novo('button', 'chip', acoes), bExcluir = novo('button', 'chip', acoes), bVoltar = rotular(novo('button', 'chip', acoes), 'desfazer', 'Voltar'); bVoltar.title = 'Deixar a cena como está'; bAtualizar.title = 'Trocar esta cena pelo que a câmera mostra agora'; rotular(bAtualizar, 'guardar', 'Atualizar'); rotular(bExcluir, 'excluir', 'Excluir');
+  for (const [b, d, texto, lado] of [[bAntes, 'esquerda', 'Passar para antes', -1], [bDepois, 'direita', 'Passar para depois', 1]]) { rotular(b, d).title = texto; b.setAttribute('aria-label', texto); b.classList.add('estreito'); b.addEventListener('click', () => { b.blur(); mudarOrdem(escolhido, escolhido + lado); }); }
   const linha = novo('div', 'camera-cena', pCenas);
   const bGuardar = novo('button', 'chip', linha), bTocar = rotular(novo('button', 'chip', linha), 'tocar', 'Tocar'), bDesfazer = rotular(novo('button', 'chip', linha), 'desfazer', 'Desfazer'), bTempo = novo('button', 'chip', linha), bTelao = rotular(novo('button', 'chip', linha), 'tour', 'Tour pronto');
   bGuardar.title = 'Guardar este ângulo'; bTocar.title = 'Passar pelos ângulos guardados, sem os botões'; bDesfazer.title = 'Desfazer a última mudança nos ângulos'; bTempo.title = 'Tempo de um ângulo ao outro'; bTelao.title = 'Um passeio pronto: a volta no coreto com o vídeo que está tocando, terminando no telão';
-  const nomeLente = (mm, p, k) => (k > .5 ? 'grande angular' : `lente ${Math.round(mm)} mm${p > .5 ? ', olho de peixe' : ''}`);
+  const nomeLente = (mm, p, k) => (k > .5 ? `grande angular ${Math.round(mm)} mm` : `lente ${Math.round(mm)} mm${p > .5 ? ', olho de peixe' : ''}`);
+  // a foto de cada cena, guardada pelo próprio ângulo: vai junto quando a ordem muda
+  const FOTOS = 'jogo3d-angulos-fotos', chave = a => a.join(); let fotos = {};
+  try { fotos = JSON.parse(localStorage.getItem(FOTOS)) || {}; } catch { /* sem armazenamento */ }
+  const fotografar = a => miniatura().then(f => { if (!f) return; fotos[chave(a)] = f; contar(); }).catch(() => {});
   function contar() {
-    rotular(bGuardar, 'lugar', angulos.length >= MAX ? `Cheio: ${MAX} ângulos` : 'Guardar ângulo'); bGuardar.disabled = bNovo.disabled = angulos.length >= MAX;
-    rotular(bNovo, 'lugar', angulos.length >= MAX ? `Cheio: ${MAX} ângulos` : `Novo depois do ${escolhido + 1}`); bNovo.title = 'Guardar o que a câmera mostra agora como um ângulo novo, logo depois deste';
+    const cheio = angulos.length >= MAX;
+    rotular(bGuardar, 'lugar', cheio ? `Cheio: ${MAX} cenas` : 'Guardar esta cena'); bGuardar.disabled = bNovo.disabled = cheio;
+    rotular(bNovo, 'lugar', cheio ? `Cheio: ${MAX} cenas` : 'Guardar outra depois'); bNovo.title = 'Guardar o que a câmera mostra agora como uma cena nova, logo depois desta';
     bTocar.disabled = angulos.length < 2; bDesfazer.hidden = !anterior; rotular(bTempo, 'tempo', `${PASSOS[passo]} s`);
-    while (fila.children.length > angulos.length) fila.lastChild.remove();
-    while (fila.children.length < angulos.length) { const n = fila.children.length, b = novo('button', 'chip', fila, `${n + 1}`); b.addEventListener('click', () => { b.blur(); escolher(n); }); }
-    [...fila.children].forEach((b, n) => b.setAttribute('aria-pressed', n === escolhido));
-    fila.hidden = !angulos.length; acoes.hidden = escolhido < 0; linha.hidden = escolhido >= 0; // um ângulo escolhido: só as ações dele, para o painel não crescer
-    rotular(bAtualizar, 'guardar', `Atualizar o ${escolhido + 1}`); rotular(bExcluir, 'excluir', `Excluir o ${escolhido + 1}`);
-    [...fila.children].forEach((b, n) => { b.title = `Ir para o ângulo ${n + 1} (${nomeLente(angulos[n][6] ?? PADRAO, angulos[n][7], angulos[n][8])})`; b.setAttribute('aria-label', b.title); });
-    try { localStorage.setItem(GUARDADOS, JSON.stringify(angulos)); } catch { /* sem armazenamento */ }
+    bAntes.disabled = escolhido <= 0; bDepois.disabled = escolhido >= angulos.length - 1;
+    const onde = fila.scrollLeft;
+    fila.replaceChildren(...angulos.map((a, n) => {
+      const b = novo('button', 'cena', fila), f = fotos[chave(a)]; if (f) { const i = novo('img', '', b); i.src = f; i.alt = ''; i.draggable = false; } novo('span', '', b, `${n + 1}`);
+      b.setAttribute('aria-pressed', n === escolhido); b.title = `Cena ${n + 1} (${nomeLente(a[6] ?? PADRAO, a[7], a[8])})`; b.setAttribute('aria-label', `Ir para a cena ${n + 1} (${nomeLente(a[6] ?? PADRAO, a[7], a[8])})`);
+      b.addEventListener('click', () => { b.blur(); if (!arrastou) escolher(n); }); b.addEventListener('pointerdown', ev => pegar(ev, b, n)); return b;
+    }));
+    fila.scrollLeft = onde; const e = fila.children[escolhido]; if (e) { if (e.offsetLeft < fila.scrollLeft) fila.scrollLeft = e.offsetLeft - 8; else if (e.offsetLeft + e.offsetWidth > fila.scrollLeft + fila.clientWidth) fila.scrollLeft = e.offsetLeft + e.offsetWidth - fila.clientWidth + 8; }
+    fila.hidden = !angulos.length; acoes.hidden = escolhido < 0; linha.hidden = escolhido >= 0; // uma cena escolhida: só as ações dela, para o painel não crescer
+    try { localStorage.setItem(GUARDADOS, JSON.stringify(angulos)); localStorage.setItem(FOTOS, JSON.stringify(Object.fromEntries(angulos.map(chave).filter(k => fotos[k]).map(k => [k, fotos[k]])))); } catch { /* sem armazenamento */ }
+  }
+  // arrastar uma cena para mudar a ordem: com o mouse, é só puxar; com o dedo, segurar um instante (senão o dedo corre a fila)
+  let arrastou = false, puxando = null;
+  function pegar(ev, b, n) {
+    if (ev.button || puxando) return; arrastou = false;
+    const x0 = ev.clientX, y0 = ev.clientY, dedo = ev.pointerType !== 'mouse', id = ev.pointerId; let x = x0, para = n, rola = 0;
+    const todas = [...fila.children], passoX = todas.length > 1 ? todas[1].offsetLeft - todas[0].offsetLeft : 0, rolagem = () => fila.scrollLeft;
+    let de = rolagem();
+    const comecar = () => { arrastou = true; de = rolagem(); puxando = b; b.classList.add('puxada'); fila.classList.add('puxando'); navigator.vibrate?.(15); rola = requestAnimationFrame(rolar); };
+    const mostrarOrdem = () => {
+      const dx = x - x0 + rolagem() - de; b.style.transform = `translateX(${dx}px) scale(1.06)`;
+      para = passoX ? THREE.MathUtils.clamp(Math.round(n + dx / passoX), 0, todas.length - 1) : 0;
+      todas.forEach((e, k) => { if (k !== n) e.style.transform = k > n && k <= para ? `translateX(${-passoX}px)` : k < n && k >= para ? `translateX(${passoX}px)` : ''; });
+    };
+    const rolar = () => { const r = fila.getBoundingClientRect(), v = x < r.left + 36 ? -7 : x > r.right - 36 ? 7 : 0; if (v) { fila.scrollLeft += v; mostrarOrdem(); } rola = requestAnimationFrame(rolar); }; // perto da beira, a fila corre
+    const espera = dedo ? setTimeout(comecar, 280) : 0;
+    const move = e => { if (e.pointerId !== id) return; x = e.clientX; if (!puxando) { const d = Math.hypot(x - x0, e.clientY - y0); if (dedo) { if (d > 8) fim(); return; } if (d < 6) return; comecar(); } mostrarOrdem(); };
+    const segura = e => { if (puxando && e.cancelable) e.preventDefault(); }; // com a cena na mão, o dedo não corre a fila
+    const fim = e => {
+      if (e?.pointerId !== undefined && e.pointerId !== id) return; clearTimeout(espera); cancelAnimationFrame(rola); removeEventListener('pointermove', move); removeEventListener('pointerup', fim); removeEventListener('pointercancel', fim); b.removeEventListener('touchmove', segura);
+      if (!puxando) return; puxando = null; b.classList.remove('puxada'); fila.classList.remove('puxando');
+      if (e?.type === 'pointerup' && para !== n) mudarOrdem(n, para); else contar(); setTimeout(() => { arrastou = false; });
+    };
+    addEventListener('pointermove', move); addEventListener('pointerup', fim); addEventListener('pointercancel', fim); b.addEventListener('touchmove', segura, { passive: false });
+  }
+  fila.addEventListener('contextmenu', ev => ev.preventDefault());
+  function mudarOrdem(de, para) {
+    const nova = [...angulos], [a] = nova.splice(de, 1); nova.splice(para, 0, a); const era = angulos[escolhido];
+    mudarLista(nova, era ? nova.indexOf(era) : -1, `A cena ${de + 1} agora é a ${para + 1}.`);
   }
   const mira = new THREE.Vector3(), aMira = () => (olhando ? mira.copy(camera.position).addScaledVector(camera.getWorldDirection(frente), ateOChao(8)) : controles.target);
-  const agora = () => [...camera.position.toArray(), ...aMira().toArray(), lente, peixe, grande].map(n => +n.toFixed(3));
+  const agora = () => [...camera.position.toArray(), ...aMira().toArray(), lente, peixe, grande, 1].map(n => +n.toFixed(3));
+  const guardar = (nova, a, qual, aviso) => { mudarLista(nova, qual, aviso); fotografar(a); fila.scrollLeft = 1e5 * (nova.at(-1) === a); };
   const mudarLista = (nova, qual, aviso) => { anterior = angulos; angulos = nova; escolhido = qual; dica.textContent = aviso; contar(); };
   function escolher(n) {
     parar(); girar(false); olhar(false); foco = null; escolhido = n; const amortece = controles.enableDamping; controles.enableDamping = false; controles.update(); controles.enableDamping = amortece; // sem sobra do último arrasto
-    camera.position.fromArray(angulos[n]); controles.target.fromArray(angulos[n], 3); trocarLente(angulos[n][6] ?? PADRAO, angulos[n][7], angulos[n][8]); conforme(); dica.textContent = `Ângulo ${n + 1}, ${nomeLente(lente, peixe, grande)}: mova a câmera, troque a lente e guarde um novo ou atualize este.`; contar();
+    camera.position.fromArray(angulos[n]); controles.target.fromArray(angulos[n], 3); trocarLente(angulos[n][6] ?? PADRAO, angulos[n][7], angulos[n][8]); conforme(); dica.textContent = `Cena ${n + 1}, ${nomeLente(lente, peixe, grande)}. Mova a câmera ou troque a lente e toque em Atualizar.`; contar(); if (!fotos[chave(angulos[n])]) fotografar(angulos[n]); // guardada antes de haver fotos
   }
-  bGuardar.addEventListener('click', () => { bGuardar.blur(); mudarLista([...angulos, agora()], -1, `Ângulo ${angulos.length + 1} guardado.`); });
-  bNovo.addEventListener('click', () => { bNovo.blur(); const n = escolhido + 1; mudarLista([...angulos.slice(0, n), agora(), ...angulos.slice(n)], -1, `Ângulo ${n + 1} guardado.`); });
-  bAtualizar.addEventListener('click', () => { bAtualizar.blur(); mudarLista(angulos.map((a, n) => (n === escolhido ? agora() : a)), -1, `Ângulo ${escolhido + 1} atualizado.`); });
+  bGuardar.addEventListener('click', () => { bGuardar.blur(); const a = agora(); guardar([...angulos, a], a, -1, `Cena ${angulos.length + 1} guardada.${angulos.length ? ` ${toque ? 'Segure' : 'Arraste'} uma foto ${toque ? 'e arraste ' : ''}para mudar a ordem.` : ' Mova a câmera e guarde a próxima.'}`); });
+  bNovo.addEventListener('click', () => { bNovo.blur(); const n = escolhido + 1; const a = agora(); guardar([...angulos.slice(0, n), a, ...angulos.slice(n)], a, -1, `Cena ${n + 1} guardada.`); });
+  bAtualizar.addEventListener('click', () => { bAtualizar.blur(); const a = agora(); guardar(angulos.map((q, n) => (n === escolhido ? a : q)), a, -1, `Cena ${escolhido + 1} atualizada.`); });
   bVoltar.addEventListener('click', () => { bVoltar.blur(); escolhido = -1; dica.textContent = DICA; contar(); });
-  bExcluir.addEventListener('click', () => { bExcluir.blur(); mudarLista(angulos.filter((_, n) => n !== escolhido), -1, `Ângulo ${escolhido + 1} excluído.`); });
+  bExcluir.addEventListener('click', () => { bExcluir.blur(); mudarLista(angulos.filter((_, n) => n !== escolhido), -1, `Cena ${escolhido + 1} excluída.`); });
   bDesfazer.addEventListener('click', () => { bDesfazer.blur(); angulos = anterior; anterior = null; escolhido = -1; dica.textContent = 'Mudança desfeita.'; contar(); });
   bTempo.addEventListener('click', () => { passo = (passo + 1) % PASSOS.length; contar(); bTempo.blur(); });
   bTocar.addEventListener('click', () => { bTocar.blur(); if (angulos.length > 1) tocar([{ lista: angulos }]); });
@@ -248,7 +290,7 @@ export function cameraLivre(area, { camera, controles, foto, centro, chao, bonec
       } else if (camera.position.distanceTo(alvo) < .5 && !foco) olhar(true);
       const lado = tem('d') - tem('e'), fundo = tem('f') - tem('t'), alto = tem('cima') - tem('baixo');
       if (lado || fundo || alto) {
-        const v = dt * THREE.MathUtils.clamp((olhando ? altura() : camera.position.distanceTo(alvo)) * .45, 2.5, 22) * (teclas.has('correr') ? 2.5 : 1) * Math.min(1, grande ? 1 : PADRAO / lente); // de longe, passos maiores; com a lente fechada, menores
+        const v = dt * THREE.MathUtils.clamp((olhando ? altura() : camera.position.distanceTo(alvo)) * .45, 2.5, 22) * (teclas.has('correr') ? 2.5 : 1) * Math.min(1, PADRAO / lente); // de longe, passos maiores; com a lente fechada, menores
         deslizar(lado * v, fundo * v, alto * v * .6);
       }
       const perto = tem('mais') - tem('menos'); if (perto) zoom(Math.exp(-perto * dt * 1.4)); // segurando + ou −: o zoom anda sem parar

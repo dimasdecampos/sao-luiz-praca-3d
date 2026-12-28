@@ -244,13 +244,13 @@ export function filmadora(area, jogo) {
   const bTelao = novo('button', 'chip', menu, 'Com o vídeo e o som do telão'); bTelao.addEventListener('click', () => { comTelao = !comTelao; bTelao.setAttribute('aria-pressed', comTelao); }); bTelao.setAttribute('aria-pressed', comTelao);
   const opcao = (desenho, texto, fazer) => { const b = rotular(novo('button', 'chip', menu), desenho, texto); b.addEventListener('click', () => { mostrar(false); fazer(); }); return b; };
   opcao('filmar', 'Filmar agora', filmar).classList.add('principal');
-  const bAngulos = opcao('lugar', 'Passar pelos ângulos guardados', () => gerar('angulos'));
+  const bAngulos = opcao('lugar', 'Passar pelas cenas guardadas', () => gerar('angulos'));
   opcao('tour', 'Tour pronto', () => gerar('tour'));
   menu.append(aviso);
   function mostrar(sim) {
     if (sim) avisarJanela();
     menu.hidden = !sim; abrir.setAttribute('aria-expanded', sim); if (!sim) return;
-    bTelao.hidden = !telao.ligado || !podeCopiar(); bAngulos.disabled = livreCam.guardados < 2; bAngulos.title = bAngulos.disabled ? 'Guarde pelo menos 2 ângulos no botão Câmera, em Cenas' : '';
+    bTelao.hidden = !telao.ligado || !podeCopiar(); bAngulos.disabled = livreCam.guardados < 2; bAngulos.title = bAngulos.disabled ? 'Guarde pelo menos 2 cenas no botão Câmera, em Cenas' : '';
   }
   abrir.addEventListener('click', () => { abrir.blur(); if (!fita && !gerando) mostrar(menu.hidden); });
   tela.addEventListener('pointerdown', () => mostrar(false));
