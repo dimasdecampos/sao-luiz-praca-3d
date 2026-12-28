@@ -11,6 +11,7 @@ import { assentar, planta } from './tempo.js';
 import { bosque } from './arvores.js';
 import { jerivas } from './jerivas.js';
 import { BRISA, vento } from './vento.js';
+import { ruido } from './nuvens.js';
 import { PLANTA } from './praca-planta.js'; // canteiros, árvores, bancos, postes, lixeiras e piso do miolo da praça: mudar em planta/planta.py
 
 // recorte detalhado (metros): a praça, os quarteirões em volta e a frente da Matriz
@@ -79,18 +80,19 @@ function aoLongo(p, passo, f) {
   }
 }
 
-// telha de detalhe (repetida no chão): R = juntas do bloquete, G = grama miúda. 1,6 m por repetição
+// telha de detalhe (repetida no chão): R = juntas do bloquete, G = grama miúda, B = manchas (lidas em outras escalas, para o chão não se repetir). 1,6 m por repetição
 function detalhe() {
   const T = 256, c = document.createElement('canvas'); c.width = c.height = T; const g = c.getContext('2d');
   let s = 11; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
   const img = g.createImageData(T, T), px = img.data;
+  const sujo = ruido();
   const bloco = Array.from({ length: 16 * 9 }, () => .8 + r() * .2);
   for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) {
     const linha = y >> 4, xx = (x + (linha % 2) * 16) % T, junta = (y % 16) < 2 || (xx % 32) < 2;
     const k = (y * T + x) * 4, b = bloco[linha * 9 + (xx >> 5)] - r() * .06;
     px[k] = 255 * (junta ? .5 : b);
     px[k + 1] = 255 * (.7 + r() * .3 - (r() < .08 ? .25 : 0)); // grama
-    px[k + 2] = 0; px[k + 3] = 255;
+    px[k + 2] = 255 * sujo[y * T + x]; px[k + 3] = 255;
   }
   g.putImageData(img, 0, 0);
   const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8;
@@ -214,6 +216,17 @@ export function praca(cena, sup, d, { sol, rumoSol, celular, aniso }) {
   g.save(); traco(g, PLANTA.piso, true); g.clip();
   for (const [p, cor] of [[PLANTA.amarelo, '#cdb06a'], [PLANTA.cinza, '#aaa59b']]) { traco(g, p, true); g.fillStyle = cor; g.fill(); }
   g.restore();
+  // por onde mais se passa, o piso é mais gasto e claro: as quatro entradas e a volta do coreto
+  g.save(); traco(g, PLANTA.piso, true); g.clip(); g.lineCap = 'round'; g.strokeStyle = 'rgba(232,218,200,.045)';
+  for (let k = 6; k > 0; k--) {
+    g.lineWidth = .55 * k; g.beginPath(); g.arc(CENTRO.x, CENTRO.z, 9.6, 0, 7); g.stroke();
+    for (let q = 0; q < 4; q++) { const a = EIXO + q * Math.PI / 2, c = Math.cos(a), s2 = Math.sin(a); g.beginPath(); g.moveTo(CENTRO.x + c * 9, CENTRO.z + s2 * 9); g.quadraticCurveTo(CENTRO.x + c * 19 - s2 * 1.2, CENTRO.z + s2 * 19 + c * 1.2, CENTRO.x + c * 36, CENTRO.z + s2 * 36); g.stroke(); }
+  }
+  g.restore();
+  // pingos de óleo e remendos escuros nas ruas, sobretudo onde se estaciona
+  { let o = 57; const r = () => (o = (o * 16807) % 2147483647) / 2147483647;
+    for (const rua of ruas) if (rua.w > 4) for (let i = 1; i < rua.p.length; i++) { const [ax, az] = rua.p[i - 1], [bx, bz] = rua.p[i], l = Math.hypot(bx - ax, bz - az);
+      for (let k = 0; k < l / 2.6; k++) { const t = r(), lado = (r() < .5 ? -1 : 1) * rua.w * (.2 + r() * .2), x = ax + (bx - ax) * t - (bz - az) / l * lado, z = az + (bz - az) * t + (bx - ax) / l * lado; if (aPoligono(parque, x, z) < 1) continue; g.fillStyle = `rgba(48,44,40,${(.07 + r() * .13).toFixed(3)})`; g.beginPath(); g.ellipse(x, z, .12 + r() * .4, .1 + r() * .25, r() * 3, 0, 7); g.fill(); } } }
   traco(g, PLANTA.guia, true); g.lineWidth = .4; g.strokeStyle = '#d3a83f'; g.stroke();
   const contornos = PLANTA.canteiros;
   const cant = document.createElement('canvas'); cant.width = tela.width; cant.height = tela.height;
@@ -246,7 +259,15 @@ export function praca(cena, sup, d, { sol, rumoSol, celular, aniso }) {
     sh.fragmentShader = 'uniform sampler2D detalhe;\nuniform vec2 repete;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
       vec4 juntas = texture2D(detalhe, vMapUv * repete);
       float verde = smoothstep(.03, .12, (diffuseColor.g - diffuseColor.r) / max(diffuseColor.g, .001)); // proporção: vale também na sombra
-      diffuseColor.rgb *= mix(juntas.r, juntas.g, verde) * 1.13;`);
+      // manchas largas, em dois tamanhos que nunca coincidem; e cada bloquete com o seu tom, que some ao longe para não cintilar
+      float larga = texture2D(detalhe, vMundo.xz * .041).b, media = texture2D(detalhe, vec2(vMundo.z, -vMundo.x) * .163).b, sujeira = larga * .6 + media * .4 - .5;
+      vec2 grade = vMapUv * repete * vec2(8., -16.), passa = fwidth(grade); float fila = floor(grade.y), perto = 1. - smoothstep(.2, .8, max(passa.x, passa.y));
+      float sorte = fract(sin(dot(vec2(floor(grade.x + mod(fila, 2.) * .5), fila), vec2(12.9898, 78.233))) * 43758.5453);
+      vec3 pedra = vec3(1. + (sorte - .5) * .2 * perto - step(.965, sorte) * .16 * perto - sujeira * .5);
+      pedra *= mix(vec3(1.), vec3(.9, .87, .78), smoothstep(.54, .72, media)); // encardido
+      float limo = smoothstep(.5, .66, larga) * (1. - smoothstep(.5, .66, juntas.r)) * perto;
+      diffuseColor.rgb *= mix(juntas.r * pedra, vec3(juntas.g * (1. - sujeira * .7)), verde) * 1.13;
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.075, .09, .035), limo * .55 * (1. - verde));`);
   };
   // a malha do chão: fina, para o degrau da calçada ficar no lugar
   const passo = celular ? .8 : .55, nx = Math.round((X1 - X0) / passo), nz = Math.round((Z1 - Z0) / passo), pos = [], uv = [], cor = [], idx = [];
@@ -346,6 +367,13 @@ export function praca(cena, sup, d, { sol, rumoSol, celular, aniso }) {
   }
   mata.pronto();
   jerivas(cena, altas, mata.luz);
+  // folhas secas caídas debaixo das árvores (os ipês já têm as suas flores): mais juntas perto do tronco, algumas levadas para longe
+  const secas = []; { let o = 91; const r = () => (o = (o * 16807) % 2147483647) / 2147483647;
+    for (const { x, z, r: R } of esferas) { if (PLANTA.arvores.some(p => p[0] === x && p[1] === z && 'ia'.includes(p[4])) || ARVORES.some(p => p[0] === x && p[1] === z && p[3] === 'i')) continue;
+      for (let k = 0; k < R * (celular ? 5 : 9); k++) { const a = r() * 6.283, d = .6 + R * 1.25 * r() ** .8, px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d; if (sumir(px, pz) < .9) continue;
+        const t = .055 + r() * .05; secas.push([px, altura(px, pz) + (nosCanteiros(px, pz) ? MURETA : 0) + .02, pz, r() * 6.283, [t, t, t], ['#8a6a3c', '#a07c42', '#6f5432', '#b0964e', '#7f7a3e'][Math.floor(r() * 5)]]); } } }
+  const folhaSeca = new THREE.BufferGeometry(); folhaSeca.setAttribute('position', new THREE.Float32BufferAttribute([-1, .1, 0, -.35, .22, .42, .4, .2, .36, 1, .3, 0, .4, .2, -.36, -.35, .22, -.42, 0, 0, 0], 3)); folhaSeca.setIndex([6, 0, 1, 6, 1, 2, 6, 2, 3, 6, 3, 4, 6, 4, 5, 6, 5, 0]); folhaSeca.computeVertexNormals();
+  instancias(folhaSeca, new THREE.MeshLambertMaterial({ side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -8 }), secas, false).name = 'folhas secas';
 
   // bancos de ripas vermelhas com pés de ferro, de costas para os canteiros
   // banco de praça de São Luiz (Street View): 4 ripas no assento, encosto inclinado de 3 ripas, laterais de ferro com braço

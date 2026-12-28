@@ -3,8 +3,10 @@
 import * as THREE from 'three';
 
 const T = 256;
-// manchas em cinco tamanhos, sem emenda nas beiras
-function manchas() {
+// manchas de vários tamanhos, sem emenda nas beiras: T x T valores de 0 a 1 (o piso da praça também usa: praca.js)
+let pronto = null;
+export function ruido() {
+  if (pronto) return pronto;
   let s = 77; const r = () => (s = (s * 16807) % 2147483647) / 2147483647, soma = new Float32Array(T * T); let total = 0;
   for (let o = 0; o < 6; o++) {
     const n = 4 << o, f = .56 ** o, grade = Float32Array.from({ length: n * n }, r); total += f;
@@ -13,7 +15,10 @@ function manchas() {
       soma[y * T + x] += f * ((g(i, j) * (1 - p) + g(i + 1, j) * p) * (1 - q) + (g(i, j + 1) * (1 - p) + g(i + 1, j + 1) * p) * q);
     }
   }
-  const px = new Uint8Array(T * T * 4); for (let i = 0; i < T * T; i++) px.fill(Math.max(0, Math.min(255, 255 * ((soma[i] / total - .5) * 1.7 + .5))), i * 4, i * 4 + 4);
+  return (pronto = soma.map(v => Math.max(0, Math.min(1, (v / total - .5) * 1.7 + .5))));
+}
+function manchas() {
+  const px = new Uint8Array(T * T * 4); ruido().forEach((v, i) => px.fill(255 * v, i * 4, i * 4 + 4));
   const t = new THREE.DataTexture(px, T, T); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
 }
 
