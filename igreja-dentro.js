@@ -65,7 +65,7 @@ export function montarInterior(igreja, escala) {
   };
 
   // ---------- paredes ----------
-  dosLados(s => caixa(kB - .5, kF + .03, 0, CUME + .3, s * WI, s * (WI + .5), M.parede)); // paredes de fora
+  dosLados(s => caixa(kB - .5, kF + .03, 0, CUME + .3, s * WI, s * (WI + .12), M.parede)); // paredes de fora: finas, para não aparecerem nas janelas, que têm fundo (modelos.js)
   caixa(kB - .5, kB, 0, CUME + .3, -WI, WI, M.parede); // fundo
   { // frente, com o vão da porta
     const f = new THREE.Shape(); f.moveTo(-WI, 0); f.lineTo(WI, 0); f.lineTo(WI, CUME + .3); f.lineTo(-WI, CUME + .3); f.lineTo(-WI, 0);

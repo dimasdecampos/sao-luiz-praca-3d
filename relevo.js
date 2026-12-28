@@ -19,12 +19,13 @@ const contorno = ({ x, y, w, base, curvo }, mais = 0) => {
   p.push([x + w + mais, base]); return p;
 };
 
-function geometria(L, H, { vaos, saltos }) {
-  const pos = [], nor = [], uv = [], fundo = [], v = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3();
+// as ferramentas: guardam os triângulos. Com L e H, a cor vem da pintura (uv); sem eles, da cor escolhida em tinta() (y continua para baixo: a altura é -y)
+function oficina(L = 0, H = 0) {
+  const pos = [], nor = [], uv = [], cor = [], fundo = [], tom = new THREE.Color(), v = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3();
   // um triângulo: cantos [x, y, z] da pintura (z para fora), a normal, de onde vem a cor de cada canto e o que há em volta (sombra)
   const tri = (cantos, n, cores = cantos, f = null) => {
     const q = cantos.map(([x, y, z]) => [x - L / 2, H - y, z]); a.set(...q[1]).sub(v.set(...q[0])); b.set(...q[2]).sub(v);
-    for (const i of a.cross(b).dot(v.set(...n)) < 0 ? [0, 2, 1] : [0, 1, 2]) { pos.push(...q[i]); nor.push(...n); uv.push(cores[i][0] / L, 1 - cores[i][1] / H); fundo.push(...(f ? f(cantos[i]) : [0, 0, 1e3, 0])); }
+    for (const i of a.cross(b).dot(v.set(...n)) < 0 ? [0, 2, 1] : [0, 1, 2]) { pos.push(...q[i]); nor.push(...n); if (L) uv.push(cores[i][0] / L, 1 - cores[i][1] / H); else cor.push(tom.r, tom.g, tom.b); fundo.push(...(f ? f(cantos[i]) : [0, 0, 1e3, 0])); }
   };
   const quadra = (p, n, cores = p) => { tri([p[0], p[1], p[2]], n, [cores[0], cores[1], cores[2]]); tri([p[0], p[2], p[3]], n, [cores[0], cores[2], cores[3]]); };
   // a face de lado entre p e q, de z0 a z1, virada para longe de (cx, cy) ou para perto dele; a cor sai de um pouco para o lado de (mx, my)
@@ -38,30 +39,41 @@ function geometria(L, H, { vaos, saltos }) {
     if (THREE.ShapeUtils.isClockWise(todos[0])) todos[0].reverse(); for (const h of todos.slice(1)) if (!THREE.ShapeUtils.isClockWise(h)) h.reverse();
     const l = todos.flat(); for (const t of THREE.ShapeUtils.triangulateShape(todos[0], todos.slice(1))) tri(t.map(i => [l[i].x, -l[i].y, z]), [0, 0, 1], undefined, f);
   };
-  const parede = [[0, 0], [L, 0], [L, H], [0, H]], quinas = () => { for (const x of [0, L]) lateral([x, 0], [x, H], -FUNDO - .03, 0, [L / 2, H / 2], 1, -.03); };
-  chapa(parede, vaos.map(o => contorno(o)), 0, ([, y]) => [0, .32 - y, 1e3, .15]); // a cimalha faz sombra na parede
-  quinas();
-  for (const o of vaos) {
-    const p = contorno(o), cx = o.x + o.w / 2, meio = [cx, (o.y + o.base) / 2], hw = o.curvo ? -o.w / 2 : o.w / 2;
-    chapa(p, [], -o.recuo, ([x, y]) => [x - cx, o.y - y, hw, o.recuo]);
-    p.forEach((q, i) => lateral(q, p[(i + 1) % p.length], -o.recuo, 0, i > p.length - 2 ? [cx, o.y] : meio, -1, -.03));
-    if (o.liso) continue;
-    const e = contorno(o, .16), d = .05; // a moldura em volta, saltada
+  // a moldura saltada em volta de um vão
+  const moldura = (o, larg, d) => {
+    const p = contorno(o), e = contorno(o, larg), meio = [o.x + o.w / 2, (o.y + o.base) / 2];
     for (let i = 0; i < p.length - 1; i++) {
       if (!o.curvo && i === 1) continue; // em cima do vão reto a verga já salta
       quadra([[...e[i], d], [...e[i + 1], d], [...p[i + 1], d], [...p[i], d]], [0, 0, 1]);
       lateral(e[i], e[i + 1], 0, d, meio, 1, -.03); lateral(p[i], p[i + 1], 0, d, meio, -1, -.03);
     }
-  }
-  for (const [p, d] of saltos) {
+  };
+  // a parede em volta da espessura de um vão, e a sombra que ela faz num ponto a z metros para dentro
+  const beiras = (o, ate, soleira = true) => { const p = contorno(o), cx = o.x + o.w / 2; p.forEach((q, i) => { if (soleira || i < p.length - 1) lateral(q, p[(i + 1) % p.length], -ate, 0, i > p.length - 2 ? [cx, o.y] : [cx, (o.y + o.base) / 2], -1, -.03); }); };
+  const noVao = (o, z) => ([x, y]) => [x - o.x - o.w / 2, o.y - y, o.curvo ? -o.w / 2 : o.w / 2, z];
+  // um contorno convexo saltado de z0 até z1
+  const bloco = (p, z0, z1, f) => {
     const c = [p.reduce((s, q) => s + q[0], 0) / p.length, p.reduce((s, q) => s + q[1], 0) / p.length];
-    for (let i = 1; i < p.length - 1; i++) tri([[...p[0], d], [...p[i], d], [...p[i + 1], d]], [0, 0, 1]);
-    p.forEach((q, i) => lateral(q, p[(i + 1) % p.length], 0, d, c, 1, -.02));
-  }
-  const comRelevo = pos.length / 3; chapa(parede, [], 0); quinas(); // e a parede lisa de antes, para quem desligar (melhorias.js)
-  const g = new THREE.BufferGeometry(); for (const [nome, l, n] of [['position', pos, 3], ['normal', nor, 3], ['uv', uv, 2], ['fundo', fundo, 4]]) g.setAttribute(nome, new THREE.Float32BufferAttribute(l, n));
-  aoMudar(() => (melhoria.relevo.value ? g.setDrawRange(0, comRelevo) : g.setDrawRange(comRelevo, pos.length / 3 - comRelevo)));
-  return g;
+    for (let i = 1; i < p.length - 1; i++) tri([[...p[0], z1], [...p[i], z1], [...p[i + 1], z1]], [0, 0, 1], undefined, f);
+    p.forEach((q, i) => lateral(q, p[(i + 1) % p.length], z0, z1, c, 1, -.02));
+  };
+  // comRelevo: quantos pontos são da versão com relevo; os outros são da lisa, para quem desligar (melhorias.js)
+  const pronta = comRelevo => {
+    const g = new THREE.BufferGeometry(), total = pos.length / 3; for (const [nome, l, n] of [['position', pos, 3], ['normal', nor, 3], ['uv', uv, 2], ['color', cor, 3], ['fundo', fundo, 4]]) if (l.length) g.setAttribute(nome, new THREE.Float32BufferAttribute(l, n));
+    aoMudar(() => (melhoria.relevo.value ? g.setDrawRange(0, comRelevo) : g.setDrawRange(comRelevo, total - comRelevo))); return g;
+  };
+  return { lateral, chapa, moldura, beiras, noVao, bloco, pronta, tinta: c => tom.set(c), pontos: () => pos.length / 3 };
+}
+
+function geometria(L, H, { vaos, saltos }) {
+  const { lateral, chapa, moldura, beiras, noVao, bloco, pronta, pontos } = oficina(L, H);
+  const parede = [[0, 0], [L, 0], [L, H], [0, H]], quinas = () => { for (const x of [0, L]) lateral([x, 0], [x, H], -FUNDO - .03, 0, [L / 2, H / 2], 1, -.03); };
+  chapa(parede, vaos.map(o => contorno(o)), 0, ([, y]) => [0, .32 - y, 1e3, .15]); // a cimalha faz sombra na parede
+  quinas();
+  for (const o of vaos) { chapa(contorno(o), [], -o.recuo, noVao(o, o.recuo)); beiras(o, o.recuo); moldura(o, .16, .05); }
+  for (const [p, d] of saltos) bloco(p, 0, d);
+  const comRelevo = pontos(); chapa(parede, [], 0); quinas();
+  return pronta(comRelevo);
 }
 
 // fundo: a que distância este ponto está do meio e do alto do vão, a meia largura (negativa: vão em arco) e quanto ele recua
@@ -69,9 +81,9 @@ const comSombra = sh => {
   iluminar(sh);
   sh.vertexShader = 'attribute vec4 fundo;\nvarying vec4 vFundo;\nvarying vec2 vDesvio;\n' + sh.vertexShader.replace('#include <shadowmap_vertex>', `
     vec3 paraFora = normalize(modelMatrix[2].xyz); float bate = dot(rumoSol, paraFora);
-    vFundo = fundo; vDesvio = bate > .02 ? vec2(dot(rumoSol, normalize(modelMatrix[0].xyz)), rumoSol.y / length(modelMatrix[1].xyz)) / bate * fundo.w : vec2(0.);
+    vFundo = fundo; vDesvio = bate > .02 ? vec2(dot(rumoSol, normalize(modelMatrix[0].xyz)) / length(modelMatrix[0].xyz), rumoSol.y / length(modelMatrix[1].xyz)) / bate * fundo.w * length(modelMatrix[2].xyz) : vec2(0.);
     #ifdef USE_SHADOWMAP
-      worldPosition.xyz -= paraFora * position.z; // a sombra das árvores, das sacadas e das casas vale no plano da parede; a do próprio vão é a conta abaixo
+      worldPosition.xyz -= modelMatrix[2].xyz * position.z; // a sombra das árvores, das sacadas e das casas vale no plano da parede; a do próprio vão é a conta abaixo
     #endif
     #include <shadowmap_vertex>`);
   sh.fragmentShader = 'varying vec4 vFundo;\nvarying vec2 vDesvio;\n' + sh.fragmentShader.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
@@ -84,5 +96,31 @@ const comSombra = sh => {
 };
 // a fachada pronta, com o pé em y = 0 e a parede em z = 0
 export function fachadaEmRelevo(material, L, H, notas) {
-  material.onBeforeCompile = comSombra; return new THREE.Mesh(geometria(L, H, notas), material);
+  material.onBeforeCompile = comSombra; const malha = new THREE.Mesh(geometria(L, H, notas), material); malha.userData.soRecebe = true; return malha;
+}
+
+// Paredes de uma cor só, para prédios sem pintura (a Matriz, modelos.js). Tudo num plano: x para a direita de quem olha de fora, y para cima, z = 0 na parede.
+// paredes: { x0, x1, y0, y1, cor, cimalha: [altura, quanto sai], quinas }; vaos, em arco: { x, y (base), w, h, cor, larg e sai (moldura), corMoldura, recuo,
+// barras: [[x, y, w, h]] medidas do meio da base, corBarras, peitoril }. Sem cor, o vão atravessa a parede (a porta)
+const lisa = new THREE.MeshLambertMaterial({ vertexColors: true });
+export function paredesEmRelevo({ paredes, vaos }) {
+  const f = oficina(), { lateral, chapa, moldura, beiras, noVao, bloco, tinta } = f; lisa.onBeforeCompile = comSombra;
+  const furos = vaos.map(v => ({ ...v, x: v.x - v.w / 2, base: -v.y, y: -(v.y + v.h - v.w / 2), curvo: true, recuo: v.recuo || .24, topo: v.y + v.h, pe: v.y, cx: v.x }));
+  const fazer = fundo => {
+    for (const { x0, x1, y0, y1, cor, cimalha, quinas } of paredes) {
+      const aqui = furos.filter(o => o.cx > x0 && o.cx < x1 && o.pe >= y0 && o.topo < y1 && (fundo || !o.cor));
+      tinta(cor); chapa([[x0, -y0], [x1, -y0], [x1, -y1], [x0, -y1]], aqui.map(o => contorno(o)), 0, cimalha && fundo ? ([, y]) => [0, -y - cimalha[0], 1e3, cimalha[1]] : null);
+      if (quinas) for (const x of [x0, x1]) lateral([x, -y0], [x, -y1], -.3, 0, [(x0 + x1) / 2, -(y0 + y1) / 2], 1, 0);
+      for (const o of aqui) if (fundo || !o.cor) { tinta(cor); beiras(o, o.cor ? o.recuo : .3, !!o.cor); }
+    }
+    for (const o of furos) {
+      if (!o.cor) continue;
+      const z = fundo ? -o.recuo : .012; tinta(o.cor); chapa(contorno(o), [], z, fundo ? noVao(o, o.recuo) : null);
+      if (o.larg) { tinta(o.corMoldura); moldura(o, o.larg, o.sai); }
+      if (o.peitoril) { const a = o.x - o.larg - .05, b = o.x + o.w + o.larg + .05; tinta(o.corMoldura); bloco([[a, o.base - .02], [b, o.base - .02], [b, o.base + .12], [a, o.base + .12]], 0, o.sai + .05); }
+      if (o.barras) { tinta(o.corBarras); for (const [x, y, w, h] of o.barras) { const a = o.cx + x - w / 2, b = -(o.pe + y); bloco([[a, b], [a + w, b], [a + w, b - h], [a, b - h]], z, z + .05, fundo ? noVao(o, o.recuo - .05) : null); } }
+    }
+  };
+  fazer(true); const comRelevo = f.pontos(); fazer(false);
+  const malha = new THREE.Mesh(f.pronta(comRelevo), lisa); malha.userData.soRecebe = true; return malha;
 }

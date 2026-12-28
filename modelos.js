@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { fundir as juntar } from './leve.js';
 import { brilho } from './noite.js';
 import { tira } from './tempo.js';
+import { paredesEmRelevo } from './relevo.js';
 import { pintarTelhas } from './casario.js';
 
 const EXAGERO = 1.5; // altura um pouco exagerada para as construções aparecerem no mapa afastado
@@ -138,6 +139,9 @@ function matriz(m) {
   const por = (o, x, y, z) => { o.position.set(x, y, z); g.add(o); return o; };
   const bloco = (dx, dy, dz, cor, x, y, z) => por(caixa(dx, dy, dz, cor), x, y, z);
   const disco = (r, esp, cor, x, y, z, n = 14) => { const d = por(new THREE.Mesh(new THREE.CylinderGeometry(r, r, esp, n), mat(cor)), x, y, z); d.rotation.z = Math.PI / 2; return d; };
+  // a frente e as laterais têm relevo (relevo.js): o maciço recua R, e a pele, com os vãos abertos, fica no lugar da parede. Medidas de quem olha de fora
+  const R = .26, frente = { paredes: [], vaos: [] }, lados = { 1: { paredes: [], vaos: [] }, [-1]: { paredes: [], vaos: [] } };
+  const vao = (pele, w, h, x, y, cor, barras, porta) => pele.vaos.push({ x, y, w, h, cor, larg: .21, sai: .12, corMoldura: CREME, barras, corBarras: porta ? '#4f3726' : CREME, peitoril: !porta });
   const arco = (w, h, x, y, z, miolo, giro = 0) => { // moldura creme com o vão dentro, virada para giro (0 = frente)
     const a = new THREE.Group(), fora = emArco(w + .42, h + .24, (w + .42) / 2, .14, CREME), dentro = emArco(w, h, w / 2, .06, miolo);
     dentro.position.x = .13; a.add(fora, dentro); a.rotation.y = giro; por(a, x, y, z);
@@ -152,17 +156,21 @@ function matriz(m) {
     const b = bloco(w, h, d, cor, x, y, z), i = [...b.geometry.index.array];
     b.geometry.setIndex(semTopo ? [...i.slice(6, 12), ...i.slice(18)] : i.slice(6)); return b;
   };
-  semFrente(L, H, W, BRANCO, 0, H / 2, 0);
+  semFrente(L, H, W - R * 2, BRANCO, 0, H / 2, 0);
+  frente.paredes.push({ x0: -W / 2, x1: W / 2, y0: 0, y1: H, cor: BRANCO, cimalha: [H - .86, .25] }); frente.vaos.push({ x: 0, y: 0, w: PW, h: PH });
+  for (const lado of [1, -1]) lados[lado].paredes.push({ x0: -F, x1: F, y0: 0, y1: H, cor: BRANCO, cimalha: [H - .25, .35] });
   const arcoForma = (w, h, f = new THREE.Path()) => { f.moveTo(-w / 2, 0); f.lineTo(w / 2, 0); f.lineTo(w / 2, h - w / 2); f.absarc(0, h - w / 2, w / 2, 0, Math.PI, false); f.lineTo(-w / 2, 0); return f; };
   const comVao = (esp, cor, x, y, contorno) => { // peça plana de frente para +x com o vão da porta
     contorno.holes.push(arcoForma(PW, PH));
-    const geo = new THREE.ExtrudeGeometry(contorno, { depth: esp, bevelEnabled: false, curveSegments: 12 }); geo.rotateY(Math.PI / 2); semSoleira(geo);
+    const geo = new THREE.ExtrudeGeometry(contorno, { depth: esp, bevelEnabled: false, curveSegments: 5 }); geo.rotateY(Math.PI / 2); semSoleira(geo); // 5: o three dobra nos arcos, e dá os 10 lados da pele (relevo.js)
     return por(new THREE.Mesh(geo, mat(cor)), x, y, 0);
   };
-  { const f = new THREE.Shape(); f.moveTo(-W / 2, 0); f.lineTo(W / 2, 0); f.lineTo(W / 2, H); f.lineTo(-W / 2, H); f.lineTo(-W / 2, 0); comVao(.6, BRANCO, F - .6, 0, f); }
+  { const f = new THREE.Shape(); f.moveTo(-W / 2, 0); f.lineTo(W / 2, 0); f.lineTo(W / 2, H); f.lineTo(-W / 2, H); f.lineTo(-W / 2, 0); comVao(.3, BRANCO, F - .6, 0, f); }
   comVao(.14, CREME, F - .02, 0, arcoForma(PW + .42, PH + .24, new THREE.Shape())); // moldura da porta
   const t = telhado(L - 1.2, W + .5, 3.5, '#a84d2c', BRANCO); por(t, -.7, H + .25, 0);
-  semFrente(L + .3, 1.05, W + .3, PEDRA, 0, .52, 0, true);
+  bloco(.3, 1.05, W + .3, PEDRA, -F, .52, 0); // a base de pedra: atrás e dos lados, com a passagem da porta lateral
+  const portaLado = L * .04, meiaPorta = .75 + .21;
+  for (const lado of [1, -1]) for (const [a, b] of [[-F - .15, portaLado - meiaPorta], [portaLado + meiaPorta, F + .15]]) bloco(b - a, 1.05, .3, PEDRA, (a + b) / 2, .52, lado * W / 2);
   for (const lado of [1, -1]) { const a = PW / 2 + .21, b = (W + .3) / 2; bloco(.3, 1.05, b - a, PEDRA, F, .52, lado * (a + b) / 2); } // a base da frente, dos lados da porta
   bloco(L + .7, .5, W + .7, CREME, 0, H, 0);
   bloco(.3, .22, W + .2, CREME, F + .1, H - .75, 0);
@@ -173,16 +181,14 @@ function matriz(m) {
     bloco(.34, 1.1, .6 * e, PEDRA, F + .14, .55, z * e);
   }
   // janelas do coro e nichos com imagens
-  arco(1.95 * e, 2.8, F - .02, 5.5, 0, VIDRO);
-  bloco(.05, 2.7, .1, CREME, F + .2, 6.85, 0); bloco(.05, .1, 1.95 * e, CREME, F + .2, 6.9, 0);
-  for (const z of [-7.45, -4, 4, 7.45]) { arco(1.05 * e, 2.4, F - .02, 5.5, z * e, VIDRO); bloco(.05, 2.3, .08, CREME, F + .2, 6.65, z * e); }
-  for (const z of [-4, 4]) { arco(1.05 * e, 2.3, F - .02, 1.9, z * e, '#b9b2a2'); imagem(F + .3, 2.15, z * e); }
+  vao(frente, 1.95 * e, 2.8, 0, 5.5, VIDRO, [[0, 0, .1, 2.79], [0, 1.35, 1.95 * e, .1]]);
+  for (const z of [-7.45, -4, 4, 7.45]) vao(frente, 1.05 * e, 2.4, z * e, 5.5, VIDRO, [[0, 0, .08, 2.39]]);
+  for (const z of [-4, 4]) { vao(frente, 1.05 * e, 2.3, z * e, 1.9, '#b9b2a2'); bloco(.5, .25, .72, CREME, F + .03, 2.02, z * e); imagem(F + .06, 2.15, z * e); }
   // laterais (Street View jul. 2025, R. da Floresta e R. Cônego Costa Bueno): duas fileiras de janelas em arco, uma porta e pilastras entre elas
   for (const lado of [1, -1]) {
-    const z = lado * (W / 2 - .02), giro = -lado * Math.PI / 2;
     [-.38, -.24, -.1, .04, .18, .3].forEach((k, i) => {
-      arco(1.1, 2.4, L * k, 5.9, z, VIDRO, giro);
-      if (i === 3) arco(1.5, 3.1, L * k, .1, z, MADEIRA, giro); else arco(1.1, 2.1, L * k, 1.75, z, VIDRO, giro);
+      const pele = lados[lado], x = lado * L * k; vao(pele, 1.1, 2.4, x, 5.9, VIDRO);
+      if (i === 3) vao(pele, 1.5, 3.1, x, .1, MADEIRA, [[0, 0, .05, 3.09]], true); else vao(pele, 1.1, 2.1, x, 1.75, VIDRO);
     });
     for (const k of [-.45, -.31, -.17, -.03, .11, .24, .36]) { bloco(.5, H - 1.3, .2, SOMBRA, L * k, (H - 1.3) / 2 + 1.05, lado * (W / 2 + .02)); bloco(.66, 1.1, .3, PEDRA, L * k, .55, lado * (W / 2 + .1)); }
   }
@@ -190,11 +196,11 @@ function matriz(m) {
   // torres
   for (const lado of [1, -1]) {
     const z = lado * (W / 2 - T / 2), x = F - T / 2;
-    bloco(T, TOPO - H, T, BRANCO, x, (H + TOPO) / 2, z);
+    bloco(T - R, TOPO - H, T - R, BRANCO, x - R / 2, (H + TOPO) / 2, z - lado * R / 2);
+    frente.paredes.push({ x0: -z - T / 2, x1: -z + T / 2, y0: H, y1: TOPO, cor: BRANCO, cimalha: [TOPO - .22, .35] }); lados[lado].paredes.push({ x0: lado * x - T / 2, x1: lado * x + T / 2, y0: H, y1: TOPO, cor: BRANCO, cimalha: [TOPO - .22, .35] });
     for (const [sx, sz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) bloco(.42, TOPO - H, .42, SOMBRA, x + sx * (T / 2 - .12), (H + TOPO) / 2, z + sz * (T / 2 - .12));
     bloco(T + .7, .45, T + .7, CREME, x, TOPO, z);
-    arco(1.15, 2.2, x + T / 2 - .02, 13.5, z, MADEIRA);                          // sineira da frente
-    arco(1.15, 2.2, x, 13.5, z + lado * (T / 2 - .02), MADEIRA, -lado * Math.PI / 2); // de fora
+    vao(frente, 1.15, 2.2, -z, 13.5, MADEIRA); vao(lados[lado], 1.15, 2.2, lado * x, 13.5, MADEIRA); // sineiras da frente e de fora
     arco(1.15, 2.2, x - T / 2 + .02, 13.5, z, MADEIRA, Math.PI);                   // de trás
     por(new THREE.Mesh(new THREE.CylinderGeometry(T * .36, T * .4, .55, 8), mat(SOMBRA)), x, TOPO + .5, z);
     por(new THREE.Mesh(new THREE.SphereGeometry(T * .35, 10, 5, 0, Math.PI * 2, 0, Math.PI / 2), mat('#c4bcaa')), x, TOPO + .75, z);
@@ -210,7 +216,7 @@ function matriz(m) {
 
   // corpo central acima da cornija: nicho, volutas e frontão triangular
   const LC = 5 * e, HC = 14.9;
-  bloco(1.1, HC - H, LC, BRANCO, F - .55, (H + HC) / 2, 0);
+  bloco(1.1 - R, HC - H, LC, BRANCO, F - .55 - R / 2, (H + HC) / 2, 0); frente.paredes.push({ x0: -LC / 2, x1: LC / 2, y0: H, y1: HC, cor: BRANCO, cimalha: [HC - .18, .15], quinas: true });
   for (const z of [-LC / 2 + .22, LC / 2 - .22]) bloco(.28, HC - H, .42, SOMBRA, F + .08, (H + HC) / 2, z);
   bloco(1.4, .36, LC + .6, CREME, F - .55, HC, 0);
   const triangulo = (w, h, esp, cor, x, y) => {
@@ -221,7 +227,7 @@ function matriz(m) {
   triangulo(LC + .7, 2.05, 1.2, CREME, F - 1, HC + .16);
   triangulo(LC - .5, 1.45, .12, BRANCO, F + .18, HC + .36);
   cruz(F - .4, HC + 2.15, 0, 1.35);
-  arco(1.2, 2.2, F - .02, 11.75, 0, '#b9b2a2'); imagem(F + .3, 12, 0);
+  vao(frente, 1.2, 2.2, 0, 11.75, '#b9b2a2'); bloco(.5, .25, .72, CREME, F + .03, 11.87, 0); imagem(F + .06, 12, 0);
   const fim = W / 2 - T;
   for (const lado of [1, -1]) {
     const f = new THREE.Shape(); // voluta: sobe em curva da torre até o corpo central
@@ -235,13 +241,21 @@ function matriz(m) {
 
   // marcas do tempo e sombra das cornijas, rentes às paredes
   for (const lado of [1, -1]) {
-    const a = PW / 2 + .4, b = W / 2; por(tira(b - a, 1.5, false, lado), F + .02, 1.8, lado * (a + b) / 2).rotation.y = Math.PI / 2;
-    por(tira(L, 2, false, lado * 2), 0, 2.05, lado * (W / 2 + .02)).rotation.y = lado > 0 ? 0 : Math.PI; por(tira(L, 1.3, true, lado * 3), 0, H - .9, lado * (W / 2 + .02)).rotation.y = lado > 0 ? 0 : Math.PI;
+    // a umidade do pé da parede, que para embaixo de cada vão: senão ficaria no ar, na frente dele
+    const pe = (x0, x1, y0, h, salto, vaos, onde) => {
+      let x = x0; const parte = (a, b, topo) => { if (b - a > .02 && topo > .02) { const o = tira(b - a, topo, false, salto + (a - x0) / 8), uv = o.geometry.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setY(i, uv.getY(i) * topo / h); onde(o, (a + b) / 2, y0 + topo / 2); } };
+      for (const [c, w, y] of vaos.sort((p, q) => p[0] - q[0])) { parte(x, c - w / 2, h); parte(c - w / 2, c + w / 2, Math.min(h, y - y0)); x = c + w / 2; } parte(x, x1, h);
+    };
+    const a = PW / 2 + .4, b = W / 2, baixos = p => p.vaos.filter(v => v.y < 3 && v.cor).map(v => [v.x, v.w + .42, v.y]);
+    pe(lado > 0 ? a : -b, lado > 0 ? b : -a, 1.05, 1.5, lado, baixos(frente).filter(v => v[0] * lado > 0), (o, x, y) => { por(o, F + .02, y, -x).rotation.y = Math.PI / 2; });
+    pe(-F, F, 1.05, 2, lado * 2, baixos(lados[lado]), (o, x, y) => { por(o, lado * x, y, lado * (W / 2 + .02)).rotation.y = lado > 0 ? 0 : Math.PI; });
+    por(tira(L, 1.3, true, lado * 3), 0, H - .9, lado * (W / 2 + .02)).rotation.y = lado > 0 ? 0 : Math.PI;
     por(tira(T, .8, true, lado * 4), F + .02, TOPO - .62, lado * (W / 2 - T / 2)).rotation.y = Math.PI / 2; por(tira(T, .8, false, lado * 5), F + .02, H + .65, lado * (W / 2 - T / 2)).rotation.y = Math.PI / 2;
   }
   por(tira(W, 1.1, true), F + .02, H - 1.4, 0).rotation.y = Math.PI / 2; por(tira(LC, .8, true, 6), F + .02, HC - .58, 0).rotation.y = Math.PI / 2;
 
   juntar(g);
+  for (const [pele, x, z, giro] of [[frente, F, 0, Math.PI / 2], [lados[1], 0, W / 2, 0], [lados[-1], 0, -W / 2, Math.PI]]) por(paredesEmRelevo(pele), x, 0, z).rotation.y = giro;
   // as duas folhas da porta, de madeira avermelhada (Street View), presas nos lados do vão: abrem para dentro
   // g.userData.porta(t): t = 0 fechada, 1 aberta
   const folha = new THREE.Shape(), r = PW / 2;

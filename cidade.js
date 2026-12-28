@@ -260,7 +260,7 @@ export async function criarCidade(area) {
   largo = montarPraca(cena, sup, d, { sol, rumoSol, celular, aniso: renderer.capabilities.getMaxAnisotropy() });
 
   // ---------- construções ----------
-  const sombrear = o => { o.traverse(x => { if (x.isMesh) x.castShadow = x.receiveShadow = true; }); cena.add(o); return o; };
+  const sombrear = o => { o.traverse(x => { if (x.isMesh) { x.receiveShadow = true; x.castShadow = !x.userData.soRecebe; } }); cena.add(o); return o; }; // soRecebe: a pele em relevo (relevo.js); quem faz sombra é o maciço atrás dela
   const perto = (x, z) => Math.hypot(x - CENTRO.x, z - CENTRO.z) < PERTO;
   const marcosPerto = marcos.filter(m => perto(m.x, m.y) && m.nome !== 'Coretinho'); // o Coretinho fica atrás das casas: não se vê da praça
   // a Matriz fica no alto da escadaria, sobre o adro; dá para subir nela e no coreto (escadas.js)
@@ -279,7 +279,7 @@ export async function criarCidade(area) {
   fundir(subir.pecas);
   // casarões em volta da praça: as peças lisas viram uma malha só; as fachadas têm textura própria
   const casaroes = casario(alt);
-  const solidos = [sombrear(fundir(casaroes.lisos)), sombrear(fundir(casaroes.pintados))]; sombrear(casaroes.relevos).traverse(o => { o.castShadow = false; }); // quem faz sombra é o maciço da casa, a sacada e o telhado
+  const solidos = [sombrear(fundir(casaroes.lisos)), sombrear(fundir(casaroes.pintados))]; sombrear(casaroes.relevos);
 
   // as outras casas em volta da praça e ao lado da Matriz: cada planta que ainda não tem desenho próprio vira uma casa
   const dentroDe = (pol, x, z) => pol.reduce((r, [ax, az], i) => { const [bx, bz] = pol[(i + 1) % pol.length]; return (az > z) !== (bz > z) && x < ax + (z - az) / (bz - az) * (bx - ax) ? !r : r; }, false);
