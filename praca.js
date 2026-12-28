@@ -146,7 +146,7 @@ function policia(y) {
 }
 
 // cena, sup(x, z): altura da malha do terreno; d: data/vista.json
-export function praca(cena, sup, d, { celular, aniso }) {
+export function praca(cena, sup, d, { sol, rumoSol, celular, aniso }) {
   const parque = PLANTA.calcada; // a praça inteira, até a guia
   const ruas = d.ruas.filter(r => r.w > 2 && r.p.some(([x, z]) => x > X0 - 30 && x < X1 + 30 && z > Z0 - 30 && z < Z1 + 30));
   // trechos de rua numa grade de 8 m, para achar depressa a rua mais perto de um ponto
@@ -333,7 +333,7 @@ export function praca(cena, sup, d, { celular, aniso }) {
   //  // esferas: o volume de cada copa, para a câmera do passeio não entrar nela
   const palmas = [], folhaPalma = new THREE.ConeGeometry(.35, 3.2, 4, 1).scale(1, 1, .18).translate(0, 1.6, 0).rotateX(Math.PI / 2); // folha comprida, para +z
   // as árvores de folhas recortadas (arvores.js); r: a redonda, novinha (na planta ela é p, de pequena; aqui p é palmeira)
-  const mata = bosque(cena), JEITO = { f: 'densa', s: 'rala', i: 'ipe', a: 'amarelo', r: 'redonda' };
+  const mata = bosque(cena, { sol, rumoSol }), JEITO = { f: 'densa', s: 'rala', i: 'ipe', a: 'amarelo', r: 'redonda' };
   const plantadas = [];
   for (const [x, z, R, tipo, , alturaCerta] of [...ARVORES, ...PLANTA.arvores.map(([x, z, R, h, t]) => [x, z, R, t === 'p' ? 'r' : t, 1, h])]) {
     plantadas.push([x, z]);
@@ -475,5 +475,5 @@ export function praca(cena, sup, d, { celular, aniso }) {
       },
     };
   });
-  return { cuidar: mata.cuidar, escurecer, postes, altos, arvores, tufos, chao, altura, obstaculos, copas: esferas, naPraca: (x, z) => dentro(parque, x, z), bloqueio: (x, z) => canteiro(x, z) || nosCanteiros(x, z, .4), bancos: sentaveis }; // bloqueio(x, z): dentro de um canteiro (o boneco não entra)
+  return { cuidar: mata.cuidar, copasInteiras: mata.inteiras, escurecer, postes, altos, arvores, tufos, chao, altura, obstaculos, copas: esferas, naPraca: (x, z) => dentro(parque, x, z), bloqueio: (x, z) => canteiro(x, z) || nosCanteiros(x, z, .4), bancos: sentaveis }; // bloqueio(x, z): dentro de um canteiro (o boneco não entra)
 }

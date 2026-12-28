@@ -24,6 +24,7 @@ import { fundir } from './leve.js';
 import { lentesEspeciais, reforco, endireitar } from './lentes.js';
 import { noite } from './noite.js';
 import { planta } from './tempo.js';
+import { corDeFoto } from './cor.js';
 import { enfeitar } from './enfeites.js';
 import { bichos, lugares } from './bichos.js';
 import { cameraLivre } from './camera-livre.js';
@@ -129,16 +130,25 @@ export async function criarCidade(area) {
   const nitidez = n => { nivel = n; calmo = 0; renderer.setPixelRatio(escala()); medir(); try { localStorage.setItem('jogo3d-nitidez', ESCALAS[n]); } catch { /* sem armazenamento: não lembra */ } };
   renderer.setPixelRatio(ESCALAS[nivel]); renderer.debug.checkShaderErrors = false; // conferir erro obriga a esperar a placa
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  renderer.shadowMap.autoUpdate = false; // os monumentos não se mexem: as sombras são calculadas uma vez só
+  renderer.shadowMap.autoUpdate = false; // os monumentos não se mexem: as sombras só são refeitas quando o sol anda um pouco (moverSol)
+  corDeFoto(renderer);
   area.prepend(renderer.domElement);
   const cena = new THREE.Scene(); cena.fog = new THREE.Fog(0xdfeaef, 210, 520);
   const camera = new THREE.PerspectiveCamera(55, 1, .2, 640);
   const hemisferio = new THREE.HemisphereLight(0xeaf4ff, 0x8d8a62, 1.7); cena.add(hemisferio); // as luzes mudam com a hora (noite.js)
   // sombras só em volta da praça (cerca de 300 m): mais nítidas e mais leves
   const sol = new THREE.DirectionalLight(0xfff0d4, 2.4); sol.position.set(-410, 520, -245); sol.target.position.set(10, 0, 15); sol.castShadow = true;
-  Object.assign(sol.shadow.camera, { left: -150, right: 150, top: 150, bottom: -150, near: 400, far: 1100 });
   const celularSombra = area.clientWidth < 700;
-  sol.shadow.mapSize.set(celularSombra ? 1024 : 2048, celularSombra ? 1024 : 2048); sol.shadow.bias = -.0005; sol.shadow.normalBias = .15; cena.add(sol, sol.target);
+  sol.shadow.mapSize.setScalar(celularSombra ? 1536 : 2048); sol.shadow.bias = -.0004; sol.shadow.normalBias = .06; cena.add(sol, sol.target);
+  // rumo: para onde está o sol. A caixa da sombra fica justa em volta da praça; vista do sol baixo, a praça é achatada, e a caixa também
+  const SOMBRA = 92, rumoSol = new THREE.Vector3(); let largo = null;
+  const refazerSombras = () => { largo?.copasInteiras(); renderer.shadowMap.needsUpdate = true; };
+  const moverSol = rumo => {
+    if (rumoSol.lengthSq() && rumoSol.angleTo(rumo) < .02) return; // pouco mais de um grau: uns cinco minutos
+    rumoSol.copy(rumo); sol.target.position.set(10, PLANO, 5); sol.position.copy(sol.target.position).addScaledVector(rumo, 300);
+    const alto = SOMBRA * rumo.y + 24 * Math.sqrt(1 - rumo.y * rumo.y); Object.assign(sol.shadow.camera, { left: -SOMBRA, right: SOMBRA, top: alto, bottom: -alto, near: 150, far: 450 }); sol.shadow.camera.updateProjectionMatrix();
+    refazerSombras();
+  };
 
   // ---------- chão: o terreno de verdade pintado com pasto, matas, ruas e o rio ----------
   // Um pedaço do terreno (cerca de 0,5 km) com a mesma grade do relevo; o piso detalhado da praça (praca.js) fica por cima.
@@ -244,7 +254,7 @@ export async function criarCidade(area) {
     const h = no(i + 1, k + 1); return h + (no(i, k + 1) - h) * (1 - u) + (no(i + 1, k) - h) * (1 - v);
   };
   // a praça de perto: piso, calçadas, meio-fio, faixas, canteiros, árvores, bancos, postes e o busto
-  const largo = montarPraca(cena, sup, d, { celular, aniso: renderer.capabilities.getMaxAnisotropy() });
+  largo = montarPraca(cena, sup, d, { sol, rumoSol, celular, aniso: renderer.capabilities.getMaxAnisotropy() });
 
   // ---------- construções ----------
   const sombrear = o => { o.traverse(x => { if (x.isMesh) x.castShadow = x.receiveShadow = true; }); cena.add(o); return o; };
@@ -362,7 +372,7 @@ export async function criarCidade(area) {
     }
   }
   largo.escurecer([...subir.pes, ...casaroes.plantas.map(p => ({ p: planta(p.x, p.z, p.fz, -p.fx, p.L + .1, p.D), vai: 1.3, f: .55 })), ...outras.map(r => ({ p: planta(r.x, r.z, r.ux, r.uz, r.L, r.D), vai: 1.2, f: .5 }))]);
-  renderer.shadowMap.needsUpdate = true;
+  refazerSombras();
 
   // ---------- o passeio: abre direto na praça; o personagem (sorteado na primeira vez, depois o salvo) se muda pelo botão 🧑 (painel.js) ----------
   // cada pessoa na praça aparece só como o boneco do passeio (sala.js)
@@ -376,7 +386,7 @@ export async function criarCidade(area) {
       if (sim) largo.obstaculos.push(...cine.obstaculos); else for (const o of cine.obstaculos) largo.obstaculos.splice(largo.obstaculos.indexOf(o), 1);
       mudouChao(elpidio.x, elpidio.y, 5);
     },
-    fixo: FILME, parou: () => { renderer.shadowMap.needsUpdate = true; },
+    fixo: FILME, parou: refazerSombras,
     eu: () => ({ onde: eu.posicao, sentado: eu.sentado, sentar: eu.sentar, outros: eu.pessoas().map(p => eu.onde(p.id)) }),
   });
   // a hora do dia: céu, lampiões, janelas acesas e, em dezembro, as luzes de Natal
@@ -385,7 +395,7 @@ export async function criarCidade(area) {
   const vida = lugares(largo, CENTRO, EIXO, FRENTE_IGREJA), { carrinho } = vida; // pombos, cachorro e pipoqueira (bichos.js)
   for (const [p, r] of [[carrinho, .85], [vida.cachorro, .55]]) if (p) largo.obstaculos.push({ x: p.x, z: p.z, r });
   const ceu = noite({
-    cena, area, renderer, ceu: { hemisferio, sol }, filme: FILME, chao: sup,
+    cena, area, renderer, ceu: { hemisferio, sol }, moverSol, filme: FILME, chao: sup,
     lampioes: [...(carrinho ? [{ x: carrinho.x, z: carrinho.z, r: 5, f: .7 }] : []), ...largo.postes.map(([x, , z]) => ({ x, z, r: 6, f: .95 })), ...largo.altos.map(([x, , z]) => ({ x, z, r: 8.5, f: 1 })), { x: elpidio.x, z: elpidio.y, r: 7.5, f: 1 }, ...lanternas.map(l => ({ ...l, r: 6, f: .6 })), // o coreto: a luz do forro e as oito lanternas
       ...[-9, -3, 3, 9].flatMap(l => [2, 8].map(k => { const [x, z] = igr.fora(igr.F + k, l); return { x, z, r: 9, f: .5 }; })), // a escadaria da Matriz
       ...casaroes.plantas.map(p => ({ x: p.x + p.fx * (p.D / 2 + 2), z: p.z + p.fz * (p.D / 2 + 2), r: Math.max(8, p.L * .7), f: .5 }))], // a luz da rua na frente das casas
@@ -412,7 +422,7 @@ export async function criarCidade(area) {
       });
       return { fios, mastros: paus, mudou: sim => { // com as luzes apagadas não há mastro: não se vê, não faz sombra e ninguém esbarra
         for (const o of pes) { const i = largo.obstaculos.indexOf(o); if (sim && i < 0) largo.obstaculos.push(o); else if (!sim && i >= 0) largo.obstaculos.splice(i, 1); mudouChao(o.x, o.z, 1); }
-        renderer.shadowMap.needsUpdate = true;
+        refazerSombras();
       } };
     },
   });

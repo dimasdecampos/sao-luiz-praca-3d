@@ -41,7 +41,15 @@ function ramo(flor) {
   return t;
 }
 
-export function bosque(cena) {
+// a sombra dentro da copa: cada ponta de folha pergunta ao mapa de sombras se o sol chega nela. É uma conta por ponta, e não por ponto da tela, então
+// quase não pesa. vSol: quanto sol chega; vContra: a luz que atravessa a folha, vista contra o sol
+const SOL_NA_FOLHA = `uniform sampler2D mapaSol; uniform mat4 paraSol; uniform vec3 rumoSol; uniform float temSol; varying float vSol, vContra;
+float solEm(vec3 p) {
+  vec4 q = paraSol * vec4(p + rumoSol * .45, 1.); if (temSol < .5 || q.x < .0 || q.x > 1. || q.y < 0. || q.y > 1.) return 1.;
+  return step(q.z, dot(texture2D(mapaSol, q.xy), vec4(255. / 256.) / vec4(16777216., 65536., 256., 1.)));
+}
+`;
+export function bosque(cena, { sol, rumoSol }) {
   const novo = () => ({ p: [], n: [], c: [], uv: [], i: [], canto: [], dono: [], vez: [], fase: [] }), prontas = [], lenho = novo(), finos = novo(), verdes = novo(), flores = novo(), petalas = novo(); // finos: os raminhos da ponta
   const V = THREE.Vector3, cor = new THREE.Color(), a = new V(), b = new V(), e = new V(), f = new V();
   // um galho curvo, do ponto de ao ponto ate, passando perto de meio, afinando de r0 a r1
@@ -110,8 +118,8 @@ export function bosque(cena) {
       const fase = semente * .618 % 1; for (let q = 0; q < n; q++) { const v = sorte(); for (let c = 0; c < 4; c++) { alvo.vez.push(v); alvo.fase.push(fase); } }
       for (let k = 0; k < PETALAS * R * R / 12; k++) { // cada pétala: de onde sai (na copa), onde pousa e em que ponto da florada se solta
         const m = um(moitas), g = sorte() * 6.283, d = Math.sqrt(sorte()) * m.r, px = m.x + Math.cos(g) * d, pz = m.z + Math.sin(g) * d, vento = sorte() * 6.283, w = sorte() * 1.1, fx = px + Math.cos(vento) * w, fz = pz + Math.sin(vento) * w;
-        const solta = .56 + (Math.floor(sorte() * 11) * HORA + sorte() * PUNHADO) / VOLTA, giro = sorte() * 6.283, t = .08 + sorte() * .05, q = petalas.p.length / 3; cor.set(um(J.cores)).multiplyScalar(.9 + sorte() * .2);
-        for (const c of [0, 1, 2, 3]) { const a = giro + c * 1.571, l = c % 2 ? t * .7 : t; petalas.p.push(fx, chao(fx, fz) + .035, fz); petalas.dono.push(px, m.y - .1 * m.r, pz); petalas.canto.push(Math.cos(a) * l, 0, Math.sin(a) * l); petalas.n.push(0, 1, 0); petalas.c.push(cor.r, cor.g, cor.b); petalas.vez.push(solta); petalas.fase.push(fase); }
+        const solta = .56 + (Math.floor(sorte() * 11) * HORA + sorte() * PUNHADO) / VOLTA, giro = sorte() * 6.283, t = .07 + sorte() * .035, q = petalas.p.length / 3; cor.set(um(J.cores)).multiplyScalar(.9 + sorte() * .2);
+        for (const c of [0, 1, 2, 3]) { const a = giro + c * 1.571, l = t; petalas.uv.push(Math.cos(c * 1.571), Math.sin(c * 1.571)); petalas.p.push(fx, chao(fx, fz) + .035, fz); petalas.dono.push(px, m.y - .1 * m.r, pz); petalas.canto.push(Math.cos(a) * l, 0, Math.sin(a) * l); petalas.n.push(0, 1, 0); petalas.c.push(cor.r, cor.g, cor.b); petalas.vez.push(solta); petalas.fase.push(fase); }
         petalas.i.push(q, q + 2, q + 1, q, q + 3, q + 2);
       }
     }
@@ -119,7 +127,7 @@ export function bosque(cena) {
     return { moitas, forquilha, grossura };
   }
   // a cada quadro: folhas todas até PERTO metros do boneco (ou da câmera), diminuindo até LONGE; as que sobram crescem um pouco, para a copa não murchar
-  const PERTO = 14, LONGE = 38, MINIMO = .4, malhas = [], foco = { boneco: { value: new V() }, olho: { value: new V() }, aperto: { value: 0 }, florada: { value: 0 } };
+  const PERTO = 14, LONGE = 38, MINIMO = .4, malhas = [], foco = { boneco: { value: new V() }, olho: { value: new V() }, aperto: { value: 0 }, florada: { value: 0 }, mapaSol: { value: null }, paraSol: { value: sol.shadow.matrix }, rumoSol: { value: rumoSol }, temSol: { value: 0 } };
   function pronto() {
     const malha = (d, mat, todos) => {
       if (!todos.length) return; const g = new THREE.BufferGeometry();
@@ -140,14 +148,22 @@ export function bosque(cena) {
       if (flor) mat.defines = { FLOR: 1 };
       mat.onBeforeCompile = sh => {
         iluminar(sh); Object.assign(sh.uniforms, foco);
-        sh.vertexShader = 'attribute vec3 canto, dono;\nuniform vec3 boneco, olho;\nuniform float aperto;\n#ifdef FLOR\nattribute float vez;\n' + FLORADA + '#endif\n' + sh.vertexShader.replace('#include <begin_vertex>', `
+        sh.vertexShader = SOL_NA_FOLHA + 'attribute vec3 canto, dono;\nuniform vec3 boneco, olho;\nuniform float aperto;\n#ifdef FLOR\nattribute float vez;\n' + FLORADA + '#endif\n' + sh.vertexShader.replace('#include <begin_vertex>', `
           float longe = min(distance(boneco.xz, dono.xy), length(vec3(olho.xz - dono.xy, max(0., olho.y - boneco.y - 9.)))) - dono.z;
           float parte = (1. - ${(1 - MINIMO).toFixed(2)} * clamp((longe - ${PERTO.toFixed(1)}) / ${(LONGE - PERTO).toFixed(1)}, 0., 1.)) * (1. - .35 * aperto);
           float tamanho = pow(parte, -.35);
           #ifdef FLOR
             float aberta = florido(fract(florada + fase)); tamanho *= smoothstep(vez - .02, vez + .13, aberta); // as flores abrem uma a uma, e se vão uma a uma
           #endif
-          vec3 transformed = position + canto * (tamanho - 1.);`);
+          vec3 transformed = position + canto * (tamanho - 1.);
+          vec3 lado = normalize(cross(rumoSol, vec3(.3, 1., .2))) * .3;
+          vSol = (solEm(position + lado) + solEm(position - lado)) * .5;
+          vContra = (.3 * max(0., -dot(normal, rumoSol)) + .75 * pow(max(0., dot(normalize(transformed - cameraPosition), rumoSol)), 4.)) * (.25 + .75 * vSol);`);
+        sh.fragmentShader = 'varying float vSol, vContra;\n' + sh.fragmentShader.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+          reflectedLight.directDiffuse *= vSol;
+          #if NUM_DIR_LIGHTS > 0
+            reflectedLight.directDiffuse += directionalLights[0].color * diffuseColor.rgb * vec3(1.1, 1.05, .6) * vContra * RECIPROCAL_PI;
+          #endif`);
         // os dois lados da folha recebem a mesma luz (a normal é a da copa, não a do quadradinho); de quina, o ramo virava um risco
         sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 chapa = normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition))); if (abs(dot(chapa, normalize(vViewPosition))) < .18) discard;\nfloat faceDirection = 1.; vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;');
       };
@@ -155,12 +171,16 @@ export function bosque(cena) {
         const solta = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -8 }); // na frente do piso, que também é puxado (praca.js)
         solta.onBeforeCompile = sh => {
           iluminar(sh); sh.uniforms.florada = foco.florada;
-          sh.vertexShader = 'attribute vec3 canto, dono;\nattribute float vez;\n' + FLORADA + sh.vertexShader.replace('#include <begin_vertex>', `
+          sh.vertexShader = 'varying vec2 vFlor;\nattribute vec3 canto, dono;\nattribute float vez;\n' + FLORADA + sh.vertexShader.replace('#include <begin_vertex>', `
             float idade = fract(florada + fase - vez) * ${VOLTA.toFixed(1)}, dura = 5. + 4. * fract(position.x * 91.7), cai = clamp(idade / dura, 0., 1.), ar = 1. - cai, gira = (idade * 2.6 + position.z * 60.) * step(cai, .999);
             float fica = smoothstep(0., .4, idade) * (1. - smoothstep(14000., 18000., idade)); // some do chão depois de umas 4 horas
             vec3 transformed = mix(dono, position, vec3(cai, cai, cai)) + vec3(sin(idade * 1.7 + position.x * 50.), 0., cos(idade * 1.3 + position.z * 70.)) * .35 * ar * cai * 2.;
-            transformed += vec3(canto.x * cos(gira), canto.x * sin(gira), canto.z) * fica;`);
-          sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', 'float faceDirection = 1.; vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;');
+            transformed += vec3(canto.x * cos(gira), canto.x * sin(gira), canto.z) * fica; vFlor = uv;`);
+          // a mesma florzinha de cinco pétalas da copa, com o miolo escuro (ramo), recortada na conta: não precisa de imagem
+          sh.fragmentShader = 'varying vec2 vFlor;\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+            float raio = length(vFlor), volta = mod(atan(vFlor.y, vFlor.x), 1.2566) - .6283;
+            if (length(raio * vec2(cos(volta), sin(volta)) - vec2(.387, 0.)) > .32) discard;
+            diffuseColor.rgb *= raio < .16 ? .4 : .8 + .3 * smoothstep(.16, .6, raio);`).replace('#include <normal_fragment_begin>', 'float faceDirection = 1.; vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;');
         };
         const chuva = malha(petalas, solta, petalas.i); chuva.castShadow = false; chuva.receiveShadow = true; chuva.frustumCulled = false;
       }
@@ -171,6 +191,7 @@ export function bosque(cena) {
   let vez = 0; const PARADA = parseFloat(new URLSearchParams(location.search).get('florada'));
   function cuidar(boneco, camera, aperto = 0, agora = 0) {
     if (vez) foco.florada.value = Number.isFinite(PARADA) ? PARADA : agora / 1000 / VOLTA % 1; else foco.florada.value = .5;
+    foco.mapaSol.value = sol.shadow.map ? sol.shadow.map.texture : null; foco.temSol.value = sol.shadow.map ? 1 : 0;
     foco.boneco.value.copy(boneco); foco.olho.value.copy(camera); foco.aperto.value = aperto;
     if (vez++ % 10 !== 1) return; // o primeiro quadro calcula as sombras, com a copa inteira
     let mudou = false;
@@ -186,5 +207,11 @@ export function bosque(cena) {
       indice.needsUpdate = true; o.geometry.setDrawRange(0, n);
     }
   }
-  return { plantar, pronto, cuidar };
+  // antes de refazer as sombras: todas as folhas de volta, senão a árvore de longe faria sombra rala. No quadro seguinte o cuidar tira as que sobram
+  function inteiras() {
+    if (!vez) return; for (const t of prontas) t.parte = 1;
+    for (const [d, o, todos] of malhas) if (d !== petalas) { o.geometry.index.array.set(todos); o.geometry.index.needsUpdate = true; o.geometry.setDrawRange(0, todos.length); }
+    vez = 10;
+  }
+  return { plantar, pronto, cuidar, inteiras };
 }

@@ -278,7 +278,7 @@ export function bonecoes(cena, centro, { chao, naPraca, gente, tapa, relogio = (
   const par = [{ ...mariaAngu(), fase: 0 }, { ...joaoPaulino(), fase: 1.7 }], [maria, joao] = par;
   // atraso: quanto parou por causa de alguém ou de uma rodada (depois anda mais ligeiro até acertar); fora: desvio do caminho, que some aos poucos
   for (const b of par) {
-    b.pos = new THREE.Vector3(1e4, 0, 1e4); b.obst = { x: 1e4, z: 1e4, r: .75 }; MOVEIS.push(b.obst); cena.add(b.raiz); b.raiz.visible = false;
+    b.pos = new THREE.Vector3(1e4, 0, 1e4); b.obst = { x: 1e4, z: 1e4, r: .75 }; MOVEIS.push(b.obst); cena.add(b.raiz); b.raiz.visible = false; b.raiz.traverse(o => { o.castShadow = false; }); // andam: a sombra guardada ficaria para trás
     Object.assign(b, { roda: 0, calma: 0, abre: 0, acertou: false, rumo: 0, vel: 0, atraso: 0, espera: 0, fora: [0, 0] });
   }
   const rodar = b => { b.roda = 1e-6; b.acertou = false; b.calma = 5 + Math.random() * 4; };

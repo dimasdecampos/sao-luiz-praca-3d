@@ -31,6 +31,7 @@ export function fundo({ renderer, cena, centro, longe, ceu, luzes }) {
         c += (texture2D(foto, vUv + x + y) + texture2D(foto, vUv + x - y) + texture2D(foto, vUv - x + y) + texture2D(foto, vUv - x - y)) * .0625;
         if (c.a < .004) discard;
         gl_FragColor = vec4(c.rgb / c.a, 1.);
+        #include <tonemapping_fragment>
         #include <colorspace_fragment>
         gl_FragColor *= c.a;
       }` }));

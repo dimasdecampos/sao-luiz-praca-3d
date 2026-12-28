@@ -7,6 +7,17 @@
 // k para a frente (a porta), lz para o lado, y a partir do piso do adro.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { iluminar } from './noite.js';
+
+// aqui dentro a luz vem sempre do mesmo lado: o sol que anda na praça (noite.js) atravessaria as paredes e deixaria o altar no escuro
+const luzDeDentro = sh => {
+  iluminar(sh);
+  sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+    #if NUM_DIR_LIGHTS > 0
+      reflectedLight.directDiffuse = directionalLights[0].color * .73 * max(0., dot(inverseTransformDirection(normal, viewMatrix), vec3(-.582, .733, -.352))) * BRDF_Lambert(diffuseColor.rgb);
+      reflectedLight.indirectDiffuse *= 1.17;
+    #endif`);
+};
 import { semSoleira } from './modelos.js';
 
 // igreja: o sistema da Matriz (escadas.js); escala: a da Matriz em cidade.js
@@ -239,6 +250,7 @@ export function montarInterior(igreja, escala) {
       }),
     });
   }
+  grupo.traverse(o => { for (const m of [o.material].flat()) if (m?.isMeshLambertMaterial) m.onBeforeCompile = luzDeDentro; });
   return { grupo, altura, area, naNave, piso: chao, bancos, abrir(sim) { aberta = sim; } };
 }
 
