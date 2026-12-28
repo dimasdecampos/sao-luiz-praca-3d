@@ -4,11 +4,11 @@
 :root {
   --tinta: #16243d; --suave: #5a6a85; --linha: #dbe4f0; --nevoa: #eef3fa; --azul: #1b5fb4; --azul-escuro: #144a8f; --ipe: #ffc933; --perigo: #c22f2a;
   --sombra: 0 1px 2px rgba(16,34,66,.12), 0 6px 20px rgba(16,34,66,.18); --alta: 0 2px 6px rgba(16,34,66,.14), 0 18px 50px rgba(16,34,66,.3);
-  --vidro: rgba(255,255,255,.8); --vidro-cheio: rgba(255,255,255,.93); --desfoque: none; /* os botões por cima da praça deixam ela aparecer; o desfoque só no computador, para o celular não pesar */
+  --vidro: rgba(255,255,255,.62); --vidro-cheio: rgba(255,255,255,.93); --desfoque: none; /* os botões por cima da praça deixam ela aparecer; o desfoque só no computador, para o celular não pesar */
   --beira: max(10px, env(safe-area-inset-left)); --pe: max(18px, env(safe-area-inset-bottom)); --alto: max(10px, env(safe-area-inset-top));
   --bandeirinhas: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 14'%3E%3Cpath fill='%23e0263d' d='M1 0h22v13l-11-5-11 5z'/%3E%3Cpath fill='%23ffc933' d='M25 0h22v13l-11-5-11 5z'/%3E%3Cpath fill='%231b5fb4' d='M49 0h22v13l-11-5-11 5z'/%3E%3Cpath fill='%23218a4f' d='M73 0h22v13l-11-5-11 5z'/%3E%3Cpath fill='%23f07b22' d='M97 0h22v13l-11-5-11 5z'/%3E%3C/svg%3E");
 }
-@media (pointer: fine) { :root { --vidro: rgba(255,255,255,.7); --vidro-cheio: rgba(255,255,255,.84); --desfoque: blur(16px) saturate(1.5); } }
+@media (pointer: fine) { :root { --vidro: rgba(255,255,255,.52); --vidro-cheio: rgba(255,255,255,.84); --desfoque: blur(16px) saturate(1.5); } }
 @media (prefers-reduced-transparency: reduce) { :root { --vidro: #fff; --vidro-cheio: #fff; --desfoque: none; } }
 * { box-sizing: border-box; }
 body { margin: 0; height: 100dvh; display: flex; flex-direction: column; overflow: hidden; color: var(--tinta); font: 16px/1.5 "Plus Jakarta Sans", system-ui, sans-serif; -webkit-tap-highlight-color: transparent; }
