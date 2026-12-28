@@ -4,6 +4,8 @@
 // cima, que todos os materiais consultam ao serem desenhados.
 import * as THREE from 'three';
 import { lua as luaNoCeu, astros } from './lua.js';
+import { nuvens } from './nuvens.js';
+import { ventar } from './vento.js';
 
 const LAT = -23.222, LON = -45.311, GRAU = Math.PI / 180;
 const MAPA = { x0: -112, z0: -112, x1: 124, z1: 116, nx: 384, nz: 372, base: -10, faixa: 50 }; // faixa: alturas de base a base + faixa, em metros
@@ -104,7 +106,7 @@ export function noite({ cena, area, renderer, ceu: { hemisferio, sol }, moverSol
   const brilhantes = nuvem(acesos, false);
   let s = 77; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
   const ceuEstrelado = nuvem(Array.from({ length: 420 }, () => { const a = r() * 6.283, h = .06 + r() * .94, c = Math.sqrt(1 - h * h), v = .35 + r() ** 3 * .65; return [Math.cos(a) * c * 380, h * 380, Math.sin(a) * c * 380, new THREE.Color(v, v, v * (.9 + r() * .2)), 2 + r() * r() * 2.6, 0]; }), true);
-  const lua = luaNoCeu(cena); ceuEstrelado.frustumCulled = false; // posição e fase de verdade (lua.js)
+  const ceuNublado = nuvens(cena), lua = luaNoCeu(cena); ceuEstrelado.frustumCulled = false; // posição e fase de verdade (lua.js)
 
   // ---------- o céu (atrás do desenho) ----------
   const camada = classe => { const el = document.createElement('div'); el.className = `vista-ceu ${classe}`; area.prepend(el); return el; };
@@ -119,13 +121,14 @@ export function noite({ cena, area, renderer, ceu: { hemisferio, sol }, moverSol
     if (n >= 1) rumo.copy(LUAR);
     else { rumo.copy(astros(agora(), LAT, LON).sol); rumo.z -= .5 * Math.max(0, rumo.y); rumo.y = Math.max(rumo.y, .16 * Math.hypot(rumo.x, rumo.z)); rumo.normalize(); }
     moverSol(rumo);
+    return rumo;
   }
   function acertar() {
     const alto = sol_(agora()), n = 1 - suave(-6, 4, alto), t = Math.exp(-(((alto - .5) / 5) ** 2));
     const luar = lua.acertar(agora(), LAT, LON, n);
     fracao = [t, n]; comum.noite.value = n; tarde.style.opacity = t.toFixed(3); escuro.style.opacity = n.toFixed(3);
     mistura(cena.fog.color, NEVOA, t, n); mistura(sol.color, SOL, t, n); mistura(hemisferio.color, CEU, t, n); mistura(hemisferio.groundColor, CHAO, t, n);
-    acertarSol(n); renderer.toneMappingExposure = 1 + .3 * n; // a curva de contraste (cor.js) escureceria a noite
+    ceuNublado.acertar(t, n, acertarSol(n)); renderer.toneMappingExposure = 1 + .3 * n; // a curva de contraste (cor.js) escureceria a noite
     sol.intensity = (3.3 - 1.5 * t) * (1 - n) + (.24 + .3 * luar) * n; hemisferio.intensity = (1.45 - .2 * t) * (1 - n) + (.47 + .12 * luar) * n; // noite de lua cheia mais clara, mas fraca: os lampiões aparecem
     for (const [m, dia, noc] of brilhos) m.emissiveIntensity = dia + (noc - dia) * n;
     area.classList.toggle('escura', n > .5); // os botões de vidro escurecem junto (jogo.css)
@@ -133,16 +136,16 @@ export function noite({ cena, area, renderer, ceu: { hemisferio, sol }, moverSol
   }
   acertar();
   return {
-    get noite() { return comum.noite.value; }, astros: [ceuEstrelado, lua.malha],
+    get noite() { return comum.noite.value; }, astros: [ceuEstrelado, lua.malha, ceuNublado.malha],
     // o mesmo céu num canvas, para a foto
     pintar(g, w, h) {
       const faixa = (forca, ...l) => { const d = g.createLinearGradient(0, 0, 0, h); l.forEach(([k, c]) => d.addColorStop(k, c)); g.globalAlpha = forca; g.fillStyle = d; g.fillRect(0, 0, w, h); g.globalAlpha = 1; };
-      faixa(1, [0, '#6fa9e0'], [.6, '#cfe3ee'], [1, '#e6eef0']); faixa(fracao[0], [0, '#41568f'], [.38, '#b97a86'], [.62, '#f0a465'], [1, '#f6cf97']); faixa(fracao[1], [0, '#060b1c'], [.45, '#101b38'], [.75, '#1c2a4c'], [1, '#263657']);
+      faixa(1, [0, '#5b9bdb'], [.42, '#b3d3ec'], [1, '#e6eff2']); faixa(fracao[0], [0, '#41568f'], [.38, '#b97a86'], [.62, '#f0a465'], [1, '#f6cf97']); faixa(fracao[1], [0, '#060b1c'], [.45, '#101b38'], [.75, '#1c2a4c'], [1, '#263657']);
     },
     // a cada quadro, antes de desenhar (t em ms)
     quadro(t, camera) {
       if (t - vez > 15000) { vez = t; acertar(); }
-      lua.quadro(camera); // também de dia
+      lua.quadro(camera); ceuNublado.quadro(parado ? 0 : t, camera); ventar(parado ? 0 : t); // também de dia
       if (!comum.noite.value) return;
       u.tempo.value = parado ? 0 : t / 1000; u.alto.value = renderer.domElement.height;
       ceuEstrelado.position.copy(camera.position);

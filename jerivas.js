@@ -65,6 +65,6 @@ export function jerivas(cena, lista, sol) {
   const malha = (d, mat) => { const g = new THREE.BufferGeometry(); for (const [nome, l, t] of [['position', d.p, 3], ['normal', d.n, 3], ['color', d.c, 3], ['uv', d.uv, 2]]) if (l) g.setAttribute(nome, new THREE.Float32BufferAttribute(l, t)); g.setIndex(d.i); const o = new THREE.Mesh(g, mat); o.castShadow = true; cena.add(o); return o; };
   malha(pau, new THREE.MeshLambertMaterial({ vertexColors: true })).receiveShadow = true;
   const verde = new THREE.MeshLambertMaterial({ map: foliolos(), vertexColors: true, alphaTest: .35, side: THREE.DoubleSide });
-  verde.onBeforeCompile = sh => folhaAoSol(sh, sol, 'vec3 transformed = position;');
+  verde.onBeforeCompile = sh => folhaAoSol(sh, sol, 'vec3 transformed = position + brisa(position, .42 * uv.x * uv.x);');
   malha(folha, verde).name = 'jerivas';
 }

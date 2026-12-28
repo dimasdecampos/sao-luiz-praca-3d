@@ -3,6 +3,7 @@
 // Tudo vira só três desenhos por quadro: a madeira, as folhas e as flores. As árvores longe do boneco e da câmera entram com menos folhas e sem os raminhos (cuidar).
 import * as THREE from 'three';
 import { iluminar } from './noite.js';
+import { BRISA, vento } from './vento.js';
 
 // O ritmo dos ipês: cada um tem o seu relógio. Vai abrindo as flores até ficar todo florido, solta as pétalas, que caem, forram o chão e somem, e recomeça.
 // VOLTA: segundos de uma florada à outra. A conta sai da hora do servidor: todos os aparelhos veem a mesma florada. ?florada=0.5 para o relógio ali (teste)
@@ -43,7 +44,7 @@ function ramo(flor) {
 
 // a sombra dentro da copa: cada ponta de folha pergunta ao mapa de sombras se o sol chega nela. É uma conta por ponta, e não por ponto da tela, então
 // quase não pesa. vSol: quanto sol chega; vContra: a luz que atravessa a folha, vista contra o sol
-const SOL_NA_FOLHA = `uniform sampler2D mapaSol; uniform mat4 paraSol; uniform vec3 rumoSol; uniform float temSol; varying float vSol, vContra;
+const SOL_NA_FOLHA = BRISA + `uniform sampler2D mapaSol; uniform mat4 paraSol; uniform vec3 rumoSol; uniform float temSol; varying float vSol, vContra;
 float solEm(vec3 p) {
   vec4 q = paraSol * vec4(p + rumoSol * .45, 1.); if (temSol < .5 || q.x < .0 || q.x > 1. || q.y < 0. || q.y > 1.) return 1.;
   return step(q.z, dot(texture2D(mapaSol, q.xy), vec4(255. / 256.) / vec4(16777216., 65536., 256., 1.)));
@@ -51,7 +52,7 @@ float solEm(vec3 p) {
 `;
 // a luz nas folhas (também nas dos jerivás: jerivas.js). mexer: o trecho que diz onde fica cada ponta (transformed); antes: o que esse trecho usa
 export function folhaAoSol(sh, valores, mexer, antes = '') {
-  iluminar(sh); Object.assign(sh.uniforms, valores);
+  iluminar(sh); Object.assign(sh.uniforms, valores, { vento });
   sh.vertexShader = SOL_NA_FOLHA + antes + sh.vertexShader.replace('#include <begin_vertex>', `${mexer}
           vec3 lado = normalize(cross(rumoSol, vec3(.3, 1., .2))) * .3;
           vSol = (solEm(position + lado) + solEm(position - lado)) * .5;
@@ -169,7 +170,7 @@ export function bosque(cena, { sol, rumoSol }) {
           #ifdef FLOR
             float aberta = florido(fract(florada + fase)); tamanho *= smoothstep(vez - .02, vez + .13, aberta); // as flores abrem uma a uma, e se vão uma a uma
           #endif
-          vec3 transformed = position + canto * (tamanho - 1.);`,
+          vec3 transformed = position + canto * (tamanho - 1.) + brisa(position, .085);`,
           'attribute vec3 canto, dono;\nuniform vec3 boneco, olho;\nuniform float aperto;\n#ifdef FLOR\nattribute float vez;\n' + FLORADA + '#endif\n');
       };
       if (flor) { // as pétalas que caem

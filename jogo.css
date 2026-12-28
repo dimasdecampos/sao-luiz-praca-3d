@@ -38,7 +38,7 @@ h2 { margin: 0; font-size: 1.15rem; line-height: 1.25; font-weight: 800; letter-
   :is(.vista-topo, .aqui) .chip:not(:disabled, .principal, [aria-pressed="true"], [aria-expanded="true"]):hover, .vista-passear:not([aria-expanded="true"]):hover { background: var(--vidro); filter: brightness(1.12); }
 }
 
-.vista { flex: 1; min-height: 0; position: relative; overflow: hidden; background: radial-gradient(ellipse 22% 7% at 18% 7%, #fff 20%, transparent 70%), radial-gradient(ellipse 30% 9% at 68% 4%, #fff 25%, transparent 72%), radial-gradient(ellipse 16% 6% at 90% 14%, #fffc 15%, transparent 70%), radial-gradient(ellipse 14% 5% at 45% 15%, #fffb 15%, transparent 70%), linear-gradient(#6fa9e0, #cfe3f0 30%, #eef4f2); }
+.vista { flex: 1; min-height: 0; position: relative; overflow: hidden; background: linear-gradient(#5b9bdb, #b3d3ec 42%, #e6eff2); }
 .vista-ceu { position: absolute; inset: 0; pointer-events: none; opacity: 0; }
 .vista-ceu.tarde { background: linear-gradient(#41568f, #b97a86 38%, #f0a465 62%, #f6cf97); }
 .vista-ceu.noite { background: linear-gradient(#060b1c, #101b38 45%, #1c2a4c 75%, #263657); }

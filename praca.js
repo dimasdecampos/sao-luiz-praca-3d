@@ -10,6 +10,7 @@ import { brilho, iluminar } from './noite.js';
 import { assentar, planta } from './tempo.js';
 import { bosque } from './arvores.js';
 import { jerivas } from './jerivas.js';
+import { BRISA, vento } from './vento.js';
 import { PLANTA } from './praca-planta.js'; // canteiros, árvores, bancos, postes, lixeiras e piso do miolo da praça: mudar em planta/planta.py
 
 // recorte detalhado (metros): a praça, os quarteirões em volta e a frente da Matriz
@@ -400,7 +401,9 @@ export function praca(cena, sup, d, { sol, rumoSol, celular, aniso }) {
   // os arbustos grandes da pracinha (x, z, raio)
   for (const [x, z, rr] of [[48.7, 6.1, 1.05], [50.6, 9.4, .8], [47.4, 7.7, .7], [55.6, 12.6, .8], [57.9, 11.2, .75], [55.3, 8.9, .5]]) arbustos.push([x, altura(x, z) + MURETA + rr * .6, z, x, [rr, rr * .95, rr], VERDES[Math.round(x) % 3]]);
   instancias(folhas, new THREE.MeshLambertMaterial({ map: ramagem() }), arbustos);
-  instancias(mergeGeometries(Array.from({ length: 16 }, (_, i) => new THREE.ConeGeometry(.045, 1, 3).translate(0, .5, 0).rotateX(.15 + (i % 4) * .22).rotateY(i * 2.4))), new THREE.MeshLambertMaterial(), capins);
+  const capim = new THREE.MeshLambertMaterial(); capim.onBeforeCompile = sh => { iluminar(sh); sh.uniforms.vento = vento; sh.vertexShader = BRISA + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+    transformed += brisa(instanceMatrix[3].xyz, .22 * position.y * position.y);`); };
+  instancias(mergeGeometries(Array.from({ length: 16 }, (_, i) => new THREE.ConeGeometry(.045, 1, 3).translate(0, .5, 0).rotateX(.15 + (i % 4) * .22).rotateY(i * 2.4))), capim, capins);
   instancias(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshLambertMaterial(), flores, false);
   instancias(ripas, new THREE.MeshLambertMaterial({ color: '#9c4333' }), bancos);
   instancias(pes, new THREE.MeshLambertMaterial({ color: '#2f2d2b' }), bancos);
