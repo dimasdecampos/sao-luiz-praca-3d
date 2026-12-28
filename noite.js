@@ -62,7 +62,7 @@ export function iluminar(sh, volta) {
     ${volta ? 'totalEmissiveRadiance += diffuseColor.rgb * vRebate.rgb * exp(-.45 * max(0., vMundo.y - vRebate.a));' : ''}
     if (noite > 0.) {
       vec4 lampiao = texture2D(luzes, (vMundo.xz - vec2(${n(MAPA.x0)}, ${n(MAPA.z0)})) / vec2(${n(MAPA.x1 - MAPA.x0)}, ${n(MAPA.z1 - MAPA.z0)}));
-      float perto = 1. - smoothstep(0., 6., vMundo.y - (lampiao.a * ${n(MAPA.faixa)} + ${n(MAPA.base)}));
+      float perto = 1. - smoothstep(0., 8., vMundo.y - (lampiao.a * ${n(MAPA.faixa)} + ${n(MAPA.base)}));
       totalEmissiveRadiance += diffuseColor.rgb * lampiao.rgb * perto * noite * 1.45;
       #ifdef JANELAS
         float acesa = smoothstep(.04, .14, 1. - diffuseColor.a);
@@ -93,9 +93,9 @@ const suave = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a)
 
 const QUENTE = [1, .74, .42], CORES_NATAL = ['#ff3b30', '#38d15a', '#ffc53d', '#3d8bff', '#ff5fb0'], BRANCO = '#ffd9a0';
 
-// lampioes: { x, z, r (alcance em metros), f (força) }; pontos: halos fixos { x, y, z, tam }; igreja: { dentro(x, z), alto }: a fachada iluminada
+// minimo(x, z): a luz que chega ali mesmo longe de tudo, de 0 a 1; lampioes: { x, z, r (alcance em metros), f (força) }; pontos: halos fixos { x, y, z, tam }; igreja: { dentro(x, z), alto }: a fachada iluminada
 // natal(por): chama por(x, y, z, cor, tam, fase) para cada lâmpada e devolve { fios: [x, y, z, x, y, z, ...], mastros: a malha dos mastros, mudou(sim): as luzes acenderam ou apagaram }
-export function noite({ cena, area, renderer, ceu: { hemisferio, sol }, moverSol, chao, lampioes, pontos, igreja, natal, filme }) {
+export function noite({ cena, area, renderer, ceu: { hemisferio, sol }, moverSol, chao, minimo, lampioes, pontos, igreja, natal, filme }) {
   const q = new URLSearchParams(location.search), pedida = q.has('hora') ? Number(q.get('hora')) : filme ? 12 : NaN;
   const h = 36e5, DIA = 24 * h, data = Date.parse(`${q.get('data')}T00:00Z`), fixa = Number.isFinite(pedida);
   const agora = () => { if (!fixa && !Number.isFinite(data)) return Date.now(); const aqui = Date.now() - 3 * h, hoje = Math.floor(aqui / DIA) * DIA; return (Number.isFinite(data) ? data : hoje) + (fixa ? (pedida + 3) * h : aqui - hoje + 3 * h); }; // São Luiz: 3 horas a menos
@@ -108,7 +108,7 @@ export function noite({ cena, area, renderer, ceu: { hemisferio, sol }, moverSol
     for (let k = k0; k <= k1; k++) for (let i = i0; i <= i1; i++) { const d = Math.hypot(x0 + (i + .5) * dx - x, z0 + (k + .5) * dz - z) / r; if (d < 1) soma[k * nx + i] += f * 1.25 * (1 - d) ** 3 * (1 + 1.2 * d); } // uma mancha de luz no pé do poste, que apaga depressa para os lados
   }
   for (let k = 0; k < nz; k++) for (let i = 0; i < nx; i++) {
-    const x = x0 + (i + .5) * dx, z = z0 + (k + .5) * dz, n = k * nx + i, naIgreja = igreja.dentro(x, z), l = Math.min(1, Math.max(soma[n], naIgreja ? .62 : 0));
+    const x = x0 + (i + .5) * dx, z = z0 + (k + .5) * dz, n = k * nx + i, naIgreja = igreja.dentro(x, z), m = minimo(x, z), l = Math.max(m + (1 - m) * (1 - Math.exp(-1.5 * soma[n])), naIgreja ? .62 : 0); // as luzes se somam sem estourar
     px[n * 4] = 255 * l * QUENTE[0]; px[n * 4 + 1] = 255 * l * QUENTE[1]; px[n * 4 + 2] = 255 * l * QUENTE[2];
     px[n * 4 + 3] = Math.min(255, Math.max(0, ((naIgreja ? igreja.alto : chao(x, z) + 3) - base) / faixa * 255));
   }

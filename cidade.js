@@ -165,10 +165,13 @@ export async function criarCidade(area) {
   const quintais = []; // os do miolo das quadras: { x, z, r }
   const montadas = []; // casas de pé: { x, z, r }, postas depois de montar
   const rampa = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
-  const cidade = (x, z) => { // 1 na cidade, 0 no morro
+  const atePasseio = (x, z) => { // metros até a área onde se anda; 0 dentro dela
     let dentro = false, m = 1e9;
     for (let i = 0; i < AREA.length; i++) { const [ax, az] = AREA[i], [bx, bz] = AREA[(i + 1) % AREA.length], dx = bx - ax, dz = bz - az, k = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz))); m = Math.min(m, Math.hypot(x - ax - dx * k, z - az - dz * k)); if ((az > z) !== (bz > z) && x < ax + (z - az) / (bz - az) * dx) dentro = !dentro; }
-    if (dentro) return 1;
+    return dentro ? 0 : m;
+  };
+  const cidade = (x, z) => { // 1 na cidade, 0 no morro
+    let m = atePasseio(x, z); if (!m) return 1;
     m = Math.min(m, 20); // de 20 m em diante dá na mesma
     for (const c of montadas) { const a = Math.abs(x - c.x) - c.r, b = Math.abs(z - c.z) - c.r; if (a < m && b < m) m = Math.min(m, Math.sqrt((x - c.x) ** 2 + (z - c.z) ** 2) - c.r); }
     const varzea = (1 - rampa(3, 7, sup(x, z) - PLANO)) * (1 - rampa(125, 165, Math.hypot(x - CENTRO.x, z - CENTRO.z))); // no plano, até a ponte
@@ -415,9 +418,11 @@ export async function criarCidade(area) {
   for (const [p, r] of [[carrinho, .85], [vida.cachorro, .55]]) if (p) largo.obstaculos.push({ x: p.x, z: p.z, r });
   const ceu = noite({
     cena, area, renderer, ceu: { hemisferio, sol }, moverSol, filme: FILME, chao: sup,
-    lampioes: [...(carrinho ? [{ x: carrinho.x, z: carrinho.z, r: 5, f: .7 }] : []), ...largo.postes.map(([x, , z]) => ({ x, z, r: 6, f: .95 })), ...largo.altos.map(([x, , z]) => ({ x, z, r: 8.5, f: 1 })), { ...largo.monumento, r: 6, f: .5 }, { x: elpidio.x, z: elpidio.y, r: 7.5, f: 1 }, ...lanternas.map(l => ({ ...l, r: 6, f: .6 })), // o coreto: a luz do forro e as oito lanternas
+    minimo: (x, z) => .2 * (1 - rampa(4, 24, atePasseio(x, z))), // onde se anda nunca fica um breu: a luz espalhada de todos os lampiões e das casas
+    lampioes: [...(carrinho ? [{ x: carrinho.x, z: carrinho.z, r: 5, f: .7 }] : []), ...largo.postes.map(([x, , z]) => ({ x, z, r: 7.5, f: .62 })), ...largo.altos.map(([x, , z]) => ({ x, z, r: 12, f: .6 })), { ...largo.monumento, r: 6, f: .5 }, { x: elpidio.x, z: elpidio.y, r: 7.5, f: 1 }, ...lanternas.map(l => ({ ...l, r: 6, f: .6 })), // o coreto: a luz do forro e as oito lanternas
       ...[-9, -3, 3, 9].flatMap(l => [2, 8].map(k => { const [x, z] = igr.fora(igr.F + k, l); return { x, z, r: 9, f: .5 }; })), // a escadaria da Matriz
-      ...casaroes.plantas.map(p => ({ x: p.x + p.fx * (p.D / 2 + 2), z: p.z + p.fz * (p.D / 2 + 2), r: Math.max(8, p.L * .7), f: .5 }))], // a luz da rua na frente das casas
+      ...casaroes.plantas.map(p => ({ x: p.x + p.fx * (p.D / 2 + 2), z: p.z + p.fz * (p.D / 2 + 2), r: Math.max(8, p.L * .7), f: .5 })),
+      ...[...Array(5)].map((_, k) => { const [x, z] = igr.fora(igr.F + 14, k * 7 - 14); return { x, z, r: 11, f: .45 }; })], // o largo na frente da escadaria // a luz da rua na frente das casas
     pontos: [...(carrinho ? [{ x: carrinho.x, y: piso(carrinho.x, carrinho.z) + 1.75, z: carrinho.z, tam: 1.7 }] : []), ...largo.postes.flatMap(([x, y, z, g]) => [-LANTERNA.lado, LANTERNA.lado].map(k => ({ x: x + Math.cos(g) * k, y: y + LANTERNA.y, z: z - Math.sin(g) * k, tam: 2.2 }))),
       ...largo.altos.flatMap(([x, y, z, g]) => [-.6, .6].map(k => ({ x: x + Math.cos(g) * k, y: y + 6.6, z: z - Math.sin(g) * k, tam: 3 }))),
       ...lanternas.map(l => ({ ...l, y: CORETO + 3, tam: 3 })), { x: elpidio.x, y: CORETO + 3.8, z: elpidio.y, tam: 3 }],
