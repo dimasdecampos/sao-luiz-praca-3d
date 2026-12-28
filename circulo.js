@@ -1,6 +1,7 @@
 // O círculo no ar: fotos (exposicao.js) ou painéis (rio.js) flutuando em volta do boneco, 360 graus, com a visão dentro do círculo.
 // O boneco e a câmera ficam parados: arrastando (ou nas setas, ou na roda do mouse) é o anel que gira e traz os outros; o tocado vem para a frente, grande. A praça fica esmaecida atrás. Só quem abriu vê.
 import * as THREE from 'three';
+import { rotular } from './icones.js';
 
 const CAMADA = 5; // desenhado depois da praça, por cima dela (fundo.js usa outra camada)
 const POR_VOLTA = 36, RAIO = 5.2, VISAO = 3.6; // peças em cada volta; metros do boneco às peças e à câmera (dentro do círculo)
@@ -34,9 +35,9 @@ export function circulo(cena, area, renderer, { eu }) {
   // ---------- os botões ----------
   const barra = novo('div', 'circulo-barra', area); barra.hidden = true; barra.setAttribute('role', 'group');
   const legenda = novo('p', 'circulo-legenda', barra); legenda.setAttribute('aria-live', 'polite');
-  const bAntes = novo('button', 'chip', barra, '‹'), conta = novo('span', 'circulo-conta', barra), bDepois = novo('button', 'chip', barra, '›');
+  const bAntes = rotular(novo('button', 'chip', barra), 'antes'), conta = novo('span', 'circulo-conta', barra), bDepois = rotular(novo('button', 'chip', barra), 'depois');
   const link = novo('a', 'chip', barra); link.target = '_blank'; link.rel = 'noopener';
-  const bFechar = novo('button', 'chip', barra, '✕ Fechar');
+  const bFechar = rotular(novo('button', 'chip', barra), 'fechar', 'Fechar');
   const filtros = novo('div', 'circulo-filtros', area); filtros.hidden = true; filtros.setAttribute('role', 'group'); filtros.setAttribute('aria-label', 'Categorias');
   const grande = novo('img', 'circulo-grande', area); grande.alt = ''; grande.hidden = true; grande.draggable = false;
   const clarao = novo('div', 'circulo-clarao', area); clarao.hidden = true; clarao.addEventListener('animationend', () => { clarao.hidden = true; });
@@ -69,8 +70,8 @@ export function circulo(cena, area, renderer, { eu }) {
     const f = itens[foco], n = paginas();
     const dizer = f ? f.titulo : itens.length ? modo.dica : modo.espera(); if (legenda.textContent !== dizer) legenda.textContent = dizer;
     bAntes.hidden = bDepois.hidden = conta.hidden = f ? itens.length < 2 : n < 2; conta.textContent = f ? `${foco + 1} de ${itens.length}` : `${pagina + 1} de ${n}`;
-    const l = f?.link || modo.link; link.hidden = !l; if (l) { link.href = l; link.textContent = f?.textoLink || modo.textoLink; }
-    filtros.hidden = !aberta || !!f || filtros.childElementCount < 2; bFechar.textContent = f ? '↩ Voltar' : '✕ Fechar'; bAntes.setAttribute('aria-label', f ? 'Anterior' : 'Página anterior'); bDepois.setAttribute('aria-label', f ? 'Próxima' : 'Próxima página');
+    const l = f?.link || modo.link; link.hidden = !l; if (l) { link.href = l; rotular(link, 'fora', (f?.textoLink || modo.textoLink).replace(/^\W+/, '')); }
+    filtros.hidden = !aberta || !!f || filtros.childElementCount < 2; rotular(bFechar, f ? 'desfazer' : 'fechar', f ? 'Voltar' : 'Fechar'); bAntes.setAttribute('aria-label', f ? 'Anterior' : 'Página anterior'); bDepois.setAttribute('aria-label', f ? 'Próxima' : 'Próxima página');
   }
   // as categorias: só trocam quais peças entram no anel (cada página continua com no máximo POR_VOLTA imagens carregadas)
   function filtrar() {

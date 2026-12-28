@@ -1,6 +1,7 @@
 // A exposição de fotos na pracinha, ao lado da Matriz: na rua, só uma câmera antiga de tripé. Quem chega perto e abre fica no meio de um
 // círculo de fotos (circulo.js). Elas são de foto.slparaitinga.com, da categoria "Exposição da praça"; enquanto ela não existir ou estiver vazia, todas. As categorias do site giram embaixo delas.
 import * as THREE from 'three';
+import { rotular } from './icones.js';
 import { URL_BASE, CHAVE } from './banco.js';
 import { fundir } from './leve.js';
 
@@ -58,8 +59,8 @@ export function exposicao(cena, area, { chao, circulo }) {
   }
   const mostra = { nome: 'Exposição de fotos', itens: () => fotos, dica: 'Arraste para girar. Toque numa foto para ver grande, ou numa categoria para trocar', espera: () => (pedindo ? 'Buscando as fotos…' : 'As fotos não vieram. Tente de novo daqui a pouco.'), textoLink: '↗ No site',
     filtros: () => [...grupos].map(([nome, l]) => ({ nome, n: l.length, ativo: nome === qual })), escolher(nome) { qual = nome; fotos = grupos.get(nome); }, flash: true, passeia: true, globo: true };
-  const convite = document.createElement('div'); convite.className = 'vista-projetor'; convite.hidden = true; area.append(convite);
-  const botao = document.createElement('button'); botao.type = 'button'; botao.className = 'chip'; botao.textContent = '📷 Ver a exposição de fotos'; convite.append(botao);
+  const convite = document.createElement('div'); convite.className = 'vista-projetor'; convite.hidden = true; area.querySelector('.aqui').append(convite);
+  const botao = document.createElement('button'); botao.type = 'button'; botao.className = 'chip'; rotular(botao, 'fotos', 'Ver a exposição de fotos'); convite.append(botao);
   const dista = p => Math.hypot(p.x - CAMERA.x, p.z - CAMERA.z);
   return {
     grupo, botao, obstaculos: [{ ...CAMERA, r: .75 }], diante: [CAMERA.x - 1.4, CAMERA.z + .6],

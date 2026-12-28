@@ -1,6 +1,8 @@
 // Os botões e painéis do passeio: editor do personagem (abre pelo botão 🧑), lista de quem está na praça (clicou, vai até a pessoa),
 // recarregar a página e o apelido flutuando sobre cada boneco.
 import { curvar } from './lentes.js';
+import { rotular } from './icones.js';
+import { janela } from './doca.js';
 import * as THREE from 'three';
 import { PELES, CABELOS, CORES, ESTILOS, CHAPEUS, TEMAS, MAX_NOME, sortear, guardar, conferirNome } from './perfil.js';
 
@@ -8,38 +10,36 @@ const novo = (tag, classe, pai, texto = '') => { const el = document.createEleme
 
 // area: a vista; camada: onde ficam os apelidos; eu: o passeio (passeio.js)
 // editando(sim): o editor abriu ou fechou (a câmera chega perto do boneco); entrou(): a pessoa escolheu e entrou na praça
-export function painel(area, camada, eu, { editando, entrou }) {
+export function painel(area, camada, eu, { editando, entrou, doca }) {
   const mudos = new Set(); // quem eu silenciei (só neste aparelho)
   let primeira = false; // o jogo abre direto na praça; o editor só abre pelo botão
 
   // ---------- botões do canto ----------
-  const gente = novo('button', 'chip vista-passear', area, '👥 1 na praça');
+  const gente = novo('button', 'chip vista-passear', area);
   gente.setAttribute('aria-expanded', 'false');
-  const topo = novo('div', 'vista-topo', area);
-  const bPerfil = novo('button', 'chip', topo, '🧑 Personagem'), bRecarregar = novo('button', 'chip', topo, '🔄');
-  novo('span', 'so-largo', bRecarregar, 'Recarregar'); // no celular, só o desenho
-  bRecarregar.title = 'Recarregar a página'; bRecarregar.setAttribute('aria-label', bRecarregar.title);
-  bRecarregar.addEventListener('click', () => location.reload());
+  const bPerfil = doca.item('pessoa', 'Personagem', 5);
+  doca.opcao('recarregar', 'Recarregar a página', 'Se algo travou ou não apareceu', () => location.reload());
 
   // ---------- quem está na praça ----------
-  const lista = novo('div', 'vista-lista', area); lista.hidden = true;
-  const abrirLista = sim => { lista.hidden = !sim; gente.setAttribute('aria-expanded', sim); if (sim) listar(); };
+  const lista = novo('div', 'vista-lista folha', area); lista.hidden = true; let recado = '';
+  const avisarLista = janela(area, 'pessoas', () => abrirLista(false)), avisarPerfil = janela(area, 'perfil', porFora => { if (!porFora && !caixa.hidden) bPronto.click(); });
+  const abrirLista = (sim, dica = '') => { if (sim) { avisarLista(); recado = dica; } lista.hidden = !sim; gente.setAttribute('aria-expanded', sim); if (sim) listar(); };
   gente.addEventListener('click', () => abrirLista(lista.hidden));
   function listar() {
     const outros = eu.pessoas();
-    gente.textContent = `👥 ${outros.length + 1} na praça`;
+    rotular(gente, 'pessoas', `${outros.length + 1} na praça`);
     etiquetar(outros);
     if (lista.hidden) return;
     lista.replaceChildren();
-    novo('p', 'vista-lista-titulo', lista, 'Toque em um nome para ir até a pessoa');
-    const eu_ = novo('div', 'vista-pessoa', lista); novo('span', 'vista-pessoa-nome', eu_, `${eu.perfil.nome || 'Você'} (você)`);
+    novo('h2', '', lista, 'Quem está na praça'); if (recado) novo('p', 'vista-lista-recado', lista, recado); if (outros.length) novo('p', 'vista-lista-titulo', lista, 'Toque em um nome para ir até a pessoa.');
+    const eu_ = novo('div', 'vista-pessoa', lista); novo('span', 'vista-pessoa-nome', eu_, eu.perfil.nome ? `${eu.perfil.nome} (você)` : 'Você');
     if (!outros.length) novo('p', 'vista-lista-vazio', lista, 'Ninguém mais por aqui agora. Chame alguém para passear!');
     for (const { id, nome } of outros) {
       const linha = novo('div', 'vista-pessoa', lista);
-      const ir = novo('button', 'vista-pessoa-ir', linha, `${nome || 'Visitante'} →`);
+      const ir = novo('button', 'vista-pessoa-ir', linha, nome || 'Visitante');
       ir.title = 'Ir até a pessoa';
       ir.addEventListener('click', () => { eu.irAte(id); if (area.clientWidth < 700) abrirLista(false); });
-      const mudo = novo('button', 'vista-pessoa-mudo', linha, mudos.has(id) ? '🔇' : '🔊');
+      const mudo = novo('button', 'vista-pessoa-mudo', linha); rotular(mudo, mudos.has(id) ? 'mudo' : 'som');
       mudo.title = mudos.has(id) ? 'Ouvir de novo' : 'Silenciar as mensagens desta pessoa';
       mudo.setAttribute('aria-label', mudo.title);
       mudo.addEventListener('click', () => { if (mudos.has(id)) mudos.delete(id); else mudos.add(id); listar(); });
@@ -63,14 +63,16 @@ export function painel(area, camada, eu, { editando, entrou }) {
   const caixa = novo('section', 'vista-perfil', area); caixa.hidden = true;
   caixa.setAttribute('role', 'dialog'); caixa.setAttribute('aria-label', 'Seu personagem');
   novo('h2', '', caixa, 'Seu personagem');
-  const dica = novo('p', 'perfil-dica', caixa, 'Escolha como você aparece na praça. O boneco ao lado mostra o resultado.');
+  const dica = novo('p', 'perfil-dica', caixa, 'Escolha como você aparece na praça.');
   const bloco = novo('div', 'perfil-nome', caixa);
   const rotuloNome = novo('label', 'perfil-rotulo', bloco, 'Apelido (opcional)'); rotuloNome.htmlFor = 'perfil-apelido';
   const campoNome = novo('input', 'perfil-apelido', bloco); campoNome.id = 'perfil-apelido'; campoNome.maxLength = MAX_NOME; campoNome.autocomplete = 'off'; campoNome.placeholder = 'Como te chamam?';
   const avisoNome = novo('p', 'vista-aviso', bloco); avisoNome.hidden = true; avisoNome.setAttribute('role', 'alert');
-  const corpo = novo('div', 'perfil-corpo', caixa);
+  // três abas curtas em vez de uma lista comprida
+  const abas = novo('div', 'abas', caixa), corpo = novo('div', 'perfil-corpo', caixa); let aba = 0; abas.setAttribute('role', 'group'); abas.setAttribute('aria-label', 'O que mudar');
+  const bAbas = ['Corpo', 'Roupa', 'Enfeites'].map((n, i) => { const b = novo('button', 'aba', abas, n); b.addEventListener('click', () => { aba = i; desenhar(); corpo.scrollTop = 0; }); return b; });
   const rodape = novo('div', 'perfil-rodape', caixa);
-  const bSortear = novo('button', 'chip', rodape, '🎲 Sortear');
+  const bSortear = rotular(novo('button', 'chip', rodape), 'sortear', 'Sortear');
   const bPronto = novo('button', 'chip perfil-pronto', rodape, 'Entrar na praça');
 
   let rascunho = { ...eu.perfil };
@@ -104,40 +106,44 @@ export function painel(area, camada, eu, { editando, entrou }) {
 
   function desenhar() {
     const p = rascunho, mulher = p.sexo === 1;
-    corpo.replaceChildren();
+    corpo.replaceChildren(); bAbas.forEach((b, i) => b.setAttribute('aria-pressed', i === aba));
+    if (aba === 0) {
     const sexo = linha('Corpo');
-    opcao(sexo, '👨 Homem', !mulher, () => mudar({ sexo: 0, saia: 0, estilo: p.estilo === 1 ? 0 : p.estilo }));
-    opcao(sexo, '👩 Mulher', mulher, () => mudar({ sexo: 1, estilo: p.estilo === 0 ? 1 : p.estilo }));
+    opcao(sexo, 'Homem', !mulher, () => mudar({ sexo: 0, saia: 0, estilo: p.estilo === 1 ? 0 : p.estilo }));
+    opcao(sexo, 'Mulher', mulher, () => mudar({ sexo: 1, estilo: p.estilo === 0 ? 1 : p.estilo }));
     const estilo = linha('Cabelo');
     ESTILOS.forEach((n, i) => opcao(estilo, n, p.estilo === i, () => mudar({ estilo: i })));
     const corCabelo = linha('Cor do cabelo');
     CABELOS.forEach((c, i) => amostra(corCabelo, c, p.cabelo === i, `Cor do cabelo ${i + 1}`, () => mudar({ cabelo: i })));
     const pele = linha('Pele');
     PELES.forEach((c, i) => amostra(pele, c, p.pele === i, `Tom de pele ${i + 1}`, () => mudar({ pele: i })));
+    } else if (aba === 1) {
     paleta(linha('Camisa'), p.camisa, c => mudar({ camisa: c }), 'Cor da camisa');
     if (mulher) {
       const baixo = linha('Parte de baixo');
       opcao(baixo, 'Calça', !p.saia, () => mudar({ saia: 0 })); opcao(baixo, 'Saia', !!p.saia, () => mudar({ saia: 1 }));
     }
     paleta(linha(mulher && p.saia ? 'Cor da saia' : 'Cor da calça'), p.calca, c => mudar({ calca: c }), mulher && p.saia ? 'Cor da saia' : 'Cor da calça');
+    } else {
     const chapeu = linha('Chapéu');
     CHAPEUS.forEach((n, i) => opcao(chapeu, n, p.chapeu === i, () => mudar({ chapeu: i })));
     const tema = linha('Tema da nossa terra');
     TEMAS.forEach((t, i) => opcao(tema, t.nome, p.tema === i, () => mudar({ tema: i, ...(i ? t.predef : {}) }), t.dica));
     novo('p', 'perfil-dica', corpo, TEMAS[p.tema].dica);
+    }
   }
   bSortear.addEventListener('click', () => { rascunho = { ...sortear(), nome: rascunho.nome }; salvar(); desenhar(); });
 
   function abrirPerfil(sim) {
     if (sim) {
-      abrirLista(false);
+      avisarPerfil(); area.querySelector('.vista-nota')?.classList.add('some');
       rascunho = { ...eu.perfil }; campoNome.value = rascunho.nome; avisoNome.hidden = true;
       bPronto.textContent = primeira ? 'Entrar na praça' : 'Pronto'; dica.hidden = false;
       desenhar();
     }
-    caixa.hidden = !sim; bPerfil.setAttribute('aria-pressed', sim);
+    caixa.hidden = !sim; area.classList.toggle('no-perfil', sim); bPerfil.setAttribute('aria-pressed', sim);
     editando(sim);
-    if (sim) campoNome.focus({ preventScroll: true });
+    if (sim && !matchMedia('(pointer: coarse)').matches) campoNome.focus({ preventScroll: true }); // no celular o teclado taparia tudo
   }
   bPronto.addEventListener('click', () => {
     const nome = conferirApelido();
@@ -151,7 +157,7 @@ export function painel(area, camada, eu, { editando, entrou }) {
 
   listar();
   return {
-    abrirPerfil, listar,
+    abrirPerfil, listar, chamar: () => abrirLista(true, eu.pessoas().length ? 'Chegue perto de alguém para conversar.' : ''),
     get aberto() { return !caixa.hidden; },
     mudo: id => mudos.has(id),
     // a cada quadro: o apelido acompanha o boneco

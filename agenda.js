@@ -1,6 +1,7 @@
 // A agenda da cidade no coreto: chegando nele, um botão abre em volta do boneco (circulo.js) os painéis de hoje, dos próximos 7 dias e de cada atração.
 // Os dados são os mesmos de slparaitinga.com/agenda.html, com as mesmas regras (portal/backend.js): mudou lá, mudar aqui.
 import * as THREE from 'three';
+import { rotular } from './icones.js';
 import { URL_BASE, CHAVE } from './banco.js';
 import { horaCerta } from './programa.js';
 import { painel } from './rio.js';
@@ -10,7 +11,7 @@ const HORA = 36e5, DIA = 24 * HORA, BRASILIA = 3 * HORA, RELER = 5 * 60e3, CARRE
 const CORES = { 'Festa e tradição': '#e0263d', 'Música': '#d6338a', 'Religioso': '#2c5f7c', 'Esporte': '#2f6b4f', 'Cultura': '#a87600', 'Feira e comércio': '#c8452c', 'Comunidade': '#6b5ca5', 'Outros': '#6a655d' };
 const FERIADO = /^(dia da consci[eê]ncia negra|dia do trabalho(?:ador)?|tiradentes|independ[eê]ncia do brasil|(?:dia da )?proclama[cç][aã]o da rep[uú]blica|finados|dia de finados|nossa senhora aparecida|confraterniza[cç][aã]o universal|ano novo|natal|sexta-feira santa)$/i;
 const TINTA = '#1d1b18', FRACA = '#655f55', LINHA = '#e3dccd', VERMELHO = '#b3261e';
-const COMPLETA = '↗ Agenda completa', AVISAR = '➕ Avisar um evento', PEDIDO = 'Ajude a manter o calendário atualizado';
+const COMPLETA = 'Agenda completa', AVISAR = 'Avisar um evento', PEDIDO = 'Ajude a manter o calendário atualizado';
 
 // ---------- datas, sempre no horário de São Luiz ----------
 const comeco = t => Math.floor((t - BRASILIA) / DIA) * DIA + BRASILIA; // meia-noite do dia de t
@@ -84,7 +85,7 @@ function umaSo(p, e, agora, foto) {
   let x = 60;
   if (foto) { const w = 430, h = 600, k = Math.min(w / foto.naturalWidth, h / foto.naturalHeight), fw = foto.naturalWidth * k, fh = foto.naturalHeight * k; c.save(); c.beginPath(); c.roundRect(60, 240, fw, fh, 14); c.clip(); c.drawImage(foto, 60, 240, fw, fh); c.restore(); x = 60 + fw + 44; }
   const larga = 1140 - x; p.selo(e.tipo, x, 240, CORES[e.tipo] || CORES.Outros, '#fff'); let y = paragrafo(p, e.titulo, x, 396, larga, 4, 800, 62, TINTA);
-  if (e.sub) y = paragrafo(p, e.sub, x, y, larga, 2, 700, 42, FRACA); if (e.local) y = paragrafo(p, `📍 ${e.local}`, x, y + 14, larga, 2, 700, 42, TINTA);
+  if (e.sub) y = paragrafo(p, e.sub, x, y, larga, 2, 700, 42, FRACA); if (e.local) y = paragrafo(p, e.local, x, y + 14, larga, 2, 700, 42, TINTA);
   if (e.texto && y < 780) paragrafo(p, e.texto, x, y + 16, larga, Math.floor((862 - y - 16) / 38), 600, 32, FRACA);
   p.item.link = AGENDA; p.item.textoLink = COMPLETA; p.pronto(`${e.titulo}: ${q.toLowerCase()}${e.local ? `, ${e.local}` : ''}`);
 }
@@ -92,8 +93,8 @@ function umaSo(p, e, agora, foto) {
 // onde: { x, z, raio }: o coreto
 export function agenda(area, { onde, circulo }) {
   const letra = getComputedStyle(area).fontFamily, fotos = new Map(), paineis = new Map(); let eventos = null, falhou = false, pedi = -1e9, vez = 1, itens = null, chave = '';
-  const caixa = document.createElement('div'); caixa.className = 'vista-projetor agenda-convite'; caixa.hidden = true; area.append(caixa);
-  const botao = document.createElement('button'); botao.type = 'button'; botao.className = 'chip'; botao.textContent = '📅 Ver a agenda da cidade'; caixa.append(botao);
+  const caixa = document.createElement('div'); caixa.className = 'vista-projetor agenda-convite'; caixa.hidden = true; area.querySelector('.aqui').append(caixa);
+  const botao = document.createElement('button'); botao.type = 'button'; botao.className = 'chip'; rotular(botao, 'agenda', 'Agenda da cidade'); caixa.append(botao);
   const papel = nome => { if (!paineis.has(nome)) paineis.set(nome, painel(letra)); return paineis.get(nome); };
   const foto = (e, veio) => { // o cartaz entra quando chega
     if (!e.imagem) return null; if (fotos.has(e.imagem)) return fotos.get(e.imagem);

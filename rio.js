@@ -2,6 +2,7 @@
 // Passarela (SP Águas). Tocando nele, os painéis aparecem em volta do boneco (circulo.js): agora, a bacia, cotas, 24 horas, 30 dias, maiores cheias e meses.
 // Mesma fonte, mesmas cotas e mesmos descartes do portal (slparaitinga/portal/rio-nivel.js): mudou lá, mudar aqui. As cheias vêm do Monitor dos Rios.
 import * as THREE from 'three';
+import { rotular } from './icones.js';
 import { fundir } from './leve.js';
 
 const FONTE = 'https://cth.daee.sp.gov.br/sibh/api/v2/measurements', ESTACAO = '664', MONITOR = 'https://rio.slparaitinga.com/paraitinga/';
@@ -112,8 +113,8 @@ export function rio(cena, area, { chao, circulo }) {
   const agua = new THREE.Mesh(new THREE.CylinderGeometry(.135, .135, 1, 20), tinta('#2f8fc4', { emissive: '#0d3f5e' })); agua.visible = false; g.add(agua);
   g.position.set(LUGAR.x, chao(LUGAR.x, LUGAR.z), LUGAR.z); g.rotation.y = FRENTE; cena.add(g); g.updateMatrixWorld(true);
 
-  const convite = document.createElement('div'); convite.className = 'vista-projetor'; convite.hidden = true; area.append(convite);
-  const botao = document.createElement('button'); botao.type = 'button'; botao.className = 'chip'; botao.textContent = '🌊 Ver o nível do rio'; convite.append(botao);
+  const convite = document.createElement('div'); convite.className = 'vista-projetor'; convite.hidden = true; area.querySelector('.aqui').append(convite);
+  const botao = document.createElement('button'); botao.type = 'button'; botao.className = 'chip'; rotular(botao, 'rio', 'Ver o nível do rio'); convite.append(botao);
 
   let recentes = [], mes = [], cheias = null, pedi = -1e9, pediMes = -1e9, falhou = false, falhouMes = false, daBacia = null, falhouBacia = false, mostra = 0, vez = 1, paineis = null;
   const ultima = () => recentes.at(-1), velha = u => Date.now() - u.t > ATRASO;

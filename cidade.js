@@ -16,6 +16,7 @@ import { fundo, soPerto, RAIO_FUNDO } from './fundo.js';
 import { projetor } from './projetor.js';
 import { circulo } from './circulo.js';
 import { exposicao } from './exposicao.js';
+import { doca } from './doca.js';
 import { agenda } from './agenda.js';
 import { rio } from './rio.js';
 import { horaCerta } from './programa.js';
@@ -56,7 +57,7 @@ function creditos(area, novo) {
   abrir.addEventListener('click', () => { mostrar(caixa.hidden); abrir.blur(); });
   addEventListener('pointerdown', ev => { if (!caixa.hidden && !caixa.contains(ev.target) && ev.target !== abrir) mostrar(false); }, true);
   addEventListener('keydown', ev => { if (ev.key === 'Escape') mostrar(false); });
-  setTimeout(() => linha.classList.add('some'), 12000);
+  setTimeout(() => linha.classList.add('some'), 12000); return () => mostrar(true);
 }
 
 // area: elemento com a classe .vista
@@ -64,7 +65,7 @@ export async function criarCidade(area) {
   const [d, marcos, relevo] = await Promise.all(['vista', 'marcos', 'relevo'].map(carregar));
   const novo = (tag, classe, pai, texto = '') => { const el = document.createElement(tag); el.className = classe; el.textContent = texto; if (tag === 'button') el.type = 'button'; pai.append(el); return el; };
   const nomes = novo('div', 'vista-nomes', area);
-  creditos(area, novo);
+  const casca = doca(area), mostrarCreditos = creditos(area, novo);
   const ALTO = 1.25; // morros um pouco exagerados
   // igrejas um pouco maiores, como no mapa; a Matriz e as Mercês menos, para não passarem por cima das ruas
   const escalaIgreja = nome => (/Matriz|Mercês/.test(nome) ? 1.15 : 1.4);
@@ -417,9 +418,9 @@ export async function criarCidade(area) {
   clicaveis.push(cine.grupo, expo.grupo, regua.grupo);
   const eu = passeio(cena, { chao: piso, obstaculos: largo.obstaculos, bloqueio: largo.bloqueio }, guardado() || sortear(), () => ui.listar(),
     (id, n, texto) => { if (n >= GESTO) { if (!ui.mudo(id)) eu.gesto(id, n - GESTO); return; } if (!ui.mudo(id) && (texto || FRASES[n])) papo.falou(id, n, texto); }, cine);
-  const papo = conversa(area, nomes, { topo: eu.topo, dizer: eu.dizer, nome: id => (id === null ? eu.perfil.nome : eu.pessoas().find(p => p.id === id)?.nome) });
+  const papo = conversa(area, nomes, { topo: eu.topo, dizer: eu.dizer, nome: id => (id === null ? eu.perfil.nome : eu.pessoas().find(p => p.id === id)?.nome), doca: casca, sozinho: () => ui.chamar() });
   let editando = false;
-  const ui = painel(area, nomes, eu, { editando: sim => editar(sim), entrou: () => eu.entrar() });
+  const ui = painel(area, nomes, eu, { editando: sim => editar(sim), entrou: () => eu.entrar(), doca: casca }); casca.opcao('info', 'Dados do mapa', 'De onde vieram as ruas e as casas', mostrarCreditos);
   eu.mostrar(true);
   const morros = fundo({ renderer, cena, centro: new THREE.Vector3(CENTRO.x, PLANO, CENTRO.z), longe, ceu: ceu.astros, luzes: [hemisferio, sol] });
   const animais = bichos(cena, largo, CENTRO, vida, { boneco, chao: piso, noite: () => ceu.noite, filme: FILME, tapa: (vx, vz) => eu.tapa(vx, vz), gente: () => [eu.posicao, ...eu.pessoas().map(p => eu.onde(p.id)).filter(Boolean)] });
@@ -434,7 +435,7 @@ export async function criarCidade(area) {
     const px = Math.max(13, Math.round(Math.min(c.width, c.height) * .026)); g.font = `700 ${px}px ${getComputedStyle(area).fontFamily}`; g.textAlign = 'right'; g.fillStyle = '#fff'; g.shadowColor = 'rgba(0,0,0,.7)'; g.shadowBlur = px * .5;
     g.fillText('São Luiz do Paraitinga · 3d.slparaitinga.com', c.width - px, c.height - px);
   };
-  const { foto } = gestos(area, { fazer: n => { eu.gesto(null, n); eu.dizer(GESTO + n); }, fotografar: async () => {
+  const { foto } = gestos(area, { fazer: n => { eu.gesto(null, n); eu.dizer(GESTO + n); }, doca: casca, fotografar: async () => {
     // com o vídeo na tela, no computador: a cena exata, se a pessoa autorizar; senão, a imagem mais próxima que o YouTube oferece
     if (cine.naTela && podeCapturar()) { const c = await capturar(area); if (c) { assinar(c.getContext('2d'), c); return c; } }
     const cena = await cine.cena(); return new Promise(ok => { cine.posar(cena); revelar = tela => { cine.posar(null); ok(tela); }; });
@@ -543,13 +544,19 @@ export async function criarCidade(area) {
   // onde o botão "Levar boneco" põe o boneco na hora: cada um devolve para onde ele fica virado
   const INICIO = [eu.posicao.x, eu.posicao.z], paraAltar = Math.atan2(ig.x - PORTA[0], ig.z - PORTA[1]), pular = ([x, z], rumo) => { eu.pular(x, z, rumo); return rumo; };
   const paradas = [
-    ['⛲ Praça', () => pular(INICIO, paraIgreja)],
-    ['🎬 Coreto', () => { const m = cine.palco.de.meio; return pular(cine.diante, Math.atan2(m.x - cine.diante[0], m.z - cine.diante[1])); }],
-    ['📷 Exposição de fotos', () => pular(expo.diante, Math.PI / 2)],
-    ['🌊 Nível do rio', () => pular(regua.diante, Math.atan2(.907, .421))],
-    ['🚪 Porta da igreja', () => pular(PORTA, paraAltar)],
-    ['⛪ Dentro da igreja', async () => { if (!dentro) await (baixando || baixar()); if (dentro) return pular(ig.fora(ig.F - 12, 0), paraAltar); }],
+    { nome: 'Praça', detalhe: 'O começo do passeio', foto: 'praca', por: () => pular(INICIO, paraIgreja) },
+    { nome: 'Coreto', detalhe: 'Telão e agenda da cidade', foto: 'coreto', por: () => { const m = cine.palco.de.meio; return pular(cine.diante, Math.atan2(m.x - cine.diante[0], m.z - cine.diante[1])); } },
+    { nome: 'Exposição', detalhe: 'Fotos de São Luiz', foto: 'exposicao', por: () => pular(expo.diante, Math.PI / 2) },
+    { nome: 'Rio', detalhe: 'O nível da água agora', foto: 'rio', por: () => pular(regua.diante, Math.atan2(.907, .421)) },
+    { nome: 'Matriz', detalhe: 'Na porta da igreja', foto: 'matriz', por: () => pular(PORTA, paraAltar) },
+    { nome: 'Dentro da Matriz', detalhe: 'A nave e o altar', foto: 'altar', por: async () => { if (!dentro) await (baixando || baixar()); if (dentro) return pular(ig.fora(ig.F - 12, 0), paraAltar); } },
   ];
+  // pela janela Lugares: o boneco aparece lá, com a câmera atrás dele; um clarão curto cobre a troca
+  const troca = novo('div', 'troca', area); troca.hidden = true; troca.addEventListener('animationend', () => { troca.hidden = true; });
+  casca.lugares(paradas.map(l => ({ ...l, foto: `img/lugares/${l.foto}.webp`, ir: async () => {
+    teclas.clear(); cine.sair(); roda.fechar(); livreCam.soltar(false); abertura = null; const rumo = await l.por(); if (rumo === undefined) return;
+    troca.hidden = false; desvio.set(0, 0, 0); controles.target.copy(eu.posicao).setY(eu.posicao.y + OLHOS); camera.position.copy(controles.target).add(v.set(-Math.sin(rumo) * 7, 1.6, -Math.cos(rumo) * 7));
+  } })));
   let video = null, gravando = false; // video.js
   // recarregou a página: o boneco continua onde estava, com a câmera no mesmo ângulo e sem a descida da abertura. Vale para esta aba; uma visita nova começa do começo
   const ONDE = 'jogo3d-onde';

@@ -3,9 +3,11 @@
 // desenhada de novo, um quadro de cada vez, com o relógio parado entre um e outro. Demora mais que a cena, mas cada quadro sai no tempo certo.
 // O vídeo do telão é do YouTube e a página não pode ler. A pessoa escolhe o trecho e autoriza, e o Chrome copia a aba: o trecho toca uma vez, com som,
 // e depois entra no telão da praça, no ponto certo. Sem a cópia, fica uma imagem parada, como na foto, e o vídeo sai sem som.
+import { rotular } from './icones.js';
+import { janela } from './doca.js';
 import { CanvasTexture, MeshBasicMaterial, Quaternion, SRGBColorSpace, Vector3 } from 'three';
 
-const MUXER = 'https://cdn.jsdelivr.net/npm/mp4-muxer@5.2.2/build/mp4-muxer.mjs'; // só é baixado na hora de gerar
+const MUXER = './lib/mp4-muxer-5.2.2.js'; // só é baixado na hora de gerar
 const CEL = /Android/.test(navigator.userAgent); // no celular: sem a cópia do telão (o navegador não deixa), menos memória, e em pé se ele estiver em pé
 let L = 1920, A = 1080; const TEMPOS = [30, 60, 120, 180], LEMBRA = 'jogo3d-video-tempo'; // segundos: até quanto se filma ao vivo, à escolha
 let MAX = 60; try { const n = +localStorage.getItem(LEMBRA); if (TEMPOS.includes(n)) MAX = n; } catch { /* sem armazenamento */ }
@@ -222,9 +224,9 @@ export function filmadora(area, jogo) {
   let comTelao = true;
   let fita = null, inicio = 0, dia = 0, fps = CEL ? 60 : 120, gerando = false;
 
-  const abrir = novo('button', 'chip', area.querySelector('.vista-topo'), '🎬'); abrir.classList.add('video-abrir'); area.classList.add('pode-filmar'); abrir.title = 'Criar vídeo'; abrir.setAttribute('aria-label', 'Criar vídeo'); abrir.setAttribute('aria-expanded', false); novo('span', 'so-largo', abrir, 'Vídeo');
-  const menu = novo('div', 'video-menu', area); menu.hidden = true; menu.setAttribute('role', 'dialog'); menu.setAttribute('aria-label', 'Criar vídeo');
-  novo('b', '', menu, 'Criar vídeo em Full HD');
+  const abrir = novo('button', 'chip', area.querySelector('.vista-topo')); rotular(abrir, 'video', 'Vídeo'); abrir.classList.add('video-abrir'); area.classList.add('pode-filmar'); abrir.title = 'Criar vídeo'; abrir.setAttribute('aria-label', 'Criar vídeo'); abrir.setAttribute('aria-expanded', false);
+  const menu = novo('div', 'video-menu folha', area); menu.hidden = true; menu.setAttribute('role', 'dialog'); menu.setAttribute('aria-label', 'Criar vídeo');
+  novo('h2', '', menu, 'Criar vídeo em Full HD'); const avisarJanela = janela(area, 'video', () => mostrar(false));
   const linhaFps = novo('div', 'video-linha', menu), botoesFps = Object.keys(QUADROS).map(Number).sort((a, b) => b - a).map(n => {
     const b = novo('button', 'chip', linhaFps, `${n} quadros`); b.addEventListener('click', () => { fps = n; marcar(); }); return [n, b];
   });
@@ -239,15 +241,16 @@ export function filmadora(area, jogo) {
     for (const [n, b] of botoesFps) b.setAttribute('aria-pressed', n === fps); for (const [n, b] of botoesTempo) b.setAttribute('aria-pressed', n === MAX);
     aviso.textContent = `Filme até ${MAX < 60 ? `${MAX} segundos` : MAX === 60 ? '1 minuto' : `${MAX / 60} minutos`} andando à vontade; dá para parar antes. O arquivo fica com até ${Math.round(QUADROS[fps] * MAX / 8e6 / 10) * 10} MB. Depois ${CEL ? 'o site monta o vídeo, sem picotar: em pé ou deitado, como estiver o celular. O telão sai como imagem parada e sem som.' : 'você escolhe o trecho do telão e o site monta o vídeo, sem picotar.'}${CEL && MAX > 60 ? ' Vídeo longo demora para montar: com 30 quadros fica bem mais rápido.' : ''}`;
   }; marcar();
-  const bTelao = novo('button', 'chip', menu, '📺 Com o vídeo e o som do telão'); bTelao.addEventListener('click', () => { comTelao = !comTelao; bTelao.setAttribute('aria-pressed', comTelao); }); bTelao.setAttribute('aria-pressed', comTelao);
-  const opcao = (texto, fazer) => { const b = novo('button', 'chip', menu, texto); b.addEventListener('click', () => { mostrar(false); fazer(); }); return b; };
-  opcao('⏺ Filmar agora', filmar);
-  const bAngulos = opcao('📍 Passar pelos ângulos guardados', () => gerar('angulos'));
-  opcao('✨ Tour pronto', () => gerar('tour'));
+  const bTelao = novo('button', 'chip', menu, 'Com o vídeo e o som do telão'); bTelao.addEventListener('click', () => { comTelao = !comTelao; bTelao.setAttribute('aria-pressed', comTelao); }); bTelao.setAttribute('aria-pressed', comTelao);
+  const opcao = (desenho, texto, fazer) => { const b = rotular(novo('button', 'chip', menu), desenho, texto); b.addEventListener('click', () => { mostrar(false); fazer(); }); return b; };
+  opcao('filmar', 'Filmar agora', filmar).classList.add('principal');
+  const bAngulos = opcao('lugar', 'Passar pelos ângulos guardados', () => gerar('angulos'));
+  opcao('tour', 'Tour pronto', () => gerar('tour'));
   menu.append(aviso);
   function mostrar(sim) {
+    if (sim) avisarJanela();
     menu.hidden = !sim; abrir.setAttribute('aria-expanded', sim); if (!sim) return;
-    bTelao.hidden = !telao.ligado || !podeCopiar(); bAngulos.disabled = livreCam.guardados < 2; bAngulos.title = bAngulos.disabled ? 'Guarde pelo menos 2 ângulos no botão 🎥 Câmera' : '';
+    bTelao.hidden = !telao.ligado || !podeCopiar(); bAngulos.disabled = livreCam.guardados < 2; bAngulos.title = bAngulos.disabled ? 'Guarde pelo menos 2 ângulos no botão Câmera, em Cenas' : '';
   }
   abrir.addEventListener('click', () => { abrir.blur(); if (!fita && !gerando) mostrar(menu.hidden); });
   tela.addEventListener('pointerdown', () => mostrar(false));
@@ -257,7 +260,7 @@ export function filmadora(area, jogo) {
   const soltarAba = f => { for (const t of f?.getTracks() || []) t.stop(); };
   function filmar() {
     if (fita || gerando) return;
-    fita = novaFita(camera, jogo.corpo(), jogo.circulo(), telao.fita()); inicio = 0; dia = Date.now(); parar.textContent = `⏹ Parar 0:00 de ${relogioDe(MAX)}`; parar.hidden = false;
+    fita = novaFita(camera, jogo.corpo(), jogo.circulo(), telao.fita()); inicio = 0; dia = Date.now(); parar.textContent = `Parar 0:00 de ${relogioDe(MAX)}`; parar.hidden = false;
     acordada = CEL ? navigator.wakeLock?.request('screen').catch(() => null) : null; // a tela não apaga enquanto filma
   }
   let acordada = null;
@@ -285,11 +288,11 @@ export function filmadora(area, jogo) {
     const mudar = s => { desde = Math.min(fim(), Math.max(0, s)); mostrarTrecho(); pulei = performance.now(); clearTimeout(adiado); adiado = setTimeout(saltar, 200); }; // arrastando, só pula quando a mão para
     regua.addEventListener('input', () => mudar(+regua.value));
     const passo = s => { const b = novo('button', 'chip', passos, `${s > 0 ? '+' : '−'}${Math.abs(s)} s`); b.addEventListener('click', () => mudar(desde + s)); };
-    passo(-5); passo(-1); const bToca = novo('button', 'chip', passos, '⏸ Pausar'); passo(1); passo(5);
-    const tocar = sim => { tocando = sim; bToca.textContent = sim ? '⏸ Pausar' : '▶ Ouvir o trecho'; previa.tocar(sim); if (sim) saltar(); };
+    passo(-5); passo(-1); const bToca = novo('button', 'chip', passos, 'Pausar'); passo(1); passo(5);
+    const tocar = sim => { tocando = sim; bToca.textContent = sim ? 'Pausar' : 'Ouvir o trecho'; previa.tocar(sim); if (sim) saltar(); };
     bToca.addEventListener('click', () => tocar(!tocando));
     const dica = por(novo('p', '', caixa, 'Ao clicar em Usar este trecho, o Chrome pergunta se pode copiar a aba: deixe o áudio ligado e clique em Compartilhar.')), botoes = por(linha());
-    const usar = novo('button', 'chip principal', botoes, '📺 Usar este trecho'), sem = novo('button', 'chip', botoes, 'Seguir sem o telão'), bSair = novo('button', 'chip', botoes, '✕ Cancelar'); bSair.addEventListener('click', () => resto.at(-1).click());
+    const usar = novo('button', 'chip principal', botoes, 'Usar este trecho'), sem = novo('button', 'chip', botoes, 'Seguir sem o telão'), bSair = novo('button', 'chip', botoes, 'Cancelar'); bSair.addEventListener('click', () => resto.at(-1).click());
     mudar(desde); usar.focus({ preventScroll: true });
     // a prévia fica dando voltas dentro do trecho
     const vigia = setInterval(() => {
@@ -323,7 +326,7 @@ export function filmadora(area, jogo) {
     if (gerando) return; [L, A] = CEL && area.clientHeight > area.clientWidth ? [1080, 1920] : [1920, 1080]; const quanto = rolo ? rolo.dura : livreCam.duracao(tipo), vazio = rolo ? rolo.telao.ligou ?? quanto : 0, tocando = quanto - vazio; let fluxo = null; // vazio: quanto da filmagem passou antes de o telão ligar
     gerando = true;
     const n = fps, veu = novo('div', 'video-veu', area), caixa = novo('div', 'video-caixa', veu); caixa.setAttribute('role', 'dialog'); caixa.setAttribute('aria-label', 'Montando o vídeo');
-    const titulo = novo('b', '', caixa, 'Preparando…'), barra = novo('progress', '', caixa), falta = novo('p', '', caixa, PODE), bCancelar = novo('button', 'chip', caixa, '✕ Cancelar');
+    const titulo = novo('b', '', caixa, 'Preparando…'), barra = novo('progress', '', caixa), falta = novo('p', '', caixa, PODE), bCancelar = novo('button', 'chip', caixa, 'Cancelar');
     let cancelado = false, comecou = false, cod = null, erro = null; const desistiu = new Promise(ok => { bCancelar.addEventListener('click', () => { cancelado = true; ok(); }); });
     const tecla = ev => { ev.stopImmediatePropagation(); if (ev.key === 'Escape') { ev.preventDefault(); bCancelar.click(); } }; addEventListener('keydown', tecla, true); // o boneco não anda enquanto isso
     const real = performance.now.bind(performance), dataReal = Date.now, canal = new MessageChannel(), respirar = () => new Promise(ok => { canal.port1.onmessage = ok; canal.port2.postMessage(0); }); // não para com a aba escondida
@@ -378,13 +381,13 @@ export function filmadora(area, jogo) {
       c.width = c.height = ceu.width = ceu.height = 1; veu.remove(); gerando = false;
     }
   }
-  function avisar(texto) { const el = novo('div', 'vista-foto', area); novo('p', '', el, texto); const x = novo('button', 'chip', el, '✕ Fechar'); x.addEventListener('click', () => el.remove()); x.focus(); }
+  function avisar(texto) { const el = novo('div', 'vista-foto', area); novo('p', '', el, texto); const x = novo('button', 'chip', el, 'Fechar'); x.addEventListener('click', () => el.remove()); x.focus(); }
   function entregar(blob, n, dura) {
     const url = URL.createObjectURL(blob), el = novo('div', 'vista-foto video-pronto', area); el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Seu vídeo');
     const v = novo('video', '', el); v.src = url; v.controls = v.loop = v.muted = true; v.playsInline = true;
     novo('p', '', el, `${Math.round(dura)} s · ${L}×${A} · ${n} quadros por segundo · ${Math.max(1, Math.round(blob.size / 1e6))} MB`);
-    const linha = novo('div', 'foto-botoes', el), salvar = novo('a', 'chip', linha, '💾 Salvar MP4'); salvar.href = url; salvar.download = `praca-sao-luiz-${n}fps.mp4`;
-    novo('button', 'chip', linha, '✕ Fechar').addEventListener('click', () => { el.remove(); v.removeAttribute('src'); v.load(); URL.revokeObjectURL(url); });
+    const linha = novo('div', 'foto-botoes', el), salvar = rotular(novo('a', 'chip principal', linha), 'baixar', 'Salvar MP4'); salvar.href = url; salvar.download = `praca-sao-luiz-${n}fps.mp4`;
+    rotular(novo('button', 'chip', linha), 'fechar', 'Fechar').addEventListener('click', () => { el.remove(); v.removeAttribute('src'); v.load(); URL.revokeObjectURL(url); });
     salvar.focus();
   }
 
@@ -392,7 +395,7 @@ export function filmadora(area, jogo) {
     // depois de cada quadro desenhado na tela (t em ms)
     anotar(t, fundo) {
       if (!fita) return; inicio ||= t; const s = (t - inicio) / 1000; fita.anotar(s, fundo, jogo.outros());
-      const texto = `⏹ Parar ${relogioDe(s)} de ${relogioDe(MAX)}`; if (parar.textContent !== texto) parar.textContent = texto;
+      const texto = `Parar ${relogioDe(s)} de ${relogioDe(MAX)}`; if (parar.textContent !== texto) parar.textContent = texto;
       if (s >= MAX) cortar();
     },
   };
