@@ -287,7 +287,7 @@ export async function criarCidade(area) {
   // retângulos já ocupados: centro, direção (ax, az), meia largura a, meio fundo b
   const ret = (x, z, ax, az, a, b) => ({ x, z, ax, az, a, b });
   const ocupados = [
-    ...casaroes.plantas.map(p => ret(p.x, p.z, p.fz, -p.fx, p.L / 2, p.D / 2)),
+    ...casaroes.plantas.map(p => ret((p.lote || p).x, (p.lote || p).z, p.fz, -p.fx, p.L / 2, (p.lote || p).D / 2)),
     ...marcosPerto.filter(m => m.tipo === 'igreja').map(m => ret(m.x, m.y, m.ux, m.uy, m.comp / 2 * escalaIgreja(m.nome) + (m === matriz ? 7 : 0), m.larg / 2 * escalaIgreja(m.nome) + 3)),
     ret(POLICIA.x, POLICIA.z, POLICIA.fz, -POLICIA.fx, POLICIA.larg / 2, POLICIA.fundo / 2 + 2),
   ];

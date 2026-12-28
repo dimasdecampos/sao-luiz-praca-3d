@@ -3,7 +3,8 @@
 // Assim, de dentro da praça, a vista fecha em todas as direções. Tudo junto em três desenhos (térreas, sobrados, telhados).
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { telhado, pintarTelhas } from './casario.js';
+import { telhado } from './casario.js';
+import { materialDeTelha } from './telhados.js';
 import { acender } from './noite.js';
 import { desgastar, marcarVao, sorteio } from './tempo.js';
 
@@ -186,7 +187,7 @@ function primeiraFileira(postos, vistas, bloqueios, ocupado) {
 // vistas: polígono por onde se anda (só fica a casa que aparece de lá: a primeira fileira); bloqueios: casarões e igrejas
 export function entorno(cena, sup, casas, ocupado, centro, vistas = null, bloqueios = []) {
   let s = 13; const sorte = () => (s = (s * 16807) % 2147483647) / 2147483647;
-  const paredes = {}, telhados = [];
+  const paredes = {}, telhados = {};
   // todos os lotes perto da praça, os mais próximos primeiro: onde dois se cruzam, fica o que se vê melhor
   const todos = [];
   for (const p of casas) {
@@ -237,7 +238,8 @@ export function entorno(cena, sup, casas, ocupado, centro, vistas = null, bloque
     geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
     geo.computeVertexNormals(); (paredes[`${andares} ${Math.floor(sorte() * 3)}`] ||= []).push(geo);
     const t = telhado(r.L + .7, r.D + .7, Math.min(3.4, Math.max(1.4, r.D * .32)));
-    t.rotateY(Math.atan2(-r.uz, r.ux)); t.translate(r.x, alto + H - .02, r.z); telhados.push(t);
+    t.rotateY(Math.atan2(-r.uz, r.ux)); t.translate(r.x, alto + H - .02, r.z);
+    const q = Math.abs(Math.round(r.x * 7 + r.z * 13)) % 10; (telhados[q < 5 ? 'laranja' : q < 8 ? 'palha' : 'velha'] ||= []).push(t); // a mistura que se vê do alto, sem gastar sorteio
   }
   const malha = (geos, mat) => {
     if (!geos.length) return;
@@ -248,7 +250,6 @@ export function entorno(cena, sup, casas, ocupado, centro, vistas = null, bloque
     const [n, k] = chave.split(' ').map(Number), map = baia(n === 2, MOLDURAS[(k * 2 + n) % MOLDURAS.length]);
     malha(geos, Object.assign(new THREE.MeshLambertMaterial({ map, vertexColors: true, side: THREE.DoubleSide }), { defines: { JANELAS: 2 } }));
   }
-  const telhas = new THREE.CanvasTexture(pintarTelhas()); telhas.colorSpace = THREE.SRGBColorSpace; telhas.wrapS = telhas.wrapT = THREE.RepeatWrapping;
-  malha(telhados, new THREE.MeshLambertMaterial({ map: telhas, side: THREE.DoubleSide }));
+  for (const [tipo, geos] of Object.entries(telhados)) malha(geos, materialDeTelha(tipo));
   return visiveis;
 }

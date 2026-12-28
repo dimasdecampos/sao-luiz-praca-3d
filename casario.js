@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { acender } from './noite.js';
 import { anotar, fachadaEmRelevo, FUNDO } from './relevo.js';
+import { aguas, corDaCapa, materialDeTelha } from './telhados.js';
 import { desgastar, marcarVao, tira, sorteio, semente } from './tempo.js';
 
 const ALTURA = 1.2; // um pouco mais altos, para acompanhar a igreja ampliada
@@ -10,6 +11,9 @@ const VERGA = .13; // quanto a verga dos vãos retos sai da parede, em metros (o
 const PX = 64; // pontos da textura por metro
 
 // terreo: um sinal por vão — J janela, P porta de folhas, O porta aberta, R porta de enrolar, G porta com gradil, A porta em arco.
+// telhado (visto do alto em dois vídeos: referencias/, fora do site): telha = tipo (telhados.js); esq/dir: naquela ponta desce em água, senão é oitão; fundos: vira a
+// cumeeira para os fundos (esq = a ponta da frente); corpo: metros da frente aos fundos; junto: emendado no vizinho de mesma letra, na mesma altura;
+// empena: cor das paredes dos lados; borda: cor do arremate do oitão; puxados: corpos atrás { x, L, z (metros da frente), D, H, telha, fundos, esq, dir }
 // gasto: quanto a pintura envelheceu (1: o normal). arco: vergas curvas; tri: frontões triangulares; sacada: cor do gradil; faixas: cores da cimalha
 const casa = (larg, andares, parede, moldura, barrado, terreo, mais = {}) => ({ larg, andares, parede, moldura, barrado, terreo, ...mais });
 
@@ -17,61 +21,62 @@ const casa = (larg, andares, parede, moldura, barrado, terreo, mais = {}) => ({ 
 // direita, de quem as olha de frente. de/ate: trecho ocupado, em metros a partir da primeira ponta. Sem parede = rua.
 const LADOS = [
   { a: [-3.4, -31.9], b: [35.6, -13.7], recuo: 0, de: -5.5, ate: 75.5, casas: [
-    casa(10, 2, '#f7f4ec', '#8e2a28', '#8e2a28', 'GOO', { cima: 'JJJ', faixas: ['#d9a53c', '#4f7a45', '#8e2a28'], letreiro: { texto: '', fundo: '#e9d9b0', oval: true } }),
-    casa(7, 1, '#ecebdd', '#63b57c', '#7d3a42', 'OJO', { letreiro: { texto: 'Delicious Cake', fundo: '#ecebdd', cor: '#5a2d4a' } }),
-    casa(6, 1, '#e8ac78', '#f1e6d6', '#a9664a', 'JP', { portas: '#e2dfd8', letreiro: { texto: 'FOTO SÃO LUÍS', fundo: '#33291c', cor: '#f2c63c' } }),
-    casa(8, 1, '#cfe4c1', '#ecd9d2', '#5f8a68', 'JJP'),
-    casa(8, 1, '#f3d481', '#24498f', '#a63f36', 'OO', { lampioes: true, letreiro: { texto: 'BAZAR SALLES', fundo: '#5a2b1c', cor: '#f6e7c4' } }),
+    casa(10, 2, '#f7f4ec', '#8e2a28', '#8e2a28', 'GOO', { cima: 'JJJ', faixas: ['#d9a53c', '#4f7a45', '#8e2a28'], letreiro: { texto: '', fundo: '#e9d9b0', oval: true }, corpo: 20, telha: { tipo: 'clara', fundos: true, esq: true, dir: true } }),
+    casa(7, 1, '#ecebdd', '#63b57c', '#7d3a42', 'OJO', { letreiro: { texto: 'Delicious Cake', fundo: '#ecebdd', cor: '#5a2d4a' }, telha: { tipo: 'velha' } }),
+    casa(6, 1, '#e8ac78', '#f1e6d6', '#a9664a', 'JP', { portas: '#e2dfd8', letreiro: { texto: 'FOTO SÃO LUÍS', fundo: '#33291c', cor: '#f2c63c' }, corpo: 12, telha: { tipo: 'laranja' } }),
+    casa(8, 1, '#cfe4c1', '#ecd9d2', '#5f8a68', 'JJP', { corpo: 13, telha: { tipo: 'laranja' } }),
+    casa(8, 1, '#f3d481', '#24498f', '#a63f36', 'OO', { lampioes: true, letreiro: { texto: 'BAZAR SALLES', fundo: '#5a2b1c', cor: '#f6e7c4' }, corpo: 13, telha: { tipo: 'laranja', borda: '#3d62b5' }, puxados: [{ x: 0, L: 6.4, z: 13, D: 6, H: 5.6, telha: 'laranja' }] }),
     { larg: 3 }, // a travessa
     { larg: 3, muro: true }, // muro branco do jardim, com portão preto (Street View jul. 2025)
-    casa(15, 1, '#f8f6f0', '#8b6c50', '#dcd9d2', 'JJJAJJPP', { lampioes: true }), // branca até embaixo, sem barrado de pedra
-    casa(6.5, 1, '#e0a33e', '#7a3b22', '#8a5a2a', 'OOO'), // lojinha laranja (Street View jul. 2025)
+    // Casa da Cultura, reconstruída e inaugurada em 18/12/2026 (foto da inauguração, Brasilturis): branca nova, esquadrias marrons, telhado de barro novo
+    casa(15, 1, '#f8f6f0', '#7b4a36', '#efede7', 'JJJAJJPP', { gasto: .3, portas: '#74452f', lampioes: true, corpo: 11, telha: { tipo: 'laranja' } }),
+    casa(6.5, 1, '#e0a33e', '#7a3b22', '#8a5a2a', 'OOO', { corpo: 11, telha: { tipo: 'laranja' }, puxados: [{ x: 0, L: 4.6, z: 11, D: 14, H: 4.2, telha: 'laranja', fundos: true }] }), // lojinha laranja (Street View jul. 2025)
     // Farma Conde (Street View jul. 2025): quatro portas azuis com gradil em cima; embaixo três abertas e uma fechada
-    casa(9, 2, '#fbfbf7', '#2d4f9c', '#2d4f9c', 'OOOP', { sacada: '#33405c', portasEmCima: true, letreiro: { texto: 'FARMA CONDE', fundo: '#27306f', cor: '#ffffff' } }),
+    casa(9, 2, '#fbfbf7', '#2d4f9c', '#2d4f9c', 'OOOP', { sacada: '#33405c', portasEmCima: true, letreiro: { texto: 'FARMA CONDE', fundo: '#27306f', cor: '#ffffff' }, corpo: 13, telha: { tipo: 'clara', borda: '#2d4f9c' }, puxados: [{ x: .4, L: 6.4, z: 13, D: 8, H: 4.6, telha: 'clara', fundos: true }] }),
     { larg: 4.3, tapume: '#45423e' }, // lote vazio (Street View 2011 a 2025)
     // a casa amarela da esquina da R. do Carvalho, que caiu com a enchente de 2010 (hoje há ali uma construção parada). Da foto da enchente vêm a cor,
     // as molduras azul-acinzentadas, a quina branca e, na rua de cima, duas janelas e uma porta; a frente para a praça não aparece: repete as janelas
-    casa(8, 1, '#e3b13f', '#8399a6', '#c4963a', 'JJJ', { cunhal: '#f1ede2', faixas: ['#f1ede2', '#f1ede2', '#f1ede2'], portas: '#f1efe8', lateralDireita: 'JJP', elevar: .6 }),
+    casa(8, 1, '#e3b13f', '#8399a6', '#c4963a', 'JJJ', { cunhal: '#f1ede2', faixas: ['#f1ede2', '#f1ede2', '#f1ede2'], portas: '#f1efe8', lateralDireita: 'JJP', elevar: .6, telha: { tipo: 'velha', esq: true, dir: true } }),
   ] },
   { a: [6.4, 43.7], b: [-34.0, 24.4], recuo: 0, de: -4, ate: 46.5, casas: [
     // Street View jul. 2025, da esquina para o Restaurante. Encanto Bar: três vãos, portas abertas embaixo
-    casa(11, 2, '#eef2e5', '#68ab38', '#68ab38', 'OOO', { sacada: '#5f7a58', alto: .92, letreiro: { texto: 'Encanto Bar', fundo: '#eef2e5', cor: '#4f8a3a', solto: true } }),
+    casa(11, 2, '#eef2e5', '#68ab38', '#68ab38', 'OOO', { sacada: '#5f7a58', alto: .92, letreiro: { texto: 'Encanto Bar', fundo: '#eef2e5', cor: '#4f8a3a', solto: true }, corpo: 15, telha: { tipo: 'palha', esq: true, junto: 'S' } }),
     // São Luiz Country: molduras marrom-claras, sacadas de ferro trabalhado; duas portas abertas e uma fechada
-    casa(11, 2, '#f6f5f0', '#b88a60', '#a39e92', 'OOP', { sacada: '#a07a5e', alto: .95, faixas: ['#94673d', '#d8c9a8', '#94673d'], letreiro: { texto: 'São Luiz Country', fundo: '#6b4a2e', cor: '#f1e3c8', oval: true } }),
-    casa(16, 2, '#fcfbf7', '#da222b', '#aab4b5', 'GGAGG', { gasto: .45, sacada: '#da222b', letreiro: { texto: 'Santander', fundo: '#fcfbf7', cor: '#da222b' } }),
+    casa(11, 2, '#f6f5f0', '#b88a60', '#a39e92', 'OOP', { sacada: '#a07a5e', alto: .95, faixas: ['#94673d', '#d8c9a8', '#94673d'], letreiro: { texto: 'São Luiz Country', fundo: '#6b4a2e', cor: '#f1e3c8', oval: true }, corpo: 15, telha: { tipo: 'palha', junto: 'S' } }),
+    casa(16, 2, '#fcfbf7', '#da222b', '#aab4b5', 'GGAGG', { gasto: .45, sacada: '#da222b', letreiro: { texto: 'Santander', fundo: '#fcfbf7', cor: '#da222b' }, corpo: 15, telha: { tipo: 'clara' } }),
     // hoje tapume (Street View jul. 2025); desenhado como era nas fotos: verde-claro, cunhais verde-escuros, frontões verdes,
     // cinco sacadas de ferro em cima e portas brancas embaixo, com a de arco no meio
-    casa(12, 2, '#cfe9c9', '#2f8a4c', '#2f7d46', 'PPAPP', { sacada: '#2a2f33', tri: true, portas: '#f2f2ec', cunhal: '#2e8b4e', faixas: ['#2e8b4e', '#e9f3e4', '#2e8b4e'] }),
-    casa(14, 2, '#f8efe9', '#9a4842', '#b4665e', 'OOAOO', { sacada: '#8d524e', faixas: ['#9a4842', '#d6a79c', '#9a4842'], letreiro: { texto: 'RESTAURANTE LANCHONETE E PIZZARIA', fundo: '#2a1c18', cor: '#f1e3c8' } }),
+    casa(12, 2, '#cfe9c9', '#2f8a4c', '#2f7d46', 'PPAPP', { sacada: '#2a2f33', tri: true, portas: '#f2f2ec', cunhal: '#2e8b4e', faixas: ['#2e8b4e', '#e9f3e4', '#2e8b4e'], telha: { tipo: 'palha' } }),
+    casa(14, 2, '#f8efe9', '#9a4842', '#b4665e', 'OOAOO', { sacada: '#8d524e', faixas: ['#9a4842', '#d6a79c', '#9a4842'], letreiro: { texto: 'RESTAURANTE LANCHONETE E PIZZARIA', fundo: '#2a1c18', cor: '#f1e3c8' }, corpo: 15, empena: '#b3aea6', telha: { tipo: 'clara', dir: true }, puxados: [{ x: 2.2, L: 5.6, z: 15, D: 10, H: 7, telha: 'clara', fundos: true }] }),
   ] },
   { a: [-36.9, 2.6], b: [-22.9, -25.0], recuo: 0, de: -27.21, ate: 45, casas: [
     // à esquerda da Prefeitura, da esquina para ela (Street View 2026): o creme de arcos azul-esverdeados, o ocre de arcos,
     // o branco de arcos azuis e o estreitinho amarelo e branco de ameias. Larguras daqui × 0,714 = metros (a escala não muda)
-    casa(6.5, 2, '#f3ead2', '#3f8fa0', '#c9bfa5', 'AJA', { arco: true, portas: '#f2efe6', sacada: '#3f8fa0', alto: .86, cunhal: '#e9dfc4', faixas: ['#d8ccb0', '#f3ead2', '#d8ccb0'] }),
-    casa(5.2, 2, '#f4ecd6', '#d6ae4f', '#c9b98f', 'AAA', { arco: true, portas: '#d2a447', sacada: '#d6ae4f', alto: .86 }),
-    casa(6.6, 2, '#f7f6f1', '#2c3b6e', '#9aa0ad', 'AJA', { arco: true, portas: '#58698a', sacada: '#2c3b6e', realce: '#f7f6f1', alto: .94, cunhal: '#ecebe5', faixas: ['#dcd9d0', '#f7f6f1', '#dcd9d0'] }),
-    casa(5.8, 2, '#f6f2e6', '#e4ae45', '#d9a443', 'OOP', { portas: '#f2f0ea', sacada: '#d8d4ca', ameias: true, alto: .8 }),
+    casa(6.5, 2, '#f3ead2', '#3f8fa0', '#c9bfa5', 'AJA', { arco: true, portas: '#f2efe6', sacada: '#3f8fa0', alto: .92, cunhal: '#e9dfc4', faixas: ['#d8ccb0', '#f3ead2', '#d8ccb0'], corpo: 16, telha: { tipo: 'velha', junto: 'O' } }),
+    casa(5.2, 2, '#f4ecd6', '#d6ae4f', '#c9b98f', 'AAA', { arco: true, portas: '#d2a447', sacada: '#d6ae4f', alto: .92, corpo: 16, telha: { tipo: 'clara', junto: 'O' } }),
+    casa(6.6, 2, '#f7f6f1', '#2c3b6e', '#9aa0ad', 'AJA', { arco: true, portas: '#58698a', sacada: '#2c3b6e', realce: '#f7f6f1', alto: .92, cunhal: '#ecebe5', faixas: ['#dcd9d0', '#f7f6f1', '#dcd9d0'], corpo: 16, telha: { tipo: 'clara', junto: 'O' } }),
+    casa(5.8, 2, '#f6f2e6', '#e4ae45', '#d9a443', 'OOP', { portas: '#f2f0ea', sacada: '#d8d4ca', ameias: true, alto: .8, corpo: 15, telha: { tipo: 'mista' } }),
     // a Prefeitura: cinco sacadas em cima (as bandeiras no meio), quatro portas envidraçadas e a de arco embaixo; alto: a
     // altura em relação à Prefeitura e ao rosado de arcos, os mais altos deste lado (Street View)
-    casa(13, 2, '#f3e8c3', '#a9bfb6', '#cdc4aa', 'PPAPP', { sacada: '#3d4c49', portas: '#b9d0c8', bandeiras: true }),
-    casa(11, 2, '#eedbca', '#8c2a25', '#8c2a25', 'AAAA', { arco: true, sacada: '#8c2a25', realce: '#d9962f', faixas: ['#d9962f', '#8c2a25', '#d9962f'] }),
-    casa(10, 1, '#2f64da', '#9ec2ff', '#2448a6', 'POP', { mercado: true, letreiro: { texto: 'SUPERMERCADO CURSINO', fundo: '#b6342c', cor: '#ffe9b8' } }),
-    casa(9, 1, '#f1da94', '#86282b', '#86282b', 'JJP', { madeira: '#86282b' }),
-    casa(14, 2, '#f1d076', '#3768b2', '#bd8a2e', 'OOAOO', { ogiva: true, sacada: '#2d4470', estandartes: '#7c2232', friso: true }),
-    casa(11, 1, '#f3dacd', '#852b3a', '#a9525c', 'JJAJ', { faixas: ['#852b3a', '#c98a8e', '#852b3a'] }),
+    casa(13, 2, '#f3e8c3', '#a9bfb6', '#cdc4aa', 'PPAPP', { sacada: '#3d4c49', portas: '#b9d0c8', bandeiras: true, corpo: 16, telha: { tipo: 'clara', junto: 'P' }, puxados: [{ x: -.5, L: 5.4, z: 16, D: 8, H: 6.4, telha: 'palha', fundos: true, dir: true }] }),
+    casa(11, 2, '#eedbca', '#8c2a25', '#8c2a25', 'AAAA', { arco: true, sacada: '#8c2a25', realce: '#d9962f', faixas: ['#d9962f', '#8c2a25', '#d9962f'], corpo: 16, empena: '#ddcdcb', telha: { tipo: 'palha', junto: 'P' }, puxados: [{ x: .6, L: 5.6, z: 16, D: 7, H: 6, telha: 'palha', fundos: true, dir: true }] }),
+    casa(10, 1, '#2f64da', '#9ec2ff', '#2448a6', 'POP', { mercado: true, letreiro: { texto: 'SUPERMERCADO CURSINO', fundo: '#b6342c', cor: '#ffe9b8' }, corpo: 20, telha: { tipo: 'escura', fundos: true, esq: true }, puxados: [{ x: 0, L: 5.6, z: 20, D: 6, H: 6, telha: 'escura', fundos: true, dir: true }] }),
+    casa(9, 1, '#f1da94', '#86282b', '#86282b', 'JJP', { madeira: '#86282b', telha: { tipo: 'laranja' }, puxados: [{ x: -1, L: 3.6, z: 10, D: 7, H: 3.6, telha: 'laranja', fundos: true }, { x: 2, L: 2.4, z: 10, D: 4, H: 3.2, telha: 'laranja', fundos: true }] }),
+    casa(14, 2, '#f1d076', '#3768b2', '#bd8a2e', 'OOAOO', { ogiva: true, sacada: '#2d4470', estandartes: '#7c2232', friso: true, corpo: 16, empena: '#b39da0', telha: { tipo: 'clara' }, puxados: [{ x: -2, L: 5.8, z: 16, D: 9, H: 7, telha: 'palha', fundos: true }] }),
+    casa(11, 1, '#f3dacd', '#852b3a', '#a9525c', 'JJAJ', { faixas: ['#852b3a', '#c98a8e', '#852b3a'], corpo: 11, telha: { tipo: 'palha' }, puxados: [{ x: -.6, L: 5, z: 11, D: 7, H: 4, telha: 'palha', fundos: true, dir: true }] }),
     // Loja Salles (Street View ago. 2026): amarelo-claro, molduras azuis, barrado vermelho alto, duas portas largas abertas
-    casa(9, 2, '#f5e4ae', '#2f5fae', '#8b3a30', 'OO', { sacada: '#2f5fae', estandartes: '#86222c', letreiro: { texto: 'Loja Salles', fundo: '#f5e4ae', cor: '#9a2f26', solto: true, cursiva: true } }),
+    casa(9, 2, '#f5e4ae', '#2f5fae', '#8b3a30', 'OO', { sacada: '#2f5fae', estandartes: '#86222c', letreiro: { texto: 'Loja Salles', fundo: '#f5e4ae', cor: '#9a2f26', solto: true, cursiva: true }, corpo: 11, telha: { tipo: 'laranja', dir: true }, puxados: [{ x: -.4, L: 5.4, z: 11, D: 7, H: 7.4, telha: 'laranja', fundos: true, dir: true }] }),
   ] },
   // O sobrado de esquina à direita da Matriz: a frente, com as lojas, olha para a praça; a lateral sobe a Rua Cônego Costa Bueno.
   // lateralLisa (foto aérea do Carnaval, mandada pelo usuário): parede lisa embaixo, sem porta nem sacada; só as janelas de cima e uma porta em arco, na parte alta da ladeira
   { a: [23.1, 38.6], b: [15.5, 54.9], recuo: 0, de: 0, ate: 18, elevacao: .62, casas: [
-    casa(18, 2, '#ece8de', '#a32f2b', '#b23a30', 'RROOJO', { sacada: '#8f857c', paredeCima: '#b9b19f', ogiva: true, lateral: 'JJPJJJJJ', lateralLisa: true, fundo: 22, toldo: '#f4f2ec', letreiro: { texto: 'SMIDI MAGAZINE', fundo: '#f4f2ec', cor: '#4a4440' } }),
+    casa(18, 2, '#ece8de', '#a32f2b', '#b23a30', 'RROOJO', { sacada: '#8f857c', paredeCima: '#b9b19f', ogiva: true, lateral: 'JJPJJJJJ', lateralLisa: true, fundo: 22, toldo: '#f4f2ec', letreiro: { texto: 'SMIDI MAGAZINE', fundo: '#f4f2ec', cor: '#4a4440' }, telha: { tipo: 'velha', esq: true, dir: true, D: 14 }, ala: { L: 8.5, tipo: 'velha' } }),
   ] },
   // rua acima, do mesmo lado: casas térreas brancas de frente para a lateral da igreja
   { a: [75.7, 63], b: [32.6, 43], recuo: 0, de: 0, ate: 36, semVista: true, casas: [ // até onde acaba a lateral do sobrado de esquina
-    casa(14, 1, '#f6f5f1', '#d3d0c8', '#bab6ad', 'JPJ'),
-    casa(12, 1, '#f4f3ee', '#8a6a42', '#bab6ad', 'PPP', { portas: '#b9823f' }),
-    casa(14, 1, '#f7f6f2', '#9d9486', '#bdb9b0', 'JJJJ'),
+    casa(14, 1, '#f6f5f1', '#d3d0c8', '#bab6ad', 'JPJ', { telha: { tipo: 'laranja', esq: true, dir: true } }),
+    casa(12, 1, '#f4f3ee', '#8a6a42', '#bab6ad', 'PPP', { portas: '#b9823f', telha: { tipo: 'palha' } }),
+    casa(14, 1, '#f7f6f2', '#9d9486', '#bdb9b0', 'JJJJ', { telha: { tipo: 'palha' } }),
   ] },
 ];
 
@@ -220,16 +225,6 @@ function pintarSacada(w, cor, estandarte) {
   return t;
 }
 
-// telhas: capas e canais
-export function pintarTelhas() {
-  const [t, g] = tela(4, 4), r = sorteio(5); // 4 x 4 m, que se repetem
-  ret(g, 0, 0, 4, 4, '#a9583a');
-  for (let x = 0; x < 4; x += .25) { ret(g, x, 0, .1, 4, '#c4754d'); ret(g, x + .17, 0, .06, 4, '#7c3b27'); }
-  // telhas de fornadas e idades diferentes, umas trocadas há pouco e outras escuras de limo
-  for (let y = 0; y < 4; y += .25) { ret(g, 0, y, 4, .035, 'rgba(60,25,10,.45)'); for (let x = 0; x < 4; x += .25) { const k = r(); ret(g, x, y, .25, .25, k < .1 ? 'rgba(48,40,32,.42)' : k < .5 ? `rgba(70,40,20,${.08 + r() * .2})` : k < .93 ? `rgba(255,205,150,${.04 + r() * .14})` : 'rgba(236,150,96,.4)'); } }
-  for (let i = 0; i < 16; i++) { const x = r() * 4, y = r() * 4, q = .25 + r() * .6, cor = r() < .6 ? '46,42,34' : '92,92,62'; for (const a of [-4, 0, 4]) for (const b of [-4, 0, 4]) { const d = g.createRadialGradient(x + a, y + b, 0, x + a, y + b, q); d.addColorStop(0, `rgba(${cor},.3)`); d.addColorStop(1, `rgba(${cor},0)`); ret(g, x + a - q, y + b - q, q * 2, q * 2, d); } }
-  return t;
-}
 // telhado de quatro águas com as telhas na medida certa
 export function telhado(w, d, h) {
   const a = w / 2, b = d / 2, q = Math.max(0, a - b);
@@ -249,10 +244,10 @@ export function casario(alt) {
   const pele = (c, L, H) => { const [t, rel] = pintarFachada(c, L, H); return fachadaEmRelevo(textura(t, {}, 1), L, H, rel); };
   const liso = cor => (material[cor] ||= new THREE.MeshLambertMaterial({ color: cor }));
   const textura = (c, opcoes = {}, janelas = 0) => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; const m = new THREE.MeshLambertMaterial({ map: t, ...opcoes }); if (janelas) m.defines = { JANELAS: janelas }; return m; };
-  const telhas = textura(pintarTelhas(), { side: THREE.DoubleSide }); telhas.map.wrapS = telhas.map.wrapT = THREE.RepeatWrapping;
 
   const nodoa = tira(1, 1).material, tiraGeo = (...a) => tira(...a).geometry;
   const plantas = []; // o chão ocupado por cada casa (x, z, direção da fachada, largura, fundo)
+  const cumes = {}; // a altura dos telhados emendados: a do mais alto
   const frentes = []; // para a câmera parar de frente a cada lado: meio das fachadas, direção e largura
   for (const lado of LADOS) {
     const [ax, az] = lado.a, comp = Math.hypot(lado.b[0] - ax, lado.b[1] - az);
@@ -262,6 +257,12 @@ export function casario(alt) {
     let andado = lado.de;
     const centro = (lado.de + lado.ate) / 2, mx = ax + ux * centro - fx * lado.recuo, mz = az + uz * centro - fz * lado.recuo;
     if (!lado.semVista) frentes.push({ x: mx, y: alt(mx, mz) + 5, z: mz, olhar: [fx, lado.elevacao || .24, fz], larg: lado.ate - lado.de });
+    let soma = lado.de;
+    for (const c of lado.casas) {
+      const m = soma + c.larg * escala / 2; soma += c.larg * escala; if (!c.telha?.junto) continue;
+      const F = (c.corpo || 10) / 2, chave = c.telha.junto + LADOS.indexOf(lado), topo = alt(ax + ux * m - fx * (lado.recuo + F), az + uz * m - fz * (lado.recuo + F)) + (c.andares === 2 ? 8 : 4.6) * ALTURA * (c.alto || 1);
+      cumes[chave] = Math.max(cumes[chave] ?? -Infinity, topo);
+    }
     for (const c of lado.casas) {
       const L = c.larg * escala - .1, meio = andado + (L + .1) / 2; andado += L + .1;
       if (c.muro || c.tapume) { // muro de jardim ou tapume de obra na linha das fachadas: branco, portão preto e plantas por cima
@@ -280,8 +281,8 @@ export function casario(alt) {
         continue;
       }
       if (!c.parede) continue;
-      const F = (c.fundo || 10) / 2, H = c.andares === 2 ? 8 : 4.6, x = ax + ux * meio - fx * (lado.recuo + F), z = az + uz * meio - fz * (lado.recuo + F), y = alt(x, z) + (c.elevar || 0); // elevar: piso acima da rua
-      plantas.push({ x, z, fx, fz, L, D: F * 2 });
+      const F = (c.corpo || c.fundo || 10) / 2, H = c.andares === 2 ? 8 : 4.6, x = ax + ux * meio - fx * (lado.recuo + F), z = az + uz * meio - fz * (lado.recuo + F), y = alt(x, z) + (c.elevar || 0); // elevar: piso acima da rua
+      const lote = (c.fundo || 10) / 2; plantas.push({ x, z, fx, fz, L, D: F * 2, lote: { x: x + fx * (F - lote), z: z + fz * (F - lote), D: lote * 2 } }); // lote: o que já valia para escolher as casas do entorno
       const monta = grupo => { const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = Math.atan2(fx, fz); g.scale.y = ALTURA * (c.alto || 1); grupo.add(g); return g; };
       const solido = monta(lisos), arte = monta(pintados), frente = monta(relevos);
       const peca = (pai, geo, mat, px, py, pz) => { const o = new THREE.Mesh(geo, mat); o.position.set(px, py, pz); pai.add(o); return o; };
@@ -295,7 +296,28 @@ export function casario(alt) {
         peca(arte, tiraGeo(F * 2, 1.2, true, meio + 3), nodoa, l * (L / 2 + .02), H - .6, 0).rotation.y = l * Math.PI / 2;
       }
       caixa(L + .1, .14, F * 2 + .9, c.cunhal || c.moldura, 0, H + .07, 0); // beiral
-      peca(arte, telhado(L + .1, F * 2 + 1, 2.4), telhas, 0, H + .15, 0);
+      const k = ALTURA * (c.alto || 1), T = c.telha;
+      const cobrir = (o, px, pz, topo, tipo, parede, borda) => { // o telhado com a parede do oitão e as fiadas de arremate; fundos: a cumeeira vira para trás
+        const q = aguas({ ...o, esticado: k, salto: Math.round(meio * 97 % 16) / 16 }), giro = o.fundos ? Math.PI / 2 : 0;
+        for (const [grupo, geos, mat] of [[arte, [q.aguas], materialDeTelha(tipo)], [solido, q.oitoes, liso(parede)], [solido, q.capas, liso(corDaCapa(tipo))]]) for (const g of geos) peca(grupo, g, mat, px, topo, pz).rotation.y = giro;
+        if (borda) for (const l of [-1, 1]) for (const f of [-1, 1]) { const b = o.D / 2 + .5, m = peca(solido, new THREE.BoxGeometry(.08, .22, Math.hypot(b, q.h)), liso(borda), px + l * (o.L / 2 + .02), topo + q.h / 2 - .06, pz + f * b / 2); m.rotation.x = f * Math.atan2(q.h, b); }
+      };
+      const sobe = T.junto ? cumes[T.junto + LADOS.indexOf(lado)] / k - y / k - H : 0, lados = c.empena || c.parede, frenteFundos = T.D || F * 2;
+      if (sobe > .02) caixa(L, sobe, F * 2 - .02, c.parede, 0, H + .14 + sobe / 2, 0);
+      cobrir(T.fundos ? { ...T, L: F * 2 + 1, D: L - .9, beira: .5 } : { ...T, L: L + .1, D: frenteFundos }, 0, F - frenteFundos / 2, H + .15 + sobe, T.tipo, lados, T.borda);
+      if (c.empena) caixa(L + .02, H - .02, F * 2 - .4, c.empena, 0, H / 2, -.1);
+      if (c.ala) { // a ala dos fundos, ao longo da rua do lado, e a laje no resto
+        const D = F * 2 - T.D; cobrir({ L: D + 3, D: c.ala.L, fundos: true }, -L / 2 + c.ala.L / 2, -F + (D + 3) / 2, H + .15, c.ala.tipo, c.parede);
+        caixa(L - c.ala.L + .3, .3, D + .5, '#77746e', c.ala.L / 2, H + .22, -F + D / 2 - .3);
+      }
+      if (c.andares === 2 && c.corpo) { // as janelas dos fundos, que só se veem do alto
+        const n = Math.max(2, Math.round(L / 2.6));
+        for (let i = 0; i < n; i++) for (const alto of [1.9, 5.7]) { const px = -L / 2 + L * (i + .5) / n; caixa(1.15, 1.6, .06, '#efece4', px, alto, -F - .02); caixa(.95, 1.4, .06, '#46535e', px, alto, -F - .04); caixa(.06, 1.4, .06, '#efece4', px, alto, -F - .05); }
+      }
+      for (const p of c.puxados || []) { // os corpos de trás, mais baixos
+        const pz = F - p.z - p.D / 2; caixa(p.L, p.H + 3, p.D, lados, p.x, p.H / 2 - 1.5, pz);
+        cobrir(p.fundos ? { ...p, L: p.D + .4, D: p.L, beira: .3 } : { ...p, L: p.L + .1, beira: .3 }, p.x, pz, p.H, p.telha, lados);
+      }
 
       if (c.lateral) { // casa de esquina: a lateral esquerda também é fachada
         const ruaAo = q => { const fz2 = q - F, lx = -L / 2 - .5; return Math.max(.06, (alt(x + fz * lx + fx * fz2, z - fx * lx + fz * fz2) - y) / (ALTURA * (c.alto || 1)) + .12); }; // q: metros a partir dos fundos

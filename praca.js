@@ -4,7 +4,8 @@
 // repetidas são instanciadas: cada tipo de coisa é um desenho só por quadro.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { telhado, pintarTelhas } from './casario.js';
+import { telhado } from './casario.js';
+import { materialDeTelha } from './telhados.js';
 import { fundir } from './leve.js';
 import { brilho, iluminar, rebater } from './noite.js';
 import { recebeGente } from './sombras.js';
@@ -32,7 +33,8 @@ const CALCADA = 2.1, DEGRAU = .15; // largura e altura das calçadas
 // árvores fora do miolo da praça (x, z, raio da copa, tipo): f folhagem, i ipê-rosa, p jerivá (o último número é a altura do tronco)
 const ARVORES = [
   // Praça José Maria Domingos, à esquerda da Matriz (Street View jul. 2025): três jerivás altos juntos atrás do busto, árvores finas e o ipê junto da igreja
-  [46.9, 5.6, 0, 'p', 1, 9.4], [49.4, 8.6, 0, 'p', 1, 10.8], [51.3, 6.9, 0, 'p', 1, 10], [56, 9.9, 3, 'f', 1], [57.3, 13.3, 2.7, 'i', 1],
+  // (lugares pelo vídeo de drone: dois na faixa do busto, um na do meio e um na quina de cima, junto da rua)
+  [46, 4.1, 0, 'p', 1, 9.4], [45.5, 5.6, 0, 'p', 1, 10], [46.4, 8.8, 0, 'p', 1, 10.8], [57.4, 9.5, 0, 'p', 1, 9.8], [55.4, 13.6, 2.7, 'i', 1],
   // em volta da casa da Polícia Militar
   [89, 15.5, 6, 'f', 1], [80, -1, 0, 'p', 1, 4.3], [82.3, -2.2, 0, 'p', 1, 3.8],
   [16.8, 45.6, 0, 'p', 1, 5.6], // na calçada da Smidi Magazine
@@ -41,13 +43,14 @@ const ARVORES = [
 export const PRACINHA = [[34, -4.5], [60, 6.6], [62.5, 11], [59.5, 17], [46, 11.5], [36, 8]];
 // o largo da Matriz, entre a rua e a escadaria: paralelepípedo cinza com peças brancas em fileiras (Street View)
 export const LARGO = [[30.5, 6], [47, 10], [36, 34.5], [26.5, 33]];
-// canteiros gramados da pracinha, com mureta de concreto (contornos medidos pelo Street View de jul. 2025 e pelo satélite): o do busto e das palmeiras,
-// na ponta, e o de trás, junto da igreja; entre os dois fica a passagem com os bancos e o lampião
-const CANTEIROS = [
-  [[44.3, 4.5], [46, 3.9], [50.6, 5.5], [53, 7.7], [52, 11.2], [49.7, 10.2], [43.7, 7.2]],
-  [[55, 8.3], [58.3, 9.6], [59.1, 12], [57.8, 15.6], [53.6, 13.8], [54.1, 11]],
-];
-const MURETA = .5, BUSTO_BRANCO = { x: 45.5, z: 5.7 };
+// canteiros gramados da pracinha, medidos no quadro de 9:20 do vídeo de drone de Marcel Jurado (a posição da câmera saiu das faixas, do busto e da Matriz):
+// dois retângulos paralelos à fachada da igreja, cada um com três faixas de grama em degraus, separadas por guias de concreto; no meio, a passagem.
+// Medidas da folha: t para a Matriz (ladeira acima), w ao longo da fachada
+const naPracinha = (t, w) => [t * .907 - w * .421, t * .421 + w * .907];
+const FAIXAS_DE_GRAMA = [[42.6, 44.5], [44.5, 46.55], [46.55, 48.5], [51, 53], [53, 55], [55, 57]].map(([t0, t1], i) => ({ t0, t1, w0: i === 2 || i === 5 ? -16.3 : -17, w1: -10.7 }));
+const CANTEIROS = [[42.6, 48.5], [51, 57]].map(([t0, t1]) => [[t0, -17], [t1 - 1, -17], [t1, -16.3], [t1, -10.7], [t0, -10.7]].map(p => naPracinha(...p)));
+const MURETA = .3, BUSTO_BRANCO = (([x, z]) => ({ x, z }))(naPracinha(43.45, -12.9));
+const noDegrau = (x, z) => { const t = x * .907 + z * .421, w = z * .907 - x * .421, f = FAIXAS_DE_GRAMA.find(q => t <= q.t1 + .01 && (t >= q.t0 || q.t0 === 51 || q.t0 === 42.6)) || FAIXAS_DE_GRAMA[5]; return naPracinha(f.t1, w); }; // a grama de cada faixa é plana: tem a altura da beira de cima
 const nosCanteiros = (x, z, folga = 0) => CANTEIROS.some(p => dentro(p, x, z) || (folga && aPoligono(p, x, z) < folga));
 // a beirada da praça voltada para a Matriz: a pipoqueira se orienta por ela (bichos.js)
 export const FRENTE_IGREJA = { a: [15.7, 29.6], c: [30.2, -.7], dentro: [-.9, -.43] }; // a: ponta sul, c: ponta norte, dentro: para o miolo da praça
@@ -126,8 +129,7 @@ function policia(y) {
   const mat = cor => (mats[cor] ||= new THREE.MeshLambertMaterial({ color: cor }));
   const caixa = (w, h, d, cor, x, yy, z) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), typeof cor === 'string' ? mat(cor) : cor); o.position.set(x, yy, z); o.castShadow = o.receiveShadow = true; g.add(o); return o; };
   caixa(L, 2, P, '#8d877c', 0, -.9, 0); caixa(L, H, P, '#f2eee4', 0, H / 2, 0);
-  const telhas = new THREE.CanvasTexture(pintarTelhas()); telhas.colorSpace = THREE.SRGBColorSpace; telhas.wrapS = telhas.wrapT = THREE.RepeatWrapping;
-  const t = new THREE.Mesh(telhado(L + 1, P + 1.2, 2.1), new THREE.MeshLambertMaterial({ map: telhas, side: THREE.DoubleSide })); t.position.y = H; t.castShadow = true; g.add(t);
+  const t = new THREE.Mesh(telhado(L + 1, P + 1.2, 2.1), materialDeTelha('palha')); t.position.y = H; t.castShadow = true; g.add(t);
   // faixa com o letreiro
   const c = document.createElement('canvas'); c.width = 1024; c.height = 64; const k = c.getContext('2d');
   k.fillStyle = '#3b3f45'; k.fillRect(0, 0, 1024, 64); k.fillStyle = '#c8202c'; k.fillRect(0, 54, 1024, 10);
@@ -330,16 +332,16 @@ export function praca(cena, sup, d, { sol, rumoSol, celular, aniso }) {
   const meioFio = new THREE.Mesh(geoFio, new THREE.MeshLambertMaterial({ color: '#e9e6de', side: THREE.DoubleSide, ...FRENTE })); meioFio.receiveShadow = true; cena.add(meioFio);
   const geoAmarelo = new THREE.BufferGeometry(); geoAmarelo.setAttribute('position', new THREE.Float32BufferAttribute(fioAmarelo.p, 3)); geoAmarelo.computeVertexNormals();
   cena.add(Object.assign(new THREE.Mesh(geoAmarelo, new THREE.MeshLambertMaterial({ color: '#e3b23c', side: THREE.DoubleSide, ...FRENTE })), { receiveShadow: true }));
-  // canteiros elevados de concreto da pracinha, com terra e folhagem em cima
-  for (const c of CANTEIROS) {
-    // chapa(contorno, espessura): o polígono deitado, com o topo na altura de cada canto mais h (o terreno é inclinado)
+  // canteiros da pracinha: cada faixa é uma caixa de concreto com a grama plana dentro; a ladeira faz os degraus
+  const topo = (x, z) => altura(...noDegrau(x, z)) + MURETA;
+  for (const [i, f] of FAIXAS_DE_GRAMA.entries()) {
+    const quina = i % 3 === 2, contorno = d => { const a = f.t0 + d, b = f.t1 - d, p = f.w0 + d, q = f.w1 - d; return (quina ? [[a, -17 + d], [b - 1, -17 + d], [b, p], [b, q], [a, q]] : [[a, p], [b, p], [b, q], [a, q]]).map(c => naPracinha(...c)); };
     const chapa = (p, fundo, h, cor) => {
-      const f = new THREE.Shape(p.map(([x, z]) => new THREE.Vector2(x, -z))), geo = new THREE.ExtrudeGeometry(f, { depth: fundo, bevelEnabled: false }).rotateX(-Math.PI / 2), q = geo.attributes.position;
-      for (let i = 0; i < q.count; i++) q.setY(i, altura(q.getX(i), q.getZ(i)) + h - fundo + q.getY(i));
+      const geo = new THREE.ExtrudeGeometry(new THREE.Shape(p.map(([x, z]) => new THREE.Vector2(x, -z))), { depth: fundo, bevelEnabled: false }).rotateX(-Math.PI / 2), q = geo.attributes.position;
+      for (let k = 0; k < q.count; k++) { const w = q.getZ(k) * .907 - q.getX(k) * .421; q.setY(k, altura(...naPracinha(f.t1, w)) + MURETA + h - fundo + q.getY(k)); }
       geo.computeVertexNormals(); const o = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: cor })); o.castShadow = o.receiveShadow = true; cena.add(o);
     };
-    const mx = c.reduce((s2, [x]) => s2 + x, 0) / c.length, mz = c.reduce((s2, [, z]) => s2 + z, 0) / c.length, menor = c.map(([x, z]) => { const l = Math.hypot(x - mx, z - mz), k = (l - .28) / l; return [mx + (x - mx) * k, mz + (z - mz) * k]; });
-    chapa(c, 1.2, MURETA, '#a8a398'); chapa(menor, .3, MURETA + .04, '#6d8a45');
+    chapa(contorno(0), 1.6, .06, '#a8a398'); chapa(contorno(.13), .3, .08, '#6d8a45');
   }
 
   // ---------- peças repetidas ----------
@@ -369,7 +371,7 @@ export function praca(cena, sup, d, { sol, rumoSol, celular, aniso }) {
     plantadas.push([x, z]);
     if (sumir(x, z) <= 0) continue;
     if (tipo === 'p') { obstaculos.push({ x, z, r: .5 }); altas.push({ x, y: altura(x, z), z, H: alturaCerta }); continue; } // jerivá
-    const y = altura(x, z), H = alturaCerta || Math.min(7.4, 3.6 + R * .7), { moitas, forquilha, grossura } = mata.plantar({ x, y, z, R, H, jeito: JEITO[tipo], semente: plantadas.length, chao: (px, pz) => altura(px, pz) + (nosCanteiros(px, pz) ? MURETA : 0) });
+    const y = altura(x, z), H = alturaCerta || Math.min(7.4, 3.6 + R * .7), { moitas, forquilha, grossura } = mata.plantar({ x, y, z, R, H, jeito: JEITO[tipo], semente: plantadas.length, chao: (px, pz) => (nosCanteiros(px, pz) ? topo(px, pz) + .08 : altura(px, pz)) });
     obstaculos.push({ x, z, r: grossura + .45 }); arvores.push({ x, y, z, alto: forquilha, grossura }); esferas.push({ x, y: y + (forquilha + H) / 2, z, r: R * .95 });
     for (const m of moitas) tufos.push({ x: m.x, y: m.y, z: m.z, r: m.r, alto: m.r * .7, arvore: arvores.length });
   }
@@ -379,7 +381,7 @@ export function praca(cena, sup, d, { sol, rumoSol, celular, aniso }) {
   const secas = []; { let o = 91; const r = () => (o = (o * 16807) % 2147483647) / 2147483647;
     for (const { x, z, r: R } of esferas) { if (PLANTA.arvores.some(p => p[0] === x && p[1] === z && 'ia'.includes(p[4])) || ARVORES.some(p => p[0] === x && p[1] === z && p[3] === 'i')) continue;
       for (let k = 0; k < R * (celular ? 5 : 9); k++) { const a = r() * 6.283, d = .6 + R * 1.25 * r() ** .8, px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d; if (sumir(px, pz) < .9) continue;
-        const t = .055 + r() * .05; secas.push([px, altura(px, pz) + (nosCanteiros(px, pz) ? MURETA : 0) + .02, pz, r() * 6.283, [t, t, t], ['#8a6a3c', '#a07c42', '#6f5432', '#b0964e', '#7f7a3e'][Math.floor(r() * 5)]]); } } }
+        const t = .055 + r() * .05; secas.push([px, (nosCanteiros(px, pz) ? topo(px, pz) + .08 : altura(px, pz)) + .02, pz, r() * 6.283, [t, t, t], ['#8a6a3c', '#a07c42', '#6f5432', '#b0964e', '#7f7a3e'][Math.floor(r() * 5)]]); } } }
   const folhaSeca = new THREE.BufferGeometry(); folhaSeca.setAttribute('position', new THREE.Float32BufferAttribute([-1, .1, 0, -.35, .22, .42, .4, .2, .36, 1, .3, 0, .4, .2, -.36, -.35, .22, -.42, 0, 0, 0], 3)); folhaSeca.setIndex([6, 0, 1, 6, 1, 2, 6, 2, 3, 6, 3, 4, 6, 4, 5, 6, 5, 0]); folhaSeca.computeVertexNormals();
   instancias(folhaSeca, new THREE.MeshLambertMaterial({ side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -8 }), secas, false).name = 'folhas secas';
 
@@ -399,8 +401,8 @@ export function praca(cena, sup, d, { sol, rumoSol, celular, aniso }) {
   instancias(mergeGeometries([new THREE.CylinderGeometry(.018, .018, .92, 5).translate(0, .46, 0), new THREE.ConeGeometry(.035, .1, 5).translate(0, .96, 0)]), new THREE.MeshLambertMaterial({ color: '#26262a' }), hastes, false);
   const geoArame = new THREE.BufferGeometry(); geoArame.setAttribute('position', new THREE.Float32BufferAttribute(arames, 3)); cena.add(new THREE.LineSegments(geoArame, new THREE.LineBasicMaterial({ color: '#3a3a3e' })));
   // a pracinha: bancos encostados nas muretas, virados para a passagem, e o lampião no meio (Street View)
-  for (const [x, z, fx, fz] of [[53.35, 9.6, .96, .27], [54.0, 10.2, -.97, -.24], [56.3, 8.1, .36, -.93]].filter((_, i) => i !== 1)) bancos.push([x + fx * .35, altura(x, z), z + fz * .35, Math.atan2(fx, fz)]);
-  postes.push([53.6, altura(53.6, 7.1), 7.1, .4]);
+  for (const [x, z, fx, fz] of [[...naPracinha(48.55, -12.5), .907, .421], [...naPracinha(50.95, -14), -.907, -.421], [...naPracinha(53.6, -17.05), .421, -.907]]) bancos.push([x + fx * .35, altura(x, z), z + fz * .35, Math.atan2(fx, fz)]);
+  { const [x, z] = naPracinha(49.75, -16.6); postes.push([x, altura(x, z), z, .4]); }
   // lixeiras: as de ripas, nas pontas dos canteiros, e as pretas de tela, nos recantos
   instancias(mergeGeometries([...Array.from({ length: 10 }, (_, i) => new THREE.BoxGeometry(.11, .6, .03).translate(0, .72, .2).rotateY(i * Math.PI / 5))]), new THREE.MeshLambertMaterial({ color: '#8b3a2b' }), lixeiras);
   instancias(mergeGeometries([new THREE.CylinderGeometry(.03, .03, .5, 6).translate(0, .25, 0), new THREE.CylinderGeometry(.23, .23, .05, 10).translate(0, 1.04, 0), new THREE.CylinderGeometry(.18, .18, .5, 8).translate(0, .72, 0)]), new THREE.MeshLambertMaterial({ color: '#26262a' }), lixeiras);
@@ -418,7 +420,7 @@ export function praca(cena, sup, d, { sol, rumoSol, celular, aniso }) {
     const PALHA = new THREE.Color('#93904a'), passo = celular ? .3 : .17;
     for (const c of contornos) aoLongo(c, passo, (x, z, nx2, nz2) => { if (r() < .12) return; const d = .05 + .25 * r() * r(), px = x - nx2 * d, pz = z - nz2 * d; por(px, pz, altura(px, pz), (d < .12 ? .19 : .13) + r() * .13); });
     for (let i = 0; i < (celular ? 1500 : 3500); i++) { const x = -32 + r() * 66, z = -30 + r() * 64; if (canteiro(x, z)) por(x, z, altura(x, z), .08 + r() * .1); }
-    for (const c of CANTEIROS) aoLongo(c, passo, (x, z, nx2, nz2) => { const d = .34 + .25 * r() * r(), px = x - nx2 * d, pz = z - nz2 * d; if (dentro(c, px, pz)) por(px, pz, altura(px, pz) + MURETA + .04, .13 + r() * .13); });
+    for (const c of CANTEIROS) aoLongo(c, passo, (x, z, nx2, nz2) => { const d = .34 + .25 * r() * r(), px = x - nx2 * d, pz = z - nz2 * d; if (dentro(c, px, pz)) por(px, pz, topo(px, pz) + .08, .13 + r() * .13); });
     // nove folhinhas, cada uma um triângulo deitado para fora, escuro no pé e claro na ponta; a luz é a do chão (a normal aponta para cima)
     const p2 = [], c2 = [], n2 = [];
     for (let i = 0; i < 9; i++) {
@@ -458,7 +460,7 @@ export function praca(cena, sup, d, { sol, rumoSol, celular, aniso }) {
     }
   }
   // os arbustos grandes da pracinha (x, z, raio)
-  for (const [x, z, rr] of [[48.7, 6.1, 1.05], [50.6, 9.4, .8], [47.4, 7.7, .7], [55.6, 12.6, .8], [57.9, 11.2, .75], [55.3, 8.9, .5]]) arbustos.push([x, altura(x, z) + MURETA + rr * .6, z, x, [rr, rr * .95, rr], VERDES[Math.round(x) % 3]]);
+  for (const [x, z, rr] of [[46.75, 6.5, 1.15], [56.1, 11, .6]]) arbustos.push([x, topo(x, z) + rr * .6, z, x, [rr, rr * .95, rr], VERDES[Math.round(x) % 3]]);
   instancias(folhas, new THREE.MeshLambertMaterial({ map: ramagem() }), arbustos);
   const capim = new THREE.MeshLambertMaterial(); capim.onBeforeCompile = sh => { iluminar(sh, false); sh.uniforms.vento = vento; sh.vertexShader = BRISA + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
     transformed += brisa(instanceMatrix[3].xyz, .22 * position.y * position.y);`); };
@@ -490,7 +492,7 @@ export function praca(cena, sup, d, { sol, rumoSol, celular, aniso }) {
     // peito que se abre até os ombros, pescoço, cabeça e a barba
     p2(new THREE.LatheGeometry([[.16, 0], [.27, .16], [.36, .36], [.34, .46], [.2, .54], [.11, .58], [.1, .72]].map(([a, h]) => new THREE.Vector2(a, h)), 14).scale(1, 1, .62), branco, 1.27);
     p2(new THREE.SphereGeometry(.155, 12, 9).scale(.86, 1.2, 1), branco, 2.08, .02); p2(new THREE.ConeGeometry(.11, .3, 8).rotateX(Math.PI - .15).scale(1, 1, .75), branco, 1.9, .12);
-    b.position.set(x, altura(x, z) + MURETA, z); b.rotation.y = Math.atan2(CENTRO.x - x, CENTRO.z - z); cena.add(fundir(b));
+    b.position.set(x, topo(x, z), z); b.rotation.y = Math.atan2(CENTRO.x - x, CENTRO.z - z); cena.add(fundir(b));
   }
 
   // sombra de contato no piso, em volta do que encosta nele (as construções entram depois: cidade.js)
