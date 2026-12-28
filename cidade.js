@@ -675,6 +675,8 @@ export async function criarCidade(area) {
   const v = new THREE.Vector3(), passo = new THREE.Vector3();
   let antes = 0, distancia = 9;
   const escolhida = new THREE.Vector3();
+  // com a câmera já no lugar deste quadro: antes, depois de um corte no vídeo, as copas demoravam a encher
+  const copas = () => largo.cuidar(eu.posicao, camera.position, gravando ? 0 : nivel / Math.max(1, ESCALAS.length - 1), horaCerta(), gravando || FILME);
   const quadro = (t, fita, segundo) => { // fita e segundo: só no vídeo (video.js)
     if (!FILME && !gravando && t - antes < 10) return; // tela de 120 Hz ou mais: metade dos quadros basta e poupa a bateria
     quadroFeito(); const bruto = t - antes, dt = Math.min(.1, bruto / 1000); antes = t;
@@ -689,15 +691,15 @@ export async function criarCidade(area) {
         else if (media >= 17.5) calmo = 0;
       }
     }
-    ceu.quadro(t, camera); largo.cuidar(eu.posicao, camera.position, gravando ? 0 : nivel / Math.max(1, ESCALAS.length - 1), horaCerta());
+    ceu.quadro(t, camera);
     dtTeclas = dt; if (teclas.size && !livreCam.solta) { cine.sair(); andarComTeclas(); }
     if (!fita) eu.andar(dt); animais.quadro(dt, !!fita); igrejaQuadro(dt); sombraDeGente(eu.posicao);
     if (gravando && fita) { // o vídeo do que foi filmado ao vivo: a câmera e o boneco refazem o caminho anotado
       const longe = fita.por(segundo); eu.acompanhar(); cena.fog.far = longe; cena.fog.near = longe - 310;
-      antesDaLente(); morros.quadro(camera); renderer.render(cena, camera); especiais.quadro(camera); fita.circulo.desenhar(segundo, camera); return;
+      antesDaLente(); copas(); morros.quadro(camera); renderer.render(cena, camera); especiais.quadro(camera); fita.circulo.desenhar(segundo, camera); return;
     }
     if (FILME && filme.livre) { // câmera do roteiro do filme, sem a de seguir o boneco
-      filme.livre(camera); eu.grupo.visible = filme.boneco !== false; morros.quadro(camera); renderer.render(cena, camera); papo.quadro(camera, false); ui.quadro(camera); return;
+      filme.livre(camera); eu.grupo.visible = filme.boneco !== false; copas(); morros.quadro(camera); renderer.render(cena, camera); papo.quadro(camera, false); ui.quadro(camera); return;
     }
     if (cine.vendo) {
       controles.enablePan = false; desvio.set(0, 0, 0);
@@ -708,7 +710,7 @@ export async function criarCidade(area) {
       if (k > 0 && k < 1 && Math.hypot(de.x + dir.x * k - elpidio.x, de.z + dir.z * k - elpidio.y) < elpidio.raio) camera.position.copy(de).addScaledVector(dir, k);
       const piso_ = piso(camera.position.x, camera.position.z); // a câmera não entra no chão
       if (Number.isFinite(piso_) && camera.position.y < piso_ + .3) camera.position.y = piso_ + .3;
-      eu.grupo.visible = true; morros.quadro(camera); renderer.render(cena, camera); fotografou();
+      eu.grupo.visible = true; copas(); morros.quadro(camera); renderer.render(cena, camera); fotografou();
       papo.quadro(camera, eu.perto(12), true); ui.quadro(camera); cine.quadro(camera, dt, eu.posicao); // 12 m: todo o coreto
       camera.position.copy(escolhida); return;
     }
@@ -758,7 +760,7 @@ export async function criarCidade(area) {
     if (camera.position.y < chao) camera.position.y = chao;
     eu.grupo.visible = livreCam.solta || camera.position.distanceTo(de) > (eu.grupo.visible ? .9 : 1.2); // com folga, para não piscar no limite; muito perto, o boneco some para não tapar a vista
     if (!gravando) { for (const q of pontos) q.quadro(dt, eu.posicao, livreCam.solta || editando); roda.quadro(camera, dt); }
-    antesDaLente(); morros.quadro(camera); renderer.render(cena, camera); especiais.quadro(camera); if (!gravando) roda.desenhar(camera);
+    antesDaLente(); copas(); morros.quadro(camera); renderer.render(cena, camera); especiais.quadro(camera); if (!gravando) roda.desenhar(camera);
     if (gravando) { camera.position.copy(escolhida); return; }
     fotografou(); papo.quadro(camera, eu.perto()); ui.quadro(camera);
     const naMatriz = naIgreja(eu.posicao);

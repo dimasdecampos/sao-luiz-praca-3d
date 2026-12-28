@@ -1,6 +1,6 @@
 // Árvores com folhas recortadas: tronco e galhos que se dividem, e a copa em ramos de folha (ou de flor) soltos em volta das pontas dos galhos.
 // Cinco jeitos, das fotos da praça: densa (a verde-escura, fechada), rala (verde-oliva, aberta), ipe, amarelo e branco (floridos, galhos à mostra) e redonda (a novinha).
-// Tudo vira só três desenhos por quadro: a madeira, as folhas e as flores. As árvores longe do boneco e da câmera entram com menos folhas e sem os raminhos (cuidar).
+// Tudo vira só três desenhos por quadro: a madeira, as folhas e as flores. As árvores longe do boneco e da câmera entram com menos folhas; as que faltam crescem aos poucos conforme se chega perto (cuidar).
 import * as THREE from 'three';
 import { iluminar, luzDoSol } from './noite.js';
 import { BRISA, vento } from './vento.js';
@@ -61,14 +61,16 @@ float solEm(vec3 p) {
 }
 `;
 // a luz nas folhas (também nas dos jerivás: jerivas.js). mexer: o trecho que diz onde fica cada ponta (transformed); antes: o que esse trecho usa
-export function folhaAoSol(sh, valores, mexer, antes = '') {
+// inteira: que parte da folha fica, do meio (ou do talo) para a beira: de quina, o ramo virava um risco; ele encolhe até sumir, em vez de sumir de uma vez
+export function folhaAoSol(sh, valores, mexer, antes = '', inteira = 'distance(vMapUv, vec2(.5)) * 1.42') {
   iluminar(sh, false); Object.assign(sh.uniforms, valores, { vento, copas: melhoria.copas });
   sh.vertexShader = SOL_NA_FOLHA + antes + sh.vertexShader.replace('#include <begin_vertex>', `${mexer}
           vec3 lado = normalize(cross(rumoSol, vec3(.3, 1., .2))) * .3;
           vSol = (solEm(position + lado) + solEm(position - lado)) * .5;
           vContra = (.3 * max(0., -dot(normal, rumoSol)) + .75 * pow(max(0., dot(normalize(transformed - cameraPosition), rumoSol)), 4.)) * (.25 + .75 * vSol);`);
-  // os dois lados da folha recebem a mesma luz (a normal é a da copa, não a do quadradinho); de quina, o ramo virava um risco
-  sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 chapa = normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition))); if (abs(dot(chapa, normalize(vViewPosition))) < .18) discard;\nfloat faceDirection = 1.; vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;');
+  // os dois lados da folha recebem a mesma luz (a normal é a da copa, não a do quadradinho)
+  sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', `vec3 chapa = normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition))); if (${inteira} > smoothstep(.08, .3, abs(dot(chapa, normalize(vViewPosition))))) discard;
+float faceDirection = 1.; vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;`);
   sh.fragmentShader = 'varying float vSol, vContra;\n' + sh.fragmentShader.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
     reflectedLight.directDiffuse *= vSol;
     #if NUM_DIR_LIGHTS > 0
@@ -141,7 +143,8 @@ export function bosque(cena, { sol, rumoSol }) {
     // folhas embaralhadas: desenhar só o começo da lista dá a mesma copa, mais rala
     const minhas = alvo.i.splice(inicio), n = minhas.length / 6, ordem = Array.from({ length: n }, (_, k) => k); for (let k = n - 1; k > 0; k--) { const q = Math.floor(sorte() * (k + 1)); [ordem[k], ordem[q]] = [ordem[q], ordem[k]]; }
     for (const k of ordem) for (let q = 0; q < 6; q++) alvo.i.push(minhas[k * 6 + q]);
-    for (let q = 0; q < n * 4; q++) alvo.dono.push(x, z, R);
+    const lugar = []; ordem.forEach((k, q) => { lugar[k] = q / n; }); // o lugar de cada folha na fila: diz a que distância ela entra
+    for (let q = 0; q < n * 4; q++) alvo.dono.push(x, z, R, lugar[q >> 2]);
     if (flor || J.folhagem) for (let q = 0; q < n; q++) { const v = sorte(); for (let c = 0; c < 4; c++) { alvo.vez.push(v); alvo.fase.push(fase); } }
     return [inicio, alvo.i.length]; };
     const alvo = J.flor ? flores : verdes, copa = vestir(alvo, J.flor, J.folhas, J.tam, J.cores, J.claro || 1);
@@ -159,15 +162,16 @@ export function bosque(cena, { sol, rumoSol }) {
     if (J.folhagem) prontas.push({ x, z, R, alvo: novas, lenho: [0, 0], finos: [0, 0], folhas: vestir(novas, false, J.folhagem.quantas, J.folhagem.tam, J.folhagem.cores, 1), parte: 1 });
     return { moitas, forquilha, grossura };
   }
-  // a cada quadro: folhas todas até PERTO metros do boneco (ou da câmera), diminuindo até LONGE; as que sobram crescem um pouco, para a copa não murchar
-  const PERTO = 14, LONGE = 38, MINIMO = .4, malhas = [], foco = { boneco: { value: new V() }, olho: { value: new V() }, aperto: { value: 0 }, florada: { value: 0 }, branca: { value: 0 }, ...luzDoSol };
+  // a cada quadro: folhas todas até PERTO metros do boneco (ou da câmera), diminuindo até LONGE; as que sobram crescem um pouco, para a copa não murchar.
+  // SURGE: a faixa em que cada folha cresce de nada até inteira; FOLGA: quanto a lista leva a mais, para não ser refeita a cada passo
+  const PERTO = 14, LONGE = 38, MINIMO = .4, SURGE = .14, FOLGA = .06, malhas = [], foco = { boneco: { value: new V() }, olho: { value: new V() }, aperto: { value: 0 }, florada: { value: 0 }, branca: { value: 0 }, ...luzDoSol };
   luzDoSol.paraSol.value = sol.shadow.matrix; luzDoSol.rumoSol.value = rumoSol;
   function pronto() {
     const malha = (d, mat, todos) => {
       if (!todos.length) return; const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.Float32BufferAttribute(d.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(d.n, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(d.c, 3));
       if (d.uv.length) g.setAttribute('uv', new THREE.Float32BufferAttribute(d.uv, 2));
-      if (d.canto.length) { g.setAttribute('canto', new THREE.Float32BufferAttribute(d.canto, 3)); g.setAttribute('dono', new THREE.Float32BufferAttribute(d.dono, 3)); }
+      if (d.canto.length) { g.setAttribute('canto', new THREE.Float32BufferAttribute(d.canto, 3)); g.setAttribute('dono', new THREE.Float32BufferAttribute(d.dono, d === petalas ? 3 : 4)); }
       if (d.vez.length) { g.setAttribute('vez', new THREE.Float32BufferAttribute(d.vez, 1)); g.setAttribute('fase', new THREE.Float32BufferAttribute(d.fase, 1)); }
       g.setIndex(new THREE.BufferAttribute(new Uint32Array(todos), 1));
       const o = new THREE.Mesh(g, mat); o.castShadow = true; cena.add(o); malhas.push([d, o, new Uint32Array(todos)]); return o;
@@ -186,7 +190,7 @@ export function bosque(cena, { sol, rumoSol }) {
         folhaAoSol(sh, foco, `
           float longe = min(distance(boneco.xz, dono.xy), length(vec3(olho.xz - dono.xy, max(0., olho.y - boneco.y - 9.)))) - dono.z;
           float parte = (1. - ${(1 - MINIMO).toFixed(2)} * clamp((longe - ${PERTO.toFixed(1)}) / ${(LONGE - PERTO).toFixed(1)}, 0., 1.)) * (1. - .35 * aperto);
-          float tamanho = pow(parte, -.35);
+          float tamanho = pow(parte, -.35) * smoothstep(0., 1., (parte * ${(1 + SURGE).toFixed(2)} - dono.w) / ${SURGE.toFixed(2)});
           #ifdef FLOR
             float aberta = florido(ponto()); tamanho *= smoothstep(vez - .02, vez + .13, aberta); // as flores abrem uma a uma, e se vão uma a uma
           #endif
@@ -195,7 +199,7 @@ export function bosque(cena, { sol, rumoSol }) {
             vColor.rgb = mix(vColor.rgb, vec3(.72, .5, .09) * (.7 + .5 * vez), smoothstep(.68, .8, quando + .05 * vez)); // amarelam antes de cair
           #endif
           vec3 transformed = position + canto * (tamanho - 1.) + brisa(position, .085);`,
-          'attribute vec3 canto, dono;\nuniform vec3 boneco, olho;\nuniform float aperto;\n#if defined(FLOR) || defined(NOVA)\nattribute float vez;\n' + FLORADA + '#endif\n');
+          'attribute vec3 canto;\nattribute vec4 dono;\nuniform vec3 boneco, olho;\nuniform float aperto;\n#if defined(FLOR) || defined(NOVA)\nattribute float vez;\n' + FLORADA + '#endif\n');
       };
       if (flor) { // as pétalas que caem
         const solta = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -8 }); // na frente do piso, que também é puxado (praca.js)
@@ -220,30 +224,33 @@ export function bosque(cena, { sol, rumoSol }) {
   }
   // aperto: 0 a 1, quanto o aparelho está sofrendo (a nitidez que ele aguenta). A lista do que desenhar só é refeita quando alguma árvore muda de faixa
   let vez = 0; const PARADA = parseFloat(new URLSearchParams(location.search).get('florada'));
-  function cuidar(boneco, camera, aperto = 0, agora = 0) {
+  let lista = false, espera = 1, pressao = -1, antes = 0; // lista: falta refazer; espera: o quadro das sombras, com a copa inteira
+  function cuidar(boneco, camera, sofre = 0, agora = 0, ja = false) {
+    // o aperto muda devagar (uns 6 segundos de ponta a ponta), senão as copas todas mudavam de uma vez
+    const passo = Math.min(.1, Math.max(0, (agora - antes) / 1000)) / 6; antes = agora; pressao = ja || pressao < 0 ? sofre : pressao + Math.max(-passo, Math.min(passo, sofre - pressao)); const aperto = pressao;
     if (vez) foco.florada.value = Number.isFinite(PARADA) ? PARADA : agora / 1000 / VOLTA % 1; else foco.florada.value = .5;
     foco.branca.value = Number.isFinite(PARADA) ? PARADA - FASE_BRANCO : agora / 1000 / VOLTA_BRANCO % 1;
     foco.mapaSol.value = sol.shadow.map ? sol.shadow.map.texture : null; foco.temSol.value = sol.shadow.map ? 1 : 0;
     foco.boneco.value.copy(boneco); foco.olho.value.copy(camera); foco.aperto.value = aperto;
-    if (vez++ % 10 !== 1) return; // o primeiro quadro calcula as sombras, com a copa inteira
-    let mudou = false;
+    vez++; if (espera) { espera--; lista = true; return; }
+    let mudou = lista;
     for (const t of prontas) {
       const d = Math.min(Math.hypot(boneco.x - t.x, boneco.z - t.z), Math.hypot(camera.x - t.x, camera.z - t.z, Math.max(0, camera.y - boneco.y - 9))) - t.R, k = Math.min(1, Math.max(0, (d - PERTO) / (LONGE - PERTO)));
-      const quer = (1 - (1 - MINIMO) * k) * (1 - .35 * aperto); if (Math.abs(quer - t.parte) > .04) { t.parte = quer; mudou = true; }
+      const falta = (1 - (1 - MINIMO) * k) * (1 - .35 * aperto) * (1 + SURGE); t.falta = Math.min(1, falta); if (t.falta > t.parte || t.falta < t.parte - 3 * FOLGA) mudou = true;
     }
-    if (!mudou) return;
+    if (!mudou) return; lista = false; for (const t of prontas) t.parte = Math.min(1, t.falta + FOLGA); // todas de uma vez: a próxima só daqui a uns metros
     for (const [d, o, todos] of malhas) {
       if (d === petalas) continue;
       const indice = o.geometry.index; let n = 0; const por = (a, b) => { indice.array.set(todos.subarray(a, b), n); n += b - a; };
-      for (const t of prontas) if (d === lenho) { por(...t.lenho); if (t.parte > .55) por(...t.finos); } else if (d === t.alvo) por(t.folhas[0], t.folhas[0] + Math.round((t.folhas[1] - t.folhas[0]) / 6 * t.parte) * 6);
+      for (const t of prontas) if (d === lenho) { por(...t.lenho); por(...t.finos); } else if (d === t.alvo) por(t.folhas[0], t.folhas[0] + Math.ceil((t.folhas[1] - t.folhas[0]) / 6 * t.parte) * 6);
       indice.needsUpdate = true; o.geometry.setDrawRange(0, n);
     }
   }
   // antes de refazer as sombras: todas as folhas de volta, senão a árvore de longe faria sombra rala. No quadro seguinte o cuidar tira as que sobram
   function inteiras() {
-    if (!vez) return; for (const t of prontas) t.parte = 1;
+    if (!vez) return;
     for (const [d, o, todos] of malhas) if (d !== petalas) { o.geometry.index.array.set(todos); o.geometry.index.needsUpdate = true; o.geometry.setDrawRange(0, todos.length); }
-    vez = 10;
+    espera = 1;
   }
   return { plantar, pronto, cuidar, inteiras, luz: { mapaSol: foco.mapaSol, paraSol: foco.paraSol, rumoSol: foco.rumoSol, temSol: foco.temSol } };
 }
