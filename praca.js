@@ -12,6 +12,7 @@ import { melhoria, aoMudar } from './melhorias.js';
 import { assentar, planta } from './tempo.js';
 import { bosque } from './arvores.js';
 import { jerivas } from './jerivas.js';
+import { porBancos } from './bancos.js';
 import { BRISA, vento } from './vento.js';
 import { ruido } from './nuvens.js';
 import { PLANTA } from './praca-planta.js'; // canteiros, árvores, bancos, postes, lixeiras e piso do miolo da praça: mudar em planta/planta.py
@@ -379,14 +380,6 @@ export function praca(cena, sup, d, { sol, rumoSol, celular, aniso }) {
   const folhaSeca = new THREE.BufferGeometry(); folhaSeca.setAttribute('position', new THREE.Float32BufferAttribute([-1, .1, 0, -.35, .22, .42, .4, .2, .36, 1, .3, 0, .4, .2, -.36, -.35, .22, -.42, 0, 0, 0], 3)); folhaSeca.setIndex([6, 0, 1, 6, 1, 2, 6, 2, 3, 6, 3, 4, 6, 4, 5, 6, 5, 0]); folhaSeca.computeVertexNormals();
   instancias(folhaSeca, new THREE.MeshLambertMaterial({ side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -8 }), secas, false).name = 'folhas secas';
 
-  // bancos de ripas vermelhas com pés de ferro, de costas para os canteiros
-  // banco de praça de São Luiz (Street View): 4 ripas no assento, encosto inclinado de 3 ripas, laterais de ferro com braço
-  const ripas = mergeGeometries([-.18, -.06, .06, .18].map(z => new THREE.BoxGeometry(1.8, .04, .1).translate(0, .46, z))
-    .concat([.62, .75, .88].map(h => new THREE.BoxGeometry(1.8, .1, .03).translate(0, h, 0).rotateX(-.2).translate(0, 0, -.27))));
-  const pes = mergeGeometries([-.82, .82].flatMap(x => [
-    new THREE.BoxGeometry(.05, .44, .05).translate(x, .22, .2), new THREE.BoxGeometry(.05, .98, .05).translate(x, .49, 0).rotateX(-.2).translate(0, 0, -.27),
-    new THREE.BoxGeometry(.05, .05, .55).translate(x, .43, -.04), new THREE.BoxGeometry(.05, .05, .5).translate(x, .68, .02), new THREE.BoxGeometry(.05, .26, .05).translate(x, .56, .22),
-  ]).concat([new THREE.BoxGeometry(1.6, .04, .04).translate(0, .38, -.02)]));
   const com = ([x, z, giro]) => [x, altura(x, z), z, giro], bancos = PLANTA.bancos.map(com), postes = PLANTA.postes.map(com);
   // a guia baixa de concreto e a cerquinha: hastes finas de ferro com dois arames
   const guia = [], hastes = [], arames = [], lixeiras = PLANTA.lixeiras.filter(l => l[2] === 'r').map(([x, z]) => com([x, z, 0])), telas = PLANTA.lixeiras.filter(l => l[2] === 't').map(([x, z]) => com([x, z, 0]));
@@ -469,8 +462,7 @@ export function praca(cena, sup, d, { sol, rumoSol, celular, aniso }) {
   instancias(mergeGeometries(Array.from({ length: 16 }, (_, i) => new THREE.ConeGeometry(.045, 1, 3).translate(0, .5, 0).rotateX(.15 + (i % 4) * .22).rotateY(i * 2.4))), capim, capins);
   tufinhos();
   instancias(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshLambertMaterial(), flores, false);
-  instancias(ripas, new THREE.MeshLambertMaterial({ color: '#9c4333' }), bancos);
-  instancias(pes, new THREE.MeshLambertMaterial({ color: '#2f2d2b' }), bancos);
+  porBancos(bancos, instancias); // de costas para os canteiros
 
   // lampiões coloniais pretos, de dois braços, e os postes altos de refletores dos dois lados da entrada que dá para a Matriz
   const ferro = mergeGeometries([
@@ -519,7 +511,7 @@ export function praca(cena, sup, d, { sol, rumoSol, celular, aniso }) {
 
   esferas.push({ x: 2.5, y: sup(2.5, 4.5) + 4, z: 4.5, r: 7 }); // o coreto também segura a câmera
   // onde dá para sentar (passeio.js): o meio do banco, o eixo ao longo dele e a frente; assento(u) leva até a frente do banco,
-  // a u metros do meio, e dali um passo para trás até o assento (4 ripas a 46 cm do chão)
+  // a u metros do meio, e dali um passo para trás até o assento (bancos.js: a madeira a 48 cm do chão)
   const sentaveis = bancos.map(([x, y, z, giro]) => {
     const frente = [Math.sin(giro), Math.cos(giro)], eixo = [Math.cos(giro), -Math.sin(giro)];
     return {
