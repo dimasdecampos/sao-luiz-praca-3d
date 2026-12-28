@@ -12,6 +12,7 @@ import { praca as montarPraca, CENTRO, POLICIA, EIXO, FRENTE_IGREJA } from './pr
 import { escadas } from './escadas.js';
 import { entorno, lotes, TIRADAS, dentro as naPlanta } from './entorno.js';
 import { casinhas } from './casinhas.js';
+import { miolo } from './miolo.js';
 import { fundo, soPerto, RAIO_FUNDO } from './fundo.js';
 import { projetor } from './projetor.js';
 import { circulo } from './circulo.js';
@@ -159,8 +160,9 @@ export async function criarCidade(area) {
   const R = relevo, W = R.x1 - R.x0, D = R.z1 - R.z0, NX = 215 * 3, NZ = 188 * 3, celular = area.clientWidth < 700, maxTex = renderer.capabilities.maxTextureSize;
   const manchas = Array.from({ length: 2600 }, () => [um(['rgba(160,185,80,.35)', 'rgba(90,125,50,.3)', 'rgba(185,175,95,.22)', 'rgba(120,150,60,.35)']), R.x0 + sorte() * W, R.z0 + sorte() * D, 6 + sorte() * 45, 4 + sorte() * 25, sorte() * 3]);
   const praca = d.verdes.filter(v => v.t === 'park');
-  const CHAO_CASAS = '#b9bb9c'; // quintais
+  const CHAO_CASAS = '#94a06c'; // quintais
   // a cidade só existe onde há casa montada ou onde se anda; dali em diante é morro, com pasto e mato, sem rua pintada (pedido do usuário, 24/12/2026)
+  const quintais = []; // os do miolo das quadras: { x, z, r }
   const montadas = []; // casas de pé: { x, z, r }, postas depois de montar
   const rampa = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
   const cidade = (x, z) => { // 1 na cidade, 0 no morro
@@ -218,6 +220,7 @@ export async function criarCidade(area) {
     g.beginPath();
     for (const p of casasPerto) { if (p[0] < x0 - 60 || p[0] > x1 + 60 || p[1] < z0 - 60 || p[1] > z1 + 60) continue; g.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) g.lineTo(p[i], p[i + 1]); g.closePath(); }
     g.lineJoin = g.lineCap = 'round'; g.lineWidth = 7; g.strokeStyle = g.fillStyle = CHAO_CASAS; g.stroke(); g.fill();
+    for (const c of quintais) { if (c.x < x0 - 9 || c.x > x1 + 9 || c.z < z0 - 9 || c.z > z1 + 9) continue; const v = g.createRadialGradient(c.x, c.z, c.r * .3, c.x, c.z, c.r), t = ['98,126,62', '116,142,74', '146,140,98'][Math.floor(acaso(c.x, c.z) * 3)]; v.addColorStop(0, `rgba(${t},.9)`); v.addColorStop(1, `rgba(${t},0)`); g.fillStyle = v; g.fillRect(c.x - c.r, c.z - c.r, c.r * 2, c.r * 2); } // o mato dos quintais
     for (const v of d.verdes) if (v.t === 'park' || v.t === 'pitch' || v.t === 'cemetery') area_(v.p, { park: '#9cbd5c', pitch: '#7fae55', cemetery: '#b9b7a6' }[v.t]); // praças e campos
     for (const r of d.rios) { linha(r.p, r.w + 12, '#5f7d3a'); linha(r.p, r.w, '#6f6c50'); }
     for (const p of d.aguas) area_(p, '#6f6c50');
@@ -296,10 +299,20 @@ export async function criarCidade(area) {
     ocupados.some(o => { const dx = x - o.x, dz = z - o.z; return Math.abs(dx * o.ax + dz * o.az) < o.a + .8 && Math.abs(-dx * o.az + dz * o.ax) < o.b + .8; });
   // só a primeira fileira: o que se vê andando pela praça, pelo largo e pela pracinha (casarões e igrejas tapam o que está atrás)
   const bloqueios = ocupados.map(o => ({ x: o.x, z: o.z, ux: o.ax, uz: o.az, L: o.a * 2, D: o.b * 2 }));
-  const outras = entorno(cena, sup, d.casas, ocupado, CENTRO, AREA, bloqueios);
+  const jaNaCena = new Set(cena.children), outras = entorno(cena, sup, d.casas, ocupado, CENTRO, AREA, bloqueios);
+  for (const o of [...solidos, fachada, ...cena.children.filter(o => !jaNaCena.has(o))]) if (o) o.userData.construcao = true; // o lugar delas fica reservado (miolo.js)
   for (const b of [...bloqueios, ...outras]) montadas.push({ x: b.x, z: b.z, r: Math.hypot(b.L, b.D) / 2 });
   // o bairro no morro atrás da Matriz: casas simples, sem detalhe (casinhas.js)
   const bairro = casinhas({ raio: RAIO_FUNDO, longe, cena, casas: d.casas, lotes, sup, centro: CENTRO, plano: PLANO, livre: (x, z, r) => cidade(x, z) < .5 && aoRio(x, z) > 14 && !montadas.some(c => Math.hypot(x - c.x, z - c.z) < c.r + r) && !TIRADAS.some(([a, b]) => Math.hypot(x - a, z - b) < 9) });
+  { // o miolo das quadras, atrás da primeira fileira (miolo.js): só do lado de cá do rio, no plano
+    const ruas = d.ruas.flatMap(r => r.p.slice(1).map(([bx, bz], i) => ({ ax: r.p[i][0], az: r.p[i][1], dx: bx - r.p[i][0], dz: bz - r.p[i][1], meia: r.w / 2 }))).filter(q => Math.hypot(q.ax, q.az) < 260);
+    const cruza = (x, z, q) => { const a = CENTRO.x - x, b = CENTRO.z - z, den = a * q.dz - b * q.dx; if (Math.abs(den) < 1e-9) return false; const ex = q.ax - x, ez = q.az - z, t = (ex * q.dz - ez * q.dx) / den, k = (ex * b - ez * a) / den; return t > 0 && t < 1 && k >= 0 && k <= 1; };
+    const lembrar = f => { const m = new Map(); return (x, z) => { const i = Math.round(x * 2), k = Math.round(z * 2), c = i * 4096 + k; let r = m.get(c); if (r === undefined) m.set(c, r = f(i / 2, k / 2)); return r; }; };
+    const livre = lembrar((x, z) => aoRio(x, z) > 5 && !naPlanta(AREA.flat(), x, z) && ruas.every(q => aTrecho(q, x, z) > .9) && !trechosRio.some(q => cruza(x, z, q)) && !bairro.some(c => Math.hypot(x - c.x, z - c.z) < 6) && !ocupado(x, z) && !TIRADAS.some(([a, b]) => Math.hypot(x - a, z - b) < 7));
+    const prontas = cena.children.filter(o => o.userData.construcao);
+    const cheio = miolo({ cena, casas: d.casas, sup, centro: CENTRO, prontas, livre, longe, perto: (x, z) => Math.hypot(x - CENTRO.x, z - CENTRO.z) < RAIO_FUNDO, quintal: (x, z) => sup(x, z) < PLANO + 9 });
+    for (const c of cheio.casas) montadas.push({ x: c.x, z: c.z, r: c.r }); quintais.push(...cheio.quintais);
+  }
   { // as torres de telefonia, no alto do morro da direita
     const a = TORRES * Math.PI / 180, ferro = new THREE.MeshLambertMaterial({ color: '#a5877f' });
     for (const [k, h] of [[-7, 14], [-1, 27], [5, 24]]) { const x = CENTRO.x + Math.cos(a) * CRISTA_LESTE - Math.sin(a) * k, z = CENTRO.z + Math.sin(a) * CRISTA_LESTE + Math.cos(a) * k, t = new THREE.Mesh(new THREE.CylinderGeometry(.35, 1, h, 4), ferro); t.position.set(x, sup(x, z) + h / 2, z); cena.add(t); longe.push(t); }

@@ -64,7 +64,7 @@ function baia(sobrado, moldura) {
 }
 
 // menor retângulo que cobre a planta (testando a direção de cada lado): centro, direção do lado comprido e medidas
-function retangulo(p) {
+export function retangulo(p) {
   let melhor = null;
   for (let i = 0; i < p.length; i += 2) {
     const j = (i + 2) % p.length, dx = p[j] - p[i], dz = p[j + 1] - p[i + 1], l = Math.hypot(dx, dz); if (l < .5) continue;
