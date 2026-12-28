@@ -17,6 +17,7 @@ Testar: `python servidor.py` e abrir http://localhost:8123 (no celular, o IP do 
 - `circulo.js`: o círculo de fotos ou painéis que flutua em volta do boneco, 360 graus, com a praça esmaecida atrás. Tem a sua fita para o vídeo (`video.js`): anota as peças na filmagem e as desenha de novo na montagem.
 - `rio.js`: a régua do Rio Paraitinga, com o nível ao vivo da SP Águas (mesmas cotas do portal, `rio-nivel.js`), e os painéis: agora, a bacia (as réguas de cima, cotas de `monitora_rio_slp`), cotas, 24 horas, 30 dias, maiores cheias e meses (do Monitor dos Rios).
 - `lua.js`: a lua de verdade sobre São Luiz (posição, fase, inclinação e manchas, de dia e de noite), 3 vezes maior que a real; `noite.js` clareia a praça conforme ela. `?data=2026-12-31&hora=21` mostra outro dia e hora.
+- `sol.js`: o sol no céu, na posição de verdade sobre São Luiz (a mesma conta da lua), 3 vezes maior que o real. A luz da praça (`noite.js`) segue o mesmo sol, com dois retoques explicados lá.
 - `doca.js`: a casca dos botões: a barra de baixo (Lugares, Falar, Foto, Gestos, Personagem), as ações do lugar onde o boneco está, o menu Mais, as janelas (uma por vez) e os cartões de Lugares (`img/lugares/`).
 - `icones.js`: os ícones dos botões (Lucide, licença ISC).
 - `lib/`: three.js, supabase-js e mp4-muxer guardados aqui, sem depender de servidor de fora.

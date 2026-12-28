@@ -7,6 +7,7 @@ const LISTA = [
   ['pessoas', 'Sombra das pessoas', 'De quem anda: gente, cachorros e bonecões'],
   ['relevo', 'Relevo das fachadas', 'Janelas e portas fundas, molduras saltadas'],
   ['piso', 'Piso variado', 'Manchas, limo e cada bloquete de um tom'],
+  ['sol', 'Sol no céu', 'O disco e o clarão, no lugar de verdade'],
   ['nuvens', 'Nuvens', 'As que passam devagar no céu'],
   ['bancos', 'Bancos detalhados', 'Quinas quebradas nas ripas e ferro bem curvo'],
   ['luminarias', 'Luminárias detalhadas', 'Saia recortada, voluta e pingente das lanternas'],
