@@ -2,7 +2,7 @@
 // Quatro jeitos, das fotos da praça: densa (a verde-escura, fechada), rala (verde-oliva, aberta), ipe e amarelo (floridos, galhos à mostra) e redonda (a novinha).
 // Tudo vira só três desenhos por quadro: a madeira, as folhas e as flores. As árvores longe do boneco e da câmera entram com menos folhas e sem os raminhos (cuidar).
 import * as THREE from 'three';
-import { iluminar } from './noite.js';
+import { iluminar, luzDoSol } from './noite.js';
 import { BRISA, vento } from './vento.js';
 
 // O ritmo dos ipês: cada um tem o seu relógio. Vai abrindo as flores até ficar todo florido, solta as pétalas, que caem, forram o chão e somem, e recomeça.
@@ -52,7 +52,7 @@ float solEm(vec3 p) {
 `;
 // a luz nas folhas (também nas dos jerivás: jerivas.js). mexer: o trecho que diz onde fica cada ponta (transformed); antes: o que esse trecho usa
 export function folhaAoSol(sh, valores, mexer, antes = '') {
-  iluminar(sh); Object.assign(sh.uniforms, valores, { vento });
+  iluminar(sh, false); Object.assign(sh.uniforms, valores, { vento });
   sh.vertexShader = SOL_NA_FOLHA + antes + sh.vertexShader.replace('#include <begin_vertex>', `${mexer}
           vec3 lado = normalize(cross(rumoSol, vec3(.3, 1., .2))) * .3;
           vSol = (solEm(position + lado) + solEm(position - lado)) * .5;
@@ -143,7 +143,8 @@ export function bosque(cena, { sol, rumoSol }) {
     return { moitas, forquilha, grossura };
   }
   // a cada quadro: folhas todas até PERTO metros do boneco (ou da câmera), diminuindo até LONGE; as que sobram crescem um pouco, para a copa não murchar
-  const PERTO = 14, LONGE = 38, MINIMO = .4, malhas = [], foco = { boneco: { value: new V() }, olho: { value: new V() }, aperto: { value: 0 }, florada: { value: 0 }, mapaSol: { value: null }, paraSol: { value: sol.shadow.matrix }, rumoSol: { value: rumoSol }, temSol: { value: 0 } };
+  const PERTO = 14, LONGE = 38, MINIMO = .4, malhas = [], foco = { boneco: { value: new V() }, olho: { value: new V() }, aperto: { value: 0 }, florada: { value: 0 }, ...luzDoSol };
+  luzDoSol.paraSol.value = sol.shadow.matrix; luzDoSol.rumoSol.value = rumoSol;
   function pronto() {
     const malha = (d, mat, todos) => {
       if (!todos.length) return; const g = new THREE.BufferGeometry();
@@ -176,7 +177,7 @@ export function bosque(cena, { sol, rumoSol }) {
       if (flor) { // as pétalas que caem
         const solta = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -8 }); // na frente do piso, que também é puxado (praca.js)
         solta.onBeforeCompile = sh => {
-          iluminar(sh); sh.uniforms.florada = foco.florada;
+          iluminar(sh, false); sh.uniforms.florada = foco.florada;
           sh.vertexShader = 'varying vec2 vFlor;\nattribute vec3 canto, dono;\nattribute float vez;\n' + FLORADA + sh.vertexShader.replace('#include <begin_vertex>', `
             float idade = fract(florada + fase - vez) * ${VOLTA.toFixed(1)}, dura = 5. + 4. * fract(position.x * 91.7), cai = clamp(idade / dura, 0., 1.), ar = 1. - cai, gira = (idade * 2.6 + position.z * 60.) * step(cai, .999);
             float fica = smoothstep(0., .4, idade) * (1. - smoothstep(14000., 18000., idade)); // some do chão depois de umas 4 horas

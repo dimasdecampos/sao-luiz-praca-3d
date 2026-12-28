@@ -9,20 +9,55 @@ import { ventar } from './vento.js';
 
 const LAT = -23.222, LON = -45.311, GRAU = Math.PI / 180;
 const MAPA = { x0: -112, z0: -112, x1: 124, z1: 116, nx: 384, nz: 372, base: -10, faixa: 50 }; // faixa: alturas de base a base + faixa, em metros
-const comum = { noite: { value: 0 }, luzes: { value: new THREE.DataTexture(new Uint8Array(4), 1, 1) } };
+const vazia = () => ({ value: new THREE.DataTexture(new Uint8Array(4), 1, 1) });
+const comum = { noite: { value: 0 }, luzes: vazia() };
+// o mapa de sombras, para consultar numa ponta e não em cada ponto da tela (aqui e em arvores.js, que o mantém em dia)
+export const luzDoSol = { mapaSol: { value: null }, paraSol: { value: new THREE.Matrix4() }, rumoSol: { value: new THREE.Vector3(0, 1, 0) }, temSol: { value: 0 } };
+
+// A luz que bate no chão e volta para a parede, com a cor do chão. piso: a praça vista de cima, bem pequena: a cor do chão e, na opacidade, a altura dele.
+// Cada ponta de parede olha o chão à sua frente, em dois lugares, e leva um pouco daquela cor, se ali bate sol; no pé da parede é mais forte
+const rebatida = { piso: vazia(), cantoPiso: { value: new THREE.Vector4(0, 0, 1, 1) }, alturaPiso: { value: new THREE.Vector2(0, 1) }, rebate: { value: new THREE.Vector3() } };
+const FORCA = 2.2; // 1 seria a conta da luz de verdade: quase não se via
+const REBATIDA = `uniform sampler2D mapaSol, piso; uniform mat4 paraSol; uniform vec3 rumoSol, rebate; uniform float temSol; uniform vec4 cantoPiso; uniform vec2 alturaPiso; varying vec4 vRebate;
+vec4 chaoEm(vec2 p) {
+  vec2 u = (p - cantoPiso.xy) / cantoPiso.zw; if (u != clamp(u, 0., 1.)) return vec4(0.);
+  vec4 c = texture2D(piso, u); c.a = c.a * alturaPiso.y + alturaPiso.x;
+  vec4 q = paraSol * vec4(vec3(p.x, c.a, p.y) + rumoSol * .45, 1.);
+  if (temSol > .5 && q.xy == clamp(q.xy, 0., 1.)) c.rgb *= mix(.2, 1., step(q.z, dot(texture2D(mapaSol, q.xy), vec4(255. / 256.) / vec4(16777216., 65536., 256., 1.))));
+  return c;
+}
+`;
+export function rebater(tela, x0, z0, x1, z1, altura) {
+  const nx = 128, nz = Math.round(nx * (z1 - z0) / (x1 - x0)), c = document.createElement('canvas'), alt = new Float32Array(nx * nz); c.width = nx; c.height = nz;
+  const g = c.getContext('2d', { willReadFrequently: true }); g.fillStyle = '#8b7f70'; g.fillRect(0, 0, nx, nz); g.imageSmoothingQuality = 'high'; g.drawImage(tela, 0, 0, nx, nz);
+  let min = Infinity, max = -Infinity;
+  for (let k = 0, n = 0; k < nz; k++) for (let i = 0; i < nx; i++, n++) { const y = alt[n] = altura(x0 + (i + .5) / nx * (x1 - x0), z0 + (k + .5) / nz * (z1 - z0)); min = Math.min(min, y); max = Math.max(max, y); }
+  const px = new Uint8Array(g.getImageData(0, 0, nx, nz).data.buffer); for (let n = 0; n < alt.length; n++) px[n * 4 + 3] = Math.round((alt[n] - min) / (max - min) * 255);
+  const t = new THREE.DataTexture(px, nx, nz); t.colorSpace = THREE.SRGBColorSpace; t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true;
+  rebatida.piso.value = t; rebatida.cantoPiso.value.set(x0, z0, x1 - x0, z1 - z0); rebatida.alturaPiso.value.set(min, max - min);
+}
 
 // todo material fosco recebe a luz dos lampiões. JANELAS: na textura, onde a opacidade é um pouco menor que 1 há vidro de janela acesa
-// (JANELAS 2: a textura se repete, e só algumas repetições ficam acesas)
-export function iluminar(sh) {
+// (JANELAS 2: a textura se repete, e só algumas repetições ficam acesas). volta: false deixa sem a luz rebatida (folhas, o próprio chão, dentro da Matriz)
+export function iluminar(sh, volta) {
+  volta = volta !== false; // o three.js chama com outra coisa no lugar
   sh.uniforms.noite = comum.noite; sh.uniforms.luzes = comum.luzes;
   sh.vertexShader = 'varying vec3 vMundo;\n' + sh.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
     vec4 noMundo = vec4(transformed, 1.);
     #ifdef USE_INSTANCING
       noMundo = instanceMatrix * noMundo;
     #endif
-    vMundo = (modelMatrix * noMundo).xyz;`);
+    vMundo = (modelMatrix * noMundo).xyz;${volta ? `
+    vRebate = vec4(0.);
+    if (rebate.x > 0.) {
+      vec3 face = inverseTransformDirection(transformedNormal, viewMatrix);
+      vec4 perto = chaoEm(vMundo.xz + face.xz * 1.3), longe = chaoEm(vMundo.xz + face.xz * 4.);
+      vRebate = vec4((perto.rgb * .6 + longe.rgb * .4) * rebate * (.5 - .5 * face.y), perto.a);
+    }` : ''}`);
+  if (volta) { Object.assign(sh.uniforms, luzDoSol, rebatida); sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + REBATIDA); }
   const n = v => v.toFixed(2);
-  sh.fragmentShader = 'uniform float noite;\nuniform sampler2D luzes;\nvarying vec3 vMundo;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+  sh.fragmentShader = `uniform float noite;\nuniform sampler2D luzes;\nvarying vec3 vMundo;\n${volta ? 'varying vec4 vRebate;\n' : ''}` + sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+    ${volta ? 'totalEmissiveRadiance += diffuseColor.rgb * vRebate.rgb * exp(-.45 * max(0., vMundo.y - vRebate.a));' : ''}
     if (noite > 0.) {
       vec4 lampiao = texture2D(luzes, (vMundo.xz - vec2(${n(MAPA.x0)}, ${n(MAPA.z0)})) / vec2(${n(MAPA.x1 - MAPA.x0)}, ${n(MAPA.z1 - MAPA.z0)}));
       float perto = 1. - smoothstep(0., 6., vMundo.y - (lampiao.a * ${n(MAPA.faixa)} + ${n(MAPA.base)}));
@@ -130,6 +165,7 @@ export function noite({ cena, area, renderer, ceu: { hemisferio, sol }, moverSol
     mistura(cena.fog.color, NEVOA, t, n); mistura(sol.color, SOL, t, n); mistura(hemisferio.color, CEU, t, n); mistura(hemisferio.groundColor, CHAO, t, n);
     ceuNublado.acertar(t, n, acertarSol(n)); renderer.toneMappingExposure = 1 + .3 * n; // a curva de contraste (cor.js) escureceria a noite
     sol.intensity = (3.3 - 1.5 * t) * (1 - n) + (.24 + .3 * luar) * n; hemisferio.intensity = (1.45 - .2 * t) * (1 - n) + (.47 + .12 * luar) * n; // noite de lua cheia mais clara, mas fraca: os lampiões aparecem
+    rebatida.rebate.value.set(sol.color.r, sol.color.g, sol.color.b).multiplyScalar(n > .98 ? 0 : FORCA * sol.intensity * (1 - n) * Math.max(0, rumo.y) / Math.PI); // o quanto de sol chega no chão
     for (const [m, dia, noc] of brilhos) m.emissiveIntensity = dia + (noc - dia) * n;
     area.classList.toggle('escura', n > .5); // os botões de vidro escurecem junto (jogo.css)
     brilhantes.visible = n > .02; if (cordoes && cordoes[1].visible !== brilhantes.visible) { for (const o of cordoes) o.visible = brilhantes.visible; luzes(brilhantes.visible); } ceuEstrelado.visible = n > .3;

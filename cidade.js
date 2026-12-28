@@ -377,6 +377,7 @@ export async function criarCidade(area) {
   // ---------- o passeio: abre direto na praça; o personagem (sorteado na primeira vez, depois o salvo) se muda pelo botão 🧑 (painel.js) ----------
   // cada pessoa na praça aparece só como o boneco do passeio (sala.js)
   const piso = (x, z) => subir.altura(x, z) ?? largo.altura(x, z);
+  largo.rebater((x, z) => { const y = piso(x, z); return Number.isFinite(y) ? y : largo.altura(x, z); }); // a luz que o chão devolve às paredes (noite.js)
   // o cinema no coreto Elpídio dos Santos: projetor no meio e telão ao fundo, virado para a escada
   const CORETO = piso(elpidio.x, elpidio.y); // a altura do piso do coreto
   const cine = projetor(cena, area, renderer.domElement, {

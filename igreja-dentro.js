@@ -11,7 +11,7 @@ import { iluminar } from './noite.js';
 
 // aqui dentro a luz vem sempre do mesmo lado: o sol que anda na praça (noite.js) atravessaria as paredes e deixaria o altar no escuro
 const luzDeDentro = sh => {
-  iluminar(sh);
+  iluminar(sh, false);
   sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
     #if NUM_DIR_LIGHTS > 0
       reflectedLight.directDiffuse = directionalLights[0].color * .73 * max(0., dot(inverseTransformDirection(normal, viewMatrix), vec3(-.582, .733, -.352))) * BRDF_Lambert(diffuseColor.rgb);

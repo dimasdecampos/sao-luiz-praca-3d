@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { telhado, pintarTelhas } from './casario.js';
 import { fundir } from './leve.js';
-import { brilho, iluminar } from './noite.js';
+import { brilho, iluminar, rebater } from './noite.js';
 import { assentar, planta } from './tempo.js';
 import { bosque } from './arvores.js';
 import { jerivas } from './jerivas.js';
@@ -254,7 +254,7 @@ export function praca(cena, sup, d, { sol, rumoSol, celular, aniso }) {
   const det = detalhe();
   const material = new THREE.MeshLambertMaterial({ map: mapa, vertexColors: true, transparent: true, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
   material.onBeforeCompile = sh => {
-    iluminar(sh);
+    iluminar(sh, false);
     sh.uniforms.detalhe = { value: det }; sh.uniforms.repete = { value: new THREE.Vector2((X1 - X0) / 1.6, (Z1 - Z0) / 1.6) };
     sh.fragmentShader = 'uniform sampler2D detalhe;\nuniform vec2 repete;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
       vec4 juntas = texture2D(detalhe, vMapUv * repete);
@@ -429,7 +429,7 @@ export function praca(cena, sup, d, { sol, rumoSol, celular, aniso }) {
   // os arbustos grandes da pracinha (x, z, raio)
   for (const [x, z, rr] of [[48.7, 6.1, 1.05], [50.6, 9.4, .8], [47.4, 7.7, .7], [55.6, 12.6, .8], [57.9, 11.2, .75], [55.3, 8.9, .5]]) arbustos.push([x, altura(x, z) + MURETA + rr * .6, z, x, [rr, rr * .95, rr], VERDES[Math.round(x) % 3]]);
   instancias(folhas, new THREE.MeshLambertMaterial({ map: ramagem() }), arbustos);
-  const capim = new THREE.MeshLambertMaterial(); capim.onBeforeCompile = sh => { iluminar(sh); sh.uniforms.vento = vento; sh.vertexShader = BRISA + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+  const capim = new THREE.MeshLambertMaterial(); capim.onBeforeCompile = sh => { iluminar(sh, false); sh.uniforms.vento = vento; sh.vertexShader = BRISA + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
     transformed += brisa(instanceMatrix[3].xyz, .22 * position.y * position.y);`); };
   instancias(mergeGeometries(Array.from({ length: 16 }, (_, i) => new THREE.ConeGeometry(.045, 1, 3).translate(0, .5, 0).rotateX(.15 + (i % 4) * .22).rotateY(i * 2.4))), capim, capins);
   instancias(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshLambertMaterial(), flores, false);
@@ -494,5 +494,5 @@ export function praca(cena, sup, d, { sol, rumoSol, celular, aniso }) {
       },
     };
   });
-  return { cuidar: mata.cuidar, copasInteiras: mata.inteiras, escurecer, postes, altos, arvores, tufos, chao, altura, obstaculos, copas: esferas, naPraca: (x, z) => dentro(parque, x, z), bloqueio: (x, z) => canteiro(x, z) || nosCanteiros(x, z, .4), bancos: sentaveis }; // bloqueio(x, z): dentro de um canteiro (o boneco não entra)
+  return { rebater: piso => rebater(tela, X0, Z0, X1, Z1, piso), cuidar: mata.cuidar, copasInteiras: mata.inteiras, escurecer, postes, altos, arvores, tufos, chao, altura, obstaculos, copas: esferas, naPraca: (x, z) => dentro(parque, x, z), bloqueio: (x, z) => canteiro(x, z) || nosCanteiros(x, z, .4), bancos: sentaveis }; // bloqueio(x, z): dentro de um canteiro (o boneco não entra)
 }
