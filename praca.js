@@ -362,7 +362,7 @@ export function praca(cena, sup, d, { sol, rumoSol, celular, aniso }) {
   // esferas: o volume de cada copa, para a câmera do passeio não entrar nela
   const altas = []; // os jerivás (jerivas.js)
   // as árvores de folhas recortadas (arvores.js); r: a redonda, novinha (na planta ela é p, de pequena; aqui p é jerivá)
-  const mata = bosque(cena, { sol, rumoSol }), JEITO = { f: 'densa', s: 'rala', i: 'ipe', a: 'amarelo', r: 'redonda' };
+  const mata = bosque(cena, { sol, rumoSol }), JEITO = { f: 'densa', s: 'rala', i: 'ipe', a: 'amarelo', b: 'branco', r: 'redonda' };
   const plantadas = [];
   for (const [x, z, R, tipo, , alturaCerta] of [...ARVORES, ...PLANTA.arvores.map(([x, z, R, h, t]) => [x, z, R, t === 'p' ? 'r' : t, 1, h])]) {
     plantadas.push([x, z]);

@@ -1,5 +1,5 @@
 // Árvores com folhas recortadas: tronco e galhos que se dividem, e a copa em ramos de folha (ou de flor) soltos em volta das pontas dos galhos.
-// Quatro jeitos, das fotos da praça: densa (a verde-escura, fechada), rala (verde-oliva, aberta), ipe e amarelo (floridos, galhos à mostra) e redonda (a novinha).
+// Cinco jeitos, das fotos da praça: densa (a verde-escura, fechada), rala (verde-oliva, aberta), ipe, amarelo e branco (floridos, galhos à mostra) e redonda (a novinha).
 // Tudo vira só três desenhos por quadro: a madeira, as folhas e as flores. As árvores longe do boneco e da câmera entram com menos folhas e sem os raminhos (cuidar).
 import * as THREE from 'three';
 import { iluminar, luzDoSol } from './noite.js';
@@ -21,6 +21,8 @@ const JEITOS = {
   rala: { tronco: .4, ramos: 11, moita: .33, achata: .62, folhas: 16, tam: .95, cores: ['#7f9447', '#91a255', '#6c823b', '#a0a65c'] },
   ipe: { tronco: .3, raminhos: 6, ramos: 15, moita: .3, achata: .7, folhas: 20, tam: .85, flor: true, cores: ['#d765a8', '#e585bd', '#c14d93', '#f09fcd'] },
   amarelo: { tronco: .46, fino: .6, raminhos: 7, ramos: 13, moita: .3, achata: .9, folhas: 6, tam: .55, flor: true, cores: ['#f7c600', '#ffd721', '#eab000', '#ffe14d'] },
+  // foto do usuário, 28/12/2026: um de cada lado do busto; flores em bolas na ponta dos raminhos, copa que afina para cima. fase: os dois florescem juntos
+  branco: { tronco: .3, fino: .85, raminhos: 9, ramos: 17, moita: .3, achata: .8, folhas: 56, tam: .6, flor: true, bola: .24, claro: 1.22, afina: .34, fase: .1, cores: ['#fffaea', '#fff3da', '#fbeed2', '#fffdf6'] },
   redonda: { tronco: .34, ramos: 8, moita: .52, achata: .95, folhas: 19, tam: .7, cores: ['#6fae3a', '#80c046', '#5d9a30', '#92cc55'] },
 };
 
@@ -92,7 +94,7 @@ export function bosque(cena, { sol, rumoSol }) {
     galho(pe, new V((x + topo.x) / 2 + (sorte() - .5) * .35, y + forquilha * .5, (z + topo.z) / 2 + (sorte() - .5) * .35), topo, grossura * 1.25, grossura * .8, sorte, 5, 8);
     // as moitas, em espiral pela beira da copa, de baixo para cima
     const moitas = Array.from({ length: ramos }, (_, i) => {
-      const t = (i + .6) / ramos, h = -.85 + 1.75 * t, larg = Math.sqrt(Math.max(0, 1 - h * h * .92)), g = i * 2.4 + sorte() * .7, d = (R - rm * .85) * larg * (.8 + sorte() * .28), r = rm * (.8 + sorte() * .4);
+      const t = (i + .6) / ramos, h = -.85 + 1.75 * t, larg = Math.sqrt(Math.max(0, 1 - h * h * .92)) * (1 - (J.afina || 0) * Math.max(0, h + .3)), g = i * 2.4 + sorte() * .7, d = (R - rm * .85) * larg * (.8 + sorte() * .28), r = rm * (.8 + sorte() * .4);
       return { x: x + Math.cos(g) * d, y: cy + h * Math.max(.2, meia - r * J.achata), z: z + Math.sin(g) * d, r, g: Math.atan2(Math.sin(g), Math.cos(g)) };
     });
     // galhos mestres: cada um leva as moitas do seu lado
@@ -115,11 +117,11 @@ export function bosque(cena, { sol, rumoSol }) {
       // um ponto na casca da moita, mais para cima do que para baixo
       const h = sorte() * 1.75 - .75, g = sorte() * 6.283, l = Math.sqrt(Math.max(0, 1 - h * h)), d = .45 + Math.sqrt(sorte()) * .45; // sem passar muito dos raminhos: mais longe, a folha ficava solta no ar
       f.set(Math.cos(g) * l, h, Math.sin(g) * l); let px = m.x + f.x * m.r * d, py = Math.max(y + 2.1, m.y + f.y * m.r * d * J.achata), pz = m.z + f.z * m.r * d;
-      if (J.flor) { const [sai, ponta] = um(m.pontas), k2 = .55 + .5 * sorte(); px = sai.x + (ponta.x - sai.x) * k2 + f.x * .16; py = sai.y + (ponta.y - sai.y) * k2 + f.y * .16; pz = sai.z + (ponta.z - sai.z) * k2 + f.z * .16; } // flor nasce no raminho
+      if (J.flor) { const [sai, ponta] = um(m.pontas), k2 = J.bola ? .86 + .16 * sorte() : .55 + .5 * sorte(), s2 = J.bola || .16; px = sai.x + (ponta.x - sai.x) * k2 + f.x * s2; py = sai.y + (ponta.y - sai.y) * k2 + f.y * s2; pz = sai.z + (ponta.z - sai.z) * k2 + f.z * s2; } // flor nasce no raminho
       // a luz: como se a copa fosse redonda, e mais escuro para dentro e para baixo
       const nx = f.x * .6 + (px - x) / R * .6, ny = f.y * .6 + (py - cy) / meia * .5 + .25, nz = f.z * .6 + (pz - z) / R * .6, nl = Math.hypot(nx, ny, nz) || 1;
       const fora = Math.min(1, Math.hypot((px - x) / R, (py - cy) / meia, (pz - z) / R)), luz = (.68 + .5 * fora * fora + .16 * (py - cy) / meia) * (.85 + .3 * d) * (.88 + sorte() * .24);
-      cor.set(um(J.cores)).multiplyScalar(Math.max(.5, luz));
+      cor.set(um(J.cores)).multiplyScalar(Math.max(.5, luz) * (J.claro || 1));
       // o ramo: um quadrado solto, virado mais ou menos para fora
       const t = J.tam * (.75 + sorte() * .5) * .5; e.set(f.x + (sorte() - .5) * 1.5, f.y + (sorte() - .5) * 1.5, f.z + (sorte() - .5) * 1.5).normalize();
       a.set(sorte() - .5, sorte() - .5, sorte() - .5).cross(e).normalize(); b.crossVectors(e, a);
@@ -132,7 +134,7 @@ export function bosque(cena, { sol, rumoSol }) {
     for (const k of ordem) for (let q = 0; q < 6; q++) alvo.i.push(minhas[k * 6 + q]);
     for (let q = 0; q < n * 4; q++) alvo.dono.push(x, z, R);
     if (J.flor) {
-      const fase = semente * .618 % 1; for (let q = 0; q < n; q++) { const v = sorte(); for (let c = 0; c < 4; c++) { alvo.vez.push(v); alvo.fase.push(fase); } }
+      const fase = J.fase ?? semente * .618 % 1; for (let q = 0; q < n; q++) { const v = sorte(); for (let c = 0; c < 4; c++) { alvo.vez.push(v); alvo.fase.push(fase); } }
       for (let k = 0; k < PETALAS * R * R / 12; k++) { // cada pétala: de onde sai (na copa), onde pousa e em que ponto da florada se solta
         const m = um(moitas), g = sorte() * 6.283, d = Math.sqrt(sorte()) * m.r, px = m.x + Math.cos(g) * d, pz = m.z + Math.sin(g) * d, vento = sorte() * 6.283, w = sorte() * 1.1, fx = px + Math.cos(vento) * w, fz = pz + Math.sin(vento) * w;
         const solta = .56 + (Math.floor(sorte() * 11) * HORA + sorte() * PUNHADO) / VOLTA, giro = sorte() * 6.283, t = .07 + sorte() * .035, q = petalas.p.length / 3; cor.set(um(J.cores)).multiplyScalar(.9 + sorte() * .2);
@@ -165,6 +167,8 @@ export function bosque(cena, { sol, rumoSol }) {
       const mat = new THREE.MeshLambertMaterial({ map: ramo(flor), vertexColors: true, alphaTest: .4, side: THREE.DoubleSide });
       if (flor) mat.defines = { FLOR: 1 };
       mat.onBeforeCompile = sh => {
+        // nas flores brancas o miolo é amarelado (o desenho é cinza, e nelas parecia sujeira)
+        if (flor) sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n  if (min(vColor.g, vColor.b) > .7 * vColor.r) diffuseColor.rgb = mix(vec3(.62, .47, .2), diffuseColor.rgb, smoothstep(.24, .42, diffuseColor.r));');
         folhaAoSol(sh, foco, `
           float longe = min(distance(boneco.xz, dono.xy), length(vec3(olho.xz - dono.xy, max(0., olho.y - boneco.y - 9.)))) - dono.z;
           float parte = (1. - ${(1 - MINIMO).toFixed(2)} * clamp((longe - ${PERTO.toFixed(1)}) / ${(LONGE - PERTO).toFixed(1)}, 0., 1.)) * (1. - .35 * aperto);
