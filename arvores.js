@@ -49,6 +49,21 @@ float solEm(vec3 p) {
   return step(q.z, dot(texture2D(mapaSol, q.xy), vec4(255. / 256.) / vec4(16777216., 65536., 256., 1.)));
 }
 `;
+// a luz nas folhas (também nas dos jerivás: jerivas.js). mexer: o trecho que diz onde fica cada ponta (transformed); antes: o que esse trecho usa
+export function folhaAoSol(sh, valores, mexer, antes = '') {
+  iluminar(sh); Object.assign(sh.uniforms, valores);
+  sh.vertexShader = SOL_NA_FOLHA + antes + sh.vertexShader.replace('#include <begin_vertex>', `${mexer}
+          vec3 lado = normalize(cross(rumoSol, vec3(.3, 1., .2))) * .3;
+          vSol = (solEm(position + lado) + solEm(position - lado)) * .5;
+          vContra = (.3 * max(0., -dot(normal, rumoSol)) + .75 * pow(max(0., dot(normalize(transformed - cameraPosition), rumoSol)), 4.)) * (.25 + .75 * vSol);`);
+  // os dois lados da folha recebem a mesma luz (a normal é a da copa, não a do quadradinho); de quina, o ramo virava um risco
+  sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 chapa = normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition))); if (abs(dot(chapa, normalize(vViewPosition))) < .18) discard;\nfloat faceDirection = 1.; vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;');
+  sh.fragmentShader = 'varying float vSol, vContra;\n' + sh.fragmentShader.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+    reflectedLight.directDiffuse *= vSol;
+    #if NUM_DIR_LIGHTS > 0
+      reflectedLight.directDiffuse += directionalLights[0].color * diffuseColor.rgb * vec3(1.1, 1.05, .6) * vContra * RECIPROCAL_PI;
+    #endif`);
+}
 export function bosque(cena, { sol, rumoSol }) {
   const novo = () => ({ p: [], n: [], c: [], uv: [], i: [], canto: [], dono: [], vez: [], fase: [] }), prontas = [], lenho = novo(), finos = novo(), verdes = novo(), flores = novo(), petalas = novo(); // finos: os raminhos da ponta
   const V = THREE.Vector3, cor = new THREE.Color(), a = new V(), b = new V(), e = new V(), f = new V();
@@ -147,25 +162,15 @@ export function bosque(cena, { sol, rumoSol }) {
       const mat = new THREE.MeshLambertMaterial({ map: ramo(flor), vertexColors: true, alphaTest: .4, side: THREE.DoubleSide });
       if (flor) mat.defines = { FLOR: 1 };
       mat.onBeforeCompile = sh => {
-        iluminar(sh); Object.assign(sh.uniforms, foco);
-        sh.vertexShader = SOL_NA_FOLHA + 'attribute vec3 canto, dono;\nuniform vec3 boneco, olho;\nuniform float aperto;\n#ifdef FLOR\nattribute float vez;\n' + FLORADA + '#endif\n' + sh.vertexShader.replace('#include <begin_vertex>', `
+        folhaAoSol(sh, foco, `
           float longe = min(distance(boneco.xz, dono.xy), length(vec3(olho.xz - dono.xy, max(0., olho.y - boneco.y - 9.)))) - dono.z;
           float parte = (1. - ${(1 - MINIMO).toFixed(2)} * clamp((longe - ${PERTO.toFixed(1)}) / ${(LONGE - PERTO).toFixed(1)}, 0., 1.)) * (1. - .35 * aperto);
           float tamanho = pow(parte, -.35);
           #ifdef FLOR
             float aberta = florido(fract(florada + fase)); tamanho *= smoothstep(vez - .02, vez + .13, aberta); // as flores abrem uma a uma, e se vão uma a uma
           #endif
-          vec3 transformed = position + canto * (tamanho - 1.);
-          vec3 lado = normalize(cross(rumoSol, vec3(.3, 1., .2))) * .3;
-          vSol = (solEm(position + lado) + solEm(position - lado)) * .5;
-          vContra = (.3 * max(0., -dot(normal, rumoSol)) + .75 * pow(max(0., dot(normalize(transformed - cameraPosition), rumoSol)), 4.)) * (.25 + .75 * vSol);`);
-        sh.fragmentShader = 'varying float vSol, vContra;\n' + sh.fragmentShader.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
-          reflectedLight.directDiffuse *= vSol;
-          #if NUM_DIR_LIGHTS > 0
-            reflectedLight.directDiffuse += directionalLights[0].color * diffuseColor.rgb * vec3(1.1, 1.05, .6) * vContra * RECIPROCAL_PI;
-          #endif`);
-        // os dois lados da folha recebem a mesma luz (a normal é a da copa, não a do quadradinho); de quina, o ramo virava um risco
-        sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 chapa = normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition))); if (abs(dot(chapa, normalize(vViewPosition))) < .18) discard;\nfloat faceDirection = 1.; vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;');
+          vec3 transformed = position + canto * (tamanho - 1.);`,
+          'attribute vec3 canto, dono;\nuniform vec3 boneco, olho;\nuniform float aperto;\n#ifdef FLOR\nattribute float vez;\n' + FLORADA + '#endif\n');
       };
       if (flor) { // as pétalas que caem
         const solta = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -8 }); // na frente do piso, que também é puxado (praca.js)
@@ -213,5 +218,5 @@ export function bosque(cena, { sol, rumoSol }) {
     for (const [d, o, todos] of malhas) if (d !== petalas) { o.geometry.index.array.set(todos); o.geometry.index.needsUpdate = true; o.geometry.setDrawRange(0, todos.length); }
     vez = 10;
   }
-  return { plantar, pronto, cuidar, inteiras };
+  return { plantar, pronto, cuidar, inteiras, luz: { mapaSol: foco.mapaSol, paraSol: foco.paraSol, rumoSol: foco.rumoSol, temSol: foco.temSol } };
 }

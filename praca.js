@@ -9,6 +9,7 @@ import { fundir } from './leve.js';
 import { brilho, iluminar } from './noite.js';
 import { assentar, planta } from './tempo.js';
 import { bosque } from './arvores.js';
+import { jerivas } from './jerivas.js';
 import { PLANTA } from './praca-planta.js'; // canteiros, árvores, bancos, postes, lixeiras e piso do miolo da praça: mudar em planta/planta.py
 
 // recorte detalhado (metros): a praça, os quarteirões em volta e a frente da Matriz
@@ -20,13 +21,13 @@ export const EIXO = 23 * Math.PI / 180, ANEL = 17.2;
 const VERMELHO = '#b07465', CALCAMENTO = '#c2b9a5'; // o bloquete da praça e a calçada em volta
 const CALCADA = 2.1, DEGRAU = .15; // largura e altura das calçadas
 
-// árvores fora do miolo da praça (x, z, raio da copa, tipo): f folhagem, i ipê-rosa, p palmeira
+// árvores fora do miolo da praça (x, z, raio da copa, tipo): f folhagem, i ipê-rosa, p jerivá (o último número é a altura do tronco)
 const ARVORES = [
-  // Praça José Maria Domingos, à esquerda da Matriz (Street View jul. 2025): três palmeiras juntas atrás do busto, árvores finas e o ipê junto da igreja
-  [46.9, 5.6, 0, 'p', 1], [49.4, 8.6, 0, 'p', 1], [51.3, 6.9, 0, 'p', 1], [56, 9.9, 3, 'f', 1], [57.3, 13.3, 2.7, 'i', 1],
+  // Praça José Maria Domingos, à esquerda da Matriz (Street View jul. 2025): três jerivás altos juntos atrás do busto, árvores finas e o ipê junto da igreja
+  [46.9, 5.6, 0, 'p', 1, 9.4], [49.4, 8.6, 0, 'p', 1, 10.8], [51.3, 6.9, 0, 'p', 1, 10], [56, 9.9, 3, 'f', 1], [57.3, 13.3, 2.7, 'i', 1],
   // em volta da casa da Polícia Militar
-  [89, 15.5, 6, 'f', 1], [80, -1, 0, 'p', 1], [82.3, -2.2, 0, 'p', 1],
-  [16.8, 45.6, 0, 'p', 1], // na calçada da Smidi Magazine
+  [89, 15.5, 6, 'f', 1], [80, -1, 0, 'p', 1, 4.3], [82.3, -2.2, 0, 'p', 1, 3.8],
+  [16.8, 45.6, 0, 'p', 1, 5.6], // na calçada da Smidi Magazine
 ];
 // a pracinha à esquerda da Matriz (entre as ruas), com dois canteiros elevados de concreto
 export const PRACINHA = [[34, -4.5], [60, 6.6], [62.5, 11], [59.5, 17], [46, 11.5], [36, 8]];
@@ -328,35 +329,22 @@ export function praca(cena, sup, d, { sol, rumoSol, celular, aniso }) {
   const folhas = new THREE.IcosahedronGeometry(1, 1), p = folhas.attributes.position;
   for (let i = 0; i < p.count; i++) { v3.fromBufferAttribute(p, i); const f = 1 + (Math.sin(v3.x * 7.1) * Math.cos(v3.y * 5.3 + v3.z * 3.7)) * .16; p.setXYZ(i, v3.x * f, v3.y * f * .8, v3.z * f); }
   folhas.setAttribute('normal', new THREE.BufferAttribute(p.array.slice(), 3)); folhas.normalizeNormals(); // luz arredondada: sem isso cada tufo parecia uma pedra lapidada
-  const madeira = new THREE.CylinderGeometry(.6, 1, 1, 6, 1, true).translate(0, .5, 0);
-  const galhos = [], esferas = [], arvores = [], tufos = []; // arvores, tufos: onde vão as luzes de Natal (enfeites.js)
-  //  // esferas: o volume de cada copa, para a câmera do passeio não entrar nela
-  const palmas = [], folhaPalma = new THREE.ConeGeometry(.35, 3.2, 4, 1).scale(1, 1, .18).translate(0, 1.6, 0).rotateX(Math.PI / 2); // folha comprida, para +z
-  // as árvores de folhas recortadas (arvores.js); r: a redonda, novinha (na planta ela é p, de pequena; aqui p é palmeira)
+  const esferas = [], arvores = [], tufos = []; // arvores, tufos: onde vão as luzes de Natal (enfeites.js)
+  // esferas: o volume de cada copa, para a câmera do passeio não entrar nela
+  const altas = []; // os jerivás (jerivas.js)
+  // as árvores de folhas recortadas (arvores.js); r: a redonda, novinha (na planta ela é p, de pequena; aqui p é jerivá)
   const mata = bosque(cena, { sol, rumoSol }), JEITO = { f: 'densa', s: 'rala', i: 'ipe', a: 'amarelo', r: 'redonda' };
   const plantadas = [];
   for (const [x, z, R, tipo, , alturaCerta] of [...ARVORES, ...PLANTA.arvores.map(([x, z, R, h, t]) => [x, z, R, t === 'p' ? 'r' : t, 1, h])]) {
     plantadas.push([x, z]);
     if (sumir(x, z) <= 0) continue;
-    if (tipo === 'p') { // palmeira: tronco fino e alto, folhas em leque caídas
-      const y = altura(x, z), H = 6.2 + sorte() * 1.6; // abaixo do beiral dos sobrados (≈ 8,6 m)
-      obstaculos.push({ x, z, r: .5 });
-      const tronco = new THREE.Object3D(); tronco.position.set(x, y - .1, z); tronco.scale.set(.2, H, .2); tronco.updateMatrix(); galhos.push(tronco.matrix.clone());
-      for (let k = 0; k < 11; k++) {
-        const o = new THREE.Object3D(); o.position.set(x, y + H - .1, z); o.rotation.set(0, k / 11 * 6.28 + sorte() * .3, 0, 'YXZ'); o.rotateX(.2 + sorte() * .5); o.updateMatrix();
-        palmas.push(o.matrix.clone());
-      }
-      continue;
-    }
+    if (tipo === 'p') { obstaculos.push({ x, z, r: .5 }); altas.push({ x, y: altura(x, z), z, H: alturaCerta }); continue; } // jerivá
     const y = altura(x, z), H = alturaCerta || Math.min(7.4, 3.6 + R * .7), { moitas, forquilha, grossura } = mata.plantar({ x, y, z, R, H, jeito: JEITO[tipo], semente: plantadas.length, chao: (px, pz) => altura(px, pz) + (nosCanteiros(px, pz) ? MURETA : 0) });
     obstaculos.push({ x, z, r: grossura + .45 }); arvores.push({ x, y, z, alto: forquilha, grossura }); esferas.push({ x, y: y + (forquilha + H) / 2, z, r: R * .95 });
     for (const m of moitas) tufos.push({ x: m.x, y: m.y, z: m.z, r: m.r, alto: m.r * .7, arvore: arvores.length });
   }
   mata.pronto();
-  const troncos = new THREE.InstancedMesh(madeira, new THREE.MeshLambertMaterial({ color: '#5e5145' }), galhos.length);
-  galhos.forEach((m, i) => troncos.setMatrixAt(i, m)); troncos.castShadow = troncos.receiveShadow = true; cena.add(troncos);
-  const palmeiras = new THREE.InstancedMesh(folhaPalma, new THREE.MeshLambertMaterial({ color: '#729a46', side: THREE.DoubleSide }), palmas.length);
-  palmas.forEach((m, i) => palmeiras.setMatrixAt(i, m)); palmeiras.castShadow = true; cena.add(palmeiras);
+  jerivas(cena, altas, mata.luz);
 
   // bancos de ripas vermelhas com pés de ferro, de costas para os canteiros
   // banco de praça de São Luiz (Street View): 4 ripas no assento, encosto inclinado de 3 ripas, laterais de ferro com braço
