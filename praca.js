@@ -13,6 +13,7 @@ import { assentar, planta } from './tempo.js';
 import { bosque } from './arvores.js';
 import { jerivas } from './jerivas.js';
 import { porBancos } from './bancos.js';
+import { porLuminarias } from './luminarias.js';
 import { BRISA, vento } from './vento.js';
 import { ruido } from './nuvens.js';
 import { PLANTA } from './praca-planta.js'; // canteiros, árvores, bancos, postes, lixeiras e piso do miolo da praça: mudar em planta/planta.py
@@ -464,14 +465,9 @@ export function praca(cena, sup, d, { sol, rumoSol, celular, aniso }) {
   instancias(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshLambertMaterial(), flores, false);
   porBancos(bancos, instancias); // de costas para os canteiros
 
-  // lampiões coloniais pretos, de dois braços, e os postes altos de refletores dos dois lados da entrada que dá para a Matriz
-  const ferro = mergeGeometries([
-    new THREE.CylinderGeometry(.13, .17, .4, 8).translate(0, .2, 0), new THREE.CylinderGeometry(.045, .06, 3, 6).translate(0, 1.7, 0), new THREE.BoxGeometry(.9, .05, .05).translate(0, 3.1, 0),
-    ...[-.42, .42].flatMap(x => [new THREE.CylinderGeometry(.1, .05, .1, 6).translate(x, 3.17, 0), new THREE.ConeGeometry(.23, .2, 6).translate(x, 3.68, 0), new THREE.ConeGeometry(.03, .14, 5).translate(x, 3.83, 0)]),
-  ]);
-  const vidros = mergeGeometries([-.42, .42].map(x => new THREE.CylinderGeometry(.19, .1, .36, 6).translate(x, 3.4, 0)));
+  // as luminárias de duas lanternas, e os postes altos de refletores dos dois lados da entrada que dá para a Matriz
+  porLuminarias(postes, instancias);
   const preto = new THREE.MeshLambertMaterial({ color: '#1f2022' }), aceso = brilho(new THREE.MeshLambertMaterial({ color: '#f7f3e8', emissive: '#ffe2ae' }), .35, 1);
-  instancias(ferro, preto, postes); instancias(vidros, aceso, postes, false);
   const altos = PLANTA.altos.map(com);
   instancias(mergeGeometries([new THREE.BoxGeometry(.5, .35, .5).translate(0, .17, 0), new THREE.CylinderGeometry(.06, .09, 6.4, 8).translate(0, 3.2, 0), new THREE.BoxGeometry(1.3, .06, .06).translate(0, 6.3, 0)].map(q => q.toNonIndexed())), preto, altos);
   instancias(mergeGeometries([-.6, .6].map(x => new THREE.CylinderGeometry(.29, .29, .1, 16).rotateX(Math.PI / 2).translate(x, 6.6, 0))), aceso, altos, false); // refletores redondos (foto da escadaria, jan. 2025)

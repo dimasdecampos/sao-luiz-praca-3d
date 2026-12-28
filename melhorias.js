@@ -9,6 +9,7 @@ const LISTA = [
   ['piso', 'Piso variado', 'Manchas, limo e cada bloquete de um tom'],
   ['nuvens', 'Nuvens', 'As que passam devagar no céu'],
   ['bancos', 'Bancos detalhados', 'Quinas quebradas nas ripas e ferro bem curvo'],
+  ['luminarias', 'Luminárias detalhadas', 'Saia recortada, voluta e pingente das lanternas'],
   ['grama', 'Tufos de grama', 'Na beira dos canteiros'],
   ['rebatida', 'Luz rebatida', 'A cor do chão no pé das paredes'],
   ['copas', 'Sombra dentro das copas', 'Folhas de dentro mais escuras'],

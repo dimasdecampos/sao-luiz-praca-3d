@@ -22,6 +22,7 @@ import { rio } from './rio.js';
 import { horaCerta } from './programa.js';
 import { fundir } from './leve.js';
 import { lentesEspeciais, reforco, endireitar } from './lentes.js';
+import { LANTERNA } from './luminarias.js';
 import { noite } from './noite.js';
 import { planta } from './tempo.js';
 import { corDeFoto } from './cor.js';
@@ -404,7 +405,7 @@ export async function criarCidade(area) {
     lampioes: [...(carrinho ? [{ x: carrinho.x, z: carrinho.z, r: 5, f: .7 }] : []), ...largo.postes.map(([x, , z]) => ({ x, z, r: 6, f: .95 })), ...largo.altos.map(([x, , z]) => ({ x, z, r: 8.5, f: 1 })), { x: elpidio.x, z: elpidio.y, r: 7.5, f: 1 }, ...lanternas.map(l => ({ ...l, r: 6, f: .6 })), // o coreto: a luz do forro e as oito lanternas
       ...[-9, -3, 3, 9].flatMap(l => [2, 8].map(k => { const [x, z] = igr.fora(igr.F + k, l); return { x, z, r: 9, f: .5 }; })), // a escadaria da Matriz
       ...casaroes.plantas.map(p => ({ x: p.x + p.fx * (p.D / 2 + 2), z: p.z + p.fz * (p.D / 2 + 2), r: Math.max(8, p.L * .7), f: .5 }))], // a luz da rua na frente das casas
-    pontos: [...(carrinho ? [{ x: carrinho.x, y: piso(carrinho.x, carrinho.z) + 1.75, z: carrinho.z, tam: 1.7 }] : []), ...largo.postes.flatMap(([x, y, z, g]) => [-.42, .42].map(k => ({ x: x + Math.cos(g) * k, y: y + 3.4, z: z - Math.sin(g) * k, tam: 2.2 }))),
+    pontos: [...(carrinho ? [{ x: carrinho.x, y: piso(carrinho.x, carrinho.z) + 1.75, z: carrinho.z, tam: 1.7 }] : []), ...largo.postes.flatMap(([x, y, z, g]) => [-LANTERNA.lado, LANTERNA.lado].map(k => ({ x: x + Math.cos(g) * k, y: y + LANTERNA.y, z: z - Math.sin(g) * k, tam: 2.2 }))),
       ...largo.altos.flatMap(([x, y, z, g]) => [-.6, .6].map(k => ({ x: x + Math.cos(g) * k, y: y + 6.6, z: z - Math.sin(g) * k, tam: 3 }))),
       ...lanternas.map(l => ({ ...l, y: CORETO + 3, tam: 3 })), { x: elpidio.x, y: CORETO + 3.8, z: elpidio.y, tam: 3 }],
     igreja: { alto: subir.alturaIgreja + 14, dentro: (x, z) => { const [k, lz] = igr.local(x, z); return k > -igr.F - 1 && k < igr.F + 3 && Math.abs(lz) < igr.W / 2 + 1.5; } },

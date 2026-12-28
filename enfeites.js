@@ -1,5 +1,6 @@
 // As luzes de Natal da praça: os cordões do alto do centro da Matriz até os postes vermelhos na beira da praça (foto do usuário, 25/12/2026), beiral e colunas do coreto, cordões do coreto até os lampiões, as copas e os troncos das árvores e o contorno da Matriz.
 // Cada lâmpada é um ponto de luz (noite.js): por(x, y, z, cor, tam, fase). Devolve os fios, em pares de pontos.
+import { LANTERNA } from './luminarias.js';
 export function enfeitar(por, CORES, BRANCO, { coreto: { x, z, y, R, giro }, postes, arvores, tufos, matriz, mastros }) {
   let s = 91; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
   const fios = [], colorida = k => CORES[k % CORES.length];
@@ -31,7 +32,7 @@ export function enfeitar(por, CORES, BRANCO, { coreto: { x, z, y, R, giro }, pos
   for (let k = 0; k < 8; k++) {
     const c = canto(k, R * 1.13, 4.5), rumo = [c[0] - x, c[2] - z]; let melhor = null;
     postes.forEach(([px, , pz], i) => { const d = Math.hypot(px - c[0], pz - c[2]); if (!usados.has(i) && d > 3 && d < 17 && ((px - c[0]) * rumo[0] + (pz - c[2]) * rumo[1]) / d / R > .75 && (!melhor || d < melhor[0])) melhor = [d, i]; });
-    if (melhor) { usados.add(melhor[1]); const p = postes[melhor[1]]; cordao(c, [p[0], p[1] + 3.85, p[2]], melhor[0] * .07, .6, colorida, .46); }
+    if (melhor) { usados.add(melhor[1]); const p = postes[melhor[1]]; cordao(c, [p[0] + Math.cos(p[3]) * LANTERNA.lado, p[1] + LANTERNA.topo - .04, p[2] - Math.sin(p[3]) * LANTERNA.lado], melhor[0] * .07, .6, colorida, .46); }
   }
   // árvores: pisca-pisca nas folhas e espiral no tronco; cada árvore de um jeito (branca quente ou colorida)
   for (const t of tufos) {
