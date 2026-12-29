@@ -119,9 +119,9 @@ export function painel(area, camada, eu, { editando, entrou, doca }) {
     PELES.forEach((c, i) => amostra(pele, c, p.pele === i, `Tom de pele ${i + 1}`, () => mudar({ pele: i })));
     } else if (aba === 1) {
     const vestido = p.roupa > 3; lista_('Parte de cima', mulher ? ROUPAS : ROUPAS.slice(0, 3), 'roupa');
-    lista_('Tecido', ESTAMPAS, 'estampa');
+    lista_(vestido ? 'Tecido do vestido' : 'Tecido de cima', ESTAMPAS, 'estampa');
     paleta(linha(vestido ? 'Cor do vestido' : 'Cor de cima'), p.camisa, c => mudar({ camisa: c }), vestido ? 'Cor do vestido' : 'Cor de cima');
-    if (!vestido) lista_('Parte de baixo', mulher ? BAIXOS : BAIXOS.slice(0, 2), 'baixo');
+    if (!vestido) { lista_('Parte de baixo', mulher ? BAIXOS : BAIXOS.slice(0, 2), 'baixo'); lista_('Tecido de baixo', ESTAMPAS, 'estampaBaixo'); }
     paleta(linha(vestido ? 'Cor da faixa' : 'Cor de baixo'), p.calca, c => mudar({ calca: c }), vestido ? 'Cor da faixa' : 'Cor de baixo');
     if (p.tema !== 4) lista_('Calçado', CALCADOS, 'calcado'); // o saci anda descalço
     } else {

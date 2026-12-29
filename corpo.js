@@ -57,13 +57,13 @@ function escolher(p) {
   return { nomes: t, vestido, porFora: mulher && !justa, bota: calcado === 1 };
 }
 
-// p: perfil (perfil.js), com os campos novos: roupa, baixo, estampa, calcado, acessorio e barba (índices das listas acima)
+// p: perfil (perfil.js), com os campos novos: roupa, baixo, estampa, estampaBaixo, calcado, acessorio e barba (índices das listas acima)
 export function corpoNovo(p) {
   const f = formas[p.sexo === 1 ? 'mulher' : 'homem'], j = f.juntas, g = new THREE.Group(), O = {}, saci = p.tema === 4, { nomes, vestido, porFora, bota } = escolher(p), curta = nomes.includes('Saia');
   const C = c => new THREE.Color(c), pele = C(PELES[p.pele]), escuro = p.pele > 3, mistura = (a, b, k) => C(a).lerp(C(b), k), camisa = C(p.camisa), calca = vestido ? camisa : C(p.calca);
   const cor = { pele, boca: mistura(pele, p.sexo ? '#b01f35' : '#7a1f1c', p.sexo ? .62 : .55), cabelo: C(CABELOS[p.cabelo]), camisa, detalhe: mistura(camisa, '#000', .22), calca, cos: mistura(p.calca, '#000', .4), sapato: C(p.sapato || (p.sexo ? '#8a3b2e' : '#6b4428')), sola: C('#efe9dc'), branco: C('#fbf8f2'),
     iris: C(escuro ? '#3a2012' : '#5e3a1c'), traco: C('#170e0b'), brilho: C('#fff'), palha: C('#e2c27a'), couro: C('#7a4a2a'), preto: C('#26201c'), vermelho: C('#c1121f'), amarelo: C('#ffc21a'), verde: C('#22a45d'), azul: C('#1d6fd1'), rosa: C('#ff5d8f'), roxo: C('#7b2cbf'), dourado: C('#e0a92a'), mochila: C('#2f6b4f') };
-  const lisa = f.cores.map(c => (c === 'camisa' || (c === 'calca' && vestido) ? p.estampa || 0 : 0)); let alto = 0; // alto: do pescoço ao topo do cabelo ou do chapéu
+  const lisa = f.cores.map(c => (c === 'camisa' || (c === 'calca' && vestido) ? p.estampa || 0 : c === 'calca' ? p.estampaBaixo || 0 : 0)); let alto = 0; // alto: do pescoço ao topo do cabelo ou do chapéu
   // junta as peças numa malha só; leve: a versão de longe
   function montar(leve) {
   const partes = nomes.map(n => [n, f.partes.get(leve ? n + '~' : n)]).filter(([, q]) => q);

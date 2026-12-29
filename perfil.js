@@ -22,7 +22,7 @@ export const TEMAS = [
   { nome: 'Saci', dica: 'Gorro vermelho e cachimbo, o moleque de uma perna só do folclore', predef: { chapeu: 5, camisa: '#8b5a2b', calca: '#e5243b', estampa: 0, roupa: 1, baixo: 1, calcado: 4 } },
   { nome: 'Moçambique', dica: 'Roupa branca, fitas cruzadas no peito e guizos nas canelas', predef: { chapeu: 6, camisa: '#ffffff', calca: '#ffffff', estampa: 0, roupa: 0, baixo: 0, calcado: 0 } },
 ];
-export const doTema = (i, sexo) => (i ? { tema: i, ...TEMAS[i].predef, ...(sexo === 1 ? TEMAS[i].mulher : {}) } : { tema: 0 });
+export const doTema = (i, sexo) => (i ? { tema: i, estampaBaixo: 0, ...TEMAS[i].predef, ...(sexo === 1 ? TEMAS[i].mulher : {}) } : { tema: 0 });
 export const MAX_NOME = 14;
 const COR = /^#[0-9a-f]{6}$/i;
 const indice = (v, n, padrao = 0) => (Number.isInteger(v) && v >= 0 && v < n ? v : padrao);
@@ -45,6 +45,7 @@ export function limparPerfil(p) {
     calca: cor(p.calca, '#2f3d5c'),
     roupa, baixo, saia: baixo > 1 || roupa > 3 ? 1 : 0, // saia: o que o boneco antigo entende
     estampa: indice(p.estampa, ESTAMPAS.length, tema === 1 ? 1 : 0),
+    estampaBaixo: indice(p.estampaBaixo, ESTAMPAS.length), // o tecido da calça, da bermuda ou da saia
     calcado: indice(p.calcado, CALCADOS.length, sexo ? 3 : 0),
     barba: sexo ? 0 : indice(p.barba, BARBAS.length),
     acessorio: indice(p.acessorio, ACESSORIOS.length),
@@ -57,7 +58,7 @@ export function sortear() {
   const sexo = Math.random() < .5 ? 1 : 0, n = l => Math.floor(Math.random() * l.length), talvez = (chance, l) => (Math.random() < chance ? sorte(l) : 0);
   return limparPerfil({
     nome: '', sexo, pele: n(PELES), cabelo: n(CABELOS), estilo: sorte(sexo ? [0, 1, 1, 4, 5, 6, 7, 8, 9] : [0, 0, 0, 1, 2, 3, 5, 6]), barba: talvez(.35, [1, 2, 3]),
-    roupa: sorte(sexo ? [0, 1, 2, 3, 3, 4, 5] : [0, 0, 1, 1, 2]), baixo: sorte(sexo ? [0, 0, 1, 2, 3] : [0, 0, 1]), estampa: talvez(.45, [1, 2, 3]), calcado: sorte([0, 0, 1, 2, 3]),
+    roupa: sorte(sexo ? [0, 1, 2, 3, 3, 4, 5] : [0, 0, 1, 1, 2]), baixo: sorte(sexo ? [0, 0, 1, 2, 3] : [0, 0, 1]), estampa: talvez(.45, [1, 2, 3]), estampaBaixo: talvez(.2, [1, 2, 3]), calcado: sorte([0, 0, 1, 2, 3]),
     camisa: sorte(CORES), calca: sorte(['#2f3d5c', '#3b3b3b', '#5a4a3a', '#24406b', '#e8e2d2']), chapeu: talvez(.3, [1, 1, 2, 3]), acessorio: talvez(.35, sexo ? [1, 2, 3, 4] : [1, 2, 3]), tema: 0,
   });
 }
