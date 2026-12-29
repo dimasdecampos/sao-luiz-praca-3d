@@ -164,7 +164,8 @@ export function bosque(cena, { sol, rumoSol }, fino = null) {
         const seca = k >= caem; // cada pétala: de onde sai (na copa), onde pousa e em que ponto da florada se solta
         const m = um(moitas), g = sorte() * 6.283, d = Math.sqrt(sorte()) * m.r, px = m.x + Math.cos(g) * d, pz = m.z + Math.sin(g) * d, vento = sorte() * 6.283, w = sorte() * 1.1, fx = px + Math.cos(vento) * w, fz = pz + Math.sin(vento) * w;
         const solta = (seca ? .78 : .34) + (Math.floor(sorte() * CAEM) * HORA + sorte() * PUNHADO) / VOLTA, giro = sorte() * 6.283, t = (seca ? .1 : .07) + sorte() * .035, q = petalas.p.length / 3; cor.set(um(seca ? SECAS : J.cores)).multiplyScalar(.9 + sorte() * .2);
-        for (const c of [0, 1, 2, 3]) { const a = giro + c * 1.571, l = t; petalas.uv.push(Math.cos(c * 1.571), Math.sin(c * 1.571)); petalas.p.push(fx, chao(fx, fz) + .035, fz); petalas.dono.push(px, m.y - .1 * m.r, pz); petalas.canto.push(Math.cos(a) * l, 0, Math.sin(a) * l); petalas.n.push(0, 1, 0); petalas.c.push(cor.r, cor.g, cor.b); petalas.vez.push(solta); petalas.fase.push(fase + (seca ? 2 : 0)); }
+        const noChao = chao(fx, fz) + .035;
+        for (const c of [0, 1, 2, 3]) { const a = giro + c * 1.571, l = t; petalas.uv.push(Math.cos(c * 1.571), Math.sin(c * 1.571)); petalas.p.push(fx, noChao, fz); petalas.dono.push(px, m.y - .1 * m.r, pz); petalas.canto.push(Math.cos(a) * l, 0, Math.sin(a) * l); petalas.n.push(0, 1, 0); petalas.c.push(cor.r, cor.g, cor.b); petalas.vez.push(solta); petalas.fase.push(fase + (seca ? 2 : 0)); }
         petalas.i.push(q, q + 2, q + 1, q, q + 3, q + 2);
       }
     }

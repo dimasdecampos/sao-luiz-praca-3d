@@ -42,8 +42,12 @@ function pedra() {
 function graos() {
   const T = 256, c = document.createElement('canvas'), g = c.getContext('2d'); c.width = c.height = T; g.fillStyle = '#dcdcdc'; g.fillRect(0, 0, T, T);
   let s = 23; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
-  for (let i = 0; i < 15000; i++) { const t = r(), v = t < .45 ? 150 + r() * 50 : t < .55 ? 70 + r() * 50 : 225 + r() * 30, l = .7 + r() * 1.3; g.fillStyle = `rgba(${v},${v},${v},.75)`; g.fillRect(r() * T, r() * T, l, .7 + r() * 1.2); }
-  const m = new THREE.CanvasTexture(c); m.colorSpace = THREE.SRGBColorSpace; m.wrapS = m.wrapT = THREE.RepeatWrapping; m.anisotropy = 4; return m;
+  const m = new THREE.CanvasTexture(c); let i = 0;
+  const pintar = () => { // aos poucos, com a praça já aberta: são muitos grãos
+  for (const ate = i + 1500; i < ate; i++) { const t = r(), v = t < .45 ? 150 + r() * 50 : t < .55 ? 70 + r() * 50 : 225 + r() * 30, l = .7 + r() * 1.3; g.fillStyle = `rgba(${v},${v},${v},.75)`; g.fillRect(r() * T, r() * T, l, .7 + r() * 1.2); }
+  if (i < 15000) setTimeout(pintar, 60); else m.needsUpdate = true; };
+  setTimeout(pintar, 800);
+  m.colorSpace = THREE.SRGBColorSpace; m.wrapS = m.wrapT = THREE.RepeatWrapping; m.anisotropy = 4; return m;
 }
 
 // as placas: moldura em relevo, brasão e as linhas do texto (só o nome se lê; o resto são riscos)

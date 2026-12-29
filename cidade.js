@@ -47,6 +47,7 @@ const GRAVAR = (() => {
 const FILME = new URLSearchParams(location.search).has('filme'); // ?filme: a gravação do vídeo (filme/gravar.py) leva o jogo quadro a quadro
 if (FILME) { let a = 20261211; Math.random = () => ((a = (a * 1664525 + 1013904223) >>> 0) / 4294967296); } // o filme sai igual a cada gravação
 const PE_CORETO = .12; // o pé do coreto: rente ao calçamento, que fica 15 cm acima do terreno
+const DEVAGAR = 1300; // ms para montar a praça: num computador comum leva uns 600; num celular simples, de 2 a 4 mil
 const PERTO = 120; // metros do coreto: só o que se vê andando na praça é montado em 3D (a Matriz)
 
 // De onde vêm os dados do mapa. A licença (ODbL) pede o crédito: a linha aparece ao abrir, por mais de 5 segundos, e depois fica só o botão ⓘ
@@ -175,10 +176,18 @@ export async function criarCidade(area, avancar = async () => {}) {
   const quintais = []; // os do miolo das quadras: { x, z, r }
   const montadas = []; // casas de pé: { x, z, r }, postas depois de montar
   const rampa = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
-  const atePasseio = (x, z) => { // metros até a área onde se anda; 0 dentro dela
-    let dentro = false, m = 1e9;
-    for (let i = 0; i < AREA.length; i++) { const [ax, az] = AREA[i], [bx, bz] = AREA[(i + 1) % AREA.length], dx = bx - ax, dz = bz - az, k = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz))); m = Math.min(m, Math.hypot(x - ax - dx * k, z - az - dz * k)); if ((az > z) !== (bz > z) && x < ax + (z - az) / (bz - az) * dx) dentro = !dentro; }
-    return dentro ? 0 : m;
+  // Cada quadrado de 8 m guarda só os lados da área que podem ser o mais perto dali; inteiro dentro dela, ou longe, nem faz a conta
+  const LOTE = 8, MEIA = LOTE * .7072, passeioPerto = new Map(), aoLado = (i, x, z) => { const [ax, az] = AREA[i], [bx, bz] = AREA[(i + 1) % AREA.length], dx = bx - ax, dz = bz - az, k = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz))); return Math.hypot(x - ax - dx * k, z - az - dz * k); };
+  const noPasseio = (x, z) => { let d = false; for (let i = 0; i < AREA.length; i++) { const [ax, az] = AREA[i], [bx, bz] = AREA[(i + 1) % AREA.length]; if ((az > z) !== (bz > z) && x < ax + (z - az) / (bz - az) * (bx - ax)) d = !d; } return d; };
+  const atePasseio = (x, z) => { // metros até a área onde se anda; 0 dentro dela; de 24 em diante, só diz que é longe
+    const a = Math.floor(x / LOTE), b = Math.floor(z / LOTE), c = a * 4096 + b; let l = passeioPerto.get(c);
+    if (!l) {
+      const cx = (a + .5) * LOTE, cz = (b + .5) * LOTE, ds = AREA.map((_, i) => aoLado(i, cx, cz)), d = Math.min(...ds);
+      l = d > MEIA && noPasseio(cx, cz) ? 0 : d - MEIA > 24 ? 1e3 : ds.flatMap((v, i) => (v <= d + MEIA * 2 ? [i] : [])); passeioPerto.set(c, l);
+    }
+    if (l === 0 || l === 1e3) return l;
+    if (noPasseio(x, z)) return 0;
+    let m = 1e9; for (const i of l) m = Math.min(m, aoLado(i, x, z)); return m;
   };
   const cidade = (x, z) => { // 1 na cidade, 0 no morro
     let m = atePasseio(x, z); if (!m) return 1;
@@ -258,7 +267,7 @@ export async function criarCidade(area, avancar = async () => {}) {
     const m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial(opcoes)); m.receiveShadow = true; cena.add(m);
     Object.assign(m.userData, { i0, k0, colunas: i1 - i0 + 1, linhas: k1 - k0 + 1 });
     const pele = m.material; // a do chão de perto; o fundo usa uma cópia (fundo.js)
-    m.userData.pintar = function* (t = T) { const nova = yield* pintar(x0, z0, x1, z1, Math.min(t, maxTex)), velha = pele.map; for (const q of new Set([pele, m.material])) { q.map = nova; if (!velha) q.needsUpdate = true; } velha?.dispose(); };
+    m.userData.pintar = function* (t = T) { const nova = yield* pintar(x0, z0, x1, z1, Math.min(t, maxTex)), velha = pele.map; for (const q of new Set([pele, m.material])) { q.map = nova; if (!velha) { q.color.set('#fff'); q.needsUpdate = true; } } velha?.dispose(); };
     return m;
   }
   // só o chão em volta da praça, sem os morros: a névoa esconde a borda
@@ -279,11 +288,17 @@ export async function criarCidade(area, avancar = async () => {}) {
   };
   // a praça de perto: piso, calçadas, meio-fio, faixas, canteiros, árvores, bancos, postes e o busto
   await avancar(.1, 'Calçando a praça…');
+  const cronometro = performance.now();
   largo = montarPraca(cena, sup, d, { sol, rumoSol, celular, aniso: renderer.capabilities.getMaxAnisotropy() });
+
+  // Aparelho devagar: a pessoa já anda com o que está em volta do boneco (a praça, o coreto e a Matriz), e o resto vem em camadas, do perto para o longe, saindo de
+  // uma névoa que recua (ideia do usuário, 29/12/2026). ?camadas=1 ou 0 força (teste)
+  const pedidas = new URLSearchParams(location.search).get('camadas'), devagar = !FILME && (pedidas === null ? performance.now() - cronometro > DEVAGAR : pedidas !== '0');
+  const veu = { longe: devagar ? 62 : 520, quer: devagar ? 62 : 520 }; // até onde se enxerga, em metros, e até onde se vai enxergar
 
   await avancar(.45, 'Levantando a Matriz e o coreto…');
   // ---------- construções ----------
-  const sombrear = o => { o.traverse(x => { if (x.isMesh) { x.receiveShadow = true; x.castShadow = !x.userData.soRecebe; } }); cena.add(o); return o; }; // soRecebe: a pele em relevo (relevo.js); quem faz sombra é o maciço atrás dela
+  const sombrear = (o, onde = cena) => { o.traverse(x => { if (x.isMesh) { x.receiveShadow = true; x.castShadow = !x.userData.soRecebe; } }); onde.add(o); return o; }; // soRecebe: a pele em relevo (relevo.js); quem faz sombra é o maciço atrás dela
   const perto = (x, z) => Math.hypot(x - CENTRO.x, z - CENTRO.z) < PERTO;
   const marcosPerto = marcos.filter(m => perto(m.x, m.y) && m.nome !== 'Coretinho'); // o Coretinho fica atrás das casas: não se vê da praça
   // a Matriz fica no alto da escadaria, sobre o adro; dá para subir nela e no coreto (escadas.js)
@@ -301,9 +316,12 @@ export async function criarCidade(area, avancar = async () => {}) {
   }
   fundir(subir.pecas);
   // casarões em volta da praça: as peças lisas viram uma malha só; as fachadas têm textura própria
-  await avancar(.6, 'Pintando os casarões…');
-  const casaroes = casario(alt);
-  const solidos = [sombrear(fundir(casaroes.lisos)), sombrear(fundir(casaroes.pintados))]; sombrear(casaroes.relevos);
+  const casaroes = acabar(casario(alt, true)), solidos = []; // por enquanto só o lugar delas
+  function* osCasaroes() {
+    const onde = devagar ? obra(cena) : cena, c = yield* casario(alt); yield;
+    solidos.push(sombrear(fundir(c.lisos), onde)); yield; solidos.push(sombrear(fundir(c.pintados), onde)); yield; sombrear(c.relevos, onde);
+  }
+  if (!devagar) { await avancar(.6, 'Pintando os casarões…'); acabar(osCasaroes()); }
 
   // as outras casas em volta da praça e ao lado da Matriz: cada planta que ainda não tem desenho próprio vira uma casa
   const dentroDe = (pol, x, z) => pol.reduce((r, [ax, az], i) => { const [bx, bz] = pol[(i + 1) % pol.length]; return (az > z) !== (bz > z) && x < ax + (z - az) / (bz - az) * (bx - ax) ? !r : r; }, false);
@@ -319,7 +337,8 @@ export async function criarCidade(area, avancar = async () => {}) {
     ocupados.some(o => { const dx = x - o.x, dz = z - o.z; return Math.abs(dx * o.ax + dz * o.az) < o.a + .8 && Math.abs(-dx * o.az + dz * o.ax) < o.b + .8; });
   // só a primeira fileira: o que se vê andando pela praça, pelo largo e pela pracinha (casarões e igrejas tapam o que está atrás)
   const bloqueios = ocupados.map(o => ({ x: o.x, z: o.z, ux: o.ax, uz: o.az, L: o.a * 2, D: o.b * 2 }));
-  acabar(chaoCidade.userData.pintar(512)); // por enquanto sem as casas de fora, que ainda vão ser montadas
+  // por enquanto sem as casas de fora, que ainda vão ser montadas. No aparelho devagar, nem isso: a névoa esconde, e ele é pintado logo depois de abrir
+  if (devagar) chaoCidade.material.color.set('#a7a98f'); else acabar(chaoCidade.userData.pintar(512));
 
   // ---------- em segundo plano (TAREFAS, no fim) ----------
   let outras = [];
@@ -510,7 +529,8 @@ export async function criarCidade(area, avancar = async () => {}) {
   // ---------- o que se monta com a praça já aberta, na ordem; chave: só se a melhoria estiver ligada; suja: muda o que se pinta no chão ----------
   const chaoPintado = { nome: 'chão', faz: () => chaoCidade.userData.pintar() };
   const TAREFAS = [
-    { nome: 'casas vizinhas', suja: true, faz: vizinhas }, { nome: 'rio', faz: oRio },
+    ...(devagar ? [{ nome: 'chão de longe', faz: () => chaoCidade.userData.pintar(512) }, { nome: 'casarões', ate: 110, faz: osCasaroes }] : []), // ate: até onde a névoa recua quando fica pronta
+    { nome: 'casas vizinhas', suja: true, ate: 520, faz: vizinhas }, { nome: 'rio', faz: oRio },
     { nome: 'luz do chão', *faz() { largo.escurecer(outras.map(r => ({ p: planta(r.x, r.z, r.ux, r.uz, r.L, r.D), vai: 1.2, f: .5 }))); yield; yield* aLuz(); } },
     { nome: 'bichos', chave: 'bichos', *faz() { for (const o of osBichos()) novas.push([o, null]); } }, // null: eles mesmos cuidam de aparecer
     { nome: 'bairro', chave: 'morros', suja: true, faz: oBairro }, { nome: 'miolo', chave: 'miolo', suja: true, faz: oMiolo }, chaoPintado, { nome: 'matas', chave: 'morros', faz: asMatas },
@@ -531,6 +551,7 @@ export async function criarCidade(area, avancar = async () => {}) {
         if (t.meio) { feitas.delete(t); continue; } // o automático desligou no meio da montagem: se voltar, continua de onde parou
         for (const [o, v] of novas.splice(0)) { if (!FILME) { await renderer.compileAsync(o, camera, cena).catch(() => {}); await respirar(); } if (v !== null) o.visible = v; }
       } catch (e) { t.meio = null; console.error(t.nome, e); novas.length = 0; } // uma parte que falhe não derruba a praça
+      if (t.ate) veu.quer = Math.max(veu.quer, t.ate);
       if (t.suja) feitas.delete(chaoPintado); if (t.chave === 'bichos') mostrarBichos(); morros.juntar(); ceu.refazer(); refazerSombras();
     }
     for (const [n, ms] of Object.entries(gastou)) if (!FILME) anotarPeso('montar', n, ms);
@@ -683,6 +704,7 @@ export async function criarCidade(area, avancar = async () => {}) {
   const atras = new THREE.Vector3(-Math.sin(paraIgreja), .2, -Math.cos(paraIgreja)).normalize(), FINAL = 9; // onde a câmera termina
   let abertura = FILME ? null : { t: 0, pressa: 1, alvo: new THREE.Vector3(PORTA[0], eu.posicao.y + 8, PORTA[1]),
     olho: eu.posicao.clone().add(new THREE.Vector3(-Math.sin(paraIgreja) * 29, 21, -Math.cos(paraIgreja) * 29)) };
+  if (abertura && devagar) { abertura.olho.copy(eu.posicao).addScaledVector(atras, 14).setY(eu.posicao.y + 5); abertura.alvo.copy(eu.posicao).setY(eu.posicao.y + OLHOS + 1); abertura.t = 2; } // de perto: o que está longe ainda não chegou
   if (abertura) { controles.target.copy(abertura.alvo); camera.position.copy(abertura.olho); }
   const apressar = () => { if (abertura) abertura.pressa = 5; };
   renderer.domElement.addEventListener('pointerdown', apressar); addEventListener('keydown', apressar); renderer.domElement.addEventListener('wheel', apressar, { passive: true });
@@ -818,7 +840,7 @@ export async function criarCidade(area, avancar = async () => {}) {
     dtTeclas = dt; if (teclas.size && !livreCam.solta) { cine.sair(); andarComTeclas(); }
     if (!fita) eu.andar(dt); if (melhoria.bichos.value) animais.quadro(dt, !!fita); igrejaQuadro(dt); sombraDeGente(eu.posicao);
     if (gravando && fita) { // o vídeo do que foi filmado ao vivo: a câmera e o boneco refazem o caminho anotado
-      const longe = fita.por(segundo); eu.acompanhar(); cena.fog.far = longe; cena.fog.near = longe - 310;
+      const longe = fita.por(segundo); eu.acompanhar(); cena.fog.far = longe; cena.fog.near = Math.max(longe * .4, longe - 310);
       antesDaLente(); copas(); morros.quadro(camera); renderer.render(cena, camera); especiais.quadro(camera); fita.circulo.desenhar(segundo, camera); return;
     }
     if (FILME && filme.livre) { // câmera do roteiro do filme, sem a de seguir o boneco
@@ -861,7 +883,8 @@ export async function criarCidade(area, avancar = async () => {}) {
     // modo drone: afastar (pinça ou scroll) sobe até 140 m, e a câmera vai se inclinando para o chão conforme sobe
     const alto = livreCam.solta || abertura ? 0 : THREE.MathUtils.clamp((distancia - 15) / 45, 0, 1); // solta, ela pode ficar baixa mesmo longe
     controles.maxPolarAngle = THREE.MathUtils.degToRad(livreCam.solta ? livreCam.inclina : 118 - 78 * alto);
-    cena.fog.near = 210 + distancia; cena.fog.far = 520 + distancia; // a neblina acompanha a altura do drone
+    if (veu.longe < veu.quer) veu.longe = Math.min(veu.quer, veu.longe * (1 + dt * .55)); // a névoa da abertura recua aos poucos
+    cena.fog.near = veu.longe * 210 / 520 + distancia; cena.fog.far = veu.longe + distancia; // a neblina acompanha a altura do drone
     roda.camera(camera, controles.target, dt, controles);
     controles.update(dt);
     distancia = camera.position.distanceTo(controles.target);

@@ -239,7 +239,8 @@ export function telhado(w, d, h) {
 }
 
 // alt: altura do terreno. Devolve { lisos: peças de uma cor só (podem ser juntadas), pintados: fachadas, gradis e telhados, frentes }
-export function casario(alt) {
+// Vai aos poucos (uma casa por passo). soPlantas: só o chão que cada casa ocupa, sem montar nada: é o que o resto da praça precisa saber ao abrir (cidade.js)
+export function* casario(alt, soPlantas = false) {
   const lisos = new THREE.Group(), pintados = new THREE.Group(), relevos = new THREE.Group(), material = {};
   const pele = (c, L, H) => { const [t, rel] = pintarFachada(c, L, H); return fachadaEmRelevo(textura(t, {}, 1), L, H, rel); };
   const liso = cor => (material[cor] ||= new THREE.MeshLambertMaterial({ color: cor }));
@@ -264,10 +265,11 @@ export function casario(alt) {
       cumes[chave] = Math.max(cumes[chave] ?? -Infinity, topo);
     }
     for (const c of lado.casas) {
+      if (!soPlantas) yield;
       const L = c.larg * escala - .1, meio = andado + (L + .1) / 2; andado += L + .1;
       if (c.muro || c.tapume) { // muro de jardim ou tapume de obra na linha das fachadas: branco, portão preto e plantas por cima
         const F = 5, x = ax + ux * meio - fx * (lado.recuo + F), z = az + uz * meio - fz * (lado.recuo + F), y = alt(x, z);
-        plantas.push({ x, z, fx, fz, L, D: F * 2 });
+        plantas.push({ x, z, fx, fz, L, D: F * 2 }); if (soPlantas) continue;
         const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = Math.atan2(fx, fz); lisos.add(g);
         const bloco = (w, h, d, cor, px, py, pz) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), liso(cor)); o.position.set(px, py, pz); g.add(o); };
         if (c.tapume) { // chapas de madeira pintadas, com as emendas
@@ -282,7 +284,7 @@ export function casario(alt) {
       }
       if (!c.parede) continue;
       const F = (c.corpo || c.fundo || 10) / 2, H = c.andares === 2 ? 8 : 4.6, x = ax + ux * meio - fx * (lado.recuo + F), z = az + uz * meio - fz * (lado.recuo + F), y = alt(x, z) + (c.elevar || 0); // elevar: piso acima da rua
-      const lote = (c.fundo || 10) / 2; plantas.push({ x, z, fx, fz, L, D: F * 2, lote: { x: x + fx * (F - lote), z: z + fz * (F - lote), D: lote * 2 } }); // lote: o que já valia para escolher as casas do entorno
+      const lote = (c.fundo || 10) / 2; plantas.push({ x, z, fx, fz, L, D: F * 2, lote: { x: x + fx * (F - lote), z: z + fz * (F - lote), D: lote * 2 } }); if (soPlantas) continue; // lote: o que já valia para escolher as casas do entorno
       const monta = grupo => { const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = Math.atan2(fx, fz); g.scale.y = ALTURA * (c.alto || 1); grupo.add(g); return g; };
       const solido = monta(lisos), arte = monta(pintados), frente = monta(relevos);
       const peca = (pai, geo, mat, px, py, pz) => { const o = new THREE.Mesh(geo, mat); o.position.set(px, py, pz); pai.add(o); return o; };

@@ -65,7 +65,7 @@ export function* miolo({ cena, casas, sup, centro, prontas, livre, quintal, pert
       const base = { x: r.x + r.ux * a - r.uz * b, z: r.z + r.uz * a + r.ux * b, ux: r.ux, uz: r.uz, L: (cortes[i + 1] - cortes[i]) * r.L - .1, D: r.D / nv - (nv > 1 && !segunda ? acerto[0] * .8 : 0) };
       if (Math.hypot(base.x - centro.x, base.z - centro.z) > RAIO) continue;
       if (segunda && vira < .15) continue;
-      if (!segunda && nu * nv > 4 && vira < .07) { quintais.push({ x: base.x, z: base.z, r: 5 }); arvores.push([base.x, base.z, 1.7 + acerto[1] * 1.6, acerto[2]]); continue; } // um quintal no meio das casas
+      if (!segunda && nu * nv > 4 && vira < .07) { if (!livre(base.x, base.z)) continue; /* a planta da Matriz também passa por aqui: nasciam duas árvores entre os bancos */ quintais.push({ x: base.x, z: base.z, r: 5 }); arvores.push([base.x, base.z, 1.7 + acerto[1] * 1.6, acerto[2]]); continue; } // um quintal no meio das casas
       // não cabendo inteira, tenta menor
       for (const f of [1, .8, .62]) {
         const c = { ...base, L: base.L * f, D: base.D * f }; if (Math.min(c.L, c.D) < 3) break;
