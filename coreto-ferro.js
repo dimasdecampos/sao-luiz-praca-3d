@@ -117,7 +117,7 @@ export function renda(cor) {
       p.fillRect(x - .0085 * k, 0, .017 * k, Y(.15));
     }
   });
-  return new THREE.MeshLambertMaterial({ map: t, transparent: true, alphaTest: .05, depthWrite: false, side: THREE.DoubleSide }); // de beirada suave: fina assim, cortada no alphaTest ela tremia no celular
+  return new THREE.MeshLambertMaterial({ map: t, transparent: true, alphaTest: .05, side: THREE.DoubleSide }); // de beirada suave: fina assim, cortada no alphaTest ela tremia no celular
 }
 
 export const pinturaLaranja = () => new THREE.MeshLambertMaterial({ color: LARANJA });

@@ -459,14 +459,15 @@ function pedraDegrau(cor, emendas) {
 function gradil(cor) {
   const c = document.createElement('canvas'); c.width = 256; c.height = 512; // 48 cm x 96 cm
   const p = c.getContext('2d'); p.strokeStyle = p.fillStyle = cor;
+  p.globalAlpha = .012; p.fillRect(0, 0, 256, 512); p.globalAlpha = 1; // o vazado já na cor do ferro: sem isso, de longe a beirada escurecia
   for (const y of [6, 78, 434, 506]) p.fillRect(0, y - 6, 256, 12);
-  for (let k = 0; k <= 4; k++) for (const y of [42, 470]) { p.lineWidth = 9; p.beginPath(); p.ellipse(k * 64 + 32, y, 23, 26, 0, 0, 7); p.stroke(); p.fillRect(k * 64 - 4, y - 5, 8, 10); }
+  for (let k = 0; k <= 4; k++) for (const y of [42, 470]) { p.lineWidth = 12; p.beginPath(); p.ellipse(k * 64 + 32, y, 23, 26, 0, 0, 7); p.stroke(); p.fillRect(k * 64 - 4, y - 5, 8, 10); }
   for (let k = 0; k < 4; k++) {
-    p.fillRect(k * 64 + 26, 84, 12, 346);
-    p.lineWidth = 9; for (const [y, a] of [[116, Math.PI], [396, 0]]) { p.beginPath(); p.arc(k * 64 + 64, y, 32, a, a + Math.PI); p.stroke(); p.beginPath(); p.arc(k * 64, y, 32, a, a + Math.PI); p.stroke(); }
+    p.fillRect(k * 64 + 24, 84, 16, 346);
+    p.lineWidth = 12; for (const [y, a] of [[116, Math.PI], [396, 0]]) { p.beginPath(); p.arc(k * 64 + 64, y, 32, a, a + Math.PI); p.stroke(); p.beginPath(); p.arc(k * 64, y, 32, a, a + Math.PI); p.stroke(); }
   }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.anisotropy = 8;
-  return new THREE.MeshLambertMaterial({ map: t, alphaTest: .4, side: THREE.DoubleSide });
+  return new THREE.MeshLambertMaterial({ map: t, transparent: true, alphaTest: .05, side: THREE.DoubleSide }); // de beirada suave: cortada no alphaTest, tremia no celular
 }
 
 // a pintura do forro, vista de baixo: o sol de raios laranja e amarelos no meio do octógono e, nos panos inclinados, frisos paralelos
