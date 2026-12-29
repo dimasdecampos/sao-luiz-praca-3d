@@ -6,30 +6,30 @@ import { iluminar, luzDoSol } from './noite.js';
 import { BRISA, vento } from './vento.js';
 import { melhoria } from './melhorias.js';
 
-// O ritmo dos ipês: cada um tem o seu relógio. Vai abrindo as flores até ficar todo florido, solta as pétalas, que caem, forram o chão e somem, e recomeça.
-// VOLTA: segundos de uma florada à outra. A conta sai da hora do servidor: todos os aparelhos veem a mesma florada. ?florada=0.5 para o relógio ali (teste)
-// Na época de cair, as pétalas não caem o tempo todo: um punhado a cada HORA, durante PUNHADO segundos (pedido do usuário). 30 horas: a cada dia a praça está de um jeito
+// O ritmo dos ipês, na ordem da natureza (pedido do usuário, 29/12/2026): cada árvore floresce com os galhos nus (0 a .12), fica florida, solta as pétalas (de .34 a .5),
+// as folhas brotam (.46), ficam verdes, amarelam (.7), caem (.78 a .95), e ela fica nua até florir de novo. VOLTA: segundos de uma florada à outra.
+// As árvores da mesma cor florescem juntas, com um par de horas de diferença, e as cores se revezam: os rosas, os amarelos e por último os brancos, a cada terço da volta.
+// A conta sai da hora do servidor: todos os aparelhos veem a mesma florada. ?florada=0.2 para o relógio ali, contado pelos brancos (teste); os amarelos vão um terço adiante, e os rosas, dois
+// Pétalas e folhas não caem o tempo todo: um punhado a cada HORA, durante PUNHADO segundos (pedido do usuário)
 const SECAS = ['#c9a227', '#b5832a', '#d8b53c', '#9a6b2c'];
-const HORA = 3600, VOLTA = 30 * HORA, PUNHADO = 90, PETALAS = 650;
-// Os ipês brancos têm calendário próprio, de 48 horas e com folhas, na ordem da natureza: florescem com os galhos nus (0 a .12), ficam floridos, soltam as pétalas
-// (de .34 a .5), as folhas brotam (.46), ficam verdes, amarelam (.7), caem também de hora em hora (.78 a .95), e a árvore fica nua até florir de novo
-const VOLTA_BRANCO = 48 * HORA, FASE_BRANCO = 0.24, CAEM = 8; // CAEM: por quantas horas caem as pétalas, e depois as folhas
-// fase: em que ponto do relógio a árvore está; as dos ipês brancos vão somadas de 2, e as das folhas deles que caem, de 4
+const HORA = 3600, VOLTA = 48 * HORA, PUNHADO = 90, PETALAS = 650, CAEM = 8; // CAEM: por quantas horas caem as pétalas, e depois as folhas
+const FASE = { branco: .24, amarelo: .24 + 1 / 3, ipe: .24 + 2 / 3 };
+// fase: em que ponto do relógio a árvore está; a das folhas secas que caem vai somada de 2
 const FLORADA = `
   attribute float fase;
-  uniform float florada, branca;
-  float ponto() { return fract((fase > 1.5 ? branca : florada) + fase); }
-  float florido(float c) { return fase > 1.5 ? 1.15 * min(smoothstep(0., .12, c), 1. - smoothstep(.34, .52, c)) : .08 + 1.07 * min(smoothstep(0., .4, c), 1. - smoothstep(.6, .93, c)); }
+  uniform float florada;
+  float ponto() { return fract(florada + fase); }
+  float florido(float c) { return 1.15 * min(smoothstep(0., .12, c), 1. - smoothstep(.34, .52, c)); }
   float folhado(float c) { return 1.15 * min(smoothstep(.46, .6, c), 1. - smoothstep(.78, .95, c)); }
 `;
 // tronco: até que parte da altura vai sem galho; ramos: quantas moitas; moita: tamanho delas (parte do raio); folhas: ramos de folha por moita; tam: metros
 const JEITOS = {
   densa: { tronco: .27, ramos: 13, moita: .43, achata: .85, folhas: 27, tam: 1.15, cores: ['#4d7c31', '#5c8d39', '#416b2b', '#6b9a42'] },
   rala: { tronco: .4, ramos: 11, moita: .33, achata: .62, folhas: 16, tam: .95, cores: ['#7f9447', '#91a255', '#6c823b', '#a0a65c'] },
-  ipe: { tronco: .3, raminhos: 6, ramos: 15, moita: .3, achata: .7, folhas: 20, tam: .85, flor: true, cores: ['#d765a8', '#e585bd', '#c14d93', '#f09fcd'] },
-  amarelo: { tronco: .46, fino: .6, raminhos: 7, ramos: 13, moita: .3, achata: .9, folhas: 6, tam: .55, flor: true, cores: ['#f7c600', '#ffd721', '#eab000', '#ffe14d'] },
-  // foto do usuário, 28/12/2026: um de cada lado do busto; flores em bolas na ponta dos raminhos, copa que afina para cima. fase: os dois florescem juntos
-  branco: { tronco: .3, fino: .85, raminhos: 9, ramos: 17, moita: .3, achata: .8, folhas: 56, tam: .6, flor: true, bola: .24, claro: 1.22, afina: .34, fase: 2 + FASE_BRANCO, folhagem: { quantas: 17, tam: .8, cores: ['#6f9a45', '#7fa84f', '#5f8a3a'] }, cores: ['#fffaea', '#fff3da', '#fbeed2', '#fffdf6'] },
+  ipe: { tronco: .3, raminhos: 6, ramos: 15, moita: .3, achata: .7, folhas: 20, tam: .85, flor: true, folhagem: { quantas: 17, tam: .9, cores: ['#5f8d3a', '#6f9c44', '#527d33'] }, cores: ['#d765a8', '#e585bd', '#c14d93', '#f09fcd'] },
+  amarelo: { tronco: .46, fino: .6, raminhos: 7, ramos: 13, moita: .3, achata: .9, folhas: 11, tam: .6, flor: true, claro: 1.2, folhagem: { quantas: 12, tam: .75, cores: ['#7a9c40', '#8aab4a', '#698b38'] }, cores: ['#ffc800', '#ffd600', '#f9b800', '#ffe01a'] },
+  // foto do usuário, 28/12/2026: um de cada lado do busto; flores em bolas na ponta dos raminhos, copa que afina para cima.
+  branco: { tronco: .3, fino: .85, raminhos: 9, ramos: 17, moita: .3, achata: .8, folhas: 56, tam: .6, flor: true, bola: .24, claro: 1.22, afina: .34, folhagem: { quantas: 17, tam: .8, cores: ['#6f9a45', '#7fa84f', '#5f8a3a'] }, cores: ['#fffaea', '#fff3da', '#fbeed2', '#fffdf6'] },
   redonda: { tronco: .34, ramos: 8, moita: .52, achata: .95, folhas: 19, tam: .7, cores: ['#6fae3a', '#80c046', '#5d9a30', '#92cc55'] },
 };
 
@@ -126,13 +126,13 @@ export function bosque(cena, { sol, rumoSol }, fino = null) {
         }
       }
     }
-    const fase = (J.fase ?? semente * .618 % 1) + (J.fase ? Math.abs(x * z) % .05 : 0); // os brancos, com um par de horas de diferença entre si
+    const fase = (FASE[jeito] || 0) + Math.abs(x * z) % .05; // um par de horas de diferença entre as da mesma cor
     const vestir = (alvo, flor, folhas, tam, cores, claro) => { const inicio = alvo.i.length, mais = fino ? fino.denso(x, z, R) : 1; folhas = Math.round(folhas * mais); tam *= mais ** -.42;
     for (const m of moitas) for (let k = 0; k < folhas; k++) {
       // um ponto na casca da moita, mais para cima do que para baixo
       const h = sorte() * 1.75 - .75, g = sorte() * 6.283, l = Math.sqrt(Math.max(0, 1 - h * h)), d = .45 + Math.sqrt(sorte()) * .45; // sem passar muito dos raminhos: mais longe, a folha ficava solta no ar
       f.set(Math.cos(g) * l, h, Math.sin(g) * l); let px = m.x + f.x * m.r * d, py = Math.max(y + 2.1, m.y + f.y * m.r * d * J.achata), pz = m.z + f.z * m.r * d;
-      if (flor || J.folhagem) { const [sai, ponta] = um(m.pontas), k2 = J.bola ? .86 + .16 * sorte() : .55 + .5 * sorte(), s2 = J.bola || .16; px = sai.x + (ponta.x - sai.x) * k2 + f.x * s2; py = sai.y + (ponta.y - sai.y) * k2 + f.y * s2; pz = sai.z + (ponta.z - sai.z) * k2 + f.z * s2; } // flor nasce no raminho
+      if (J.flor) { const [sai, ponta] = um(m.pontas), k2 = J.bola ? .86 + .16 * sorte() : .55 + .5 * sorte(), s2 = J.bola || .16; px = sai.x + (ponta.x - sai.x) * k2 + f.x * s2; py = sai.y + (ponta.y - sai.y) * k2 + f.y * s2; pz = sai.z + (ponta.z - sai.z) * k2 + f.z * s2; } // flor nasce no raminho
       // a luz: como se a copa fosse redonda, e mais escuro para dentro e para baixo
       const nx = f.x * .6 + (px - x) / R * .6, ny = f.y * .6 + (py - cy) / meia * .5 + .25, nz = f.z * .6 + (pz - z) / R * .6, nl = Math.hypot(nx, ny, nz) || 1;
       const fora = Math.min(1, Math.hypot((px - x) / R, (py - cy) / meia, (pz - z) / R)), luz = (.68 + .5 * fora * fora + .16 * (py - cy) / meia) * (.85 + .3 * d) * (.88 + sorte() * .24);
@@ -143,7 +143,7 @@ export function bosque(cena, { sol, rumoSol }, fino = null) {
       const q = alvo.p.length / 3;
       if (fino) { // quatro triângulos em volta de um meio saltado: o ramo não é chapado
         for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1], [0, 0]]) { const s = u ? 0 : .34, dx = (a.x * u + b.x * v + e.x * s) * t, dy = (a.y * u + b.y * v + e.y * s) * t, dz = (a.z * u + b.z * v + e.z * s) * t; alvo.p.push(px + dx, py + dy, pz + dz); alvo.canto.push(dx, dy, dz); alvo.n.push(nx / nl, ny / nl, nz / nl); alvo.c.push(cor.r, cor.g, cor.b); alvo.uv.push((u + 1) / 2, (v + 1) / 2); alvo.dono.push(x, z, R, 0); }
-        if (flor || J.folhagem) { const v = sorte(); for (let c = 0; c < 5; c++) { alvo.vez.push(v); alvo.fase.push(fase); } }
+        if (J.flor) { const v = sorte(); for (let c = 0; c < 5; c++) { alvo.vez.push(v); alvo.fase.push(fase); } }
         alvo.i.push(q, q + 1, q + 4, q + 1, q + 2, q + 4, q + 2, q + 3, q + 4, q + 3, q, q + 4); continue;
       }
       for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { alvo.p.push(px + (a.x * u + b.x * v) * t, py + (a.y * u + b.y * v) * t, pz + (a.z * u + b.z * v) * t); alvo.canto.push((a.x * u + b.x * v) * t, (a.y * u + b.y * v) * t, (a.z * u + b.z * v) * t); alvo.n.push(nx / nl, ny / nl, nz / nl); alvo.c.push(cor.r, cor.g, cor.b); alvo.uv.push((u + 1) / 2, (v + 1) / 2); }
@@ -155,26 +155,26 @@ export function bosque(cena, { sol, rumoSol }, fino = null) {
     for (const k of ordem) for (let q = 0; q < 6; q++) alvo.i.push(minhas[k * 6 + q]);
     const lugar = []; ordem.forEach((k, q) => { lugar[k] = q / n; }); // o lugar de cada folha na fila: diz a que distância ela entra
     for (let q = 0; q < n * 4; q++) alvo.dono.push(x, z, R, lugar[q >> 2]);
-    if (flor || J.folhagem) for (let q = 0; q < n; q++) { const v = sorte(); for (let c = 0; c < 4; c++) { alvo.vez.push(v); alvo.fase.push(fase); } }
+    if (J.flor) for (let q = 0; q < n; q++) { const v = sorte(); for (let c = 0; c < 4; c++) { alvo.vez.push(v); alvo.fase.push(fase); } }
     return [inicio, alvo.i.length]; };
     const alvo = J.flor ? flores : verdes, copa = vestir(alvo, J.flor, J.folhas, J.tam, J.cores, J.claro || 1);
     if (J.flor && !fino) { // na foto, as pétalas são as mesmas do jogo
-      const caem = Math.round(PETALAS * R * R / 12), secas = J.folhagem ? Math.round(caem * .45) : 0;
+      const caem = Math.round(PETALAS * R * R / 12), secas = Math.round(caem * .45);
       for (let k = 0; k < caem + secas; k++) {
         const seca = k >= caem; // cada pétala: de onde sai (na copa), onde pousa e em que ponto da florada se solta
         const m = um(moitas), g = sorte() * 6.283, d = Math.sqrt(sorte()) * m.r, px = m.x + Math.cos(g) * d, pz = m.z + Math.sin(g) * d, vento = sorte() * 6.283, w = sorte() * 1.1, fx = px + Math.cos(vento) * w, fz = pz + Math.sin(vento) * w;
-        const solta = J.folhagem ? (seca ? .78 : .34) + (Math.floor(sorte() * CAEM) * HORA + sorte() * PUNHADO) / VOLTA_BRANCO : .56 + (Math.floor(sorte() * 11) * HORA + sorte() * PUNHADO) / VOLTA, giro = sorte() * 6.283, t = (seca ? .1 : .07) + sorte() * .035, q = petalas.p.length / 3; cor.set(um(seca ? SECAS : J.cores)).multiplyScalar(.9 + sorte() * .2);
+        const solta = (seca ? .78 : .34) + (Math.floor(sorte() * CAEM) * HORA + sorte() * PUNHADO) / VOLTA, giro = sorte() * 6.283, t = (seca ? .1 : .07) + sorte() * .035, q = petalas.p.length / 3; cor.set(um(seca ? SECAS : J.cores)).multiplyScalar(.9 + sorte() * .2);
         for (const c of [0, 1, 2, 3]) { const a = giro + c * 1.571, l = t; petalas.uv.push(Math.cos(c * 1.571), Math.sin(c * 1.571)); petalas.p.push(fx, chao(fx, fz) + .035, fz); petalas.dono.push(px, m.y - .1 * m.r, pz); petalas.canto.push(Math.cos(a) * l, 0, Math.sin(a) * l); petalas.n.push(0, 1, 0); petalas.c.push(cor.r, cor.g, cor.b); petalas.vez.push(solta); petalas.fase.push(fase + (seca ? 2 : 0)); }
         petalas.i.push(q, q + 2, q + 1, q, q + 3, q + 2);
       }
     }
     prontas.push({ x, z, R, alvo, lenho: [desde[0], lenho.i.length], finos: [desde[1], finos.i.length], folhas: copa, parte: 1 });
-    if (J.folhagem) prontas.push({ x, z, R, alvo: novas, lenho: [0, 0], finos: [0, 0], folhas: vestir(novas, false, J.folhagem.quantas, J.folhagem.tam, J.folhagem.cores, 1), parte: 1 });
+    if (J.flor) prontas.push({ x, z, R, alvo: novas, lenho: [0, 0], finos: [0, 0], folhas: vestir(novas, false, J.folhagem.quantas, J.folhagem.tam, J.folhagem.cores, 1), parte: 1 });
     return { moitas, forquilha, grossura };
   }
   // a cada quadro: folhas todas até PERTO metros do boneco (ou da câmera), diminuindo até LONGE; as que sobram crescem um pouco, para a copa não murchar.
   // SURGE: a faixa em que cada folha cresce de nada até inteira; FOLGA: quanto a lista leva a mais, para não ser refeita a cada passo
-  const PERTO = 14, LONGE = 38, MINIMO = .4, SURGE = .14, FOLGA = .06, malhas = [], foco = fino ? fino.foco : { boneco: { value: new V() }, olho: { value: new V() }, aperto: { value: 0 }, florada: { value: 0 }, branca: { value: 0 }, ...luzDoSol };
+  const PERTO = 14, LONGE = 38, MINIMO = .4, SURGE = .14, FOLGA = .06, malhas = [], foco = fino ? fino.foco : { boneco: { value: new V() }, olho: { value: new V() }, aperto: { value: 0 }, florada: { value: 0 }, ...luzDoSol };
   luzDoSol.paraSol.value = sol.shadow.matrix; luzDoSol.rumoSol.value = rumoSol;
   function pronto() {
     const malha = (d, mat, todos) => {
@@ -215,9 +215,9 @@ export function bosque(cena, { sol, rumoSol }, fino = null) {
       if (flor && !fino) { // as pétalas que caem
         const solta = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -8 }); // na frente do piso, que também é puxado (praca.js)
         solta.onBeforeCompile = sh => {
-          iluminar(sh, false); sh.uniforms.florada = foco.florada; sh.uniforms.branca = foco.branca;
+          iluminar(sh, false); sh.uniforms.florada = foco.florada;
           sh.vertexShader = 'varying vec2 vFlor;\nvarying float vSeca;\nattribute vec3 canto, dono;\nattribute float vez;\n' + FLORADA + sh.vertexShader.replace('#include <begin_vertex>', `
-            vSeca = step(3.5, fase); float idade = fract(ponto() - vez + 1.) * (fase > 1.5 ? ${VOLTA_BRANCO.toFixed(1)} : ${VOLTA.toFixed(1)}), dura = 5. + 4. * fract(position.x * 91.7), cai = clamp(idade / dura, 0., 1.), ar = 1. - cai, gira = (idade * 2.6 + position.z * 60.) * step(cai, .999);
+            vSeca = step(1.5, fase); float idade = fract(ponto() - vez + 1.) * ${VOLTA.toFixed(1)}, dura = 5. + 4. * fract(position.x * 91.7), cai = clamp(idade / dura, 0., 1.), ar = 1. - cai, gira = (idade * 2.6 + position.z * 60.) * step(cai, .999);
             float fica = smoothstep(0., .4, idade) * (1. - smoothstep(14000., 18000., idade)); // some do chão depois de umas 4 horas
             vec3 transformed = mix(dono, position, vec3(cai, cai, cai)) + vec3(sin(idade * 1.7 + position.x * 50.), 0., cos(idade * 1.3 + position.z * 70.)) * .35 * ar * cai * 2.;
             transformed += vec3(canto.x * cos(gira), canto.x * sin(gira), canto.z) * fica; vFlor = uv;`);
@@ -239,8 +239,7 @@ export function bosque(cena, { sol, rumoSol }, fino = null) {
   function cuidar(boneco, camera, sofre = 0, agora = 0, ja = false) {
     // o aperto muda devagar (uns 6 segundos de ponta a ponta), senão as copas todas mudavam de uma vez
     const passo = Math.min(.1, Math.max(0, (agora - antes) / 1000)) / 6; antes = agora; pressao = ja || pressao < 0 ? sofre : pressao + Math.max(-passo, Math.min(passo, sofre - pressao)); const aperto = pressao;
-    if (vez) foco.florada.value = Number.isFinite(PARADA) ? PARADA : agora / 1000 / VOLTA % 1; else foco.florada.value = .5;
-    foco.branca.value = Number.isFinite(PARADA) ? PARADA - FASE_BRANCO : agora / 1000 / VOLTA_BRANCO % 1;
+    foco.florada.value = Number.isFinite(PARADA) ? PARADA - FASE.branco : agora / 1000 / VOLTA % 1;
     foco.mapaSol.value = sol.shadow.map ? sol.shadow.map.texture : null; foco.temSol.value = sol.shadow.map ? 1 : 0;
     foco.boneco.value.copy(boneco); foco.olho.value.copy(camera); foco.aperto.value = aperto;
     vez++; if (espera) { espera--; lista = true; return; }
