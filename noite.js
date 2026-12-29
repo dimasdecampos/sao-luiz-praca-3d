@@ -12,13 +12,15 @@ import { melhoria, aoMudar } from './melhorias.js';
 const LAT = -23.222, LON = -45.311, GRAU = Math.PI / 180;
 const MAPA = { x0: -112, z0: -112, x1: 124, z1: 116, nx: 384, nz: 372, base: -10, faixa: 50 }; // faixa: alturas de base a base + faixa, em metros
 const vazia = () => ({ value: new THREE.DataTexture(new Uint8Array(4), 1, 1) });
+// os pontos de luz: a altura da imagem, em pontos, e se é a foto ultrarrealista (ultra.js), que soma a luz antes de passar pela cor de foto
+export const halos = { alto: { value: 1 }, naFoto: { value: 0 } };
 const comum = { noite: { value: 0 }, luzes: vazia() };
 // o mapa de sombras, para consultar numa ponta e não em cada ponto da tela (aqui e em arvores.js, que o mantém em dia)
 export const luzDoSol = { mapaSol: { value: null }, paraSol: { value: new THREE.Matrix4() }, rumoSol: { value: new THREE.Vector3(0, 1, 0) }, temSol: { value: 0 } };
 
 // A luz que bate no chão e volta para a parede, com a cor do chão. piso: a praça vista de cima, bem pequena: a cor do chão e, na opacidade, a altura dele.
 // Cada ponta de parede olha o chão à sua frente, em dois lugares, e leva um pouco daquela cor, se ali bate sol; no pé da parede é mais forte
-const rebatida = { piso: vazia(), cantoPiso: { value: new THREE.Vector4(0, 0, 1, 1) }, alturaPiso: { value: new THREE.Vector2(0, 1) }, rebate: { value: new THREE.Vector3() } };
+export const rebatida = { piso: vazia(), cantoPiso: { value: new THREE.Vector4(0, 0, 1, 1) }, alturaPiso: { value: new THREE.Vector2(0, 1) }, rebate: { value: new THREE.Vector3() } };
 const FORCA = 2.2; // 1 seria a conta da luz de verdade: quase não se via
 const REBATIDA = `uniform sampler2D mapaSol, piso; uniform mat4 paraSol; uniform vec3 rumoSol, rebate; uniform float temSol; uniform vec4 cantoPiso; uniform vec2 alturaPiso; varying vec4 vRebate;
 vec4 chaoEm(vec2 p) {
@@ -116,7 +118,7 @@ export function noite({ cena, area, renderer, ceu: { hemisferio, sol }, moverSol
   const mapa = new THREE.DataTexture(px, nx, nz); mapa.magFilter = mapa.minFilter = THREE.LinearFilter; mapa.needsUpdate = true; comum.luzes.value = mapa;
 
   // ---------- pontos de luz: halos dos lampiões, luzes de Natal e estrelas ----------
-  const u = { noite: comum.noite, tempo: { value: 0 }, alto: { value: 1 } };
+  const u = { noite: comum.noite, tempo: { value: 0 }, ...halos };
   const material = estrelas => new THREE.ShaderMaterial({
     uniforms: u, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, // soma luz, sem mexer na transparência
     vertexShader: `attribute vec3 cor; attribute float tam; attribute float fase; uniform float noite, tempo, alto; varying vec3 vCor; varying float vMiolo;
@@ -126,8 +128,8 @@ export function noite({ cena, area, renderer, ceu: { hemisferio, sol }, moverSol
         float px = tam * alto * projectionMatrix[1][1] * .5 / max(.1, -p.z); gl_PointSize = clamp(px, 2.5, 220.);
         vMiolo = fase < 0. ? .12 : .3; vCor = cor * noite * (fase < 0. ? .75 : .72 + .28 * sin(tempo * 1.5 + fase)) * clamp(px / 2.5, .35, 1.);`}
       }`,
-    fragmentShader: `varying vec3 vCor; varying float vMiolo;
-      void main() { float d = length(gl_PointCoord - .5) * 2.; if (d > 1.) discard; float h = 1. - d; gl_FragColor = vec4(vCor * (${estrelas ? 'h' : 'smoothstep(vMiolo, vMiolo * .4, d) + h * h * .5'}), 1.); }`,
+    fragmentShader: `uniform float naFoto; varying vec3 vCor; varying float vMiolo;
+      void main() { float d = length(gl_PointCoord - .5) * 2.; if (d > 1.) discard; float h = 1. - d; gl_FragColor = vec4(vCor * (${estrelas ? 'h' : 'smoothstep(vMiolo, vMiolo * .4, d) + h * h * .5'}), 1.); if (naFoto > 0.) gl_FragColor.rgb = pow(gl_FragColor.rgb, vec3(2.2)) * 1.8; }`,
   });
   const nuvem = (l, estrelas) => {
     const g = new THREE.BufferGeometry(), por = (nome, v, n) => g.setAttribute(nome, new THREE.Float32BufferAttribute(v, n)), c = new THREE.Color();

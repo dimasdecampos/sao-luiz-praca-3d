@@ -547,5 +547,5 @@ export function praca(cena, sup, d, { sol, rumoSol, celular, aniso }) {
       },
     };
   });
-  return { rebater: piso => rebater(tela, X0, Z0, X1, Z1, piso), cuidar: mata.cuidar, copasInteiras: mata.inteiras, escurecer, monumento: BUSTO, postes, altos, arvores, tufos, chao, altura, obstaculos, copas: esferas, naPraca: (x, z) => dentro(parque, x, z), bloqueio: (x, z) => canteiro(x, z) || nosCanteiros(x, z, .4) || dentro(MURO_DO_RECANTO, x, z) || aPoligono(MURO_DO_RECANTO, x, z) < .4, barra, bancos: sentaveis }; // bloqueio(x, z): dentro de um canteiro (o boneco não entra)
+  return { rebater: piso => rebater(tela, X0, Z0, X1, Z1, piso), mata, cuidar: mata.cuidar, copasInteiras: mata.inteiras, escurecer, monumento: BUSTO, postes, altos, arvores, tufos, chao, altura, obstaculos, copas: esferas, naPraca: (x, z) => dentro(parque, x, z), bloqueio: (x, z) => canteiro(x, z) || nosCanteiros(x, z, .4) || dentro(MURO_DO_RECANTO, x, z) || aPoligono(MURO_DO_RECANTO, x, z) < .4, barra, bancos: sentaveis }; // bloqueio(x, z): dentro de um canteiro (o boneco não entra)
 }

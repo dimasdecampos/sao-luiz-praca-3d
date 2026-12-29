@@ -130,6 +130,9 @@ button.linha:hover { background: var(--nevoa); }
 .gesto { width: 92px; padding: 8px 4px; border: 0; border-radius: 16px; background: var(--nevoa); font-weight: 700; font-size: .82rem; cursor: pointer; }
 .gesto i { display: block; font-style: normal; font-size: 1.9rem; line-height: 1.25; }
 .gesto:hover { background: #dfe8f5; }
+.foto-tipos .gesto { width: 138px; padding: 11px 6px; } .foto-tipos b, .foto-tipos small { display: block; } .foto-tipos small { margin-top: 2px; font-weight: 500; opacity: .75; }
+.foto-revelando { position: absolute; inset: 0; z-index: 9; display: flex; align-items: flex-end; justify-content: center; padding: 0 12px max(18px, env(safe-area-inset-bottom)); touch-action: none; }
+.foto-revelando > div { padding: 14px 20px; border-radius: 20px; background: #fff; color: #14233f; box-shadow: var(--alta); text-align: center; } .foto-revelando p { margin: 0; font-weight: 700; } .foto-revelando .chip { margin-top: 12px; }
 
 /* conversa */
 .vista-frases { gap: 8px; }

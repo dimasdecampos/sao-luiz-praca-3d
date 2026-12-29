@@ -77,11 +77,14 @@ float faceDirection = 1.; vec3 normal = normalize(vNormal); vec3 nonPerturbedNor
       reflectedLight.directDiffuse += directionalLights[0].color * diffuseColor.rgb * vec3(1.1, 1.05, .6) * vContra * RECIPROCAL_PI;
     #endif`);
 }
-export function bosque(cena, { sol, rumoSol }) {
+// fino: só na foto ultrarrealista (ultra.js), que refaz as mesmas árvores com mais capricho: { foco, galho, denso, folha, flor, casca, luz }
+export function bosque(cena, { sol, rumoSol }, fino = null) {
+  const pedidos = []; // o que foi plantado, para a foto plantar de novo
   const novo = () => ({ p: [], n: [], c: [], uv: [], i: [], canto: [], dono: [], vez: [], fase: [] }), prontas = [], lenho = novo(), finos = novo(), verdes = novo(), novas = novo(), flores = novo(), petalas = novo(); // finos: os raminhos da ponta; novas: as folhas dos ipês brancos, que vêm e vão
   const V = THREE.Vector3, cor = new THREE.Color(), a = new V(), b = new V(), e = new V(), f = new V();
   // um galho curvo, do ponto de ao ponto ate, passando perto de meio, afinando de r0 a r1
-  function galho(de, meio, ate, r0, r1, sorte, partes = 4, lados = 6, em = lenho) {
+  function galho(de, meio, ate, r0, r1, sorte, partes = 4, lados = 6, em = lenho, pe = false) {
+    if (fino) { for (let k = (partes + 1) * lados; k > 0; k--) sorte(); fino.galho(em, de, meio, ate, r0, r1, partes, lados, pe); return; } // gasta os mesmos sorteios: a árvore sai igual
     const curva = new THREE.QuadraticBezierCurve3(de, meio, ate), ini = em.p.length / 3;
     // de lado para a curva inteira: assim o galho não torce no meio
     const lado = new V().subVectors(meio, de).cross(new V().subVectors(ate, meio)); if (lado.length() < .002) lado.subVectors(ate, de).cross(new V(.31, .2, .93)); lado.normalize();
@@ -96,11 +99,12 @@ export function bosque(cena, { sol, rumoSol }) {
     }
   }
   // x, y, z: o pé; R: raio da copa; H: altura toda. Devolve as moitas da copa (as luzes de Natal e o clique usam)
-  function plantar({ x, y, z, R, H, jeito, semente, chao }) {
+  function plantar(pedido) {
+    const { x, y, z, R, H, jeito, semente, chao } = pedido; pedidos.push(pedido);
     const J = JEITOS[jeito], desde = [lenho.i.length, finos.i.length]; let s = 1 + semente * 7919; const sorte = () => (s = (s * 16807) % 2147483647) / 2147483647, um = l => l[Math.floor(sorte() * l.length)]; for (let i = 0; i < 5; i++) sorte();
     const forquilha = H * J.tronco, grossura = (.07 + H * .01 + R * .011) * (J.fino || 1), baixo = forquilha + H * .04, meia = (H - baixo) / 2, cy = y + baixo + meia, porte = Math.max(1, R / 4), rm = R * J.moita / Math.sqrt(porte), ramos = Math.round(J.ramos * porte ** 1.2); // árvore grande: mais moitas, e menores
     const pe = new V(x, y - .1, z), topo = new V(x + (sorte() - .5) * .5, y + forquilha, z + (sorte() - .5) * .5);
-    galho(pe, new V((x + topo.x) / 2 + (sorte() - .5) * .35, y + forquilha * .5, (z + topo.z) / 2 + (sorte() - .5) * .35), topo, grossura * 1.25, grossura * .8, sorte, 5, 8);
+    galho(pe, new V((x + topo.x) / 2 + (sorte() - .5) * .35, y + forquilha * .5, (z + topo.z) / 2 + (sorte() - .5) * .35), topo, grossura * 1.25, grossura * .8, sorte, 5, 8, lenho, true);
     // as moitas, em espiral pela beira da copa, de baixo para cima
     const moitas = Array.from({ length: ramos }, (_, i) => {
       const t = (i + .6) / ramos, h = -.85 + 1.75 * t, larg = Math.sqrt(Math.max(0, 1 - h * h * .92)) * (1 - (J.afina || 0) * Math.max(0, h + .3)), g = i * 2.4 + sorte() * .7, d = (R - rm * .85) * larg * (.8 + sorte() * .28), r = rm * (.8 + sorte() * .4);
@@ -123,7 +127,7 @@ export function bosque(cena, { sol, rumoSol }) {
       }
     }
     const fase = (J.fase ?? semente * .618 % 1) + (J.fase ? Math.abs(x * z) % .05 : 0); // os brancos, com um par de horas de diferença entre si
-    const vestir = (alvo, flor, folhas, tam, cores, claro) => { const inicio = alvo.i.length;
+    const vestir = (alvo, flor, folhas, tam, cores, claro) => { const inicio = alvo.i.length, mais = fino ? fino.denso(x, z, R) : 1; folhas = Math.round(folhas * mais); tam *= mais ** -.42;
     for (const m of moitas) for (let k = 0; k < folhas; k++) {
       // um ponto na casca da moita, mais para cima do que para baixo
       const h = sorte() * 1.75 - .75, g = sorte() * 6.283, l = Math.sqrt(Math.max(0, 1 - h * h)), d = .45 + Math.sqrt(sorte()) * .45; // sem passar muito dos raminhos: mais longe, a folha ficava solta no ar
@@ -137,9 +141,15 @@ export function bosque(cena, { sol, rumoSol }) {
       const t = tam * (.75 + sorte() * .5) * .5; e.set(f.x + (sorte() - .5) * 1.5, f.y + (sorte() - .5) * 1.5, f.z + (sorte() - .5) * 1.5).normalize();
       a.set(sorte() - .5, sorte() - .5, sorte() - .5).cross(e).normalize(); b.crossVectors(e, a);
       const q = alvo.p.length / 3;
+      if (fino) { // quatro triângulos em volta de um meio saltado: o ramo não é chapado
+        for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1], [0, 0]]) { const s = u ? 0 : .34, dx = (a.x * u + b.x * v + e.x * s) * t, dy = (a.y * u + b.y * v + e.y * s) * t, dz = (a.z * u + b.z * v + e.z * s) * t; alvo.p.push(px + dx, py + dy, pz + dz); alvo.canto.push(dx, dy, dz); alvo.n.push(nx / nl, ny / nl, nz / nl); alvo.c.push(cor.r, cor.g, cor.b); alvo.uv.push((u + 1) / 2, (v + 1) / 2); alvo.dono.push(x, z, R, 0); }
+        if (flor || J.folhagem) { const v = sorte(); for (let c = 0; c < 5; c++) { alvo.vez.push(v); alvo.fase.push(fase); } }
+        alvo.i.push(q, q + 1, q + 4, q + 1, q + 2, q + 4, q + 2, q + 3, q + 4, q + 3, q, q + 4); continue;
+      }
       for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { alvo.p.push(px + (a.x * u + b.x * v) * t, py + (a.y * u + b.y * v) * t, pz + (a.z * u + b.z * v) * t); alvo.canto.push((a.x * u + b.x * v) * t, (a.y * u + b.y * v) * t, (a.z * u + b.z * v) * t); alvo.n.push(nx / nl, ny / nl, nz / nl); alvo.c.push(cor.r, cor.g, cor.b); alvo.uv.push((u + 1) / 2, (v + 1) / 2); }
       alvo.i.push(q, q + 1, q + 2, q, q + 2, q + 3);
     }
+    if (fino) return [inicio, alvo.i.length];
     // folhas embaralhadas: desenhar só o começo da lista dá a mesma copa, mais rala
     const minhas = alvo.i.splice(inicio), n = minhas.length / 6, ordem = Array.from({ length: n }, (_, k) => k); for (let k = n - 1; k > 0; k--) { const q = Math.floor(sorte() * (k + 1)); [ordem[k], ordem[q]] = [ordem[q], ordem[k]]; }
     for (const k of ordem) for (let q = 0; q < 6; q++) alvo.i.push(minhas[k * 6 + q]);
@@ -148,7 +158,7 @@ export function bosque(cena, { sol, rumoSol }) {
     if (flor || J.folhagem) for (let q = 0; q < n; q++) { const v = sorte(); for (let c = 0; c < 4; c++) { alvo.vez.push(v); alvo.fase.push(fase); } }
     return [inicio, alvo.i.length]; };
     const alvo = J.flor ? flores : verdes, copa = vestir(alvo, J.flor, J.folhas, J.tam, J.cores, J.claro || 1);
-    if (J.flor) {
+    if (J.flor && !fino) { // na foto, as pétalas são as mesmas do jogo
       const caem = Math.round(PETALAS * R * R / 12), secas = J.folhagem ? Math.round(caem * .45) : 0;
       for (let k = 0; k < caem + secas; k++) {
         const seca = k >= caem; // cada pétala: de onde sai (na copa), onde pousa e em que ponto da florada se solta
@@ -164,7 +174,7 @@ export function bosque(cena, { sol, rumoSol }) {
   }
   // a cada quadro: folhas todas até PERTO metros do boneco (ou da câmera), diminuindo até LONGE; as que sobram crescem um pouco, para a copa não murchar.
   // SURGE: a faixa em que cada folha cresce de nada até inteira; FOLGA: quanto a lista leva a mais, para não ser refeita a cada passo
-  const PERTO = 14, LONGE = 38, MINIMO = .4, SURGE = .14, FOLGA = .06, malhas = [], foco = { boneco: { value: new V() }, olho: { value: new V() }, aperto: { value: 0 }, florada: { value: 0 }, branca: { value: 0 }, ...luzDoSol };
+  const PERTO = 14, LONGE = 38, MINIMO = .4, SURGE = .14, FOLGA = .06, malhas = [], foco = fino ? fino.foco : { boneco: { value: new V() }, olho: { value: new V() }, aperto: { value: 0 }, florada: { value: 0 }, branca: { value: 0 }, ...luzDoSol };
   luzDoSol.paraSol.value = sol.shadow.matrix; luzDoSol.rumoSol.value = rumoSol;
   function pronto() {
     const malha = (d, mat, todos) => {
@@ -177,19 +187,19 @@ export function bosque(cena, { sol, rumoSol }) {
       const o = new THREE.Mesh(g, mat); o.castShadow = true; cena.add(o); malhas.push([d, o, new Uint32Array(todos)]); return o;
     };
     // madeira: os galhos e os raminhos numa malha só
-    const base = lenho.p.length / 3; for (const k of ['p', 'n', 'c']) for (const v of finos[k]) lenho[k].push(v);
+    const base = lenho.p.length / 3; for (const k of ['p', 'n', 'c', 'uv']) for (const v of finos[k]) lenho[k].push(v);
     const grossos = lenho.i.length; for (const v of finos.i) lenho.i.push(v + base); for (const t of prontas) t.finos = t.finos.map(v => v + grossos);
-    const pau = malha(lenho, new THREE.MeshLambertMaterial({ vertexColors: true }), lenho.i); if (pau) pau.receiveShadow = true;
+    const pau = malha(lenho, fino ? fino.casca() : new THREE.MeshLambertMaterial({ vertexColors: true }), lenho.i); if (pau) pau.receiveShadow = true;
     for (const [d, flor] of [[verdes, false], [novas, false], [flores, true]]) {
       if (!d.i.length) continue;
-      const mat = new THREE.MeshLambertMaterial({ map: ramo(flor), vertexColors: true, alphaTest: .4, side: THREE.DoubleSide });
+      const mat = new THREE.MeshLambertMaterial({ map: fino ? (flor ? fino.flor : fino.folha) : ramo(flor), vertexColors: true, alphaTest: .4, side: THREE.DoubleSide });
       if (flor) mat.defines = { FLOR: 1 }; else if (d === novas) mat.defines = { NOVA: 1 };
       mat.onBeforeCompile = sh => {
         // nas flores brancas o miolo é amarelado (o desenho é cinza, e nelas parecia sujeira)
         if (flor) sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n  if (min(vColor.g, vColor.b) > .7 * vColor.r) diffuseColor.rgb = mix(vec3(.62, .47, .2), diffuseColor.rgb, smoothstep(.24, .42, diffuseColor.r));');
         folhaAoSol(sh, foco, `
           float longe = min(distance(boneco.xz, dono.xy), length(vec3(olho.xz - dono.xy, max(0., olho.y - boneco.y - 9.)))) - dono.z;
-          float parte = (1. - ${(1 - MINIMO).toFixed(2)} * clamp((longe - ${PERTO.toFixed(1)}) / ${(LONGE - PERTO).toFixed(1)}, 0., 1.)) * (1. - .35 * aperto);
+          float parte = ${fino ? '1.; //' : ''} (1. - ${(1 - MINIMO).toFixed(2)} * clamp((longe - ${PERTO.toFixed(1)}) / ${(LONGE - PERTO).toFixed(1)}, 0., 1.)) * (1. - .35 * aperto);
           float tamanho = pow(parte, -.35) * smoothstep(0., 1., (parte * ${(1 + SURGE).toFixed(2)} - dono.w) / ${SURGE.toFixed(2)});
           #ifdef FLOR
             float aberta = florido(ponto()); tamanho *= smoothstep(vez - .02, vez + .13, aberta); // as flores abrem uma a uma, e se vão uma a uma
@@ -200,8 +210,9 @@ export function bosque(cena, { sol, rumoSol }) {
           #endif
           vec3 transformed = position + canto * (tamanho - 1.) + brisa(position, .085);`,
           'attribute vec3 canto;\nattribute vec4 dono;\nuniform vec3 boneco, olho;\nuniform float aperto;\n#if defined(FLOR) || defined(NOVA)\nattribute float vez;\n' + FLORADA + '#endif\n');
+        fino?.luz(sh, flor);
       };
-      if (flor) { // as pétalas que caem
+      if (flor && !fino) { // as pétalas que caem
         const solta = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -8 }); // na frente do piso, que também é puxado (praca.js)
         solta.onBeforeCompile = sh => {
           iluminar(sh, false); sh.uniforms.florada = foco.florada; sh.uniforms.branca = foco.branca;
@@ -252,5 +263,8 @@ export function bosque(cena, { sol, rumoSol }) {
     for (const [d, o, todos] of malhas) if (d !== petalas) { o.geometry.index.array.set(todos); o.geometry.index.needsUpdate = true; o.geometry.setDrawRange(0, todos.length); }
     espera = 1;
   }
-  return { plantar, pronto, cuidar, inteiras, luz: { mapaSol: foco.mapaSol, paraSol: foco.paraSol, rumoSol: foco.rumoSol, temSol: foco.temSol } };
+  // para a foto: as mesmas árvores, refeitas em outro grupo (uma por passo), e as do jogo escondidas enquanto isso
+  function* fina(grupo, capricho) { const b = bosque(grupo, { sol, rumoSol }, { ...capricho, foco }); for (const p of pedidos) { b.plantar(p); yield; } b.pronto(); }
+  const esconder = sim => { for (const [d, o] of malhas) if (d !== petalas) o.visible = !sim; };
+  return { fina, esconder, get quantas() { return pedidos.length; }, plantar, pronto, cuidar, inteiras, luz: { mapaSol: foco.mapaSol, paraSol: foco.paraSol, rumoSol: foco.rumoSol, temSol: foco.temSol } };
 }

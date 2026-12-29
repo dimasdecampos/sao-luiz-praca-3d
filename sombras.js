@@ -45,5 +45,6 @@ export function sombrasDeGente(renderer, cena, rumoSol) {
     renderer.setRenderTarget(alvo); renderer.setClearColor(cor, alfa); renderer.autoClear = auto; renderer.shadowMap.needsUpdate = refazer; palco.children = [];
   };
 }
+export const fazemSombra = grupo => quem.includes(grupo);
 // quem sai da praça (uma pessoa que foi embora, um boneco trocado) deixa de ser lembrado
 export const semSombra = grupo => { const i = quem.indexOf(grupo); if (i >= 0) quem.splice(i, 1); };

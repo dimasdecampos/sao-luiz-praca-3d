@@ -32,7 +32,7 @@ import { enfeitar } from './enfeites.js';
 import { bichos, lugares } from './bichos.js';
 import { cameraLivre } from './camera-livre.js';
 import { gestos, GESTO } from './gestos.js';
-import { sombrasDeGente } from './sombras.js';
+import { fazemSombra, sombrasDeGente } from './sombras.js';
 import { melhoria, aoMudar, quadroFeito, painelDeMelhorias, ritmo, anotarPeso } from './melhorias.js';
 import { rede, velocidade } from './carga.js';
 import { podeCapturar, capturar } from './captura.js';
@@ -158,9 +158,11 @@ export async function criarCidade(area, avancar = async () => {}) {
   const refazerSombras = () => { largo?.copasInteiras(); renderer.shadowMap.needsUpdate = true; };
   const moverSol = rumo => {
     if (rumoSol.lengthSq() && rumoSol.angleTo(rumo) < .02) return; // pouco mais de um grau: uns cinco minutos
+    apontar(rumo); refazerSombras();
+  };
+  const apontar = rumo => { // a luz e a caixa da sombra naquele rumo (a foto ultrarrealista aponta para o céu inteiro: ultra.js)
     rumoSol.copy(rumo); sol.target.position.set(10, PLANO, 5); sol.position.copy(sol.target.position).addScaledVector(rumo, 300);
     const alto = SOMBRA * rumo.y + 24 * Math.sqrt(1 - rumo.y * rumo.y); Object.assign(sol.shadow.camera, { left: -SOMBRA, right: SOMBRA, top: alto, bottom: -alto, near: 150, far: 450 }); sol.shadow.camera.updateProjectionMatrix();
-    refazerSombras();
   };
 
   // ---------- chão: o terreno de verdade pintado com pasto, matas, ruas e o rio ----------
@@ -538,7 +540,9 @@ export async function criarCidade(area, avancar = async () => {}) {
 
   // a foto sai logo depois de um quadro desenhado (antes disso a imagem ainda não existe, depois já foi embora)
   let revelar = null, mini = null;
+  let pronta = null; // a foto ultrarrealista espera um quadro com tudo no lugar, e leva uma cópia da câmera
   const fotografou = () => {
+    if (pronta) { const c = camera.clone(); c.updateMatrixWorld(); pronta(c); pronta = null; }
     video?.anotar(antes, cena.fog.far); if (mini) { mini(miudo()); mini = null; } if (!revelar) return; const d = renderer.domElement, c = document.createElement('canvas'), g = c.getContext('2d'); c.width = d.width; c.height = d.height;
     ceu.pintar(g, c.width, c.height); g.drawImage(d, 0, 0);
     assinar(g, c); revelar(c); revelar = null;
@@ -557,7 +561,25 @@ export async function criarCidade(area, avancar = async () => {}) {
     // com o vídeo na tela, no computador: a cena exata, se a pessoa autorizar; senão, a imagem mais próxima que o YouTube oferece
     if (cine.naTela && podeCapturar()) { const c = await capturar(area); if (c) { assinar(c.getContext('2d'), c); return c; } }
     const cena = await cine.cena(); return new Promise(ok => { cine.posar(cena); revelar = tela => { cine.posar(null); ok(tela); }; });
+  }, ultra: async (andamento, parou) => { // ultra.js; o jogo fica parado enquanto a foto se revela
+    andamento(0, 'Preparando a foto…'); const modulo = await import('./ultra.js'); if (!modulo.podeUltra(renderer)) throw new Error('sem somas na placa');
+    const imagem = await cine.cena(); let c = null;
+    try {
+      cine.posar(imagem); eu.marcas(false); const olho = await new Promise(ok => { pronta = ok; }); // daqui em diante, nenhum quadro do jogo
+      renderer.setAnimationLoop(null); posando = true; teclas.clear();
+      const r = area.getBoundingClientRect();
+      c = await modulo.revelar({
+        renderer, cena, camera: olho, sol, hemisferio, apontar, rumoSol, gente: () => sombraDeGente(eu.posicao), ceu: { astros: ceu.astros, pintar: ceu.pintar }, mata: largo.mata, pessoas: cena.children.filter(o => o.isGroup && fazemSombra(o)),
+        dentro: !!dentro?.naNave(olho.position.x, olho.position.y, olho.position.z), lente: especiais.quadro, celular: matchMedia('(pointer: coarse)').matches || r.width < 700, razao: r.width / r.height, noite: ceu.noite, andamento, parou,
+      });
+      if (c) assinar(c.getContext('2d'), c);
+    } finally {
+      cine.posar(null); eu.marcas(!livreCam.solta); pronta = null;
+      if (posando) { posando = false; ampliado = 1; renderer.setPixelRatio(ESCALAS[nivel]); medir(); refazerSombras(); ceu.refazer(); antes = performance.now(); somaDt = quadros = 0; renderer.setAnimationLoop(t => quadro(t)); }
+    }
+    return c;
   } });
+  let posando = false;
   area.querySelector('.vista-topo').prepend(cine.som);
 
   // ---------- dentro da Matriz: chegando perto da porta, o interior é baixado (igreja-dentro.js) e a porta abre ----------
@@ -709,7 +731,7 @@ export async function criarCidade(area, avancar = async () => {}) {
     chao: (x, z) => { const h = piso(x, z); return Number.isFinite(h) ? h : largo.altura(x, z); } });
 
   const medir = () => {
-    if (gravando) return; // o vídeo tem o seu próprio tamanho
+    if (gravando || posando) return; // o vídeo e a foto ultrarrealista têm o seu próprio tamanho
     const r = area.getBoundingClientRect(); if (!r.width) return;
     renderer.setSize(r.width, r.height); camera.aspect = r.width / r.height; ajustarVista();
   };
