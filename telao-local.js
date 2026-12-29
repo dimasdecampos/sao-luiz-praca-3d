@@ -1,5 +1,6 @@
-// Um vídeo do próprio aparelho no telão do coreto. O arquivo não sai do celular nem do computador: o navegador lê, desenha num quadro e o quadro vira a
-// imagem do telão. Como a página enxerga essa imagem (a do YouTube, não), ela sai na foto e no vídeo da praça (video.js), com som e sem pedir autorização.
+// Um vídeo do próprio aparelho no telão do coreto. O arquivo não sai do celular nem do computador. Assistindo, o próprio vídeo aparece pelo buraco do telão
+// (projetor.js), na definição em que foi gravado. Para a foto, as lentes curvas e o vídeo da praça (video.js), ele é copiado num quadro, que vira a imagem do
+// telão: como a página enxerga essa imagem (a do YouTube, não), ela sai com som e sem pedir autorização.
 import { CanvasTexture, MeshBasicMaterial, SRGBColorSpace } from 'three';
 
 const LEITOR = './lib/mediabunny-1.66.8-leitor.js'; // abre o arquivo quadro a quadro; só é baixado na hora de gerar o vídeo da praça
@@ -12,11 +13,14 @@ function quadro(l, a) {
   return { material, por(desenhar) { g.fillStyle = '#000'; g.fillRect(0, 0, l, a); desenhar(g); mapa.needsUpdate = true; }, fechar() { mapa.dispose(); material.dispose(); } };
 }
 
+// o tamanho do quadro, sempre 16:9: o do próprio vídeo, entre HD e Full HD
+const medida = (l, a) => { const alto = Math.round(Math.min(1080, Math.max(720, a, l * 9 / 16)) / 2) * 2; return [Math.round(alto * 16 / 9), alto]; };
+
 // ---------- tocando na praça. Promessa do tocador; dá erro se o navegador não abre o arquivo ----------
 export async function abrirVideo(arquivo) {
-  const url = URL.createObjectURL(arquivo), v = document.createElement('video'), q = quadro(1280, 720); let novo = true, fechado = false, parado = false, visto = -1;
-  Object.assign(v, { loop: true, playsInline: true, preload: 'auto', src: url });
-  const fechar = () => { if (fechado) return; fechado = true; v.pause(); v.removeAttribute('src'); v.load(); URL.revokeObjectURL(url); q.fechar(); };
+  const url = URL.createObjectURL(arquivo), v = document.createElement('video'); let q = null, L = 0, A = 0, novo = true, fechado = false, parado = false, visto = -1;
+  Object.assign(v, { loop: true, playsInline: true, preload: 'auto', disablePictureInPicture: true, disableRemotePlayback: true, src: url });
+  const fechar = () => { if (fechado) return; fechado = true; v.pause(); v.removeAttribute('src'); v.load(); URL.revokeObjectURL(url); q?.fechar(); };
   const quando = (evento, ms) => new Promise((ok, falhou) => { v.addEventListener(evento, ok, { once: true }); v.addEventListener('error', falhou, { once: true }); setTimeout(falhou, ms, new Error('demorou')); });
   try {
     await quando('loadedmetadata', 20000); if (!v.videoWidth) throw new Error('sem imagem'); // só o som, ou um formato que ele não conhece
@@ -24,8 +28,14 @@ export async function abrirVideo(arquivo) {
     if (v.readyState < 2) await quando('loadeddata', 2500).catch(() => {}); // o telão só troca com a primeira imagem pronta (o iPhone só a traz ao tocar: não espera para sempre)
   } catch (x) { fechar(); throw x; }
   if (v.requestVideoFrameCallback) { const chegou = () => { novo = true; if (!fechado) v.requestVideoFrameCallback(chegou); }; v.requestVideoFrameCallback(chegou); }
+  // a cópia do que está passando; o quadro só é feito se alguém precisar dele
+  function copiar(ja) {
+    if (!q) { [L, A] = medida(v.videoWidth, v.videoHeight); q = quadro(L, A); }
+    if (fechado || v.readyState < 2 || !(ja || (v.requestVideoFrameCallback ? novo || visto < 0 : v.currentTime !== visto))) return; novo = false; visto = v.currentTime;
+    const k = Math.min(L / v.videoWidth, A / v.videoHeight), l = v.videoWidth * k, a = v.videoHeight * k; q.por(g => g.drawImage(v, (L - l) / 2, (A - a) / 2, l, a));
+  }
   return {
-    arquivo, material: q.material, dura: v.duration, fechar,
+    arquivo, tela: v, dura: v.duration, fechar,
     get fechado() { return fechado; }, get segundo() { return v.currentTime; }, get mudo() { return v.muted; },
     get parado() { return parado; }, set parado(sim) { parado = sim; }, // a pessoa pausou
     get tocando() { return !v.paused && !v.seeking && v.readyState > 2; },
@@ -33,10 +43,8 @@ export async function abrirVideo(arquivo) {
     // toca ou para; barrado: o navegador só deixa tocar mudo
     tocar(sim, barrado) { sim &&= !parado; if (fechado || sim !== v.paused) return; if (sim) v.play().catch(x => { if (x.name === 'NotAllowedError') barrado(); }); else v.pause(); },
     som(mudo, volume) { v.muted = mudo; v.volume = volume; },
-    desenhar() {
-      if (fechado || v.readyState < 2 || !(v.requestVideoFrameCallback ? novo || visto < 0 : v.currentTime !== visto)) return; novo = false; visto = v.currentTime;
-      const k = Math.min(1280 / v.videoWidth, 720 / v.videoHeight), l = v.videoWidth * k, a = v.videoHeight * k; q.por(g => g.drawImage(v, (1280 - l) / 2, (720 - a) / 2, l, a));
-    },
+    copia() { copiar(true); return q.material; }, // o que está passando neste instante
+    acompanhar() { copiar(false); return q.material; }, // a cada quadro: só copia se o vídeo andou
     // a janela de escolher o trecho (video.js): outro tocador, com o mesmo arquivo, dentro do elemento lugar
     previa(lugar) {
       const p = document.createElement('video'); Object.assign(p, { playsInline: true, autoplay: true, volume: .7, src: url }); lugar.append(p);
@@ -62,14 +70,14 @@ export function emVoltas(desde, quanto, dura) {
 }
 
 // ---------- montando o vídeo da praça: { material, em(s): põe a imagem do segundo s da filmagem, som, fechar } ----------
-export async function lerVideo(arquivo, trechos, quanto, [l, a], respirar, parou) {
+export async function lerVideo(arquivo, trechos, quanto, respirar, parou) {
   const { Input, BlobSource, MP4, QTFF, WEBM, MATROSKA, VideoSampleSink, AudioBufferSink } = await import(LEITOR);
-  const entrada = new Input({ source: new BlobSource(arquivo), formats: [MP4, QTFF, WEBM, MATROSKA] }), q = quadro(l, a); let fita = null, atual = null, prox = null, antes = 0;
+  const entrada = new Input({ source: new BlobSource(arquivo), formats: [MP4, QTFF, WEBM, MATROSKA] }); let q = null, fita = null, atual = null, prox = null, antes = 0;
   const largar = () => { atual?.close(); prox?.close(); atual = prox = null; const f = fita; fita = null; return f?.return().catch(() => {}); };
-  const fechar = () => { Promise.resolve(largar()).finally(() => entrada.dispose()); q.fechar(); };
+  const fechar = () => { Promise.resolve(largar()).finally(() => entrada.dispose()); q?.fechar(); };
   try {
     const imagem = await entrada.getPrimaryVideoTrack(); if (!imagem || !(await imagem.canDecode())) throw new Error('este aparelho toca o vídeo do telão, mas não consegue copiá-lo. Converta para MP4 (H.264) e tente de novo');
-    const quadros = new VideoSampleSink(imagem), faixa = await entrada.getPrimaryAudioTrack();
+    q = quadro(...medida(imagem.displayWidth, imagem.displayHeight)); const quadros = new VideoSampleSink(imagem), faixa = await entrada.getPrimaryAudioTrack();
     const som = faixa && await faixa.canDecode() ? await copiarSom(new AudioBufferSink(faixa), trechos, quanto, respirar, parou) : null;
     const onde = s => { let t = trechos[0]; for (const x of trechos) if (x.s0 <= s) t = x; return t.v0 + (t.toca ? Math.min(t.s1 - t.s0, Math.max(0, s - t.s0)) : 0); };
     const seguinte = async () => (await fita.next()).value || null;

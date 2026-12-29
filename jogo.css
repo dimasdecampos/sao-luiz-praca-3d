@@ -192,7 +192,7 @@ button.linha:hover { background: var(--nevoa); }
 
 /* ---------- o cinema do coreto: o tocador fica atrás do desenho e aparece pelo telão; com .mexendo, o toque passa para ele ---------- */
 .vista-projecao { position: absolute; inset: 0; overflow: hidden; }
-.vista-projecao iframe { position: absolute; left: 0; top: 0; border: 0; background: #000; transform-origin: 0 0; }
+.vista-projecao :is(iframe, video) { position: absolute; left: 0; top: 0; border: 0; background: #000; transform-origin: 0 0; }
 .vista canvas { position: relative; }
 .mexendo canvas { pointer-events: none; }
 .assistindo .base > :is(.aqui, .vista-nota) { display: none; }

@@ -3,9 +3,9 @@
 // numa camada atrás do desenho 3D, na posição exata do telão, e o telão é um "buraco" no desenho: quem passa na frente tapa o vídeo.
 // O filme é um só para quem está na sala (sala.js): quem liga, troca ou desliga muda para todos, e cada aparelho acerta o ponto do vídeo
 // para todos verem a mesma cena. Pausar e o som são só de cada um.
-// Cada um também pode pôr um vídeo do próprio aparelho (telao-local.js): aí não há tocador atrás, a imagem faz parte do desenho, e só ele vê.
+// Cada um também pode pôr um vídeo do próprio aparelho (telao-local.js): o próprio vídeo fica atrás do buraco, e só ele vê. Na foto e com lente curva, a imagem dele faz parte do desenho.
 // Sem filme, o telão e o projetor ficam guardados embaixo do piso e o coreto fica livre: sobem quando alguém pede um vídeo ou perto da hora da programação.
-import { noTelao } from './lentes.js';
+import { noTelao, reforco } from './lentes.js';
 import * as THREE from 'three';
 import { rotular } from './icones.js';
 import { programa } from './programa.js';
@@ -224,7 +224,7 @@ export function projetor(cena, area, tela3d, { x, z, chao, frente, assistindo, i
     if (novo?.chave === passando?.chave && novo?.video.youtube === passando?.video.youtube) { if (novo) passando.inicio = novo.inicio; return; }
     if (meu && noAr) meu = null; // entrou a programação: ela vale para todos
     passando = novo; quadroYT = null; camada.replaceChildren(); // o tocador entra no próximo quadro, se o boneco estiver perto o bastante
-    if (!posado) buraco.material = local()?.material || vazado; bMexer.hidden = !!local(); controle.hidden = !local(); bDesligar.title = novo && novo.video === meu ? 'Tirar o meu vídeo do telão' : 'Desligar o vídeo para todos'; if (local()) regua.max = local().dura;
+    if (!posado) buraco.material = vazado; bMexer.hidden = !!local(); controle.hidden = !local(); bDesligar.title = novo && novo.video === meu ? 'Tirar o meu vídeo do telão' : 'Desligar o vídeo para todos'; if (local()) regua.max = local().dura;
     const sim = !!novo; if (sim) escolha.value = novo.video.youtube;
     if (sim !== ligado) { ligado = sim; pano.visible = !sim; buraco.visible = sim; bSom.hidden = !sim; }
     if (!sim && !noAr) ver(false);
@@ -292,14 +292,14 @@ export function projetor(cena, area, tela3d, { x, z, chao, frente, assistindo, i
 
   // leva o tocador para cima do telão: pixels do tocador → metros → tela (a mesma conta que a câmera faz com o desenho)
   const meio = new THREE.Vector3(0, yT, -FUNDO).applyMatrix4(g.matrixWorld), dir = new THREE.Vector3(fx, 0, fz), v = new THREE.Vector3(), m = new THREE.Matrix4(), t = new THREE.Matrix4();
-  function encaixar(camera) {
+  function encaixar(camera, tela = quadroYT) {
     const afrente = v.copy(meio).sub(camera.position).dot(camera.getWorldDirection(new THREE.Vector3())) > .5 && v.dot(dir) < 0; // telão na frente da câmera, pelo lado certo
-    quadroYT.style.visibility = afrente ? 'visible' : 'hidden'; if (!afrente) return;
+    tela.style.visibility = afrente ? 'visible' : 'hidden'; if (!afrente) return;
     const W = area.clientWidth, H = area.clientHeight, e = L / PX;
     m.set(W / 2, 0, 0, W / 2, 0, -H / 2, 0, H / 2, 0, 0, 1, 0, 0, 0, 0, 1).multiply(camera.projectionMatrix).multiply(camera.matrixWorldInverse).multiply(buraco.matrixWorld);
     const curvo = noTelao(camera, m, L, A, W, H), s = curvo?.cresce || 1; if (curvo) m.premultiply(curvo.ajuste); // com a grande angular
     m.multiply(t.set(e * s, 0, 0, -L / 2 * s, 0, -e * s, 0, A / 2 * s, 0, 0, e, 0, 0, 0, 0, 1));
-    const n = m.elements, w = n[15]; quadroYT.style.transform = `matrix3d(${n.map(k => +(k / w).toFixed(9)).join(',')})`;
+    const n = m.elements, w = n[15]; tela.style.transform = `matrix3d(${n.map(k => +(k / w).toFixed(9)).join(',')})`;
   }
 
   // para o vídeo da praça (video.js): o telão como estava em cada instante da filmagem (guardado, subindo, tocando), para a montagem repetir
@@ -308,7 +308,7 @@ export function projetor(cena, area, tela3d, { x, z, chao, frente, assistindo, i
     return {
       get ligou() { return ligou; }, get desligou() { return desligou; }, get ponto() { return ponto; },
       get local() { return daqui; }, get trechos() { return emTrechos(t.map((s, n) => ({ s, v: l[n].daqui && l[n].daqui === daqui ? l[n].v : null, toca: l[n].toca }))); }, // o vídeo do aparelho e que parte dele apareceu em cada instante
-      cena: () => (daqui ? (daqui.fechado ? null : daqui.material) : filme ? cenaDe(filme.id, filme.parte) : null),
+      cena: () => (daqui ? (daqui.fechado ? null : daqui.copia()) : filme ? cenaDe(filme.id, filme.parte) : null),
       anotar(s) {
         t.push(s); const q = ligado ? local() : null; l.push({ altura, ligado, pano: pano.material, daqui: q, v: q?.segundo, toca: q?.tocando }); if (q) daqui = q; if (!ligado) { if (ligou !== null && desligou === Infinity) desligou = s; return; }
         if (ligou === null) { ligou = s; ponto = seg(); } desligou = Infinity; filme = { id: passando.video.youtube, parte: seg() / passando.video.dura };
@@ -326,8 +326,11 @@ export function projetor(cena, area, tela3d, { x, z, chao, frente, assistindo, i
   const cenaDe = (id, parte) => Promise.race([anuncio.cena(id, parte), new Promise(ok => setTimeout(ok, 2500, null))]);
   const barrou = () => { semToque = true; };
   // a cada quadro, com um vídeo do aparelho: a imagem nova, os controles, o som e a pausa de quem foi para longe
-  function quadroLocal(l, dt, d, abafado) {
-    l.desenhar(); if (l.tocando) for (const r of rolos) r.rotation.x -= dt * 3;
+  function quadroLocal(l, camera, dt, d, abafado) {
+    // pelo buraco, o vídeo original, sem perder definição; o buraco não se entorta com a lente curva: aí vai a cópia
+    if (l.tela.parentNode !== camada) { l.tela.width = PX; l.tela.height = PX * A / L; camada.replaceChildren(l.tela); }
+    if (!posado) { if (reforco(camera) === 1) { buraco.material = vazado; encaixar(camera, l.tela); } else { buraco.material = l.acompanhar(); l.tela.style.visibility = 'hidden'; } }
+    if (l.tocando) for (const r of rolos) r.rotation.x -= dt * 3;
     if ((vez += dt) < .25) return; vez = 0;
     if (vendo && !barra.hidden) { rotular(bPausa, ...(l.parado ? ['tocar', 'Tocar'] : ['pausar', 'Pausar'])); if (document.activeElement !== regua) regua.value = l.segundo; const texto = `${relogioDe(l.segundo)} / ${relogioDe(l.dura)}`; if (tempo.textContent !== texto) tempo.textContent = texto; }
     mudoAgora = mudo || semToque; l.som(mudoAgora, volumeDe(d, abafado) / 100); l.tocar(vendo || palco || d <= LONGE, barrou);
@@ -343,8 +346,8 @@ export function projetor(cena, area, tela3d, { x, z, chao, frente, assistindo, i
     },
     estado, receber,
     // para a foto: a cena que vai no lugar do vídeo (o desenho não enxerga o tocador), posta só no quadro fotografado
-    cena: () => (ligado ? local()?.material || cenaDe(passando.video.youtube, seg() / passando.video.dura) : null), fita,
-    posar(material) { posado = !!material; buraco.material = material || local()?.material || vazado; },
+    cena: () => (ligado ? local()?.copia() || cenaDe(passando.video.youtube, seg() / passando.video.dura) : null), fita,
+    posar(material) { posado = !!material; buraco.material = material || vazado; },
     // o vídeo do aparelho: o que está no telão, ou null; e a escolha de um, dentro de um clique. pronto(erro): '' se deu certo
     get local() { return ligado ? local() : null; }, escolherArquivo(pronto) { escolheu = pronto; arquivo.click(); },
     get naTela() { // o vídeo está tocando e aparece no quadro?
@@ -435,7 +438,7 @@ export function projetor(cena, area, tela3d, { x, z, chao, frente, assistindo, i
       }
       if (!ligado) return;
       const som = mudo || mudoAgora ? 'mudo' : 'som'; if (bSom.dataset.som !== som) { bSom.dataset.som = som; rotular(bSom, som, 'Som'); bSom.title = som === 'mudo' ? 'Ligar o som do vídeo' : 'Desligar o som do vídeo'; bSom.setAttribute('aria-label', bSom.title); }
-      if (local()) { quadroLocal(local(), dt, d, abafado); return; }
+      if (local()) { quadroLocal(local(), camera, dt, d, abafado); return; }
       if (seg() >= passando.video.dura) { aplicar(); if (!ligado) return; } // acabou
       if (!quadroYT) { if (!vendo && d > LONGE) return; passar(passando.video); }
       encaixar(camera); if (!pausado) for (const r of rolos) r.rotation.x -= dt * 3;

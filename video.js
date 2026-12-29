@@ -344,7 +344,7 @@ export function filmadora(area, jogo) {
           if (meu.dura > quanto + 1) { const trecho = await escolherTrecho(caixa, quanto, Math.min(telao.segundo, meu.dura - quanto - 1), desistiu, meu); if (cancelado) return; desde = trecho.usar ? trecho.desde : null; }
           trechos = desde === null ? [] : emVoltas(desde, quanto, meu.dura);
         }
-        if (trechos.length) { titulo.textContent = 'Preparando o seu vídeo…'; barra.removeAttribute('value'); filme = await lerVideo(meu.arquivo, trechos, quanto, CEL ? [1280, 720] : [1920, 1080], respirar, () => cancelado); if (cancelado) return; copia = filme; recuo = 0; }
+        if (trechos.length) { titulo.textContent = 'Preparando o seu vídeo…'; barra.removeAttribute('value'); filme = await lerVideo(meu.arquivo, trechos, quanto, respirar, () => cancelado); if (cancelado) return; copia = filme; recuo = 0; }
       } else if (comTelao && telao.ligado && !telao.local && tocando > 1 && podeCopiar()) {
         jogo.pausar(true); // nesta parte a placa fica só para o vídeo do YouTube
         try {
