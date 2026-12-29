@@ -77,6 +77,9 @@ h2 { margin: 0; font-size: 1.15rem; line-height: 1.25; font-weight: 800; letter-
 
 /* a dica: no meio enquanto a praça é montada ou se falhou; depois, embaixo, e some */
 .vista-nota { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 9; width: max-content; max-width: min(420px, calc(100% - 32px)); margin: 0; padding: 32px 26px 20px; border-radius: 22px; background: var(--bandeirinhas) 50% 0 / 120px 14px repeat-x, #fff; box-shadow: var(--alta); font-weight: 700; line-height: 1.4; text-align: center; }
+progress.carga { display: block; width: min(260px, 60vw); height: 8px; margin: 12px auto 0; border: 0; border-radius: 4px; overflow: hidden; background: #e8e4da; -webkit-appearance: none; appearance: none; }
+progress.carga::-webkit-progress-bar { background: #e8e4da; } progress.carga::-webkit-progress-value { background: #e5243b; border-radius: 4px; transition: width .3s; } progress.carga::-moz-progress-bar { background: #e5243b; border-radius: 4px; }
+.vista-nota > small { display: block; margin-top: 10px; font-size: .8rem; font-weight: 500; color: var(--suave); } .vista-nota > small:empty { display: none; }
 .vista-nota.falhou { display: flex; flex-direction: column; align-items: center; gap: 14px; }
 .vista-nota.falhou small { font-size: .75rem; font-weight: 500; color: var(--suave); overflow-wrap: anywhere; }
 .vista-nota.dica { position: static; transform: none; max-width: 100%; padding: 7px 14px; border-radius: 12px; background: rgba(16,28,50,.78); color: #fff; box-shadow: none; font-size: .84rem; font-weight: 600; pointer-events: none; transition: opacity .8s, visibility .8s; }

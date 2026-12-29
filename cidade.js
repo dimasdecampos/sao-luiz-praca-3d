@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { igreja, coreto, cruzeiro, funcaoRelevo } from './modelos.js';
 import { casario } from './casario.js';
-import { passeio, boneco, AREA, ampliar, mudouChao } from './passeio.js';
+import { passeio, boneco, AREA, MOVEIS, ampliar, mudouChao, baixarCorpos } from './passeio.js';
 import { conversa, FRASES } from './conversa.js';
 import { painel } from './painel.js';
 import { guardado, guardar, sortear } from './perfil.js';
@@ -33,7 +33,8 @@ import { bichos, lugares } from './bichos.js';
 import { cameraLivre } from './camera-livre.js';
 import { gestos, GESTO } from './gestos.js';
 import { sombrasDeGente } from './sombras.js';
-import { melhoria, aoMudar, quadroFeito, painelDeMelhorias } from './melhorias.js';
+import { melhoria, aoMudar, quadroFeito, painelDeMelhorias, ritmo, anotarPeso } from './melhorias.js';
+import { rede, velocidade } from './carga.js';
 import { podeCapturar, capturar } from './captura.js';
 
 const VERSAO = new URL(import.meta.url).search; // o ?v= do index.html vale também para os dados
@@ -66,9 +67,15 @@ function creditos(area, novo) {
   setTimeout(() => linha.classList.add('some'), 12000); return () => mostrar(true);
 }
 
-// area: elemento com a classe .vista
-export async function criarCidade(area) {
+const acabar = g => { let r; do r = g.next(); while (!r.done); return r.value; }; // faz de uma vez o que sabe ir aos poucos
+
+// area: elemento com a classe .vista; avancar(quanto, texto): avisa a tela de abertura e deixa ela aparecer
+// Primeiro só o que se vê e se usa ao abrir (a praça, o coreto, a Matriz e os casarões); o resto entra em segundo plano, com a pessoa já andando (TAREFAS)
+export async function criarCidade(area, avancar = async () => {}) {
   const [d, marcos, relevo] = await Promise.all(['vista', 'marcos', 'relevo'].map(carregar));
+  { const v = velocidade(); if (v) anotarPeso('rede', '', v); }
+  if (melhoria.bonecos.value && !FILME && rede() === 'rapida') baixarCorpos(); // o código já chegou: a internet está livre
+  await avancar(.02, 'Preparando o terreno…');
   const novo = (tag, classe, pai, texto = '') => { const el = document.createElement(tag); el.className = classe; el.textContent = texto; if (tag === 'button') el.type = 'button'; pai.append(el); return el; };
   const nomes = novo('div', 'vista-nomes', area);
   const casca = doca(area), mostrarCreditos = creditos(area, novo);
@@ -192,7 +199,8 @@ export async function criarCidade(area) {
     return m + (m * .55 + embaixo * .36 + crista * .3 - m) * k;
   };
   const MATO = .54;
-  function pintar(x0, z0, x1, z1, T) {
+  let bairro = []; // as casinhas do morro (TAREFAS)
+  function* pintar(x0, z0, x1, z1, T) {
     const e = T / (x1 - x0), tela = document.createElement('canvas'); tela.width = T; tela.height = Math.round((z1 - z0) * e);
     let g = tela.getContext('2d');
     g.fillStyle = '#87a04c'; g.fillRect(0, 0, tela.width, tela.height);
@@ -204,7 +212,7 @@ export async function criarCidade(area) {
     for (const v of d.verdes) if (v.t !== 'pitch' && v.t !== 'cemetery') area_(v.p, { wood: '#4d7233', grass: '#93b24f', park: '#9cbd5c', pitch: '#7fae55', cemetery: '#b9b7a6' }[v.t] || '#93b24f');
     for (const r of d.rios) { linha(r.p, r.w + (r.w > 10 ? 36 : 14), '#7f9e48'); linha(r.p, r.w + 12, '#5f7d3a'); linha(r.p, r.w, '#6f6c50'); }
     // o mato do morro: manchas escuras com a beira esfiapada; e, no pasto, capim seco e trilhas de gado acompanhando a encosta
-    for (let x = x0; x < x1; x += 3.5) for (let z = z0; z < z1; z += 3.5) {
+    for (let x = x0; x < x1; x += 3.5, yield) for (let z = z0; z < z1; z += 3.5) {
       const px = x + acaso(x, z) * 3.5, pz = z + acaso(z, x) * 3.5, m = mato(px, pz); if (m < MATO - .05) { if (acaso(px, 3) < .1) { g.fillStyle = 'rgba(176,164,92,.3)'; g.beginPath(); g.ellipse(px, pz, 5, 1.6, acaso(pz, 1) * 3, 0, 7); g.fill(); } continue; }
       g.fillStyle = m < MATO ? 'rgba(92,116,52,.4)' : ['rgba(62,88,42,.75)', 'rgba(74,100,48,.75)', 'rgba(54,80,38,.75)'][Math.floor(acaso(px, pz) * 3)]; g.beginPath(); g.arc(px, pz, 2.6 + acaso(pz, px) * 1.6, 0, 7); g.fill();
     }
@@ -232,7 +240,7 @@ export async function criarCidade(area) {
     for (const r of d.ruas) linha(r.p, r.w * .85, r.w > 3 ? '#a9a196' : '#c4b79c');
     for (const v of praca) linha(v.p, 3, '#e8dfca');
     const mapa = document.createElement('canvas'), nx = mapa.width = 132, nz = mapa.height = 130, q = mapa.getContext('2d'), px = q.createImageData(nx, nz);
-    for (let k = 0; k < nz; k++) for (let i = 0; i < nx; i++) px.data[(k * nx + i) * 4 + 3] = 255 * cidade(x0 + (x1 - x0) * (i + .5) / nx, z0 + (z1 - z0) * (k + .5) / nz);
+    for (let k = 0; k < nz; k++, yield) for (let i = 0; i < nx; i++) px.data[(k * nx + i) * 4 + 3] = 255 * cidade(x0 + (x1 - x0) * (i + .5) / nx, z0 + (z1 - z0) * (k + .5) / nz);
     q.putImageData(px, 0, 0); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'destination-in'; g.imageSmoothingQuality = 'high'; g.drawImage(mapa, 0, 0, folha.width, folha.height);
     chaoDoMorro.setTransform(1, 0, 0, 1, 0, 0); chaoDoMorro.drawImage(folha, 0, 0);
     const t = new THREE.CanvasTexture(tela); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = renderer.capabilities.getMaxAnisotropy();
@@ -247,14 +255,17 @@ export async function criarCidade(area) {
     geo.computeVertexNormals();
     const m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial(opcoes)); m.receiveShadow = true; cena.add(m);
     Object.assign(m.userData, { i0, k0, colunas: i1 - i0 + 1, linhas: k1 - k0 + 1 });
-    m.userData.pintar = () => { m.material.map = pintar(x0, z0, x1, z1, Math.min(T, maxTex)); m.material.needsUpdate = true; }; // depois de saber onde há casa
+    const pele = m.material; // a do chão de perto; o fundo usa uma cópia (fundo.js)
+    m.userData.pintar = function* (t = T) { const nova = yield* pintar(x0, z0, x1, z1, Math.min(t, maxTex)), velha = pele.map; for (const q of new Set([pele, m.material])) { q.map = nova; if (!velha) q.needsUpdate = true; } velha?.dispose(); };
     return m;
   }
   // só o chão em volta da praça, sem os morros: a névoa esconde a borda
   const col = x => Math.round((x - R.x0) / W * NX), lin = z => Math.round((z - R.z0) / D * NZ);
   const chaoCidade = terreno(col(-340), col(380), lin(-335), lin(375), celular ? 1024 : 1536);
   // os morros vão para a imagem embaçada do fundo (fundo.js); nítido, só o chão de perto
-  const longe = [chaoCidade], partir = m => { longe.push(m); cena.add(m, soPerto(m, CENTRO)); };
+  const longe = [chaoCidade], novas = []; // novas: o que uma tarefa acabou de montar; fica escondido até a placa estar pronta
+  const obra = alvo => ({ add(...l) { for (const o of l) { novas.push([o, o.visible]); o.visible = false; alvo.add(o); } } }), partir = m => { longe.push(m); obra(cena).add(m, soPerto(m, CENTRO)); };
+  const grupos = { miolo: new THREE.Group(), morros: new THREE.Group() }; cena.add(grupos.miolo, grupos.morros); // cada um com a sua chave em melhorias.js
   cena.add(soPerto(chaoCidade, CENTRO));
   // a altura exata da malha do terreno (os mesmos triângulos), para o que fica rente ao chão não afundar nem flutuar
   const nos = new Map(); // as alturas já calculadas dos cantos da malha
@@ -265,8 +276,10 @@ export async function criarCidade(area) {
     const h = no(i + 1, k + 1); return h + (no(i, k + 1) - h) * (1 - u) + (no(i + 1, k) - h) * (1 - v);
   };
   // a praça de perto: piso, calçadas, meio-fio, faixas, canteiros, árvores, bancos, postes e o busto
+  await avancar(.1, 'Calçando a praça…');
   largo = montarPraca(cena, sup, d, { sol, rumoSol, celular, aniso: renderer.capabilities.getMaxAnisotropy() });
 
+  await avancar(.45, 'Levantando a Matriz e o coreto…');
   // ---------- construções ----------
   const sombrear = o => { o.traverse(x => { if (x.isMesh) { x.receiveShadow = true; x.castShadow = !x.userData.soRecebe; } }); cena.add(o); return o; }; // soRecebe: a pele em relevo (relevo.js); quem faz sombra é o maciço atrás dela
   const perto = (x, z) => Math.hypot(x - CENTRO.x, z - CENTRO.z) < PERTO;
@@ -286,6 +299,7 @@ export async function criarCidade(area) {
   }
   fundir(subir.pecas);
   // casarões em volta da praça: as peças lisas viram uma malha só; as fachadas têm textura própria
+  await avancar(.6, 'Pintando os casarões…');
   const casaroes = casario(alt);
   const solidos = [sombrear(fundir(casaroes.lisos)), sombrear(fundir(casaroes.pintados))]; sombrear(casaroes.relevos);
 
@@ -303,103 +317,118 @@ export async function criarCidade(area) {
     ocupados.some(o => { const dx = x - o.x, dz = z - o.z; return Math.abs(dx * o.ax + dz * o.az) < o.a + .8 && Math.abs(-dx * o.az + dz * o.ax) < o.b + .8; });
   // só a primeira fileira: o que se vê andando pela praça, pelo largo e pela pracinha (casarões e igrejas tapam o que está atrás)
   const bloqueios = ocupados.map(o => ({ x: o.x, z: o.z, ux: o.ax, uz: o.az, L: o.a * 2, D: o.b * 2 }));
-  const jaNaCena = new Set(cena.children), outras = entorno(cena, sup, d.casas, ocupado, CENTRO, AREA, bloqueios);
-  for (const o of [...solidos, fachada, ...cena.children.filter(o => !jaNaCena.has(o))]) if (o) o.userData.construcao = true; // o lugar delas fica reservado (miolo.js)
-  for (const b of [...bloqueios, ...outras]) montadas.push({ x: b.x, z: b.z, r: Math.hypot(b.L, b.D) / 2 });
-  // o bairro no morro atrás da Matriz: casas simples, sem detalhe (casinhas.js)
-  const bairro = casinhas({ raio: RAIO_FUNDO, longe, cena, casas: d.casas, lotes, sup, centro: CENTRO, plano: PLANO, livre: (x, z, r) => cidade(x, z) < .5 && aoRio(x, z) > 14 && !montadas.some(c => Math.hypot(x - c.x, z - c.z) < c.r + r) && !TIRADAS.some(([a, b]) => Math.hypot(x - a, z - b) < 9) });
-  { // o miolo das quadras, atrás da primeira fileira (miolo.js): só do lado de cá do rio, no plano
-    const ruas = d.ruas.flatMap(r => r.p.slice(1).map(([bx, bz], i) => ({ ax: r.p[i][0], az: r.p[i][1], dx: bx - r.p[i][0], dz: bz - r.p[i][1], meia: r.w / 2 }))).filter(q => Math.hypot(q.ax, q.az) < 260);
-    const cruza = (x, z, q) => { const a = CENTRO.x - x, b = CENTRO.z - z, den = a * q.dz - b * q.dx; if (Math.abs(den) < 1e-9) return false; const ex = q.ax - x, ez = q.az - z, t = (ex * q.dz - ez * q.dx) / den, k = (ex * b - ez * a) / den; return t > 0 && t < 1 && k >= 0 && k <= 1; };
-    const lembrar = f => { const m = new Map(); return (x, z) => { const i = Math.round(x * 2), k = Math.round(z * 2), c = i * 4096 + k; let r = m.get(c); if (r === undefined) m.set(c, r = f(i / 2, k / 2)); return r; }; };
-    const livre = lembrar((x, z) => aoRio(x, z) > 5 && !naPlanta(AREA.flat(), x, z) && ruas.every(q => aTrecho(q, x, z) > .9) && !trechosRio.some(q => cruza(x, z, q)) && !bairro.some(c => Math.hypot(x - c.x, z - c.z) < 6) && !ocupado(x, z) && !TIRADAS.some(([a, b]) => Math.hypot(x - a, z - b) < 7));
-    const prontas = cena.children.filter(o => o.userData.construcao);
-    const cheio = miolo({ cena, casas: d.casas, sup, centro: CENTRO, prontas, livre, longe, perto: (x, z) => Math.hypot(x - CENTRO.x, z - CENTRO.z) < RAIO_FUNDO, quintal: (x, z) => sup(x, z) < PLANO + 9 });
-    for (const c of cheio.casas) montadas.push({ x: c.x, z: c.z, r: c.r }); quintais.push(...cheio.quintais);
+  acabar(chaoCidade.userData.pintar(512)); // por enquanto sem as casas de fora, que ainda vão ser montadas
+
+  // ---------- em segundo plano (TAREFAS, no fim) ----------
+  let outras = [];
+  function* vizinhas() {
+    outras = yield* entorno(obra(cena), sup, d.casas, ocupado, CENTRO, AREA, bloqueios);
+    for (const o of [...solidos, fachada, ...novas.map(([o]) => o)]) if (o) o.userData.construcao = true; // o lugar delas fica reservado (miolo.js)
+    for (const b of [...bloqueios, ...outras]) montadas.push({ x: b.x, z: b.z, r: Math.hypot(b.L, b.D) / 2 });
   }
-  { // as torres de telefonia, no alto do morro da direita
-    const a = TORRES * Math.PI / 180, ferro = new THREE.MeshLambertMaterial({ color: '#a5877f' });
-    for (const [k, h] of [[-7, 14], [-1, 27], [5, 24]]) { const x = CENTRO.x + Math.cos(a) * CRISTA_LESTE - Math.sin(a) * k, z = CENTRO.z + Math.sin(a) * CRISTA_LESTE + Math.cos(a) * k, t = new THREE.Mesh(new THREE.CylinderGeometry(.35, 1, h, 4), ferro); t.position.set(x, sup(x, z) + h / 2, z); cena.add(t); longe.push(t); }
+  function* oBairro() {
+    // o bairro no morro atrás da Matriz: casas simples, sem detalhe (casinhas.js)
+    bairro = yield* casinhas({ raio: RAIO_FUNDO, longe, cena: obra(grupos.morros), casas: d.casas, lotes, sup, centro: CENTRO, plano: PLANO, livre: (x, z, r) => cidade(x, z) < .5 && aoRio(x, z) > 14 && !montadas.some(c => Math.hypot(x - c.x, z - c.z) < c.r + r) && !TIRADAS.some(([a, b]) => Math.hypot(x - a, z - b) < 9) });
   }
-  chaoCidade.userData.pintar();
-  { // a água, no fundo da calha: uma fita plana (as margens do terreno recortam a beira), e as pontes das ruas que cruzam o rio
-    const pos = [], y = RIO + 1.1, quad = (a, b, c, e) => pos.push(...a, ...b, ...c, ...a, ...c, ...e);
-    for (const r of d.rios) if (r.w > 10) for (let i = 1; i < r.p.length; i++) {
-      let [ax, az] = r.p[i - 1], [bx, bz] = r.p[i]; if (Math.min(Math.hypot(ax, az), Math.hypot(bx, bz)) > 330) continue;
-      const l = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / l, uz = (bz - az) / l, m = r.w / 2 + 9; ax -= ux * 6; az -= uz * 6; bx += ux * 6; bz += uz * 6; // as pontas se cobrem nas curvas
-      const n = Math.ceil((l + 12) / 8), px = (bx - ax) / n, pz = (bz - az) / n; // em pedaços, para separar o rio de perto do de longe
-      for (let k = 0; k < n; k++) { const cx = ax + px * k, cz = az + pz * k, ex = cx + px, ez = cz + pz; quad([cx - uz * m, y, cz + ux * m], [ex - uz * m, y, ez + ux * m], [ex + uz * m, y, ez - ux * m], [cx + uz * m, y, cz - ux * m]); }
+  function* oMiolo() {
+    { // o miolo das quadras, atrás da primeira fileira (miolo.js): só do lado de cá do rio, no plano
+      const ruas = d.ruas.flatMap(r => r.p.slice(1).map(([bx, bz], i) => ({ ax: r.p[i][0], az: r.p[i][1], dx: bx - r.p[i][0], dz: bz - r.p[i][1], meia: r.w / 2 }))).filter(q => Math.hypot(q.ax, q.az) < 260);
+      const cruza = (x, z, q) => { const a = CENTRO.x - x, b = CENTRO.z - z, den = a * q.dz - b * q.dx; if (Math.abs(den) < 1e-9) return false; const ex = q.ax - x, ez = q.az - z, t = (ex * q.dz - ez * q.dx) / den, k = (ex * b - ez * a) / den; return t > 0 && t < 1 && k >= 0 && k <= 1; };
+      const lembrar = f => { const m = new Map(); return (x, z) => { const i = Math.round(x * 2), k = Math.round(z * 2), c = i * 4096 + k; let r = m.get(c); if (r === undefined) m.set(c, r = f(i / 2, k / 2)); return r; }; };
+      const livre = lembrar((x, z) => aoRio(x, z) > 5 && !naPlanta(AREA.flat(), x, z) && ruas.every(q => aTrecho(q, x, z) > .9) && !trechosRio.some(q => cruza(x, z, q)) && !bairro.some(c => Math.hypot(x - c.x, z - c.z) < 6) && !ocupado(x, z) && !TIRADAS.some(([a, b]) => Math.hypot(x - a, z - b) < 7));
+      const prontas = cena.children.filter(o => o.userData.construcao);
+      const cheio = yield* miolo({ cena: obra(grupos.miolo), casas: d.casas, sup, centro: CENTRO, prontas, livre, longe, perto: (x, z) => Math.hypot(x - CENTRO.x, z - CENTRO.z) < RAIO_FUNDO, quintal: (x, z) => sup(x, z) < PLANO + 9 });
+      for (const c of cheio.casas) montadas.push({ x: c.x, z: c.z, r: c.r }); quintais.push(...cheio.quintais);
     }
-    const agua = new THREE.BufferGeometry(); agua.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); agua.computeVertexNormals();
-    partir(new THREE.Mesh(agua, new THREE.MeshLambertMaterial({ color: '#878a72', side: THREE.DoubleSide })));
-    const ponte = [], mureta = [], quad2 = (l, a, b, c, e) => l.push(...a, ...b, ...c, ...a, ...c, ...e);
-    // no mapa a rua da ponte vem em pedaços que se encontram no meio do rio: emenda antes, senão a ponte afunda na emenda
-    const pedacos = d.ruas.filter(r => r.p.some(([x, z]) => Math.hypot(x, z) < 300)).map(r => ({ w: r.w, p: [...r.p] })), noRio = p => aoRio(...p) < 13, junto = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < .5;
-    for (let i = 0; i < pedacos.length; i++) for (let j = 0; j < pedacos.length; j++) {
-      const a = pedacos[i], b = pedacos[j]; if (i === j || !a.p.length || !b.p.length || Math.abs(a.w - b.w) > 1.5) continue;
-      const fim = a.p[a.p.length - 1], ini = a.p[0], liga = noRio(fim) && junto(fim, b.p[0]) ? [a.p, b.p] : noRio(fim) && junto(fim, b.p[b.p.length - 1]) ? [a.p, b.p.reverse()] : noRio(ini) && junto(ini, b.p[0]) ? [b.p.reverse(), a.p] : noRio(ini) && junto(ini, b.p[b.p.length - 1]) ? [b.p, a.p] : null;
-      if (liga) { a.p = [...liga[0], ...liga[1].slice(1)]; b.p = []; j = -1; }
+  }
+  function* oRio() {
+    { // a água, no fundo da calha: uma fita plana (as margens do terreno recortam a beira), e as pontes das ruas que cruzam o rio
+      const pos = [], y = RIO + 1.1, quad = (a, b, c, e) => pos.push(...a, ...b, ...c, ...a, ...c, ...e);
+      for (const r of d.rios) if (r.w > 10) for (let i = 1; i < r.p.length; i++) {
+        let [ax, az] = r.p[i - 1], [bx, bz] = r.p[i]; if (Math.min(Math.hypot(ax, az), Math.hypot(bx, bz)) > 330) continue;
+        const l = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / l, uz = (bz - az) / l, m = r.w / 2 + 9; ax -= ux * 6; az -= uz * 6; bx += ux * 6; bz += uz * 6; // as pontas se cobrem nas curvas
+        const n = Math.ceil((l + 12) / 8), px = (bx - ax) / n, pz = (bz - az) / n; // em pedaços, para separar o rio de perto do de longe
+        for (let k = 0; k < n; k++) { const cx = ax + px * k, cz = az + pz * k, ex = cx + px, ez = cz + pz; quad([cx - uz * m, y, cz + ux * m], [ex - uz * m, y, ez + ux * m], [ex + uz * m, y, ez - ux * m], [cx + uz * m, y, cz - ux * m]); }
+      }
+      const agua = new THREE.BufferGeometry(); agua.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); agua.computeVertexNormals();
+      partir(new THREE.Mesh(agua, new THREE.MeshLambertMaterial({ color: '#878a72', side: THREE.DoubleSide })));
+      const ponte = [], mureta = [], quad2 = (l, a, b, c, e) => l.push(...a, ...b, ...c, ...a, ...c, ...e);
+      // no mapa a rua da ponte vem em pedaços que se encontram no meio do rio: emenda antes, senão a ponte afunda na emenda
+      const pedacos = d.ruas.filter(r => r.p.some(([x, z]) => Math.hypot(x, z) < 300)).map(r => ({ w: r.w, p: [...r.p] })), noRio = p => aoRio(...p) < 13, junto = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < .5;
+      for (let i = 0; i < pedacos.length; i++) for (let j = 0; j < pedacos.length; j++) {
+        const a = pedacos[i], b = pedacos[j]; if (i === j || !a.p.length || !b.p.length || Math.abs(a.w - b.w) > 1.5) continue;
+        const fim = a.p[a.p.length - 1], ini = a.p[0], liga = noRio(fim) && junto(fim, b.p[0]) ? [a.p, b.p] : noRio(fim) && junto(fim, b.p[b.p.length - 1]) ? [a.p, b.p.reverse()] : noRio(ini) && junto(ini, b.p[0]) ? [b.p.reverse(), a.p] : noRio(ini) && junto(ini, b.p[b.p.length - 1]) ? [b.p, a.p] : null;
+        if (liga) { a.p = [...liga[0], ...liga[1].slice(1)]; b.p = []; j = -1; }
+      }
+      for (const r of pedacos) {
+        if (!r.p.length) continue;
+        const pts = []; // a rua de 2 em 2 metros
+        for (let i = 1; i < r.p.length; i++) { const [ax, az] = r.p[i - 1], [bx, bz] = r.p[i], n = Math.max(1, Math.round(Math.hypot(bx - ax, bz - az) / 2)); for (let k = 0; k < n; k++) pts.push([ax + (bx - ax) * k / n, az + (bz - az) * k / n]); }
+        pts.push(r.p[r.p.length - 1]);
+        for (let i = 0; i < pts.length; i++) {
+          yield;
+          if (Math.hypot(...pts[i]) > 260 || aoRio(...pts[i]) >= 0 || cidade(...pts[i]) < .3) continue; // sem rua, sem ponte
+          let a = i, b = i; // a ponte vai até passar o barranco; se a rua vira e segue a margem, para ali
+          const segue = (de, para) => { const d = aoRio(...pts[de]); return d < 13 && (d < 3 || aoRio(...pts[para]) > d + .4); };
+          while (a > 0 && segue(a, a - 1)) a--; while (b < pts.length - 1 && segue(b, b + 1)) b++;
+          const ya = sup(...pts[a]) + .12, yb = sup(...pts[b]) + .12, m = r.w / 2, lados = [];
+          for (let k = a; k <= b; k++) { const p = pts[Math.max(a, k - 1)], q = pts[Math.min(b, k + 1)], l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, nx = -(q[1] - p[1]) / l * m, nz = (q[0] - p[0]) / l * m, h = ya + (yb - ya) * (k - a) / (b - a || 1); lados.push([[pts[k][0] + nx, h, pts[k][1] + nz], [pts[k][0] - nx, h, pts[k][1] - nz]]); }
+          const sobe = (p, h) => [p[0], p[1] + h, p[2]];
+          for (let k = 1; k < lados.length; k++) { quad2(ponte, lados[k - 1][0], lados[k][0], lados[k][1], lados[k - 1][1]); for (const e of [0, 1]) { const p = lados[k - 1][e], q = lados[k][e]; quad2(mureta, sobe(p, -.9), sobe(q, -.9), sobe(q, 1), sobe(p, 1)); } }
+          i = b;
+        }
+      }
+      for (const [l, cor] of [[ponte, '#8f8b84'], [mureta, '#eceae3']]) if (l.length) { const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(l, 3)); q.computeVertexNormals(); partir(new THREE.Mesh(q, new THREE.MeshLambertMaterial({ color: cor, side: THREE.DoubleSide }))); }
     }
-    for (const r of pedacos) {
-      if (!r.p.length) continue;
-      const pts = []; // a rua de 2 em 2 metros
-      for (let i = 1; i < r.p.length; i++) { const [ax, az] = r.p[i - 1], [bx, bz] = r.p[i], n = Math.max(1, Math.round(Math.hypot(bx - ax, bz - az) / 2)); for (let k = 0; k < n; k++) pts.push([ax + (bx - ax) * k / n, az + (bz - az) * k / n]); }
-      pts.push(r.p[r.p.length - 1]);
-      for (let i = 0; i < pts.length; i++) {
-        if (Math.hypot(...pts[i]) > 260 || aoRio(...pts[i]) >= 0 || cidade(...pts[i]) < .3) continue; // sem rua, sem ponte
-        let a = i, b = i; // a ponte vai até passar o barranco; se a rua vira e segue a margem, para ali
-        const segue = (de, para) => { const d = aoRio(...pts[de]); return d < 13 && (d < 3 || aoRio(...pts[para]) > d + .4); };
-        while (a > 0 && segue(a, a - 1)) a--; while (b < pts.length - 1 && segue(b, b + 1)) b++;
-        const ya = sup(...pts[a]) + .12, yb = sup(...pts[b]) + .12, m = r.w / 2, lados = [];
-        for (let k = a; k <= b; k++) { const p = pts[Math.max(a, k - 1)], q = pts[Math.min(b, k + 1)], l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, nx = -(q[1] - p[1]) / l * m, nz = (q[0] - p[0]) / l * m, h = ya + (yb - ya) * (k - a) / (b - a || 1); lados.push([[pts[k][0] + nx, h, pts[k][1] + nz], [pts[k][0] - nx, h, pts[k][1] - nz]]); }
-        const sobe = (p, h) => [p[0], p[1] + h, p[2]];
-        for (let k = 1; k < lados.length; k++) { quad2(ponte, lados[k - 1][0], lados[k][0], lados[k][1], lados[k - 1][1]); for (const e of [0, 1]) { const p = lados[k - 1][e], q = lados[k][e]; quad2(mureta, sobe(p, -.9), sobe(q, -.9), sobe(q, 1), sobe(p, 1)); } }
-        i = b;
+  }
+  function* asMatas() {
+    { // as torres de telefonia, no alto do morro da direita
+      const a = TORRES * Math.PI / 180, ferro = new THREE.MeshLambertMaterial({ color: '#a5877f' });
+      for (const [k, h] of [[-7, 14], [-1, 27], [5, 24]]) { const x = CENTRO.x + Math.cos(a) * CRISTA_LESTE - Math.sin(a) * k, z = CENTRO.z + Math.sin(a) * CRISTA_LESTE + Math.cos(a) * k, t = new THREE.Mesh(new THREE.CylinderGeometry(.35, 1, h, 4), ferro); t.position.set(x, sup(x, z) + h / 2, z); obra(grupos.morros).add(t); longe.push(t); }
+    }
+    { // a mata da beira do rio (Street View, na saída da ponte): copas baixas dos dois lados da água, num desenho só
+      const naRua = (x, z) => d.ruas.some(r => r.p.some(([bx, bz], i) => { if (!i) return false; const [ax, az] = r.p[i - 1]; if ((ax < x - 20 && bx < x - 20) || (ax > x + 20 && bx > x + 20) || (az < z - 20 && bz < z - 20) || (az > z + 20 && bz > z + 20)) return false; const dx = bx - ax, dz = bz - az, k = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(x - ax - dx * k, z - az - dz * k) < r.w / 2 + 3.5; }));
+      const copa = new THREE.IcosahedronGeometry(1, 1), pc = copa.attributes.position, lugares_ = [], naCasa = (x, z) => d.casas.some(p => Math.abs(p[0] - x) < 60 && Math.abs(p[1] - z) < 60 && dentroDe(Array.from({ length: p.length / 2 }, (_, i) => [p[i * 2], p[i * 2 + 1]]), x, z));
+      for (let i = 0; i < pc.count; i++) { const f = 1 + Math.sin(pc.getX(i) * 6.3) * Math.cos(pc.getZ(i) * 5.1 + pc.getY(i) * 4) * .16; pc.setXYZ(i, pc.getX(i) * f, pc.getY(i) * f, pc.getZ(i) * f); }
+      copa.setAttribute('normal', new THREE.BufferAttribute(pc.array.slice(), 3)); copa.normalizeNormals();
+      for (const r of d.rios) if (r.w > 10) for (let i = 1; i < r.p.length; i++) {
+        const [ax, az] = r.p[i - 1], [bx, bz] = r.p[i], l = Math.hypot(bx - ax, bz - az);
+        for (let t = 0; t < l; t += 4.5, yield) for (const lado of [-1, 1]) for (const fila of [0, 1]) {
+          const f = lado * (r.w / 2 + 3 + fila * 5 + sorte() * 3), u = t + sorte() * 3, x = ax + (bx - ax) * u / l - (bz - az) / l * f, z = az + (bz - az) * u / l + (bx - ax) / l * f, longe = Math.hypot(x - CENTRO.x, z - CENTRO.z);
+          if (longe < 45 || longe > 190 || sorte() < .2 || naRua(x, z) || naCasa(x, z)) continue;
+          const q = 2.4 + sorte() * 2.2; lugares_.push([x, sup(x, z) + q * .7, z, q, sorte()]);
+        }
+      }
+      const o = new THREE.Object3D(), VERDE = ['#5b7343', '#4f6b39', '#6c8150', '#47602f'];
+      for (const fora of [false, true]) {
+      const lista = lugares_.filter(p => Math.hypot(p[0] - CENTRO.x, p[2] - CENTRO.z) >= RAIO_FUNDO === fora), mata = new THREE.InstancedMesh(copa, new THREE.MeshLambertMaterial(), lista.length);
+      lista.forEach(([x, y, z, q, k], i) => { o.position.set(x, y, z); o.rotation.y = k * 6; o.scale.set(q, q * (.85 + k * .4), q); o.updateMatrix(); mata.setMatrixAt(i, o.matrix); mata.setColorAt(i, new THREE.Color(VERDE[Math.floor(k * 4)])); });
+      obra(grupos.morros).add(mata); if (fora) longe.push(mata);
+      }
+      // o mato do morro: copas simples (20 faces) onde o chão foi pintado de mato, e uma árvore solta aqui e ali no pasto
+      const moita = new THREE.IcosahedronGeometry(1, 0); moita.setAttribute('normal', new THREE.BufferAttribute(moita.attributes.position.array.slice(), 3)); const pes = [];
+      for (let x = -320; x < 350; x += 6.5) for (let z = -315; z < 345; z += 6.5) {
+        yield;
+        const px = x + acaso(x, z + 2) * 6, pz = z + acaso(z, x + 7) * 6, m = mato(px, pz), solta = acaso(px, pz);
+        if (m < MATO + .01 && solta > .025 || Math.abs(Math.hypot(px - CENTRO.x, pz - CENTRO.z) - 180) > 120 || oeste(px, pz).k > .5 && oeste(px, pz).d > CRISTA + 16 || aoRio(px, pz) < 9 || bairro.some(c => Math.abs(c.x - px) < 7 && Math.abs(c.z - pz) < 7) || cidade(px, pz) > .06) continue;
+        pes.push([px, pz, 2.5 + acaso(pz, px) * 2.6, solta]);
+      }
+      const TONS = ['#54703a', '#486433', '#5f7b41', '#3f5a2f', '#688345'], ate = p => Math.hypot(p[0] - CENTRO.x, p[1] - CENTRO.z);
+      for (const [forma, lista, fora] of [[copa, pes.filter(p => ate(p) < RAIO_FUNDO)], [copa, pes.filter(p => ate(p) >= RAIO_FUNDO && ate(p) < 150), true], [moita, pes.filter(p => ate(p) >= 150), true]]) { // as mais perto, arredondadas
+        const morro = new THREE.InstancedMesh(forma, new THREE.MeshLambertMaterial(), lista.length);
+        lista.forEach(([x, z, q, k], i) => { o.position.set(x, sup(x, z) + q * .45, z); o.rotation.set(k * 9, k * 40, 0); o.scale.set(q, q * .9, q); o.updateMatrix(); morro.setMatrixAt(i, o.matrix); morro.setColorAt(i, new THREE.Color(TONS[Math.floor(k * 997) % 5])); });
+        morro.name = 'mato do morro'; obra(grupos.morros).add(morro); if (fora) longe.push(morro);
       }
     }
-    for (const [l, cor] of [[ponte, '#8f8b84'], [mureta, '#eceae3']]) if (l.length) { const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(l, 3)); q.computeVertexNormals(); partir(new THREE.Mesh(q, new THREE.MeshLambertMaterial({ color: cor, side: THREE.DoubleSide }))); }
   }
-  { // a mata da beira do rio (Street View, na saída da ponte): copas baixas dos dois lados da água, num desenho só
-    const naRua = (x, z) => d.ruas.some(r => r.p.some(([bx, bz], i) => { if (!i) return false; const [ax, az] = r.p[i - 1]; if ((ax < x - 20 && bx < x - 20) || (ax > x + 20 && bx > x + 20) || (az < z - 20 && bz < z - 20) || (az > z + 20 && bz > z + 20)) return false; const dx = bx - ax, dz = bz - az, k = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(x - ax - dx * k, z - az - dz * k) < r.w / 2 + 3.5; }));
-    const copa = new THREE.IcosahedronGeometry(1, 1), pc = copa.attributes.position, lugares_ = [], naCasa = (x, z) => d.casas.some(p => Math.abs(p[0] - x) < 60 && Math.abs(p[1] - z) < 60 && dentroDe(Array.from({ length: p.length / 2 }, (_, i) => [p[i * 2], p[i * 2 + 1]]), x, z));
-    for (let i = 0; i < pc.count; i++) { const f = 1 + Math.sin(pc.getX(i) * 6.3) * Math.cos(pc.getZ(i) * 5.1 + pc.getY(i) * 4) * .16; pc.setXYZ(i, pc.getX(i) * f, pc.getY(i) * f, pc.getZ(i) * f); }
-    copa.setAttribute('normal', new THREE.BufferAttribute(pc.array.slice(), 3)); copa.normalizeNormals();
-    for (const r of d.rios) if (r.w > 10) for (let i = 1; i < r.p.length; i++) {
-      const [ax, az] = r.p[i - 1], [bx, bz] = r.p[i], l = Math.hypot(bx - ax, bz - az);
-      for (let t = 0; t < l; t += 4.5) for (const lado of [-1, 1]) for (const fila of [0, 1]) {
-        const f = lado * (r.w / 2 + 3 + fila * 5 + sorte() * 3), u = t + sorte() * 3, x = ax + (bx - ax) * u / l - (bz - az) / l * f, z = az + (bz - az) * u / l + (bx - ax) / l * f, longe = Math.hypot(x - CENTRO.x, z - CENTRO.z);
-        if (longe < 45 || longe > 190 || sorte() < .2 || naRua(x, z) || naCasa(x, z)) continue;
-        const q = 2.4 + sorte() * 2.2; lugares_.push([x, sup(x, z) + q * .7, z, q, sorte()]);
-      }
-    }
-    const o = new THREE.Object3D(), VERDE = ['#5b7343', '#4f6b39', '#6c8150', '#47602f'];
-    for (const fora of [false, true]) {
-    const lista = lugares_.filter(p => Math.hypot(p[0] - CENTRO.x, p[2] - CENTRO.z) >= RAIO_FUNDO === fora), mata = new THREE.InstancedMesh(copa, new THREE.MeshLambertMaterial(), lista.length);
-    lista.forEach(([x, y, z, q, k], i) => { o.position.set(x, y, z); o.rotation.y = k * 6; o.scale.set(q, q * (.85 + k * .4), q); o.updateMatrix(); mata.setMatrixAt(i, o.matrix); mata.setColorAt(i, new THREE.Color(VERDE[Math.floor(k * 4)])); });
-    cena.add(mata); if (fora) longe.push(mata);
-    }
-    // o mato do morro: copas simples (20 faces) onde o chão foi pintado de mato, e uma árvore solta aqui e ali no pasto
-    const moita = new THREE.IcosahedronGeometry(1, 0); moita.setAttribute('normal', new THREE.BufferAttribute(moita.attributes.position.array.slice(), 3)); const pes = [];
-    for (let x = -320; x < 350; x += 6.5) for (let z = -315; z < 345; z += 6.5) {
-      const px = x + acaso(x, z + 2) * 6, pz = z + acaso(z, x + 7) * 6, m = mato(px, pz), solta = acaso(px, pz);
-      if (m < MATO + .01 && solta > .025 || Math.abs(Math.hypot(px - CENTRO.x, pz - CENTRO.z) - 180) > 120 || oeste(px, pz).k > .5 && oeste(px, pz).d > CRISTA + 16 || aoRio(px, pz) < 9 || bairro.some(c => Math.abs(c.x - px) < 7 && Math.abs(c.z - pz) < 7) || cidade(px, pz) > .06) continue;
-      pes.push([px, pz, 2.5 + acaso(pz, px) * 2.6, solta]);
-    }
-    const TONS = ['#54703a', '#486433', '#5f7b41', '#3f5a2f', '#688345'], ate = p => Math.hypot(p[0] - CENTRO.x, p[1] - CENTRO.z);
-    for (const [forma, lista, fora] of [[copa, pes.filter(p => ate(p) < RAIO_FUNDO)], [copa, pes.filter(p => ate(p) >= RAIO_FUNDO && ate(p) < 150), true], [moita, pes.filter(p => ate(p) >= 150), true]]) { // as mais perto, arredondadas
-      const morro = new THREE.InstancedMesh(forma, new THREE.MeshLambertMaterial(), lista.length);
-      lista.forEach(([x, z, q, k], i) => { o.position.set(x, sup(x, z) + q * .45, z); o.rotation.set(k * 9, k * 40, 0); o.scale.set(q, q * .9, q); o.updateMatrix(); morro.setMatrixAt(i, o.matrix); morro.setColorAt(i, new THREE.Color(TONS[Math.floor(k * 997) % 5])); });
-      morro.name = 'mato do morro'; cena.add(morro); if (fora) longe.push(morro);
-    }
-  }
-  largo.escurecer([...subir.pes, ...casaroes.plantas.map(p => ({ p: planta(p.x, p.z, p.fz, -p.fx, p.L + .1, p.D), vai: 1.3, f: .55 })), ...outras.map(r => ({ p: planta(r.x, r.z, r.ux, r.uz, r.L, r.D), vai: 1.2, f: .5 }))]);
+  largo.escurecer([...subir.pes, ...casaroes.plantas.map(p => ({ p: planta(p.x, p.z, p.fz, -p.fx, p.L + .1, p.D), vai: 1.3, f: .55 }))]);
   refazerSombras();
 
   // ---------- o passeio: abre direto na praça; o personagem (sorteado na primeira vez, depois o salvo) se muda pelo botão 🧑 (painel.js) ----------
   aoMudar(() => { sol.castShadow = !!melhoria.sombras.value; refazerSombras(); });
   // cada pessoa na praça aparece só como o boneco do passeio (sala.js)
   const piso = (x, z) => subir.altura(x, z) ?? largo.altura(x, z);
-  largo.rebater((x, z) => { const y = piso(x, z); return Number.isFinite(y) ? y : largo.altura(x, z); }); // a luz que o chão devolve às paredes (noite.js)
+  const aLuz = () => largo.rebater((x, z) => { const y = piso(x, z); return Number.isFinite(y) ? y : largo.altura(x, z); }); // a luz que o chão devolve às paredes (noite.js)
   // o cinema no coreto Elpídio dos Santos: projetor no meio e telão ao fundo, virado para a escada
   const CORETO = piso(elpidio.x, elpidio.y); // a altura do piso do coreto
   const cine = projetor(cena, area, renderer.domElement, {
@@ -416,7 +445,8 @@ export async function criarCidade(area) {
   const RC = elpidio.raio, giroC = -EIXO, noCanto = (k, r) => { const a = EIXO + Math.PI / 8 + k * Math.PI / 4; return { x: elpidio.x + Math.cos(a) * r, z: elpidio.y + Math.sin(a) * r }; };
   const lanternas = Array.from({ length: 8 }, (_, k) => noCanto(k, RC * .91 + FORA)), igr = subir.igreja;
   const vida = lugares(largo, CENTRO, EIXO, FRENTE_IGREJA), { carrinho } = vida; // pombos, cachorro e pipoqueira (bichos.js)
-  for (const [p, r] of [[carrinho, .85], [vida.cachorro, .55]]) if (p) largo.obstaculos.push({ x: p.x, z: p.z, r });
+  const daVida = [[carrinho, .85], [vida.cachorro, .55]].filter(([p]) => p).map(([p, r]) => ({ x: p.x, z: p.z, r })); largo.obstaculos.push(...daVida);
+  await avancar(.75, 'Acendendo os lampiões…');
   const ceu = noite({
     cena, area, renderer, ceu: { hemisferio, sol }, moverSol, filme: FILME, chao: sup,
     minimo: (x, z) => .2 * (1 - rampa(4, 24, atePasseio(x, z))), // onde se anda nunca fica um breu: a luz espalhada de todos os lampiões e das casas
@@ -464,7 +494,48 @@ export async function criarCidade(area) {
   const ui = painel(area, nomes, eu, { editando: sim => editar(sim), entrou: () => eu.entrar(), doca: casca }); casca.opcao('info', 'Dados do mapa', 'De onde vieram as ruas e as casas', mostrarCreditos); if (GRAVAR) painelDeMelhorias(casca);
   eu.mostrar(true);
   const morros = fundo({ renderer, cena, centro: new THREE.Vector3(CENTRO.x, PLANO, CENTRO.z), longe, ceu: ceu.astros, luzes: [hemisferio, sol] });
-  const animais = bichos(cena, largo, CENTRO, vida, { boneco, chao: piso, noite: () => ceu.noite, filme: FILME, tapa: (vx, vz) => eu.tapa(vx, vz), gente: () => [eu.posicao, ...eu.pessoas().map(p => eu.onde(p.id)).filter(Boolean)] });
+  let animais = { outros: [], quadro() {} }, bichada = null; // os bichos, a pipoqueira e os bonecões entram depois
+  const osBichos = () => {
+    const antesDeles = new Set(cena.children); animais = bichos(cena, largo, CENTRO, vida, { boneco, chao: piso, noite: () => ceu.noite, filme: FILME, tapa: (vx, vz) => eu.tapa(vx, vz), gente: () => [eu.posicao, ...eu.pessoas().map(p => eu.onde(p.id)).filter(Boolean)] });
+    bichada = { tudo: cena.children.filter(o => !antesDeles.has(o)), dentro: true, moveis: [] }; for (const o of bichada.tudo) cena.remove(o); bichada.dentro = false; return bichada.tudo;
+  };
+  const mostrarBichos = () => { // desligados, não aparecem, não se mexem e ninguém esbarra neles
+    const sim = !!melhoria.bichos.value, ha = largo.obstaculos.includes(daVida[0]);
+    if (daVida.length && sim !== ha) { for (const o of daVida) { if (sim) largo.obstaculos.push(o); else largo.obstaculos.splice(largo.obstaculos.indexOf(o), 1); mudouChao(o.x, o.z, 1); } }
+    if (!bichada || bichada.dentro === sim) return; bichada.dentro = sim;
+    if (sim) { cena.add(...bichada.tudo); MOVEIS.push(...bichada.moveis); } else { for (const o of bichada.tudo) cena.remove(o); bichada.moveis = MOVEIS.splice(0); }
+  };
+  // ---------- o que se monta com a praça já aberta, na ordem; chave: só se a melhoria estiver ligada; suja: muda o que se pinta no chão ----------
+  const chaoPintado = { nome: 'chão', faz: () => chaoCidade.userData.pintar() };
+  const TAREFAS = [
+    { nome: 'casas vizinhas', suja: true, faz: vizinhas }, { nome: 'rio', faz: oRio },
+    { nome: 'luz do chão', *faz() { largo.escurecer(outras.map(r => ({ p: planta(r.x, r.z, r.ux, r.uz, r.L, r.D), vai: 1.2, f: .5 }))); yield; yield* aLuz(); } },
+    { nome: 'bichos', chave: 'bichos', *faz() { for (const o of osBichos()) novas.push([o, null]); } }, // null: eles mesmos cuidam de aparecer
+    { nome: 'bairro', chave: 'morros', suja: true, faz: oBairro }, { nome: 'miolo', chave: 'miolo', suja: true, faz: oMiolo }, chaoPintado, { nome: 'matas', chave: 'morros', faz: asMatas },
+  ];
+  const feitas = new Set(); let trabalhando = false, aberta_ = false, vindo = false; // vindo: os bonecos novos estão baixando
+  const pedirCorpos = () => { vindo = true; return baixarCorpos().finally(() => { vindo = false; }); };
+  const respirar = () => new Promise(ok => { const t = setTimeout(ok, 200); requestAnimationFrame(() => { clearTimeout(t); setTimeout(ok); }); }); // deixa sair um quadro
+  async function trabalhar() {
+    if (trabalhando) return; trabalhando = true; const gastou = {};
+    for (let t; (t = TAREFAS.find(q => !feitas.has(q) && (!q.chave || melhoria[q.chave].value)));) {
+      feitas.add(t);
+      try {
+        const g = t.faz(); let gasto = 0;
+        for (let fim = false; !fim;) { const a = performance.now(); do fim = g.next().done; while (!fim && (FILME || performance.now() - a < 7)); gasto += performance.now() - a; if (!FILME) await respirar(); }
+        if (t.chave) gastou[t.chave] = (gastou[t.chave] || 0) + gasto;
+        for (const [o, v] of novas.splice(0)) { if (!FILME) { await renderer.compileAsync(o, camera, cena).catch(() => {}); await respirar(); } if (v !== null) o.visible = v; }
+      } catch (e) { console.error(t.nome, e); novas.length = 0; } // uma parte que falhe não derruba a praça
+      if (t.suja) feitas.delete(chaoPintado); if (t.chave === 'bichos') mostrarBichos(); morros.juntar(); ceu.refazer(); refazerSombras();
+    }
+    for (const [n, ms] of Object.entries(gastou)) if (!FILME) anotarPeso('montar', n, ms);
+    trabalhando = false;
+  }
+  aoMudar(() => {
+    for (const n in grupos) if (grupos[n].visible !== !!melhoria[n].value) { grupos[n].visible = !!melhoria[n].value; morros.juntar(); refazerSombras(); } mostrarBichos();
+    if (aberta_) { trabalhar(); if (melhoria.bonecos.value) pedirCorpos(); }
+  });
+
   // a foto sai logo depois de um quadro desenhado (antes disso a imagem ainda não existe, depois já foi embora)
   let revelar = null, mini = null;
   const fotografou = () => {
@@ -492,15 +563,19 @@ export async function criarCidade(area) {
   // ---------- dentro da Matriz: chegando perto da porta, o interior é baixado (igreja-dentro.js) e a porta abre ----------
   const ig = subir.igreja, PORTA = ig.fora(ig.F + 1.5, 0);
   let dentro = null, baixando = null, porta = 0, aberta = null;
-  const aviso = novo('div', 'vista-aviso-igreja', area, 'Abrindo a porta da Matriz…'); aviso.hidden = true;
+  const aviso = novo('div', 'vista-aviso-igreja', area), avisoTexto = novo('span', '', aviso), avisoBarra = novo('progress', 'carga', aviso); avisoBarra.max = 1; aviso.setAttribute('role', 'status'); aviso.hidden = true;
+  const avisar = (v, t) => { aviso.hidden = false; avisoBarra.value = v; avisoTexto.textContent = t; return respirar(); };
   const naIgreja = p => { const [k, lz] = ig.local(p.x, p.z); return k < ig.F && k > -ig.F && Math.abs(lz) < ig.W / 2; };
   const pertoDaPorta = p => Math.hypot(p.x - PORTA[0], p.z - PORTA[1]) < 7 || naIgreja(p);
-  function baixar() {
-    aviso.hidden = false;
-    return baixando = import('./igreja-dentro.js').then(({ montarInterior }) => {
-      dentro = montarInterior(ig, escalaIgreja(matriz.nome));
-      cena.add(dentro.grupo); ig.abrir(dentro.altura); ampliar(dentro.area);
-    }).catch(erro => { console.error(erro); baixando = null; }).finally(() => { aviso.hidden = true; });
+  let montandoDentro = false;
+  function baixar() { // o segundo carregamento
+    montandoDentro = true;
+    return baixando = (async () => {
+      await avisar(.1, 'Abrindo a porta da Matriz…'); const { montarInterior } = await import('./igreja-dentro.js');
+      await avisar(.45, 'Acendendo as velas…'); const pronto = montarInterior(ig, escalaIgreja(matriz.nome));
+      await avisar(.75, 'Arrumando os bancos…'); await renderer.compileAsync(pronto.grupo, camera, cena).catch(() => {});
+      dentro = pronto; cena.add(dentro.grupo); ig.abrir(dentro.altura); ampliar(dentro.area); await avisar(1, 'Pode entrar!');
+    })().catch(erro => { console.error(erro); setTimeout(() => { baixando = null; }, 4000); }).finally(() => { aviso.hidden = true; montandoDentro = false; });
   }
   function igrejaQuadro(dt) {
     const gente = [eu.posicao, ...eu.pessoas().map(p => eu.onde(p.id)).filter(Boolean)];
@@ -704,8 +779,10 @@ export async function criarCidade(area) {
     if (!FILME && !gravando && !document.hidden && bruto < 500) {
       somaDt += bruto; quadros++;
       if (quadros === 45) {
-        const media = somaDt / quadros; somaDt = quadros = 0;
-        if (media > 26 && ampliado > 1 && ganho > 1) { ganho -= .25; renderer.setPixelRatio(escala()); }
+        const media = somaDt / quadros, ocupado = trabalhando || montandoDentro || vindo; somaDt = quadros = 0;
+        if (ritmo(media, { baixa: ESCALAS[nivel] <= 1.25, minima: nivel === ESCALAS.length - 1, pode: n => n !== 'bonecos' || rede() !== 'minima', ocupado })) calmo = 0;
+        else if (ocupado && media < 38) calmo = 0; // montando em segundo plano: a lentidão é passageira
+        else if (media > 26 && ampliado > 1 && ganho > 1) { ganho -= .25; renderer.setPixelRatio(escala()); }
         else if (media > 26 && nivel < ESCALAS.length - 1) nitidez(nivel + 1);
         else if (media < 17.5 && nivel > 0 && ++calmo >= 10) nitidez(nivel - 1);
         else if (media >= 17.5) calmo = 0;
@@ -713,7 +790,7 @@ export async function criarCidade(area) {
     }
     ceu.quadro(t, camera);
     dtTeclas = dt; if (teclas.size && !livreCam.solta) { cine.sair(); andarComTeclas(); }
-    if (!fita) eu.andar(dt); animais.quadro(dt, !!fita); igrejaQuadro(dt); sombraDeGente(eu.posicao);
+    if (!fita) eu.andar(dt); if (melhoria.bichos.value) animais.quadro(dt, !!fita); igrejaQuadro(dt); sombraDeGente(eu.posicao);
     if (gravando && fita) { // o vídeo do que foi filmado ao vivo: a câmera e o boneco refazem o caminho anotado
       const longe = fita.por(segundo); eu.acompanhar(); cena.fog.far = longe; cena.fog.near = longe - 310;
       antesDaLente(); copas(); morros.quadro(camera); renderer.render(cena, camera); especiais.quadro(camera); fita.circulo.desenhar(segundo, camera); return;
@@ -793,8 +870,9 @@ export async function criarCidade(area) {
     document.body.classList.add('filme');
     let relogio = 0;
     Object.assign(filme, { THREE, livreCam, cine, eu, camera, controles, papo, largo, piso, PORTA, girar, passo: dt => { relogio += dt * 1000; quadro(relogio); }, perfil: p => eu.vestir(p) });
-    window.__filme = filme;
+    await trabalhar(); await baixarCorpos(); window.__filme = filme;
   } else {
+    await avancar(.85, 'Ligando a luz…');
     await renderer.compileAsync(cena, camera).catch(() => {}); // a placa prepara os desenhos sem travar a página
     const rodar = t => quadro(t);
     const gravador = GRAVAR ? await import('./video.js').catch(() => null) : null; // null, e não false: o ?. abaixo só pula o que é nulo
@@ -817,6 +895,12 @@ export async function criarCidade(area) {
       });
     }
     renderer.setAnimationLoop(rodar);
+    (async () => { // agora sim, o resto: o cenário, os bonecos novos e, por último, o arquivo do interior da Matriz (que só é montado perto da porta)
+      await respirar(); await respirar(); aberta_ = true; await trabalhar();
+      if (melhoria.bonecos.value && rede() !== 'minima') await pedirCorpos();
+      if (rede() !== 'minima') import('./igreja-dentro.js').catch(() => {});
+      document.documentElement.dataset.praca = 'completa';
+    })();
     guardar(eu.perfil); eu.entrar(); // abre direto na praça, andando; o botão 🧑 Personagem abre o editor
   }
 }

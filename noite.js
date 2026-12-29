@@ -29,11 +29,11 @@ vec4 chaoEm(vec2 p) {
   return c;
 }
 `;
-export function rebater(tela, x0, z0, x1, z1, altura) {
+export function* rebater(tela, x0, z0, x1, z1, altura) {
   const nx = 128, nz = Math.round(nx * (z1 - z0) / (x1 - x0)), c = document.createElement('canvas'), alt = new Float32Array(nx * nz); c.width = nx; c.height = nz;
   const g = c.getContext('2d', { willReadFrequently: true }); g.fillStyle = '#8b7f70'; g.fillRect(0, 0, nx, nz); g.imageSmoothingQuality = 'high'; g.drawImage(tela, 0, 0, nx, nz);
   let min = Infinity, max = -Infinity;
-  for (let k = 0, n = 0; k < nz; k++) for (let i = 0; i < nx; i++, n++) { const y = alt[n] = altura(x0 + (i + .5) / nx * (x1 - x0), z0 + (k + .5) / nz * (z1 - z0)); min = Math.min(min, y); max = Math.max(max, y); }
+  for (let k = 0, n = 0; k < nz; k++, yield) for (let i = 0; i < nx; i++, n++) { const y = alt[n] = altura(x0 + (i + .5) / nx * (x1 - x0), z0 + (k + .5) / nz * (z1 - z0)); min = Math.min(min, y); max = Math.max(max, y); }
   const px = new Uint8Array(g.getImageData(0, 0, nx, nz).data.buffer); for (let n = 0; n < alt.length; n++) px[n * 4 + 3] = Math.round((alt[n] - min) / (max - min) * 255);
   const t = new THREE.DataTexture(px, nx, nz); t.colorSpace = THREE.SRGBColorSpace; t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true;
   rebatida.piso.value = t; rebatida.cantoPiso.value.set(x0, z0, x1 - x0, z1 - z0); rebatida.alturaPiso.value.set(min, max - min);
@@ -175,7 +175,7 @@ export function noite({ cena, area, renderer, ceu: { hemisferio, sol }, moverSol
   }
   aoMudar(() => { acertar(); ceuNublado.malha.material.visible = !!melhoria.nuvens.value; astro.malha.material.visible = !!melhoria.sol.value; });
   return {
-    get noite() { return comum.noite.value; }, astros: [ceuEstrelado, lua.malha, astro.malha, ceuNublado.malha],
+    refazer: acertar, get noite() { return comum.noite.value; }, astros: [ceuEstrelado, lua.malha, astro.malha, ceuNublado.malha],
     // o mesmo céu num canvas, para a foto
     pintar(g, w, h) {
       const faixa = (forca, ...l) => { const d = g.createLinearGradient(0, 0, 0, h); l.forEach(([k, c]) => d.addColorStop(k, c)); g.globalAlpha = forca; g.fillStyle = d; g.fillRect(0, 0, w, h); g.globalAlpha = 1; };

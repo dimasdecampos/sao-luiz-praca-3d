@@ -18,8 +18,11 @@ export function soPerto(malha, centro) {
 // longe: o que só entra na imagem do fundo; ceu: estrelas e lua, que ficam atrás dela; luzes: as da cena
 export function fundo({ renderer, cena, centro, longe, ceu, luzes }) {
   const foto = new THREE.WebGLRenderTarget(4, 4, { samples: 4, colorSpace: THREE.SRGBColorSpace }), passo = new THREE.Vector2();
-  for (const o of [...longe, ...luzes]) o.layers.enable(CAMADA);
-  { const meus = new Map(); for (const o of longe) { if (!meus.has(o.material)) meus.set(o.material, o.material.clone()); o.material = meus.get(o.material); } } // material só do fundo: dividido com o de perto, a placa trocaria de programa a cada quadro
+  for (const o of luzes) o.layers.enable(CAMADA);
+  const meus = new Map(); let juntos = 0, antes = '', primeira = true;
+  // o que entrou em `longe` depois (cidade.js monta o fundo aos poucos)
+  const juntar = () => { for (const o of longe.slice(juntos)) { o.layers.enable(CAMADA); if (!meus.has(o.material)) meus.set(o.material, o.material.clone()); o.material = meus.get(o.material); } juntos = longe.length; antes = ''; primeira = true; };
+  juntar(); // material só do fundo: dividido com o de perto, a placa trocaria de programa a cada quadro
   ceu.forEach((o, i) => { o.renderOrder = -3 + i * .1; }); // primeiro as estrelas, depois a lua, que as cobre
   const tela = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
     uniforms: { foto: { value: foto.texture }, passo: { value: passo } }, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
@@ -36,8 +39,8 @@ export function fundo({ renderer, cena, centro, longe, ceu, luzes }) {
         gl_FragColor *= c.a;
       }` }));
   tela.name = 'fundo'; tela.renderOrder = -2; tela.frustumCulled = false; tela.raycast = () => {}; cena.add(tela);
-  let antes = '', primeira = true;
   return {
+    juntar,
     // a cada quadro, antes de desenhar
     quadro(camera) {
       const p = camera.position, c = renderer.domElement, d = Math.hypot(p.x - centro.x, p.z - centro.z), fora = d > RAIO_FUNDO - 10 && p.y - centro.y < 45; // baixo e fora da praça, os morros podem ficar na frente dela: desenha tudo junto

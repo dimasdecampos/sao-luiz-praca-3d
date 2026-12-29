@@ -150,7 +150,7 @@ function corta(r, ax, az, bx, bz) {
   return t0 < t1;
 }
 // só as casas que aparecem de algum ponto por onde se anda: as de trás da fachada não entram
-function primeiraFileira(postos, vistas, bloqueios, ocupado) {
+function* primeiraFileira(postos, vistas, bloqueios, ocupado) {
   let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
   for (const [x, z] of vistas) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
   const olhos = [], flat = vistas.flat();
@@ -169,7 +169,7 @@ function primeiraFileira(postos, vistas, bloqueios, ocupado) {
     }
     return true;
   };
-  return postos.filter((r, k) => {
+  const aVista = (r, k) => {
     const eu = muros[k], vx = -r.uz, vz = r.ux;
     // o meio de cada parede e os pontos a um quarto dela, um palmo para fora
     for (const [a, b, ox, oz] of [[0, -1, vx, vz], [0, 1, -vx, -vz], [-1, 0, r.ux, r.uz], [1, 0, -r.ux, -r.uz]].map(([a, b, ox, oz]) => [a, b, -ox, -oz])) {
@@ -180,12 +180,15 @@ function primeiraFileira(postos, vistas, bloqueios, ocupado) {
       }
     }
     return false;
-  });
+  }, ficam = [];
+  for (let k = 0; k < postos.length; k++) { yield; if (aVista(postos[k], k)) ficam.push(postos[k]); }
+  return ficam;
 }
 
+// Vai aos poucos: cada yield é um ponto onde dá para parar e desenhar um quadro (cidade.js)
 // sup(x, z): altura do chão; ocupado(x, z): já há construção desenhada ali (casarões, igrejas…) ou é praça
 // vistas: polígono por onde se anda (só fica a casa que aparece de lá: a primeira fileira); bloqueios: casarões e igrejas
-export function entorno(cena, sup, casas, ocupado, centro, vistas = null, bloqueios = []) {
+export function* entorno(cena, sup, casas, ocupado, centro, vistas = null, bloqueios = []) {
   let s = 13; const sorte = () => (s = (s * 16807) % 2147483647) / 2147483647;
   const paredes = {}, telhados = {};
   // todos os lotes perto da praça, os mais próximos primeiro: onde dois se cruzam, fica o que se vê melhor
@@ -199,6 +202,7 @@ export function entorno(cena, sup, casas, ocupado, centro, vistas = null, bloque
   const postos = [];
   const cantosDe = r => { const vx = -r.uz, vz = r.ux; return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => [r.x + r.ux * a * r.L / 2 + vx * b * r.D / 2, r.z + r.uz * a * r.L / 2 + vz * b * r.D / 2]); };
   for (const l of todos) {
+    yield;
     if (l.D < 2.2 || l.L < 3) continue;
     // na esquina o lote da outra rua já está lá: tenta encurtar pela ponta que cruza
     let r = null;
@@ -218,9 +222,10 @@ export function entorno(cena, sup, casas, ocupado, centro, vistas = null, bloque
     return Math.hypot(r.x - ax - dx * t, r.z - az - dz * t);
   }));
   const tirada = r => TIRADAS.some(([x, z]) => { const dx = x - r.x, dz = z - r.z; return Math.abs(dx * r.ux + dz * r.uz) < r.L / 2 && Math.abs(-dx * r.uz + dz * r.ux) < r.D / 2; });
-  const visiveis = (vistas ? primeiraFileira(postos, vistas, bloqueios, ocupado).filter(r => ateAndar(r) <= PERTO_DE_ONDE_SE_ANDA || RUA_AFORA(r.x, r.z)) : postos).filter(r => !tirada(r));
+  const visiveis = (vistas ? (yield* primeiraFileira(postos, vistas, bloqueios, ocupado)).filter(r => ateAndar(r) <= PERTO_DE_ONDE_SE_ANDA || RUA_AFORA(r.x, r.z)) : postos).filter(r => !tirada(r));
   const contem = (r, x, z, f = 0) => { const dx = x - r.x, dz = z - r.z; return Math.abs(dx * r.ux + dz * r.uz) < r.L / 2 + f && Math.abs(-dx * r.uz + dz * r.ux) < r.D / 2 + f; };
   for (const r of visiveis) {
+    yield;
     const cantos = cantosDe(r), longe = r.longe, vista = VISTAS_NA_RUA.find(([x, z]) => contem(r, x, z));
     const andares = vista ? vista[2] : longe < 80 && r.D > 7 && r.L > 8 && sorte() < .35 ? 2 : 1, H = (andares === 2 ? 8 : 4.6) * ALTURA;
     const chao = cantos.map(([x, z]) => sup(x, z)), alto = Math.max(...chao), baixo = Math.min(...chao) - .6;

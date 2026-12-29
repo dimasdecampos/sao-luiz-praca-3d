@@ -29,15 +29,17 @@ function copa() {
 // prontas: malhas já montadas (o lugar delas fica reservado); livre(x, z): fora de rua, rio e das casas que saíram a pedido;
 // quintal(x, z): se ali pode haver quintal; perto(x, z): aquém do fundo embaçado. O que fica além vai para `longe` (fundo.js).
 // Devolve { casas: [{ x, z, r }], quintais: [{ x, z, r }] }
-export function miolo({ cena, casas, sup, centro, prontas, livre, quintal, perto, longe }) {
+// Vai aos poucos: cada yield é um ponto onde dá para parar e desenhar um quadro (cidade.js)
+export function* miolo({ cena, casas, sup, centro, prontas, livre, quintal, perto, longe }) {
   let s = 1931; const sorte = () => (s = (s * 16807) % 2147483647) / 2147483647;
   const N = Math.ceil((RAIO + 15) * 2 / CELA), x0 = centro.x - RAIO - 15, z0 = centro.z - RAIO - 15, mapa = new Uint8Array(N * N);
   const cela = (x, z) => { const i = Math.floor((x - x0) / CELA), k = Math.floor((z - z0) / CELA); return i < 0 || k < 0 || i >= N || k >= N ? -1 : k * N + i; };
   // o que já está de pé, visto de cima: cada triângulo marca os quadradinhos que cobre
   const v = [0, 1, 2].map(() => new THREE.Vector3());
-  for (const raiz of prontas) { raiz.updateMatrixWorld(true); raiz.traverse(o => {
-    if (!o.isMesh || o.isInstancedMesh) return; const p = o.geometry.attributes.position, t = o.geometry.index, n = t ? t.count : p.count;
+  for (const raiz of prontas) { raiz.updateMatrixWorld(true); const pecas = []; raiz.traverse(o => { if (o.isMesh && !o.isInstancedMesh) pecas.push(o); }); for (const o of pecas) {
+    const p = o.geometry.attributes.position, t = o.geometry.index, n = t ? t.count : p.count;
     for (let a = 0; a < n; a += 3) {
+      if (a % 1500 === 0) yield;
       for (let k = 0; k < 3; k++) v[k].fromBufferAttribute(p, t ? t.getX(a + k) : a + k).applyMatrix4(o.matrixWorld);
       const [A, B, C] = v, area = (B.x - A.x) * (C.z - A.z) - (B.z - A.z) * (C.x - A.x); if (Math.abs(area) < .02) continue;
       const i0 = Math.max(0, Math.floor((Math.min(A.x, B.x, C.x) - x0) / CELA)), i1 = Math.min(N - 1, Math.floor((Math.max(A.x, B.x, C.x) - x0) / CELA)), k0 = Math.max(0, Math.floor((Math.min(A.z, B.z, C.z) - z0) / CELA)), k1 = Math.min(N - 1, Math.floor((Math.max(A.z, B.z, C.z) - z0) / CELA));
@@ -46,7 +48,7 @@ export function miolo({ cena, casas, sup, centro, prontas, livre, quintal, perto
         if (u >= 0 && w >= 0 && u + w <= 1) mapa[k * N + i] = 1;
       }
     }
-  }); }
+  } }
   const vago = (x, z) => { const c = cela(x, z); return c >= 0 && !mapa[c]; };
   // os pontos de um retângulo, de metro em metro
   const pontos = (r, f) => { const l = [], nu = Math.max(2, Math.round(r.L)), nv = Math.max(2, Math.round(r.D)); for (let i = 0; i <= nu; i++) for (let k = 0; k <= nv; k++) { const a = (i / nu - .5) * (r.L + f), b = (k / nv - .5) * (r.D + f); l.push([r.x + r.ux * a - r.uz * b, r.z + r.uz * a + r.ux * b]); } return l; };
@@ -55,7 +57,7 @@ export function miolo({ cena, casas, sup, centro, prontas, livre, quintal, perto
   plantas.sort((a, b) => Math.hypot(a.r.x - centro.x, a.r.z - centro.z) - Math.hypot(b.r.x - centro.x, b.r.z - centro.z));
   // duas passadas: primeiro as casas de tamanho comum; depois os puxados e as edículas, nos vãos que sobraram
   for (const [largo, fundo, sobra] of [[8.2, 9, .12], [4.6, 5, .4]]) for (const { p, r } of plantas) {
-    const segunda = largo < 6;
+    yield; const segunda = largo < 6;
     // o lado comprido em fatias de uns 8 m e o fundo em corpos de uns 9 m
     const nu = Math.max(1, Math.round(r.L / largo)), nv = Math.max(1, Math.round(r.D / fundo)), cortes = Array.from({ length: nu + 1 }, (_, i) => i === 0 ? 0 : i === nu ? 1 : (i + (sorte() - .5) * .4) / nu);
     for (let i = 0; i < nu; i++) for (let k = 0; k < nv; k++) {
@@ -75,6 +77,7 @@ export function miolo({ cena, casas, sup, centro, prontas, livre, quintal, perto
   }
   // o resto da quadra é quintal: árvores soltas
   for (let x = centro.x - RAIO; x < centro.x + RAIO; x += 5.2) for (let z = centro.z - RAIO; z < centro.z + RAIO; z += 5.2) {
+    yield;
     const px = x + sorte() * 5, pz = z + sorte() * 5, q = 1.4 + sorte() * 1.9, k = sorte(), vai = sorte(), d = Math.hypot(px - centro.x, pz - centro.z);
     if (d > RAIO || !quintal(px, pz) || (d > 80 && !postas.some(c => Math.hypot(c.x - px, c.z - pz) < 24))) continue;
     let cabe = true; for (let a = 0; a < 6.28 && cabe; a += .785) cabe = [q * .55, q].every(e => { const X = px + Math.cos(a) * e, Z = pz + Math.sin(a) * e; return vago(X, Z) && livre(X, Z); });
@@ -84,13 +87,14 @@ export function miolo({ cena, casas, sup, centro, prontas, livre, quintal, perto
   for (const fora of [false, true]) {
     const lista = postas.filter(c => perto(c.x, c.z) !== fora), malhas = [], pos = [], uv = [], col = [], tetos = {};
     for (const c of lista) {
+      yield;
       const cantos = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => [c.x + c.ux * a * c.L / 2 - c.uz * b * c.D / 2, c.z + c.uz * a * c.L / 2 + c.ux * b * c.D / 2]), chao = cantos.map(q => sup(...q)), pe = Math.min(...chao) - .3, cume = Math.max(...chao) + c.alto; cor.set(c.cor);
       cantos.forEach(([ax, az], i) => { const [bx, bz] = cantos[(i + 1) % 4], n = Math.max(1, Math.round((i % 2 ? c.D : c.L) / 5)); for (const [x, y, z, u, w] of [[ax, pe, az, 0, 0], [bx, cume, bz, n, 1], [bx, pe, bz, n, 0], [ax, pe, az, 0, 0], [ax, cume, az, 0, 1], [bx, cume, bz, n, 1]]) { pos.push(x, y, z); uv.push(u, w); col.push(cor.r, cor.g, cor.b); } });
       const deita = c.L >= c.D, t = telhado((deita ? c.L : c.D) + .6, (deita ? c.D : c.L) + .6, Math.min(c.L, c.D) * .27); // a cumeeira vai no lado comprido
       t.rotateY(Math.atan2(-c.uz, c.ux) + (deita ? 0 : Math.PI / 2)); t.translate(c.x, cume - .02, c.z); (tetos[c.telha] ||= []).push(t);
     }
     if (pos.length) { const g = new THREE.BufferGeometry(); for (const [nome, l, n] of [['position', pos, 3], ['uv', uv, 2], ['color', col, 3]]) g.setAttribute(nome, new THREE.Float32BufferAttribute(l, n)); g.computeVertexNormals(); malhas.push(new THREE.Mesh(g, reboco)); }
-    for (const [tipo, l] of Object.entries(tetos)) malhas.push(new THREE.Mesh(mergeGeometries(l), materialDeTelha(tipo)));
+    for (const [tipo, l] of Object.entries(tetos)) { yield; malhas.push(new THREE.Mesh(mergeGeometries(l), materialDeTelha(tipo))); }
     // as copas: a mesma bola amassada, cada uma de um verde
     const pes = arvores.filter(([x, z]) => perto(x, z) !== fora), bola = copa();
     const copas = new THREE.InstancedMesh(bola, new THREE.MeshLambertMaterial({ vertexColors: true }), pes.length), o = new THREE.Object3D(), VERDES = ['#54703a', '#486433', '#5f7b41', '#6c8150', '#3f5a2f'];

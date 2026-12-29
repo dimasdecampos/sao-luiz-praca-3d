@@ -15,7 +15,7 @@ function parede() {
 
 // raio: além dele as casas vão para a lista `longe` (fundo.js)
 // livre(x, z, r): se ali cabe uma casa de raio r. Devolve os lugares das casas [{ x, z }]
-export function casinhas({ cena, casas, lotes, sup, centro, plano, livre, raio, longe }) {
+export function* casinhas({ cena, casas, lotes, sup, centro, plano, livre, raio, longe }) {
   let s = 77; const sorte = () => (s = (s * 16807) % 2147483647) / 2147483647;
   const postas = [], grade = new Map(), chave = (x, z) => Math.floor(x / 12) * 1000 + Math.floor(z / 12);
   const vizinha = (x, z, r) => { for (const a of [-12, 0, 12]) for (const b of [-12, 0, 12]) for (const c of grade.get(chave(x + a, z + b)) || []) if (Math.hypot(c.x - x, c.z - z) < (c.r + r) * .86) return true; return false; };
@@ -26,11 +26,12 @@ export function casinhas({ cena, casas, lotes, sup, centro, plano, livre, raio, 
   };
   // as da planta: atrás da Matriz e, à direita, só as do pé do morro
   for (const p of casas) {
-    const [d, g] = onde(p[0], p[1]); if (d < 60 || d > 340 || g < -52 || g > 76) continue;
+    yield; const [d, g] = onde(p[0], p[1]); if (d < 60 || d > 340 || g < -52 || g > 76) continue;
     for (const l of lotes(p, sorte)) { const [d2, g2] = onde(l.x, l.z); if (d2 < 335 && (g2 < 15 || (g2 > 24 && sup(l.x, l.z) < plano + 11))) por({ x: l.x, z: l.z, giro: Math.atan2(-l.uz, l.ux), L: Math.min(l.L, 11), D: Math.min(l.D, 9) }); }
   }
   // as que completam o morro da esquerda, de frente para a praça
   for (let x = 40; x < 345; x += 10) for (let z = -270; z < 110; z += 10) {
+    yield;
     const px = x + (sorte() - .5) * 5, pz = z + (sorte() - .5) * 5, [d, g] = onde(px, pz), vai = sorte();
     if (d < 105 || d > 325 || g < -46 || g > 13 || vai > .8) continue;
     por({ x: px, z: pz, giro: Math.PI / 2 - g * Math.PI / 180 + (sorte() - .5) * .5, L: 6.5 + sorte() * 3.5, D: 5.5 + sorte() * 2 });

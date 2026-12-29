@@ -9,7 +9,10 @@ import { corpoAntigo } from './corpo-antigo.js';
 import { melhoria, aoMudar as aoTrocarMelhoria } from './melhorias.js';
 
 // as formas do boneco novo; sem elas (navegador antigo, rede ruim), fica o boneco simples
-const temNovo = await carregar().then(() => true, e => { console.warn('sem o corpo novo:', e); return false; });
+let temNovo = false, pedido = null;
+// baixa as formas em segundo plano (cidade.js diz quando); chegando, todos trocam de corpo sem sair do lugar
+export const baixarCorpos = () => (pedido ||= carregar().then(() => { temNovo = true; trocarCorpos(); }, e => { console.warn('sem o corpo novo:', e); pedido = null; }));
+const trocarCorpos = () => { for (const b of PESSOAS) b.trocarCorpo?.(); };
 const usaNovo = () => temNovo && !!melhoria.bonecos.value;
 
 // onde se pode andar (x, z em metros): o miolo da praça e as ruas em volta, até a frente dos casarões (casario.js)
@@ -377,7 +380,7 @@ export function boneco(cena, chao, perfil) {
 }
 
 // a chave "Bonecos novos" (melhorias.js): troca o corpo de todos, sem ninguém sair do lugar
-aoTrocarMelhoria(() => { for (const b of PESSOAS) b.trocarCorpo?.(); });
+aoTrocarMelhoria(trocarCorpos);
 
 // o banco que veio de outra pessoa: confere antes de usar (trilho curto, números de verdade)
 const numero = v => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) < 1e4;
