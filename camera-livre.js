@@ -116,8 +116,15 @@ export function cameraLivre(area, { camera, controles, foto, miniatura, centro, 
   const porLente = (mm, p, k) => { const graus = grausDe(mm, p, k, camera); lenteAgora = mm; camera.userData.peixe = peixeAgora = p; camera.userData.grande = grandeAgora = k; if (camera.fov === graus) return; camera.fov = graus; camera.updateProjectionMatrix(); };
   const trocarLente = (mm, p = 0, k = 0) => { lente = mm; peixe = p; grande = k; porLente(mm, p, k); marcarLente(); }; // na hora
   // os ângulos guardados, um botão numerado para cada: o toque leva a câmera até ele, e aí dá para trocar pelo de agora ou excluir
-  const fila = novo('div', 'camera-cena camera-fila', pCenas), acoes = novo('div', 'camera-cena', pCenas); let escolhido = -1, anterior = null; // anterior: a lista antes da última mudança
+  const filaCaixa = novo('div', 'camera-fila-caixa', pCenas), fila = novo('div', 'camera-cena camera-fila', filaCaixa), acoes = novo('div', 'camera-cena', pCenas); let escolhido = -1, anterior = null; // anterior: a lista antes da última mudança
   fila.setAttribute('role', 'group'); fila.setAttribute('aria-label', 'Cenas guardadas');
+  // não cabendo todas: uma seta em cada ponta, que só aparece se há mais fotos daquele lado; a roda do mouse também corre a fila
+  const pontas = [['esquerda', 'Cenas anteriores', -1], ['direita', 'Próximas cenas', 1]].map(([d, texto, lado]) => {
+    const b = rotular(novo('button', `chip fila-ponta ${d}`, filaCaixa), d); b.title = texto; b.setAttribute('aria-label', texto); b.addEventListener('click', () => { b.blur(); fila.scrollBy({ left: lado * fila.clientWidth * .75, behavior: 'smooth' }); }); return b;
+  });
+  const verPontas = () => { const resta = fila.scrollWidth - fila.clientWidth; pontas[0].hidden = fila.scrollLeft < 6; pontas[1].hidden = fila.scrollLeft > resta - 6; };
+  fila.addEventListener('scroll', verPontas, { passive: true }); new ResizeObserver(verPontas).observe(fila);
+  fila.addEventListener('wheel', ev => { if (fila.scrollWidth <= fila.clientWidth) return; ev.preventDefault(); fila.scrollLeft += (Math.abs(ev.deltaX) > Math.abs(ev.deltaY) ? ev.deltaX : ev.deltaY) * (ev.deltaMode ? 30 : 1); }, { passive: false });
   const bAntes = novo('button', 'chip', acoes), bDepois = novo('button', 'chip', acoes), bNovo = novo('button', 'chip', acoes), bAtualizar = novo('button', 'chip', acoes), bExcluir = novo('button', 'chip', acoes), bVoltar = rotular(novo('button', 'chip', acoes), 'desfazer', 'Voltar'); bVoltar.title = 'Deixar a cena como está'; bAtualizar.title = 'Trocar esta cena pelo que a câmera mostra agora'; rotular(bAtualizar, 'guardar', 'Atualizar'); rotular(bExcluir, 'excluir', 'Excluir');
   for (const [b, d, texto, lado] of [[bAntes, 'esquerda', 'Passar para antes', -1], [bDepois, 'direita', 'Passar para depois', 1]]) { rotular(b, d).title = texto; b.setAttribute('aria-label', texto); b.classList.add('estreito'); b.addEventListener('click', () => { b.blur(); mudarOrdem(escolhido, escolhido + lado); }); }
   const linha = novo('div', 'camera-cena', pCenas);
@@ -141,16 +148,16 @@ export function cameraLivre(area, { camera, controles, foto, miniatura, centro, 
       b.addEventListener('click', () => { b.blur(); if (!arrastou) escolher(n); }); b.addEventListener('pointerdown', ev => pegar(ev, b, n)); return b;
     }));
     fila.scrollLeft = onde; const e = fila.children[escolhido]; if (e) { if (e.offsetLeft < fila.scrollLeft) fila.scrollLeft = e.offsetLeft - 8; else if (e.offsetLeft + e.offsetWidth > fila.scrollLeft + fila.clientWidth) fila.scrollLeft = e.offsetLeft + e.offsetWidth - fila.clientWidth + 8; }
-    fila.hidden = !angulos.length; acoes.hidden = escolhido < 0; linha.hidden = escolhido >= 0; // uma cena escolhida: só as ações dela, para o painel não crescer
+    filaCaixa.hidden = !angulos.length; verPontas(); acoes.hidden = escolhido < 0; linha.hidden = escolhido >= 0; // uma cena escolhida: só as ações dela, para o painel não crescer
     try { localStorage.setItem(GUARDADOS, JSON.stringify(angulos)); localStorage.setItem(FOTOS, JSON.stringify(Object.fromEntries(angulos.map(chave).filter(k => fotos[k]).map(k => [k, fotos[k]])))); } catch { /* sem armazenamento */ }
   }
-  // arrastar uma cena para mudar a ordem: com o mouse, é só puxar; com o dedo, segurar um instante (senão o dedo corre a fila)
+  // arrastar corre a fila; segurando um instante antes, a cena vem na mão e muda de ordem (igual com o dedo e com o mouse)
   let arrastou = false, puxando = null;
   function pegar(ev, b, n) {
     if (ev.button || puxando) return; arrastou = false;
     const x0 = ev.clientX, y0 = ev.clientY, dedo = ev.pointerType !== 'mouse', id = ev.pointerId; let x = x0, para = n, rola = 0;
     const todas = [...fila.children], passoX = todas.length > 1 ? todas[1].offsetLeft - todas[0].offsetLeft : 0, rolagem = () => fila.scrollLeft;
-    let de = rolagem();
+    let de = rolagem(), correndo = false; // correndo: o mouse puxa a fila (com o dedo, o navegador já faz isso)
     const comecar = () => { arrastou = true; de = rolagem(); puxando = b; b.classList.add('puxada'); fila.classList.add('puxando'); navigator.vibrate?.(15); rola = requestAnimationFrame(rolar); };
     const mostrarOrdem = () => {
       const dx = x - x0 + rolagem() - de; b.style.transform = `translateX(${dx}px) scale(1.06)`;
@@ -158,12 +165,12 @@ export function cameraLivre(area, { camera, controles, foto, miniatura, centro, 
       todas.forEach((e, k) => { if (k !== n) e.style.transform = k > n && k <= para ? `translateX(${-passoX}px)` : k < n && k >= para ? `translateX(${passoX}px)` : ''; });
     };
     const rolar = () => { const r = fila.getBoundingClientRect(), v = x < r.left + 36 ? -7 : x > r.right - 36 ? 7 : 0; if (v) { fila.scrollLeft += v; mostrarOrdem(); } rola = requestAnimationFrame(rolar); }; // perto da beira, a fila corre
-    const espera = dedo ? setTimeout(comecar, 280) : 0;
-    const move = e => { if (e.pointerId !== id) return; x = e.clientX; if (!puxando) { const d = Math.hypot(x - x0, e.clientY - y0); if (dedo) { if (d > 8) fim(); return; } if (d < 6) return; comecar(); } mostrarOrdem(); };
+    const espera = setTimeout(comecar, dedo ? 420 : 300);
+    const move = e => { if (e.pointerId !== id) return; x = e.clientX; if (!puxando) { const d = Math.hypot(x - x0, e.clientY - y0); if (dedo) { if (d > 8) fim(); return; } if (!correndo && d < 6) return; clearTimeout(espera); correndo = arrastou = true; fila.scrollLeft = de - (x - x0); return; } mostrarOrdem(); };
     const segura = e => { if (puxando && e.cancelable) e.preventDefault(); }; // com a cena na mão, o dedo não corre a fila
     const fim = e => {
       if (e?.pointerId !== undefined && e.pointerId !== id) return; clearTimeout(espera); cancelAnimationFrame(rola); removeEventListener('pointermove', move); removeEventListener('pointerup', fim); removeEventListener('pointercancel', fim); b.removeEventListener('touchmove', segura);
-      if (!puxando) return; puxando = null; b.classList.remove('puxada'); fila.classList.remove('puxando');
+      if (!puxando) { if (correndo) setTimeout(() => { arrastou = false; }); return; } puxando = null; b.classList.remove('puxada'); fila.classList.remove('puxando');
       if (e?.type === 'pointerup' && para !== n) mudarOrdem(n, para); else contar(); setTimeout(() => { arrastou = false; });
     };
     addEventListener('pointermove', move); addEventListener('pointerup', fim); addEventListener('pointercancel', fim); b.addEventListener('touchmove', segura, { passive: false });
@@ -181,7 +188,7 @@ export function cameraLivre(area, { camera, controles, foto, miniatura, centro, 
     parar(); girar(false); olhar(false); foco = null; escolhido = n; const amortece = controles.enableDamping; controles.enableDamping = false; controles.update(); controles.enableDamping = amortece; // sem sobra do último arrasto
     camera.position.fromArray(angulos[n]); controles.target.fromArray(angulos[n], 3); trocarLente(angulos[n][6] ?? PADRAO, angulos[n][7], angulos[n][8]); conforme(); dica.textContent = `Cena ${n + 1}, ${nomeLente(lente, peixe, grande)}. Mova a câmera ou troque a lente e toque em Atualizar.`; contar(); if (!fotos[chave(angulos[n])]) fotografar(angulos[n]); // guardada antes de haver fotos
   }
-  bGuardar.addEventListener('click', () => { bGuardar.blur(); const a = agora(); guardar([...angulos, a], a, -1, `Cena ${angulos.length + 1} guardada.${angulos.length ? ` ${toque ? 'Segure' : 'Arraste'} uma foto ${toque ? 'e arraste ' : ''}para mudar a ordem.` : ' Mova a câmera e guarde a próxima.'}`); });
+  bGuardar.addEventListener('click', () => { bGuardar.blur(); const a = agora(); guardar([...angulos, a], a, -1, `Cena ${angulos.length + 1} guardada.${angulos.length ? ' Segure uma foto e arraste para mudar a ordem.' : ' Mova a câmera e guarde a próxima.'}`); });
   bNovo.addEventListener('click', () => { bNovo.blur(); const n = escolhido + 1; const a = agora(); guardar([...angulos.slice(0, n), a, ...angulos.slice(n)], a, -1, `Cena ${n + 1} guardada.`); });
   bAtualizar.addEventListener('click', () => { bAtualizar.blur(); const a = agora(); guardar(angulos.map((q, n) => (n === escolhido ? a : q)), a, -1, `Cena ${escolhido + 1} atualizada.`); });
   bVoltar.addEventListener('click', () => { bVoltar.blur(); escolhido = -1; dica.textContent = DICA; contar(); });
