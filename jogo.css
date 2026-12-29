@@ -67,7 +67,7 @@ h2 { margin: 0; font-size: 1.15rem; line-height: 1.25; font-weight: 800; letter-
 
 /* o que dá para fazer onde o boneco está */
 .aqui { flex: none; display: flex; justify-content: center; gap: 8px; width: 100%; max-width: 560px; }
-.jogo-placar { flex: none; margin: 0; padding: 8px 16px; border-radius: 14px; background: var(--vidro-cheio); color: var(--letra); font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; box-shadow: var(--borda); }
+.jogo-placar { flex: none; margin: 0; padding: 8px 16px; border-radius: 14px; background: var(--vidro-cheio); color: var(--tinta); font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; box-shadow: var(--borda); }
 @media (max-width: 560px) { .aqui .voo-som { padding: 8px 14px; } .voo-som span { display: none; } }
 .voo-manche { flex: none; display: flex; justify-content: center; gap: 8px; width: 100%; }
 .voo-manche .chip { min-width: 50px; padding: 8px; min-height: 56px; justify-content: center; border-radius: 18px; background: var(--vidro); color: var(--letra); -webkit-backdrop-filter: var(--fosco); backdrop-filter: var(--fosco); box-shadow: var(--borda); touch-action: none; user-select: none; -webkit-user-select: none; }

@@ -33,6 +33,7 @@ import { bichos, lugares } from './bichos.js';
 import { pipoca } from './pipoca.js';
 import { brinquedos } from './brinquedos.js';
 import { argolas } from './argolas.js';
+import { caca } from './saci.js';
 import { cameraLivre } from './camera-livre.js';
 import { gestos, GESTO } from './gestos.js';
 import { fazemSombra, sombrasDeGente } from './sombras.js';
@@ -524,9 +525,10 @@ export async function criarCidade(area, avancar = async () => {}) {
   const morros = fundo({ renderer, cena, centro: new THREE.Vector3(CENTRO.x, PLANO, CENTRO.z), longe, ceu: ceu.astros, luzes: [hemisferio, sol] });
   let animais = { outros: [], quadro() {} }, bichada = null; // os bichos, a pipoqueira e os bonecões entram depois
   const jogoPipoca = pipoca(casca, { carrinho, aves: () => (melhoria.bichos.value && animais.pipoca) || null, eu: { posicao: eu.posicao, giro: () => eu.grupo.rotation.y, jogar: () => eu.gesto(null, 0) } });
+  const jogoSaci = caca(casca, { casa: vida.saci, centro: CENTRO, coreto: { x: elpidio.x, z: elpidio.y, raio: elpidio.raio }, livre: passa, chao: piso, eu: () => eu, pode: () => !!melhoria.bichos.value, ocupado: () => voo.dentro || jogoPipoca.jogando });
   const osBichos = () => {
     const antesDeles = new Set(cena.children); animais = bichos(cena, largo, CENTRO, vida, { boneco, chao: piso, noite: () => ceu.noite, filme: FILME, tapa: (vx, vz) => { if (!voo.dentro) eu.tapa(vx, vz); }, gente: () => [eu.posicao, ...eu.pessoas().map(p => eu.onde(p.id)).filter(Boolean)] });
-    voo.montar(cena); bichada = { tudo: cena.children.filter(o => !antesDeles.has(o)), dentro: true, moveis: [] }; for (const o of bichada.tudo) cena.remove(o); bichada.dentro = false; return bichada.tudo;
+    voo.montar(cena); jogoSaci.montar(cena, boneco); bichada = { tudo: cena.children.filter(o => !antesDeles.has(o)), dentro: true, moveis: [] }; for (const o of bichada.tudo) cena.remove(o); bichada.dentro = false; return bichada.tudo;
   };
   const mostrarBichos = () => { // desligados, não aparecem, não se mexem e ninguém esbarra neles
     const sim = !!melhoria.bichos.value, ha = largo.obstaculos.includes(daVida[0]);
@@ -855,7 +857,7 @@ export async function criarCidade(area, avancar = async () => {}) {
     }
     ceu.quadro(t, camera);
     dtTeclas = dt; if (teclas.size && !livreCam.solta && !voo.dentro) { cine.sair(); andarComTeclas(); }
-    if (!fita) eu.andar(dt); if (melhoria.bichos.value) animais.quadro(dt, !!fita); if (!fita) { jogoPipoca.quadro(dt); voo.quadro(dt, livreCam.solta); corrida.quadro(dt); } igrejaQuadro(dt); sombraDeGente(eu.posicao);
+    if (!fita) eu.andar(dt); if (melhoria.bichos.value) animais.quadro(dt, !!fita); if (!fita) { jogoPipoca.quadro(dt); voo.quadro(dt, livreCam.solta); corrida.quadro(dt); jogoSaci.quadro(dt); } igrejaQuadro(dt); sombraDeGente(eu.posicao);
     if (gravando && fita) { // o vídeo do que foi filmado ao vivo: a câmera e o boneco refazem o caminho anotado
       const longe = fita.por(segundo); eu.acompanhar(); cena.fog.far = longe; cena.fog.near = Math.max(longe * .4, longe - 310);
       antesDaLente(); copas(); morros.quadro(camera); renderer.render(cena, camera); especiais.quadro(camera); fita.circulo.desenhar(segundo, camera); return;
