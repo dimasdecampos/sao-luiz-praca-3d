@@ -52,7 +52,7 @@ function escolher(p) {
   const calcado = saci ? 4 : p.calcado ?? (mulher ? 3 : 0), t = ['Cabeca', 'Rosto', 'Maos', vestido || justa ? 'Blusa' : ['Camisa', 'Camiseta', 'Moletom'][roupa], ['Calca', 'Bermuda', 'Saia', 'SaiaLonga'][baixo], ['Tenis', 'Bota', 'Chinelo', 'Sapato', 'Pes'][calcado]];
   if (roupa !== 2) t.push('Bracos'); if (baixo) t.push('Pernas'); if (calcado === 2) t.push('Pes'); if (justa && mulher) t.push('Cos');
   if (CAB[p.estilo || 0]) t.push('Cab_' + CAB[p.estilo || 0]); const orelha = !TAPA_ORELHA.includes(p.estilo); if (orelha) t.push('Orelhas');
-  if (!mulher && p.barba) t.push(BARBAS[p.barba]); if (chapeu) t.push('Ch_' + CH[chapeu]);
+  if (!mulher && p.barba) t.push(BARBAS[p.barba] + (p.barba === 1 && p.estilo === 2 ? 'Careca' : '')); if (chapeu) t.push('Ch_' + CH[chapeu]);
   t.push(...[[], ['Oculos'], ['OculosEscuros'], ['Mochila'], orelha ? ['Brincos'] : []][p.acessorio || 0]);
   t.push(...[[], ['Lenco'], ['Mascara', 'Colar'], ['Capa', 'FitaDivino'], ['Cachimbo'], ['FitasCruzadas', 'Paias']][p.tema || 0]);
   return { nomes: t, vestido, porFora: mulher && !justa, bota: calcado === 1 };
@@ -78,6 +78,7 @@ export function corpoNovo(p) {
       if (cabelo && y > 1.59) { // debaixo do chapéu o cabelo fica rente à cabeça
         const dx = x / .140, dy = (y - 1.58) / .147, dz = (z + .012) / .148, r = Math.hypot(dx, dy, dz), k = mix(1, Math.min(r, 1.025) / r, suave(y, 1.59, 1.645)); x *= k; y = 1.58 + (y - 1.58) * k; z = -.012 + (z + .012) * k;
       }
+      if (leve && nome === 'Cab_Raspado') { x *= 1.03; y = 1.5 + (y - 1.5) * 1.03; z = -.012 + (z + .012) * 1.03; } // de longe há menos pontos: afasta da pele, senão ela aparece em manchas
       if (deBaixo && porFora && y > .80) { const k = mix(1, .86, suave(y, .80, .88)); x *= k; z *= k; } // camisa por fora: o cós fica escondido
       if (nome === 'Calca' && bota && y < .33) { const k = mix(.72, 1, suave(y, .25, .33)), m = Math.sign(x) * .097; x = m + (x - m) * k; z = -.008 + (z + .008) * k; } // calça dentro da bota
       if (y > alto) alto = y;
