@@ -55,6 +55,7 @@ export function escadas(cena, sup, matriz, escala, coreto) {
     const [k, lz] = local(cx, cz, ux, uz, x, z);
     if (Math.abs(lz) <= Wc / 2 + .6 && k > -F - .5 && k < F) return dentro ? adro + dentro(k, lz) : Infinity; // dentro da igreja
     if (Math.abs(lz) > Ws / 2 || k < F || k > ate) return null;
+    if (k < F + .45 && Math.abs(lz) <= Wc / 2 + .6 && Math.abs(lz) > 1.05 * escala - .35) return Infinity; // rente à fachada só no vão da porta: meio corpo entrava na parede
     if (k <= F + ADRO) return adro;
     return topoDe(Math.min(N - 1, Math.floor((k - F - ADRO) / PISADA)), lz);
   };
@@ -63,16 +64,18 @@ export function escadas(cena, sup, matriz, escala, coreto) {
   const { x: ox, z: oz, raio: R, giro, base: yc } = coreto, PISO = 1.81, n = Math.round(PISO / .31), h = PISO / (n + 1); // o último degrau fica um espelho abaixo do piso
   const apoio = R * Math.cos(Math.PI / 8), cg = Math.cos(giro), sg = -Math.sin(giro); // a escada fica para (cg, sg)
   const raioDegrau = k => R * .19 + (n - 1 - k) * .36;
+  const grade = R * .91 * Math.cos(Math.PI / 8) - .3, vao = R * .19 - .26; // até onde vai o meio do boneco: a grade é oitavada (num círculo, ele passava dela no meio de cada lado); vao: meia abertura no alto da escada
   const noCoreto = (x, z) => {
-    const [lx, lz] = local(ox, oz, cg, sg, x, z), r = Math.hypot(lx, lz);
-    if (r <= R * .91 - .35) return yc + PISO; // piso, dentro da grade
+    const [lx, lz] = local(ox, oz, cg, sg, x, z), r = Math.hypot(lx, lz), ax = Math.abs(lx), az = Math.abs(lz);
+    if (Math.max(ax, az, (ax + az) * Math.SQRT1_2) <= grade) return yc + PISO; // piso, dentro da grade
     if (lx >= apoio) { // degraus
+      if (lx < apoio + .2 && az > vao && Math.hypot(lx - apoio, lz) <= raioDegrau(0)) return Infinity; // rente à parede da base, meio corpo entrava nela
       const d = Math.hypot(lx - apoio, lz);
       // o terreno sobe para o lado da Matriz: os degraus de baixo ficam sob o piso da praça
       for (let k = n - 1; k >= 0; k--) if (d <= raioDegrau(k)) return Math.max(yc + h * (k + 1), sup(x, z) + .15);
     }
-    if (lz < 0 && lz > -apoio - 1.1 && Math.abs(lx) < R * .383 + .1 && lz < -apoio + .3) return Infinity; // a cerquinha ao lado
-    if (r <= R * 1.06) return lx > 0 && Math.abs(lz) < R * .19 - .15 ? yc + PISO : Infinity; // a abertura da grade; o resto é base
+    if (lz < 0 && lz > -apoio - 1.16 && ax < R * .383 + .25 && lz < -apoio + .3) return Infinity; // a cerquinha ao lado
+    if (r <= R * 1.06) return lx > 0 && az < vao ? yc + PISO : Infinity; // a abertura da grade; o resto é base
     return null;
   };
 

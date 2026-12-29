@@ -25,7 +25,7 @@ export function enfeitar(por, CORES, BRANCO, { coreto: { x, z, y, R, giro }, pos
   for (let k = 0; k < 8; k++) {
     cordao(canto(k, R * 1.15, 4.42), canto(k + 1, R * 1.15, 4.42), .1, .34, colorida); // beiral
     const [cx, , cz] = canto(k, R * .91, 0); // espiral na coluna
-    for (let h = 1.6; h < 2.6; h += .09) por(cx + Math.cos(h * 9) * .2, y + h, cz + Math.sin(h * 9) * .2, BRANCO, .3, r() * 6.28);
+    for (let h = 1.6; h < 2.6; h += .09) por(cx + Math.cos(h * 9) * .14, y + h, cz + Math.sin(h * 9) * .14, BRANCO, .3, r() * 6.28);
   }
   // de cada canto do coreto ao lampião mais perto, para o lado de fora
   const usados = new Set();

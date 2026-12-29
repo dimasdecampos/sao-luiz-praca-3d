@@ -24,6 +24,7 @@ import { horaCerta } from './programa.js';
 import { fundir } from './leve.js';
 import { lentesEspeciais, reforco, endireitar } from './lentes.js';
 import { LANTERNA } from './luminarias.js';
+import { FORA } from './coreto-ferro.js';
 import { noite } from './noite.js';
 import { planta } from './tempo.js';
 import { corDeFoto } from './cor.js';
@@ -413,7 +414,7 @@ export async function criarCidade(area) {
   });
   // a hora do dia: céu, lampiões, janelas acesas e, em dezembro, as luzes de Natal
   const RC = elpidio.raio, giroC = -EIXO, noCanto = (k, r) => { const a = EIXO + Math.PI / 8 + k * Math.PI / 4; return { x: elpidio.x + Math.cos(a) * r, z: elpidio.y + Math.sin(a) * r }; };
-  const lanternas = Array.from({ length: 8 }, (_, k) => noCanto(k, RC * .91 + .55)), igr = subir.igreja;
+  const lanternas = Array.from({ length: 8 }, (_, k) => noCanto(k, RC * .91 + FORA)), igr = subir.igreja;
   const vida = lugares(largo, CENTRO, EIXO, FRENTE_IGREJA), { carrinho } = vida; // pombos, cachorro e pipoqueira (bichos.js)
   for (const [p, r] of [[carrinho, .85], [vida.cachorro, .55]]) if (p) largo.obstaculos.push({ x: p.x, z: p.z, r });
   const ceu = noite({
@@ -425,7 +426,7 @@ export async function criarCidade(area) {
       ...[...Array(5)].map((_, k) => { const [x, z] = igr.fora(igr.F + 14, k * 7 - 14); return { x, z, r: 11, f: .45 }; })], // o largo na frente da escadaria // a luz da rua na frente das casas
     pontos: [...(carrinho ? [{ x: carrinho.x, y: piso(carrinho.x, carrinho.z) + 1.75, z: carrinho.z, tam: 1.7 }] : []), ...largo.postes.flatMap(([x, y, z, g]) => [-LANTERNA.lado, LANTERNA.lado].map(k => ({ x: x + Math.cos(g) * k, y: y + LANTERNA.y, z: z - Math.sin(g) * k, tam: 2.2 }))),
       ...largo.altos.flatMap(([x, y, z, g]) => [-.6, .6].map(k => ({ x: x + Math.cos(g) * k, y: y + 6.6, z: z - Math.sin(g) * k, tam: 3 }))),
-      ...lanternas.map(l => ({ ...l, y: CORETO + 3, tam: 3 })), { x: elpidio.x, y: CORETO + 3.8, z: elpidio.y, tam: 3 }],
+      ...lanternas.map(l => ({ ...l, y: CORETO + 3.24, tam: 3 })), { x: elpidio.x, y: CORETO + 3.8, z: elpidio.y, tam: 3 }],
     // a luz só sobe até o alto na fachada e nas torres; na nave ela para no meio da parede, e o telhado fica no escuro
     igreja: { alto: (x, z) => { const [k, lz] = igr.local(x, z), T = 4.1 / 19 * igr.W + 1.4; return subir.alturaIgreja + (k > igr.F - .8 || k > igr.F - T && Math.abs(lz) > igr.W / 2 - T ? 14 : 3); }, dentro: (x, z) => { const [k, lz] = igr.local(x, z); return k > -igr.F - 1 && k < igr.F + 3 && Math.abs(lz) < igr.W / 2 + 1.5; } },
     natal: (por, cores, branco) => {
@@ -456,7 +457,7 @@ export async function criarCidade(area) {
   for (const q of pontos) q.botao.addEventListener('click', () => abrirPonto(q));
   largo.obstaculos.push(...expo.obstaculos, ...regua.obstaculos);
   clicaveis.push(cine.grupo, expo.grupo, regua.grupo);
-  const eu = passeio(cena, { chao: piso, obstaculos: largo.obstaculos, bloqueio: largo.bloqueio }, guardado() || sortear(), () => ui.listar(),
+  const eu = passeio(cena, { chao: piso, obstaculos: largo.obstaculos, bloqueio: largo.barra }, guardado() || sortear(), () => ui.listar(),
     (id, n, texto) => { if (n >= GESTO) { if (!ui.mudo(id)) eu.gesto(id, n - GESTO); return; } if (!ui.mudo(id) && (texto || FRASES[n])) papo.falou(id, n, texto); }, cine);
   const papo = conversa(area, nomes, { topo: eu.topo, dizer: eu.dizer, nome: id => (id === null ? eu.perfil.nome : eu.pessoas().find(p => p.id === id)?.nome), doca: casca, sozinho: () => ui.chamar() });
   let editando = false;

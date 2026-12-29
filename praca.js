@@ -499,15 +499,17 @@ export function praca(cena, sup, d, { sol, rumoSol, celular, aniso }) {
   const altos = PLANTA.altos.map(com);
   instancias(mergeGeometries([new THREE.BoxGeometry(.5, .35, .5).translate(0, .17, 0), new THREE.CylinderGeometry(.06, .09, 6.4, 8).translate(0, 3.2, 0), new THREE.BoxGeometry(1.3, .06, .06).translate(0, 6.3, 0)].map(q => q.toNonIndexed())), preto, altos);
   instancias(mergeGeometries([-.6, .6].map(x => new THREE.CylinderGeometry(.29, .29, .1, 16).rotateX(Math.PI / 2).translate(x, 6.6, 0))), aceso, altos, false); // refletores redondos (foto da escadaria, jan. 2025)
-  for (const [x, , z] of postes) if (!canteiro(x, z)) obstaculos.push({ x, z, r: .35 });
-  for (const [x, , z] of [...lixeiras, ...telas]) obstaculos.push({ x, z, r: .35 });
-  for (const [x, , z, giro] of bancos) for (const k of [-.55, .55]) obstaculos.push({ x: x + Math.cos(giro) * k, z: z - Math.sin(giro) * k, r: .55 }); // as duas pontas do banco
+  for (const [x, , z] of postes) if (!canteiro(x, z)) obstaculos.push({ x, z, r: .4 });
+  for (const [x, , z] of altos) if (!canteiro(x, z)) obstaculos.push({ x, z, r: .5 });
+  for (const [x, , z] of [...lixeiras, ...telas]) obstaculos.push({ x, z, r: .42 });
+  for (const [x, , z, giro] of bancos) for (const k of [-.6, -.2, .2, .6]) obstaculos.push({ x: x + Math.cos(giro) * k - Math.sin(giro) * .09, z: z - Math.sin(giro) * k - Math.cos(giro) * .09, r: .6 }); // o banco inteiro, sem falha no meio; um pouco para trás, onde está o encosto
 
   cena.add(policia(sup(POLICIA.x, POLICIA.z)));
 
   const busto = monumento(); // o Dr. Oswaldo Cruz: olha para a rua, de costas para o coreto (foto do usuário, 28/12/2026)
   busto.position.set(BUSTO.x, altura(BUSTO.x, BUSTO.z), BUSTO.z); busto.rotation.y = Math.atan2(BUSTO.x - CENTRO.x, BUSTO.z - CENTRO.z); cena.add(busto);
   obstaculos.push({ x: BUSTO.x, z: BUSTO.z, r: LADO / 2 + .35 });
+  for (const a of [1, 3, 5, 7]) { const q = busto.rotation.y + a * Math.PI / 4; obstaculos.push({ x: BUSTO.x + Math.sin(q) * 1.75, z: BUSTO.z + Math.cos(q) * 1.75, r: .65 }); } // os cantos dos degraus
 
   { // o busto branco da pracinha, sobre pedestal cinza-escuro, virado para a praça (Street View)
     const { x, z } = BUSTO_BRANCO, b = new THREE.Group(), branco = new THREE.MeshLambertMaterial({ color: '#f1efe9' }), escuro = new THREE.MeshLambertMaterial({ color: '#5d6163' });
@@ -529,6 +531,9 @@ export function praca(cena, sup, d, { sol, rumoSol, celular, aniso }) {
     { p: planta(BUSTO.x, BUSTO.z, ...giro2(busto.rotation.y), LADO, LADO), vai: .8, f: .5 }, { p: planta(POLICIA.x, POLICIA.z, POLICIA.fz, -POLICIA.fx, POLICIA.larg, POLICIA.fundo), vai: 1.1, f: .5 },
   ]);
 
+  // onde o meio do boneco não entra: o canteiro com folga de meio corpo, para ele não atravessar o cercadinho
+  const VOLTA = Array.from({ length: 8 }, (_, k) => [Math.cos(k * Math.PI / 4) * .25, Math.sin(k * Math.PI / 4) * .25]);
+  const barra = (x, z) => canteiro(x, z) || VOLTA.some(([a, b]) => canteiro(x + a, z + b)) || nosCanteiros(x, z, .4) || dentro(MURO_DO_RECANTO, x, z) || aPoligono(MURO_DO_RECANTO, x, z) < .4;
   esferas.push({ x: 2.5, y: sup(2.5, 4.5) + 4, z: 4.5, r: 7 }); // o coreto também segura a câmera
   // onde dá para sentar (passeio.js): o meio do banco, o eixo ao longo dele e a frente; assento(u) leva até a frente do banco,
   // a u metros do meio, e dali um passo para trás até o assento (bancos.js: a madeira a 48 cm do chão)
@@ -542,5 +547,5 @@ export function praca(cena, sup, d, { sol, rumoSol, celular, aniso }) {
       },
     };
   });
-  return { rebater: piso => rebater(tela, X0, Z0, X1, Z1, piso), cuidar: mata.cuidar, copasInteiras: mata.inteiras, escurecer, monumento: BUSTO, postes, altos, arvores, tufos, chao, altura, obstaculos, copas: esferas, naPraca: (x, z) => dentro(parque, x, z), bloqueio: (x, z) => canteiro(x, z) || nosCanteiros(x, z, .4) || dentro(MURO_DO_RECANTO, x, z) || aPoligono(MURO_DO_RECANTO, x, z) < .4, bancos: sentaveis }; // bloqueio(x, z): dentro de um canteiro (o boneco não entra)
+  return { rebater: piso => rebater(tela, X0, Z0, X1, Z1, piso), cuidar: mata.cuidar, copasInteiras: mata.inteiras, escurecer, monumento: BUSTO, postes, altos, arvores, tufos, chao, altura, obstaculos, copas: esferas, naPraca: (x, z) => dentro(parque, x, z), bloqueio: (x, z) => canteiro(x, z) || nosCanteiros(x, z, .4) || dentro(MURO_DO_RECANTO, x, z) || aPoligono(MURO_DO_RECANTO, x, z) < .4, barra, bancos: sentaveis }; // bloqueio(x, z): dentro de um canteiro (o boneco não entra)
 }

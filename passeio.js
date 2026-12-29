@@ -47,8 +47,18 @@ function queda(altura, x, z, vx, vz) {
   return null;
 }
 
-// leva o ponto para onde dá para pisar
+// quanto o ponto está dentro de um obstáculo parado, em metros (num canteiro, 1; 0: livre)
+function invade(x, z) {
+  if (BLOQUEIO(x, z)) return 1;
+  let mais = 0; for (const o of OBSTACULOS) { const dx = x - o.x, dz = z - o.z, d = dx * dx + dz * dz; if (d < o.r * o.r) mais = Math.max(mais, o.r - Math.sqrt(d)); } return mais;
+}
+
+// leva o ponto para onde dá para pisar. Sair de um obstáculo pode cair em outro (banco encostado no canteiro): repete até ficar livre
 function ajustar(x, z, quem) {
+  for (let k = 0; k < 4; k++) { [x, z] = empurrar(x, z, quem); if (invade(x, z) < .02) break; }
+  return [x, z];
+}
+function empurrar(x, z, quem) {
   if (!dentro(x, z)) {
     let menor = Infinity, px = x, pz = z;
     for (const pol of AREAS) pol.forEach(([ax, az], i) => {
@@ -86,9 +96,9 @@ function ajustar(x, z, quem) {
 // ---------- caminho até o ponto tocado: em volta de canteiros, árvores, bancos e postes (A* numa grade de 0,5 m) ----------
 const CEL = .5;
 let grade = null; // montada na primeira vez que precisa (e refeita se os obstáculos mudarem)
-// dá para ficar em (x, z)? folga de um palmo dos obstáculos e dos canteiros
-export const livre = (x, z) => dentro(x, z) && !BLOQUEIO(x, z) && !BLOQUEIO(x + .3, z) && !BLOQUEIO(x - .3, z) && !BLOQUEIO(x, z + .3) && !BLOQUEIO(x, z - .3) &&
-  OBSTACULOS.every(o => Math.hypot(x - o.x, z - o.z) > o.r + .1);
+// dá para ficar em (x, z)? folga de um palmo dos obstáculos e dos canteiros. A conta barata, dos círculos, vem primeiro
+const longeDeTudo = (x, z) => OBSTACULOS.every(o => { const dx = x - o.x, dz = z - o.z, r = o.r + .1; return dx * dx + dz * dz > r * r; }); // sem Math.hypot, que é lento: o caminho passa aqui milhares de vezes
+export const livre = (x, z) => dentro(x, z) && longeDeTudo(x, z) && !BLOQUEIO(x, z) && !BLOQUEIO(x + .08, z) && !BLOQUEIO(x - .08, z) && !BLOQUEIO(x, z + .08) && !BLOQUEIO(x, z - .08); // o bloqueio já tem a folga do corpo
 function montarGrade() {
   const todos = AREAS.flat();
   const x0 = Math.min(...todos.map(a => a[0])), z0 = Math.min(...todos.map(a => a[1])), nx = Math.ceil((Math.max(...todos.map(a => a[0])) - x0) / CEL) + 1, nz = Math.ceil((Math.max(...todos.map(a => a[1])) - z0) / CEL) + 1;
@@ -220,8 +230,8 @@ export function boneco(cena, chao, perfil) {
   // fila: pontos andados sem colisão, para entrar no banco ou sair dele; etapa: quantos pontos do trilho já passou; sente: 0 em pé, 1 sentado
   let gesto = null, tempoGesto = 0; // 0 acena, 1 dança, 2 bate palmas (gestos.js); andar interrompe
   let querSentar = null, assento = null, modo = '', fila = [], etapa = 0, sente = 0;
-  // um passo de (x, z) para (nx, nz) só vale sem desnível maior que um degrau
-  const pode = (nx, nz) => Math.abs(altura(nx, nz) - altura(x, z)) <= DEGRAU;
+  // um passo de (x, z) para (nx, nz) só vale sem desnível maior que um degrau e sem entrar num obstáculo (quem já está dentro pode sair)
+  const pode = (nx, nz) => { if (!(Math.abs(altura(nx, nz) - altura(x, z)) <= DEGRAU)) return false; const i = invade(nx, nz); return i < .03 || i <= invade(x, z); };
   const posicao = new THREE.Vector3();
   const por = () => { posicao.set(x, assento ? assento.chao : altura(x, z), z); g.position.copy(posicao); };
 

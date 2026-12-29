@@ -7,6 +7,7 @@ import { brilho, iluminar } from './noite.js';
 import { tira } from './tempo.js';
 import { paredesEmRelevo } from './relevo.js';
 import { materialDeTelha } from './telhados.js';
+import { colunasDeFerro, maoFrancesa, pinturaLaranja, renda, ALTO_RENDA, LARGO_RENDA, GROSSURA } from './coreto-ferro.js';
 
 const EXAGERO = 1.5; // altura um pouco exagerada para as construções aparecerem no mapa afastado
 
@@ -398,7 +399,7 @@ export function igreja(m) {
 // meia-lua, colunas azuis com anéis laranja, grade e rendilhado claros e lanternas; o Coretinho é sextavado, amarelo e azul.
 // giro: para onde ficam os degraus (os do grande, de frente para a alameda que vai à Matriz, a 23°: ver EIXO em praca.js)
 const ELPIDIO = { lados: 8, base: 1.65, colunas: 4, telhado: 1.75, giro: -23 * Math.PI / 180, lanternas: true,
-  pedra: '#928b7d', pedras: ['#a39b8b', '#857e72', '#9b9283'], coluna: '#2468bd', anel: '#dd652b', grade: '#f2ead6', corrimao: '#f2ead6', renda: '#f2ead6', beiral: '#f4ecd6', ponta: '#c8472b', forro: '#7e93ad',
+  pedra: '#928b7d', pedras: ['#a39b8b', '#857e72', '#9b9283'], anel: '#dd652b', grade: '#f2ead6', corrimao: '#f2ead6', renda: '#f2ead6', beiral: '#f4ecd6', ponta: '#c8472b', forro: '#7e93ad',
   telhas: ['#e3ddce', '#e3ddce', '#cfc7b5'], simples: true, metal: '#b5a77c' }; // metal: a grade de ferro; com ela, o piso de tábuas e as colunas azuis até o chão (foto de dentro do coreto)
 const CORETINHO = { lados: 6, base: 1.1, colunas: 3.3, telhado: 1.5, giro: Math.PI / 2, lanternas: false,
   pedra: '#625e59', pedras: ['#716c66', '#55524e', '#68635d'], coluna: '#e9ae1c', anel: '#e9ae1c', grade: '#e9ae1c', corrimao: '#25489a', renda: '#25489a', beiral: '#f5f4ee', ponta: '#8f918f', forro: '#4d5f86',
@@ -493,7 +494,6 @@ export function coreto(m) {
   const g = new THREE.Group();
   const por = (pai, o, x, y, z) => { o.position.set(x, y, z); pai.add(o); return o; };
   const cil = (r1, r2, h, c, n = 8) => new THREE.Mesh(new THREE.CylinderGeometry(r1, r2, h, n), typeof c === 'string' ? mat(c) : c);
-  const vidro = E.lanternas && brilho(mat('#ffeeb0', { emissive: '#ffd48a' }), 0, 1.1); // o vidro das lanternas, aceso à noite
   // prisma com os lados do coreto; um lado fica virado para +x, onde estão os degraus. y é a base
   const prisma = (r1, r2, h, cor, y, aberto = false) => por(g, new THREE.Mesh(new THREE.CylinderGeometry(r1, r2, h, N, 1, aberto, Math.PI / 2 - meio), mat(cor)), 0, y + h / 2, 0);
   const vertice = (i, r, y) => new THREE.Vector3(Math.cos(meio + i * meio * 2) * r, y, Math.sin(meio + i * meio * 2) * r);
@@ -549,21 +549,15 @@ export function coreto(m) {
     por(g, new THREE.Mesh(new THREE.CylinderGeometry(r + .05, r + .05, .07, 20, 1, false, 0, Math.PI), mat('#bdb5a4')), apoio, h * (k + 1) - .03, 0);
   }
 
-  // colunas finas nos cantos, com a base, os anéis e o capitel; lanternas penduradas por fora
-  const RC = R * .91, TOPO = PISO + E.colunas, esp = .09 + R * .012;
-  for (let i = 0; i < N; i++) {
+  // colunas finas nos cantos: as do Elpídio são de ferro, com lanternas penduradas por fora (coreto-ferro.js); as do Coretinho têm a base, os anéis e o capitel
+  const RC = R * .91, TOPO = PISO + E.colunas, esp = .09 + R * .012, ferragem = E.lanternas && pinturaLaranja(), rendilhado = E.lanternas && renda(E.renda);
+  if (E.lanternas) colunasDeFerro(g, Array.from({ length: N }, (_, i) => { const { x, z } = vertice(i, RC, 0); return { x, z, a: meio + i * meio * 2 }; }), { piso: PISO, altura: E.colunas, barris: [1.15, 2.66], braco: 3.6, tinta: ferragem });
+  else for (let i = 0; i < N; i++) {
     const p = vertice(i, RC, 0), peca = (r1, r2, h, cor, y) => por(g, cil(r1, r2, h, cor), p.x, y, p.z);
     peca(esp, esp, E.colunas, E.coluna, PISO + E.colunas / 2);
-    // anéis de quatro gomos, na altura do corrimão e perto do alto
-    if (E.metal) for (const y0 of [1.16, E.colunas * .7 - .17]) for (let k = 0; k < 4; k++) { const r = k % 3 ? 1.65 : 1.45, y = PISO + y0 + k * .085; peca(esp * r, esp * r * .86, .043, E.anel, y + .02); peca(esp * r * .86, esp * r, .043, E.anel, y + .062); }
-    else peca(esp * 1.5, esp * 1.9, .5, E.anel, PISO + .25);
-    for (const [y, h] of [...(E.metal ? [] : [[1.15, .14], [E.colunas * .7, .3]]), [E.colunas - .1, .2]]) peca(esp * 1.65, esp * 1.65, h, E.anel, PISO + y);
-    if (!E.metal) peca(esp * 2.1, esp * 1.3, .22, E.anel, PISO + E.colunas * .7 + .24);
-    if (!E.lanternas) continue;
-    const fora = vertice(i, RC + .55, TOPO - 1);
-    vara(new THREE.Vector3(p.x, TOPO - .65, p.z), new THREE.Vector3(fora.x, TOPO - .65, fora.z), .035, '#3d4148');
-    por(g, cil(.2, .12, .42, vidro, 6), fora.x, fora.y, fora.z);
-    por(g, new THREE.Mesh(new THREE.ConeGeometry(.27, .22, 6), mat('#3d4148')), fora.x, fora.y + .31, fora.z);
+    peca(esp * 1.5, esp * 1.9, .5, E.anel, PISO + .25);
+    for (const [y, h] of [[1.15, .14], [E.colunas * .7, .3], [E.colunas - .1, .2]]) peca(esp * 1.65, esp * 1.65, h, E.anel, PISO + y);
+    peca(esp * 2.1, esp * 1.3, .22, E.anel, PISO + E.colunas * .7 + .24);
   }
 
   // grade (aberta no alto da escada) e o rendilhado com mãos-francesas sob o telhado
@@ -578,9 +572,14 @@ export function coreto(m) {
       for (let k = 0; k < n; k++) por(f, caixa(.05, .15, .15, E.grade), ap, PISO + .51, z0 + w * (k + .5) / n).rotation.x = Math.PI / 4;
     }
     const yR = TOPO - .5, n = Math.max(3, Math.round(s / .42));
-    for (const y of [yR, TOPO - .06]) por(f, caixa(.1, .09, s, E.renda), ap, y, 0);
-    for (let k = 0; k < n; k++) por(f, new THREE.Mesh(new THREE.TorusGeometry(.15, .035, 4, 8), mat(E.renda)), ap, yR + .22, -s / 2 + s * (k + .5) / n).rotation.y = Math.PI / 2;
+    if (E.lanternas) { // frisos finos, e entre eles o desenho vazado
+      for (const y of [yR, yR + .146, yR + ALTO_RENDA]) por(f, caixa(.04, .024, s, E.renda), ap, y, 0);
+      const geo = new THREE.PlaneGeometry(s, ALTO_RENDA).rotateY(Math.PI / 2), uv = geo.attributes.uv, vezes = Math.round(s / LARGO_RENDA); for (let k = 0; k < 4; k++) uv.setX(k, uv.getX(k) * vezes);
+      por(f, new THREE.Mesh(geo, rendilhado), ap, yR + ALTO_RENDA / 2, 0);
+    } else for (const y of [yR, TOPO - .06]) por(f, caixa(.1, .09, s, E.renda), ap, y, 0);
+    if (!E.lanternas) for (let k = 0; k < n; k++) por(f, new THREE.Mesh(new THREE.TorusGeometry(.15, .035, 4, 8), mat(E.renda)), ap, yR + .22, -s / 2 + s * (k + .5) / n).rotation.y = Math.PI / 2;
     for (const lado of [1, -1]) {
+      if (E.lanternas) { por(f, new THREE.Mesh(maoFrancesa(), ferragem), ap, yR - .012, lado * (s / 2 - GROSSURA)).rotation.y = lado * Math.PI / 2; continue; }
       const arco = new THREE.Mesh(new THREE.TorusGeometry(.7, .05, 4, 8, Math.PI / 2), mat(E.renda)); arco.rotation.y = -lado * Math.PI / 2;
       por(f, arco, ap, yR - .7, lado * (s / 2 - .75));
     }
@@ -588,10 +587,8 @@ export function coreto(m) {
 
   // forro com o sol no centro, viga e beiral recortado (lambrequim)
   const RT = R * 1.13;
-  if (E.metal) { // aberto por baixo: o forro pintado entra depois do juntar; no meio, a lanterna pendurada
+  if (E.metal) { // aberto por baixo: o forro pintado entra depois do juntar
     prisma(RT, RT, .24, E.beiral, TOPO + .22, true);
-    por(g, cil(.02, .02, .75, '#3d4148', 5), 0, TOPO + .4, 0);
-    por(g, cil(.05, .23, .16, '#e9e4d6', 6), 0, TOPO + .06, 0); por(g, cil(.2, .11, .38, vidro, 6), 0, TOPO - .21, 0); por(g, cil(.13, .06, .08, '#e9e4d6', 6), 0, TOPO - .43, 0);
   } else {
     prisma(R * .96, R * .96, .22, E.beiral, TOPO);
     prisma(RT * .98, RT * .98, .1, E.forro, TOPO + .2);
