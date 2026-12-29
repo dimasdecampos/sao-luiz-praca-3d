@@ -98,25 +98,31 @@ function empurrar(x, z, quem) {
 
 // ---------- caminho até o ponto tocado: em volta de canteiros, árvores, bancos e postes (A* numa grade de 0,5 m) ----------
 const CEL = .5;
-let grade = null; // montada na primeira vez que precisa (e refeita se os obstáculos mudarem)
+// Cada célula só é olhada quando um caminho passa por ela: olhar todas de uma vez travava o celular no primeiro toque. O resto se adianta aos poucos (adiantarCaminhos)
+let grade = null; // começa na primeira vez que precisa (e do zero se a área de andar mudar)
 // dá para ficar em (x, z)? folga de um palmo dos obstáculos e dos canteiros. A conta barata, dos círculos, vem primeiro
 const longeDeTudo = (x, z) => OBSTACULOS.every(o => { const dx = x - o.x, dz = z - o.z, r = o.r + .1; return dx * dx + dz * dz > r * r; }); // sem Math.hypot, que é lento: o caminho passa aqui milhares de vezes
 export const livre = (x, z) => dentro(x, z) && longeDeTudo(x, z) && !BLOQUEIO(x, z) && !BLOQUEIO(x + .08, z) && !BLOQUEIO(x - .08, z) && !BLOQUEIO(x, z + .08) && !BLOQUEIO(x, z - .08); // o bloqueio já tem a folga do corpo
 function montarGrade() {
   const todos = AREAS.flat();
   const x0 = Math.min(...todos.map(a => a[0])), z0 = Math.min(...todos.map(a => a[1])), nx = Math.ceil((Math.max(...todos.map(a => a[0])) - x0) / CEL) + 1, nz = Math.ceil((Math.max(...todos.map(a => a[1])) - z0) / CEL) + 1;
-  const ok = new Uint8Array(nx * nz);
-  for (let k = 0; k < nz; k++) for (let i = 0; i < nx; i++) ok[k * nx + i] = livre(x0 + i * CEL, z0 + k * CEL) ? 1 : 0;
+  const ok = new Uint8Array(nx * nz); // 0: não visto, 1: livre, 2: ocupado
+  const pode = n => (ok[n] ||= livre(x0 + (n % nx) * CEL, z0 + ((n / nx) | 0) * CEL) ? 1 : 2) === 1;
   // altura de cada célula e se cada um dos 8 passos dela dá (0: não visto, 1: dá, 2: não dá); guardados entre um toque e outro
-  return { x0, z0, nx, nz, ok, alt: new Float32Array(nx * nz).fill(NaN), passo: new Uint8Array(nx * nz * 9) };
+  return { x0, z0, nx, nz, ok, pode, alt: new Float32Array(nx * nz).fill(NaN), passo: new Uint8Array(nx * nz * 9) };
 }
-// o chão ou os obstáculos mudaram perto de (x, z) (a porta da igreja, o telão do coreto): refaz a grade só ali
+// olha de antemão as células que faltam, uma por passo, para o primeiro toque já achar tudo pronto (cidade.js chama nas folgas)
+export function* adiantarCaminhos() {
+  const g = grade ||= montarGrade();
+  for (let n = 0; n < g.ok.length && g === grade; n++) if (!g.ok[n]) { g.pode(n); yield; }
+}
+// o chão ou os obstáculos mudaram perto de (x, z) (a porta da igreja, o telão do coreto): esquece a grade só ali
 export function mudouChao(x, z, r) {
   if (!grade) return;
   const { x0, z0, nx, nz, ok, alt, passo } = grade, c = Math.ceil(r / CEL) + 1;
   const i0 = Math.round((x - x0) / CEL), k0 = Math.round((z - z0) / CEL);
   for (let k = Math.max(0, k0 - c); k <= Math.min(nz - 1, k0 + c); k++) for (let i = Math.max(0, i0 - c); i <= Math.min(nx - 1, i0 + c); i++) {
-    const n = k * nx + i; ok[n] = livre(x0 + i * CEL, z0 + k * CEL) ? 1 : 0; alt[n] = NaN; passo.fill(0, n * 9, n * 9 + 9);
+    const n = k * nx + i; ok[n] = 0; alt[n] = NaN; passo.fill(0, n * 9, n * 9 + 9);
   }
 }
 // a linha reta de a até b está livre (e sem degrau alto)? largada: os primeiros centímetros não precisam de folga
@@ -136,7 +142,7 @@ function visivel(altura, [ax, az], [bx, bz], largada = 0) {
 // pontos pelos quais passar de a até b (sem incluir a); [b] se a linha reta serve; sem caminho, vai até o mais perto que der
 function caminho(altura, a, b) {
   if (visivel(altura, a, b)) return [b];
-  const { x0, z0, nx, nz, ok, alt, passo } = grade ||= montarGrade();
+  const { x0, z0, nx, nz, pode, alt, passo } = grade ||= montarGrade();
   // dá para ir reto de (x, z) até a célula sem pular muro? (não começa nem termina numa parede, num banco,
   // nem na rua embaixo do muro do adro); se (x, z) é parede (tocou nela), basta a célula ser chão
   const liga = (x, z, h0, cx, cz) => {
@@ -152,9 +158,9 @@ function caminho(altura, a, b) {
     for (let r = 0; r <= (longe ? 30 : 6); r++) {
       let melhor = -1, dm = Infinity;
       for (let k = k0 - r; k <= k0 + r; k++) for (let i = i0 - r; i <= i0 + r; i++) {
-        if (i < 0 || k < 0 || i >= nx || k >= nz || !ok[k * nx + i]) continue;
+        if (i < 0 || k < 0 || i >= nx || k >= nz) continue;
         const cx = x0 + i * CEL, cz = z0 + k * CEL, d = Math.hypot(cx - x, cz - z);
-        if (d < dm && liga(x, z, h0, cx, cz)) { dm = d; melhor = k * nx + i; }
+        if (d < dm && pode(k * nx + i) && liga(x, z, h0, cx, cz)) { dm = d; melhor = k * nx + i; }
       }
       if (melhor >= 0) return melhor;
     }
@@ -181,8 +187,8 @@ function caminho(altura, a, b) {
     for (let dk = -1; dk <= 1; dk++) for (let di = -1; di <= 1; di++) {
       if (!di && !dk) continue;
       const i = ni + di, k = nk + dk; if (i < 0 || k < 0 || i >= nx || k >= nz) continue;
-      const m = k * nx + i; if (!ok[m] || fechado[m]) continue;
-      if (di && dk && !(ok[nk * nx + i] && ok[k * nx + ni])) continue; // não corta canto
+      const m = k * nx + i; if (fechado[m] || !pode(m)) continue;
+      if (di && dk && !(pode(nk * nx + i) && pode(k * nx + ni))) continue; // não corta canto
       // degrau alto ou parede? olha o passo de 12 em 12 cm (quina de muro ou lado de escada entre as duas células);
       // vale para a volta também
       const q = n * 9 + (dk + 1) * 3 + di + 1;

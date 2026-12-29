@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { igreja, coreto, cruzeiro, funcaoRelevo } from './modelos.js';
 import { casario } from './casario.js';
-import { passeio, boneco, AREA, MOVEIS, ampliar, mudouChao, baixarCorpos } from './passeio.js';
+import { passeio, boneco, AREA, MOVEIS, ampliar, mudouChao, adiantarCaminhos, baixarCorpos } from './passeio.js';
 import { conversa, FRASES } from './conversa.js';
 import { painel } from './painel.js';
 import { guardado, guardar, sortear } from './perfil.js';
@@ -33,7 +33,7 @@ import { bichos, lugares } from './bichos.js';
 import { cameraLivre } from './camera-livre.js';
 import { gestos, GESTO } from './gestos.js';
 import { fazemSombra, sombrasDeGente } from './sombras.js';
-import { melhoria, aoMudar, quadroFeito, painelDeMelhorias, ritmo, anotarPeso, tudoNaFoto } from './melhorias.js';
+import { melhoria, aoMudar, quadroFeito, painelDeMelhorias, ritmo, LENTO, anotarPeso, tudoNaFoto } from './melhorias.js';
 import { rede, velocidade } from './carga.js';
 import { podeCapturar, capturar } from './captura.js';
 
@@ -133,13 +133,13 @@ export async function criarCidade(area, avancar = async () => {}) {
   // resolução adaptativa: se o computador não dá conta, a imagem perde um pouco de nitidez em vez de travar
   const ESCALA_MAX = Math.min(devicePixelRatio, 2), ESCALAS = [ESCALA_MAX, 1.5, 1.25, 1, .85, .7].filter((e, i, l) => e <= ESCALA_MAX && l.indexOf(e) === i);
   // começa na nitidez que este aparelho aguentou da última vez, em vez de travar de novo até descobrir
-  const lembrada = (() => { try { return +localStorage.getItem('jogo3d-nitidez'); } catch { return 0; } })();
-  let nivel = Math.max(0, ESCALAS.indexOf(lembrada)), somaDt = 0, quadros = 0, calmo = 0;
+  const lembrada = (() => { try { return +localStorage.getItem('jogo3d-nitidez-2'); } catch { return 0; } })();
+  let nivel = Math.max(0, ESCALAS.indexOf(lembrada)), somaDt = 0, quadros = 0, calmo = 0, lentas = 0;
   // o olho de peixe (e, menos, a grande angular) amplia o meio da imagem: o desenho é feito maior, para não perder nitidez
   const especiais = lentesEspeciais(renderer); let ampliado = 1, ganho = 1.5; // ganho: quanto maior; num aparelho que sofre, é ele que diminui, e não a nitidez do jogo
   const escala = () => (ampliado > 1 ? Math.max(ESCALAS[nivel], Math.min(2.5, ESCALAS[nivel] * Math.min(ganho, ampliado))) : ESCALAS[nivel]);
   const antesDaLente = () => { const r = reforco(camera); if (r === ampliado) return; ampliado = r; renderer.setPixelRatio(gravando ? (r > 1.3 ? 1.7 : r) : escala()); };
-  const nitidez = n => { nivel = n; calmo = 0; renderer.setPixelRatio(escala()); medir(); try { localStorage.setItem('jogo3d-nitidez', ESCALAS[n]); } catch { /* sem armazenamento: não lembra */ } };
+  const nitidez = n => { nivel = n; calmo = 0; renderer.setPixelRatio(escala()); medir(); try { localStorage.setItem('jogo3d-nitidez-2', ESCALAS[n]); } catch { /* sem armazenamento: não lembra */ } };
   renderer.setPixelRatio(ESCALAS[nivel]); renderer.debug.checkShaderErrors = false; // conferir erro obriga a esperar a placa
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.shadowMap.autoUpdate = false; // os monumentos não se mexem: as sombras só são refeitas quando o sol anda um pouco (moverSol)
@@ -518,16 +518,19 @@ export async function criarCidade(area, avancar = async () => {}) {
   const feitas = new Set(); let trabalhando = false, aberta_ = false, vindo = false; // vindo: os bonecos novos estão baixando
   const pedirCorpos = () => { vindo = true; return baixarCorpos().finally(() => { vindo = false; }); };
   const respirar = () => new Promise(ok => { const t = setTimeout(ok, 200); requestAnimationFrame(() => { clearTimeout(t); setTimeout(ok); }); }); // deixa sair um quadro
+  // o mapa de por onde se anda, adiantado nas folgas, um pouquinho por quadro
+  const caminhos = async () => { const g = adiantarCaminhos(); for (let fim = false; !fim;) { await respirar(); const a = performance.now(); do fim = g.next().done; while (!fim && performance.now() - a < 3); } };
   async function trabalhar() {
     if (trabalhando) return; trabalhando = true; const gastou = {};
     for (let t; (t = TAREFAS.find(q => !feitas.has(q) && (!q.chave || melhoria[q.chave].value)));) {
       feitas.add(t);
       try {
-        const g = t.faz(); let gasto = 0;
-        for (let fim = false; !fim;) { const a = performance.now(); do fim = g.next().done; while (!fim && (FILME || performance.now() - a < 7)); gasto += performance.now() - a; if (!FILME) await respirar(); }
+        const g = t.meio ||= t.faz(), querem = () => !t.chave || melhoria[t.chave].value; let gasto = 0;
+        for (let fim = false; !fim && querem();) { const a = performance.now(); do fim = g.next().done; while (!fim && (FILME || performance.now() - a < 7)); if (fim) t.meio = null; gasto += performance.now() - a; if (!FILME) await respirar(); }
         if (t.chave) gastou[t.chave] = (gastou[t.chave] || 0) + gasto;
+        if (t.meio) { feitas.delete(t); continue; } // o automático desligou no meio da montagem: se voltar, continua de onde parou
         for (const [o, v] of novas.splice(0)) { if (!FILME) { await renderer.compileAsync(o, camera, cena).catch(() => {}); await respirar(); } if (v !== null) o.visible = v; }
-      } catch (e) { console.error(t.nome, e); novas.length = 0; } // uma parte que falhe não derruba a praça
+      } catch (e) { t.meio = null; console.error(t.nome, e); novas.length = 0; } // uma parte que falhe não derruba a praça
       if (t.suja) feitas.delete(chaoPintado); if (t.chave === 'bichos') mostrarBichos(); morros.juntar(); ceu.refazer(); refazerSombras();
     }
     for (const [n, ms] of Object.entries(gastou)) if (!FILME) anotarPeso('montar', n, ms);
@@ -596,7 +599,7 @@ export async function criarCidade(area, avancar = async () => {}) {
       await avisar(.1, 'Abrindo a porta da Matriz…'); const { montarInterior } = await import('./igreja-dentro.js');
       await avisar(.45, 'Acendendo as velas…'); const pronto = montarInterior(ig, escalaIgreja(matriz.nome));
       await avisar(.75, 'Arrumando os bancos…'); await renderer.compileAsync(pronto.grupo, camera, cena).catch(() => {});
-      dentro = pronto; cena.add(dentro.grupo); ig.abrir(dentro.altura); ampliar(dentro.area); await avisar(1, 'Pode entrar!');
+      dentro = pronto; cena.add(dentro.grupo); ig.abrir(dentro.altura); ampliar(dentro.area); caminhos(); await avisar(1, 'Pode entrar!');
     })().catch(erro => { console.error(erro); setTimeout(() => { baixando = null; }, 4000); }).finally(() => { aviso.hidden = true; montandoDentro = false; });
   }
   function igrejaQuadro(dt) {
@@ -797,17 +800,18 @@ export async function criarCidade(area, avancar = async () => {}) {
   const quadro = (t, fita, segundo) => { // fita e segundo: só no vídeo (video.js)
     if (!FILME && !gravando && t - antes < 10) return; // tela de 120 Hz ou mais: metade dos quadros basta e poupa a bateria
     quadroFeito(); const bruto = t - antes, dt = Math.min(.1, bruto / 1000); antes = t;
-    // a cada 45 quadros: lento (< 38 fps) baixa a resolução; muito folgado (> 58 fps) por uns 10 s sobe de volta
+    // a cada 45 quadros: lento (< 38 fps) baixa a resolução até o normal da tela (1); daí para baixo, só se não der nem 28 fps, e nunca enquanto monta o resto.
+    // Folgado por uns 10 s, sobe de volta
     if (!FILME && !gravando && !document.hidden && bruto < 500) {
       somaDt += bruto; quadros++;
       if (quadros === 45) {
         const media = somaDt / quadros, ocupado = trabalhando || montandoDentro || vindo; somaDt = quadros = 0;
-        if (ritmo(media, { baixa: ESCALAS[nivel] <= 1.25, minima: nivel === ESCALAS.length - 1, pode: n => n !== 'bonecos' || rede() !== 'minima', ocupado })) calmo = 0;
-        else if (ocupado && media < 38) calmo = 0; // montando em segundo plano: a lentidão é passageira
+        if (ritmo(media, { nitidez: ESCALAS[nivel], minima: nivel === ESCALAS.length - 1, pode: n => n !== 'bonecos' || rede() !== 'minima', ocupado })) calmo = 0;
+        else if (ocupado && (media < 38 || ESCALAS[nivel] <= 1)) calmo = 0; // montando em segundo plano: a lentidão é passageira
         else if (media > 26 && ampliado > 1 && ganho > 1) { ganho -= .25; renderer.setPixelRatio(escala()); }
-        else if (media > 26 && nivel < ESCALAS.length - 1) nitidez(nivel + 1);
-        else if (media < 17.5 && nivel > 0 && ++calmo >= 10) nitidez(nivel - 1);
-        else if (media >= 17.5) calmo = 0;
+        else if (media > (ESCALAS[nivel] > 1 ? 26 : LENTO) && nivel < ESCALAS.length - 1) { calmo = 0; if (ESCALAS[nivel] > 1 || ++lentas >= 2) { lentas = 0; nitidez(nivel + 1); } }
+        else if (media >= (ESCALAS[nivel] < 1 ? 26 : 17.5)) calmo = lentas = 0;
+        else { lentas = 0; if (nivel > 0 && ++calmo >= 10) nitidez(nivel - 1); }
       }
     }
     ceu.quadro(t, camera);
@@ -918,7 +922,7 @@ export async function criarCidade(area, avancar = async () => {}) {
     }
     renderer.setAnimationLoop(rodar);
     (async () => { // agora sim, o resto: o cenário, os bonecos novos e, por último, o arquivo do interior da Matriz (que só é montado perto da porta)
-      await respirar(); await respirar(); aberta_ = true; await trabalhar();
+      await respirar(); await respirar(); aberta_ = true; await trabalhar(); caminhos();
       if (melhoria.bonecos.value && rede() !== 'minima') await pedirCorpos();
       if (rede() !== 'minima') import('./igreja-dentro.js').catch(() => {});
       document.documentElement.dataset.praca = 'completa';
