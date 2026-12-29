@@ -108,15 +108,16 @@ export const ALTO_RENDA = .44, LARGO_RENDA = .24;
 export function renda(cor) {
   const t = tinta(256, 512, p => {
     const Y = m => 512 * (1 - m / ALTO_RENDA), k = 256 / LARGO_RENDA; p.strokeStyle = p.fillStyle = cor;
+    p.globalAlpha = .012; p.fillRect(0, 0, 256, 512); p.globalAlpha = 1; // o vazado já na cor do ferro: sem isso, de longe a beirada escurecia
     for (let i = 0; i <= 2; i++) {
       const x = i * 128, topo = i % 2 ? .27 : .225;
-      p.lineWidth = 13; if (i < 2) { p.beginPath(); p.ellipse(x + 64, Y(.073), 45, 47, 0, 0, 7); p.stroke(); }
-      p.fillRect(x - 20, Y(.073) - 7, 40, 14); // a emenda das argolas
-      p.beginPath(); p.moveTo(x - 30, Y(.145)); p.quadraticCurveTo(x - 7, Y(.165), x - 6, Y(topo - .03)); p.lineTo(x, Y(topo)); p.lineTo(x + 6, Y(topo - .03)); p.quadraticCurveTo(x + 7, Y(.165), x + 30, Y(.145)); p.fill(); // a ponta
-      p.fillRect(x - .0045 * k, 0, .009 * k, Y(.15));
+      p.lineWidth = 21; if (i < 2) { p.beginPath(); p.ellipse(x + 64, Y(.073), 47, 50, 0, 0, 7); p.stroke(); }
+      p.fillRect(x - 22, Y(.073) - 11, 44, 22); // a emenda das argolas
+      p.beginPath(); p.moveTo(x - 36, Y(.145)); p.quadraticCurveTo(x - 13, Y(.165), x - 12, Y(topo - .03)); p.lineTo(x, Y(topo)); p.lineTo(x + 12, Y(topo - .03)); p.quadraticCurveTo(x + 13, Y(.165), x + 36, Y(.145)); p.fill(); // a ponta
+      p.fillRect(x - .0085 * k, 0, .017 * k, Y(.15));
     }
   });
-  return new THREE.MeshLambertMaterial({ map: t, alphaTest: .35, side: THREE.DoubleSide });
+  return new THREE.MeshLambertMaterial({ map: t, transparent: true, alphaTest: .05, depthWrite: false, side: THREE.DoubleSide }); // de beirada suave: fina assim, cortada no alphaTest ela tremia no celular
 }
 
 export const pinturaLaranja = () => new THREE.MeshLambertMaterial({ color: LARANJA });

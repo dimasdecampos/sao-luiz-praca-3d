@@ -573,7 +573,7 @@ export function coreto(m) {
     }
     const yR = TOPO - .5, n = Math.max(3, Math.round(s / .42));
     if (E.lanternas) { // frisos finos, e entre eles o desenho vazado
-      for (const y of [yR, yR + .146, yR + ALTO_RENDA]) por(f, caixa(.04, .024, s, E.renda), ap, y, 0);
+      for (const y of [yR, yR + .146, yR + ALTO_RENDA]) por(f, caixa(.045, .036, s, E.renda), ap, y, 0);
       const geo = new THREE.PlaneGeometry(s, ALTO_RENDA).rotateY(Math.PI / 2), uv = geo.attributes.uv, vezes = Math.round(s / LARGO_RENDA); for (let k = 0; k < 4; k++) uv.setX(k, uv.getX(k) * vezes);
       por(f, new THREE.Mesh(geo, rendilhado), ap, yR + ALTO_RENDA / 2, 0);
     } else for (const y of [yR, TOPO - .06]) por(f, caixa(.1, .09, s, E.renda), ap, y, 0);
