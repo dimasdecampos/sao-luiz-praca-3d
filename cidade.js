@@ -471,10 +471,10 @@ export async function criarCidade(area, avancar = async () => {}) {
   const lanternas = Array.from({ length: 8 }, (_, k) => noCanto(k, RC * .91 + FORA)), igr = subir.igreja;
   const vida = lugares(largo, CENTRO, EIXO, FRENTE_IGREJA), { carrinho } = vida; // pombos, cachorro e pipoqueira (bichos.js)
   const daVida = [[carrinho, .85], [vida.cachorro, .55]].filter(([p]) => p).map(([p, r]) => ({ x: p.x, z: p.z, r }));
-  const voo = brinquedos(area, casca, { vagas: vida, livre: passa, derrubar, fechado: (x, z) => (PORTA[0] - x) * FRENTE_IGREJA.dentro[0] + (PORTA[1] - z) * FRENTE_IGREJA.dentro[1] > 1 /* da porta da Matriz para dentro */, naPraca: largo.naPraca, centro: CENTRO, limites: AREA, altura: (x, z) => piso(x, z), coreto: { x: elpidio.x, z: elpidio.y, raio: elpidio.raio, topo: () => CORETO + 8 }, olhos: () => OLHOS, eu: () => eu, teclas: { has: q => teclas.has(q) }, ligado: () => !!melhoria.bichos.value,
+  const voo = brinquedos(area, casca, { vagas: vida, livre: passa, cabe: (x, z) => !largo.barra(x, z) && largo.obstaculos.every(o => { const dx = x - o.x, dz = z - o.z, r = Math.max(.12, o.r - .2); return dx * dx + dz * dz > r * r; }) /* o carrinho é mais estreito que uma pessoa */, derrubar, fechado: (x, z) => (PORTA[0] - x) * FRENTE_IGREJA.dentro[0] + (PORTA[1] - z) * FRENTE_IGREJA.dentro[1] > 1 /* da porta da Matriz para dentro */, naPraca: largo.naPraca, centro: CENTRO, limites: AREA, altura: (x, z) => piso(x, z), coreto: { x: elpidio.x, z: elpidio.y, raio: elpidio.raio, topo: () => CORETO + 8 }, olhos: () => OLHOS, eu: () => eu, teclas: { has: q => teclas.has(q) }, ligado: () => true,
     aproximar: d => { const era = camera.position.distanceTo(controles.target); abertura = null; desvio.set(0, 0, 0); passo.subVectors(camera.position, controles.target).setLength(d); camera.position.copy(controles.target).add(passo); return era; } });
   const corrida = argolas(cena, casca, { voo, centro: CENTRO, limites: AREA, chao: CORETO });
-  daVida.push(...voo.obstaculos); largo.obstaculos.push(...daVida);
+  largo.obstaculos.push(...voo.obstaculos, ...daVida);
   await avancar(.75, 'Acendendo os lampiões…');
   const ceu = noite({
     cena, area, renderer, ceu: { hemisferio, sol }, moverSol, filme: FILME, chao: sup,
@@ -528,7 +528,7 @@ export async function criarCidade(area, avancar = async () => {}) {
   const jogoSaci = caca(casca, { casa: vida.saci, centro: CENTRO, coreto: { x: elpidio.x, z: elpidio.y, raio: elpidio.raio }, livre: passa, chao: piso, eu: () => eu, pode: () => !!melhoria.bichos.value, ocupado: () => voo.dentro || jogoPipoca.jogando });
   const osBichos = () => {
     const antesDeles = new Set(cena.children); animais = bichos(cena, largo, CENTRO, vida, { boneco, chao: piso, noite: () => ceu.noite, filme: FILME, tapa: (vx, vz) => { if (!voo.dentro) eu.tapa(vx, vz); }, gente: () => [eu.posicao, ...eu.pessoas().map(p => eu.onde(p.id)).filter(Boolean)] });
-    voo.montar(cena); jogoSaci.montar(cena, boneco); bichada = { tudo: cena.children.filter(o => !antesDeles.has(o)), dentro: true, moveis: [] }; for (const o of bichada.tudo) cena.remove(o); bichada.dentro = false; return bichada.tudo;
+    jogoSaci.montar(cena, boneco); bichada = { tudo: cena.children.filter(o => !antesDeles.has(o)), dentro: true, moveis: [] }; for (const o of bichada.tudo) cena.remove(o); bichada.dentro = false; return bichada.tudo;
   };
   const mostrarBichos = () => { // desligados, não aparecem, não se mexem e ninguém esbarra neles
     const sim = !!melhoria.bichos.value, ha = largo.obstaculos.includes(daVida[0]);
@@ -540,6 +540,7 @@ export async function criarCidade(area, avancar = async () => {}) {
   const chaoPintado = { nome: 'chão', faz: () => chaoCidade.userData.pintar() };
   const TAREFAS = [
     ...(devagar ? [{ nome: 'chão de longe', faz: () => chaoCidade.userData.pintar(512) }, { nome: 'casarões', ate: 110, faz: osCasaroes }] : []), // ate: até onde a névoa recua quando fica pronta
+    { nome: 'brinquedos', *faz() { const antes = new Set(cena.children); voo.montar(cena); for (const o of cena.children) if (!antes.has(o)) { novas.push([o, o.visible]); o.visible = false; } } }, // sem chave: aparecem em qualquer aparelho, e logo
     { nome: 'casas vizinhas', suja: true, ate: 520, faz: vizinhas }, { nome: 'rio', faz: oRio },
     { nome: 'luz do chão', *faz() { largo.escurecer(outras.map(r => ({ p: planta(r.x, r.z, r.ux, r.uz, r.L, r.D), vai: 1.2, f: .5 }))); yield; yield* aLuz(); } },
     { nome: 'bichos', chave: 'bichos', *faz() { for (const o of osBichos()) novas.push([o, null]); } }, // null: eles mesmos cuidam de aparecer
