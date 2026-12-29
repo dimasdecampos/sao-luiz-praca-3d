@@ -6,6 +6,7 @@ import { sombraMole } from './tempo.js';
 import { iluminar } from './noite.js';
 
 const CAB = ['Curto', 'Longo', null, 'Raspado', 'Chanel', 'Cachos', 'Black', 'Coque', 'Rabo', 'Trancas'], TAPA_ORELHA = [1, 4, 5, 6], CH = [null, 'Palha', 'Bone', 'Couro', 'Cartola', 'Gorro', 'Fitas']; // na ordem das listas do perfil.js
+const CABECA = .86; // a cabeça, em relação à da forma feita no Blender: maior que isso fica desproporcional ao corpo
 const LONGE = 13; // metros: daí para lá o corpo é a versão leve
 
 const formas = {};
@@ -106,7 +107,7 @@ export function corpoNovo(p) {
     // ao ser desenhada, vê a que distância está (contando o zoom da lente) e deixa pronta para o próximo quadro a de perto ou a de longe
     m.onBeforeRender = (_, __, camera) => { if (!camera.isPerspectiveCamera) return; const d = olho.setFromMatrixPosition(camera.matrixWorld).distanceTo(g.position) * Math.tan(camera.fov * Math.PI / 360) / .52, leve = d > (malhas[1].visible ? LONGE - 1 : LONGE + 1); malhas[0].visible = !leve; malhas[1].visible = leve; };
   }
-  g.scale.setScalar(ESC); g.add(sombraMole(.95, .95));
+  O.cabeca.scale.setScalar(CABECA); g.scale.setScalar(ESC); g.add(sombraMole(.95, .95));
   if (saci) { O.quadrilD.scale.setScalar(.001); O.quadrilE.position.x = .045; } // uma perna só
 
   const pernas = ['D', 'E'].map(s => ({ quadril: O['quadril' + s], joelho: O['joelho' + s], pe: O['pe' + s] })), bracos = ['D', 'E'].map(s => ({ clav: O['clav' + s], ombro: O['ombro' + s], cotovelo: O['cotovelo' + s], mao: O['mao' + s], dedos: [0, 1, 2, 3, 4].map(i => [O[`dedo${i}a${s}`], O[`dedo${i}b${s}`]]) }));
@@ -136,7 +137,7 @@ export function corpoNovo(p) {
   let t = Math.random() * 20, fase = 0, mexe = 0, corre = 0, pisca = 1 + Math.random() * 3, olhaX = 0, olhaY = 0, vaga = 0, vagaAte = 0, sente = 0, danca = 0, gesto = null, tg = 0, voo = null;
   const QY = j.quadril[1], v = new THREE.Vector3(), eixo = new THREE.Vector3(), PENDE = p.sexo ? .15 : .17, base = [j.ombro[0], j.ombro[1] - j.peito[1]];
   const eu = {
-    grupo: g, passo: [3.8, 2.3], ossos: O, pernas, bracos, malhas, cabeca: O.cabeca, alto: alto - j.cabeca[1], modo: 'parado', alvo: null, assento: .43, // modo: parado, andar, correr, sentar, chao ou dancar; assento: altura do banco
+    grupo: g, passo: [3.8, 2.3], ossos: O, pernas, bracos, malhas, cabeca: O.cabeca, alto: (alto - j.cabeca[1]) * CABECA, modo: 'parado', alvo: null, assento: .43, // modo: parado, andar, correr, sentar, chao ou dancar; assento: altura do banco
     acenar() { if (!voo) { gesto = 0; tg = 0; } }, palmas() { if (!voo) { gesto = 2; tg = 0; } }, get voando() { return !!voo; },
     voar() { if (!voo) { voo = { t: 0, z: 0 }; gesto = null; } }, // a mãozada do bonecão: voa de costas, cai, quica, senta e se levanta
     // e: no jogo, quem manda é o passeio.js: { fase, mexe, corre, sente, noChao, assento, gesto, tg }; sem ele (página de teste), vale o modo
