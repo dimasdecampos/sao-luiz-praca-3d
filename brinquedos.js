@@ -10,12 +10,12 @@ import { carrinho } from './carrinho.js';
 import { rampas } from './rampas.js';
 
 const ESCALA = .75, MENOR = .36 * ESCALA, VOA = 11, TURBO = 2.2, ENCHE = 5, PESO = 8, // o tamanho dos brinquedos; a velocidade, a duração e a recarga do turbo; a gravidade do salto
-  LONGE = 3.6, PERTO = 1.7, SOBE = 2.8, PISO = 2.6, TETO = 26, LENTO = 3.5, RAPIDO = 10, GIRO = 1.7, CORRE = 6.5, DEGRAU = .24, FORTE = 4;
+  LONGE = 3.6, PERTO = 1.7, SOBE = 2.8, PISO = 2.6, TETO = 26, LENTO = 3.5, RAPIDO = 10, GIRO = 1.7, CORRE = 6.5, DEGRAU = .24, FORTE = 4, ENCOLHE = .7, PULA = .35, ALCANCE = 32; // até onde o avião se afasta do meio da praça
 const mat = (cor, mais) => new THREE.MeshLambertMaterial({ color: cor, ...mais });
 const peca = (pai, geo, cor, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(geo, typeof cor === 'string' ? mat(cor) : cor); o.position.set(x, y, z); pai.add(o); return o; };
 const DESVIOS = [.2, .4, .6, .8, 1, 1.2, 1.4, 1.55]; // o quanto o carrinho desvia, no máximo quase de lado, ao encostar em alguma coisa
 const lim = THREE.MathUtils.clamp, suave = THREE.MathUtils.smoothstep;
-const dentro = (area, x, z) => { let sim = false; for (let i = 0, j = area.length - 1; i < area.length; j = i++) { const [ax, az] = area[i], [bx, bz] = area[j]; if ((az > z) !== (bz > z) && x < (bx - ax) * (z - az) / (bz - az) + ax) sim = !sim; } return sim; };
+export const dentro = (area, x, z) => { let sim = false; for (let i = 0, j = area.length - 1; i < area.length; j = i++) { const [ax, az] = area[i], [bx, bz] = area[j]; if ((az > z) !== (bz > z) && x < (bx - ax) * (z - az) / (bz - az) + ax) sim = !sim; } return sim; };
 
 // mola de amortecedor, de pé, com 1 de altura: quem usa estica e encolhe pela escala
 function mola(r, voltas = 4) { const c = new THREE.Curve(); c.getPoint = (k, v = new THREE.Vector3()) => v.set(Math.cos(k * voltas * 6.283) * r, k, Math.sin(k * voltas * 6.283) * r); return new THREE.TubeGeometry(c, voltas * 9, .009, 4); }
@@ -44,28 +44,31 @@ export function brinquedos(area, casca, { vagas, centro, limites, altura, livre,
   const caixa = document.createElement('div'), acao = document.createElement('button'); caixa.className = 'vista-projetor voo-acao'; acao.type = 'button'; acao.className = 'chip principal'; caixa.append(acao); casca.aqui.append(caixa); caixa.hidden = true;
   const pistas = rampas({ limites, livre, altura, naPraca, coreto, evitar: [{ x: coreto.x, z: coreto.z, r: coreto.raio + 2.5 }, ...Object.values(vagas).flat().filter(v => v && Number.isFinite(v.x)).map(v => ({ x: v.x, z: v.z, r: 2.6 }))] });
   const salto = document.createElement('p'); salto.className = 'jogo-placar argolas-placar'; salto.setAttribute('role', 'status'); salto.hidden = true; casca.aqui.before(salto); let some = 0;
-  const guia = manche(casca, teclas), ronco = motor(caixa); let brilhos = null, em = null, modo = '', vel = 0, subida = 0, tomba = 0, t = 0, volta = null, k = 0, magia = 0, longe = 9; // em: o brinquedo em uso; k: 0 tamanho normal, 1 encolhido
+  const guia = manche(casca, teclas), ronco = motor(caixa); let entra = null, brilhos = null, em = null, modo = '', vel = 0, subida = 0, tomba = 0, t = 0, volta = null, k = 0, magia = 0, longe = 9; // em: o brinquedo em uso; k: 0 tamanho normal, 1 encolhido
   // tela deitada: onde o navegador deixa (Android), um toque deita e prende; no iPhone, basta virar o celular
   const deitar = document.createElement('button'), podeDeitar = matchMedia('(pointer: coarse)').matches && !!screen.orientation?.lock && !!document.fullscreenEnabled; let cheia = false;
   deitar.type = 'button'; deitar.className = 'chip voo-deitar'; deitar.setAttribute('aria-label', 'Tela deitada'); deitar.hidden = true; caixa.append(deitar);
   const levantar = () => { if (!cheia) return; cheia = false; try { screen.orientation.unlock(); } catch { /* já solta */ } if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); };
   deitar.addEventListener('click', async () => { deitar.blur(); if (cheia) { levantar(); return; } try { await document.documentElement.requestFullscreen(); cheia = true; await screen.orientation.lock('landscape'); } catch { levantar(); } });
   document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) cheia = false; });
-  const semEscala = new THREE.Matrix4(), tamanhos = new WeakMap(), tamanho = g => { if (!tamanhos.has(g)) tamanhos.set(g, g.scale.x); g.scale.setScalar(tamanhos.get(g) * (1 - (1 - MENOR) * k)); };
+  const v3 = new THREE.Vector3(), semEscala = new THREE.Matrix4(), tamanhos = new WeakMap(), tamanho = g => { if (!tamanhos.has(g)) tamanhos.set(g, g.scale.x); g.scale.setScalar(tamanhos.get(g) * (1 - (1 - MENOR) * k)); };
   const maisPerto = p => { let b = null, m = Infinity; for (const q of lista) { const d = Math.hypot(p.x - q.casa.x, p.z - q.casa.z); if (d < m && Math.abs(p.y - q.casa.y) < 2) { m = d; b = q; } } return [b, m]; };
   function sair() { // do avião, ao lado da vaga; do carrinho, onde ele estiver (e ele volta sozinho para a vaga)
     const q = em, g = eu().grupo, ar = q.tipo === 'aviao', c = Math.cos(q.rumo), s = Math.sin(q.rumo), x = ar ? q.casa.x - Math.cos(q.giro) * 1.5 : q.pos.x + c * .7, z = ar ? q.casa.z + Math.sin(q.giro) * 1.5 : q.pos.z - s * .7;
-    modo = ''; em = null; vel = subida = tomba = 0; q.s = q.ar = null; q.esterco = q.incl = q.turbo = 0; q.carga = 1; q.vai = undefined; for (const f of q.chamas) f.visible = false; pistas.mostrar(false); salto.hidden = true; if (ar) { q.vMola = -1.1; if (volta) ronco.pousou(); } volta = null; ronco.desligar(); levantar(); const rumo = q.rumo; q.pos.copy(q.casa); q.rumo = q.giro; guia.desligar(); area.classList.remove('voando'); eu().guiando = false; g.rotation.x = g.rotation.z = 0; eu().pular(x, z, rumo); eu().marcas(true); magia = 1; aproximar(longe); // a câmera volta à distância de antes
+    modo = ''; em = entra = null; vel = subida = tomba = 0; q.s = q.ar = null; q.esterco = q.incl = q.turbo = 0; q.carga = 1; q.vai = undefined; for (const f of q.chamas) f.visible = false; pistas.mostrar(false); salto.hidden = true; if (ar) { q.vMola = -1.1; if (volta) ronco.pousou(); } volta = null; ronco.desligar(); levantar(); const rumo = q.rumo; q.pos.copy(q.casa); q.rumo = q.giro; guia.desligar(); area.classList.remove('voando'); eu().guiando = false; g.rotation.x = g.rotation.z = 0; eu().pular(x, z, rumo); eu().marcas(true); magia = 1; aproximar(longe); // a câmera volta à distância de antes
   }
   acao.addEventListener('click', () => {
     acao.blur(); if (modo === 'voa') { modo = 'volta'; guia.desligar(); volta = { t: 0, de: em.pos.clone(), dura: 2.5 + em.pos.distanceTo(em.casa) / 11 }; return; }
     if (modo === 'dirige') { sair(); return; } if (modo || eu().sentado || eu().voando) return;
-    const [q] = maisPerto(eu().posicao); if (!q) return; em = q; eu().pular(eu().posicao.x, eu().posicao.z, eu().rumo); modo = q.tipo === 'aviao' ? 'voa' : 'dirige'; vel = 0; k = 1; area.classList.add('voando'); eu().marcas(false); guia.ligar(modo === 'voa'); ronco.ligar(modo === 'voa'); if (modo === 'dirige') pistas.mostrar(true); longe = aproximar(modo === 'voa' ? 5.2 : 3.7);
+    const [q] = maisPerto(eu().posicao); if (!q) return; em = q; eu().pular(eu().posicao.x, eu().posicao.z, eu().rumo); const voa = q.tipo === 'aviao'; modo = 'entra'; entra = { t: 0, voa, de: eu().posicao.clone(), g: eu().grupo.position.clone() }; vel = 0; area.classList.add('voando'); eu().marcas(false); eu().guiando = true; guia.ligar(voa); ronco.ligar(voa); if (!voa) pistas.mostrar(true); longe = aproximar(distante());
   });
+  // na tela deitada, que é baixa, a câmera chega mais perto: senão o brinquedo some no meio da praça
+  const baixa = matchMedia('(orientation: landscape) and (max-height: 520px)'), distante = () => (em?.tipo === 'aviao' ? 5.2 : 3.7) * (baixa.matches ? .68 : 1); baixa.addEventListener('change', () => { if (modo) aproximar(distante()); });
   function voar(dt, soTela) {
     const { pos, casa } = em, L = guia.ler(soTela); let vira = L.vira;
     const fx = pos.x + Math.sin(em.rumo) * 9, fz = pos.z + Math.cos(em.rumo) * 9;
-    if (!dentro(limites, fx, fz) || !dentro(limites, pos.x, pos.z)) { const q = Math.atan2(centro.x - pos.x, centro.z - pos.z) - em.rumo; vira = lim(Math.atan2(Math.sin(q), Math.cos(q)) * 2, -1.5, 1.5); } // perto das casas, vira sozinho para dentro da praça
+    const parede = (x, z) => !dentro(limites, x, z) || (!Number.isFinite(altura(x, z)) && Math.hypot(x - coreto.x, z - coreto.z) > coreto.raio + 2); // fora da praça, ou a igreja
+    if (Math.hypot(fx - centro.x, fz - centro.z) > ALCANCE || parede(fx, fz) || parede(pos.x, pos.z)) { const q = Math.atan2(centro.x - pos.x, centro.z - pos.z) - em.rumo; vira = lim(Math.atan2(Math.sin(q), Math.cos(q)) * 2, -1.5, 1.5); } // perto das casas, vira sozinho para dentro da praça
     vel = Math.max(2.6, vel + ((L.acelera ? RAPIDO : LENTO) - subida * .35 - vel) * Math.min(1, dt * 1.2)); // subir gasta velocidade, descer ganha
     tomba += (-lim(vira, -1.3, 1.3) * .6 - tomba) * Math.min(1, dt * 5); em.rumo += -tomba / .6 * GIRO * dt * Math.min(1.4, vel / 4); // primeiro a asa inclina, e é a inclinação que faz a curva
     em.lemes = [vira, L.sobe]; ronco.quadro(dt, vel, L.acelera);
@@ -161,16 +164,18 @@ export function brinquedos(area, casca, { vagas, centro, limites, altura, livre,
       pistas.quadro(dt); if (!salto.hidden && (some -= dt) < 0) salto.hidden = true;
       t += dt; for (const q of lista) { q.aviso.visible = !modo; q.aviso.position.y = q.casa.y + 1.7 + Math.sin(t * 2.6) * .12; q.aviso.rotation.y = t * 1.4; }
       magia -= dt; const p = eu().posicao, antes = k, [perto, d] = maisPerto(p);
-      if (!modo) { const quer = perto ? 1 - suave(d, PERTO, LONGE) : 0; k += lim(quer - k, -dt * 1.6, dt * 1.6); if (k || antes) tamanho(eu().grupo); }
+      if (!modo && k) { k = Math.max(0, k - dt * 1.6); tamanho(eu().grupo); } // desceu: cresce de novo
+      if (modo === 'entra') { entra.t += dt; k = Math.max(k, suave(entra.t, 0, ENCOLHE)); if (entra.t >= ENCOLHE + PULA) { modo = entra.voa ? 'voa' : 'dirige'; entra = null; k = 1; } } // tocou no botão: encolhe ao lado do brinquedo e pula para dentro
       if (Math.abs(k - antes) > 1e-4) magia = .3; brilhos.visible = magia > 0;
       if (brilhos.visible) { const a = brilhos.geometry.attributes.position; for (let i = 0; i < a.count; i++) { const f = (i / a.count + t * .6) % 1, g = i * 2.4 + t * 4; a.setXYZ(i, p.x + Math.cos(g) * (.55 - f * .3), p.y + f * 1.8, p.z + Math.sin(g) * (.55 - f * .3)); } a.needsUpdate = true; }
       if (modo === 'voa') voar(dt, cameraSolta); else if (modo === 'volta') pousar(dt); else if (modo === 'dirige') dirigir(dt, cameraSolta);
       for (const q of lista) { if (dt > 0) { if (q.tipo === 'aviao') pernas(q, dt, q === em && q.pos.y > q.casa.y + .15); else if (q !== em) { q.vai = undefined; molejo(q, dt, 0, 0); } } q.m.g.position.copy(q.pos); q.m.g.rotation.set(q === em ? -subida * .07 - q.incl : 0, q.rumo, q === em ? tomba : 0); if (q === em && q.m.helice) q.m.helice.rotation.z += dt * (10 + vel * 3); }
       if (em) { // o corpo dentro do brinquedo, só do peito para cima
         const g = eu().grupo, ar = em.tipo === 'aviao', { corpo } = em.m; em.m.g.updateMatrixWorld(true); eu().guiando = true; tamanho(g); g.rotation.order = 'YXZ'; g.quaternion.setFromRotationMatrix(semEscala.extractRotation(corpo.matrixWorld)); g.position.set(0, ar ? -.08 : .17, ar ? -.08 : -.14).applyMatrix4(corpo.matrixWorld); p.set(em.pos.x, em.pos.y - olhos() + (ar ? .2 : .6), em.pos.z);
+        if (entra) { const f = suave(entra.t, ENCOLHE, ENCOLHE + PULA), pulo = Math.sin(f * Math.PI) * .5; g.position.lerpVectors(entra.g, v3.copy(g.position), f); g.position.y += pulo; p.lerpVectors(entra.de, v3.copy(p), f); if (f < .5) g.rotation.set(0, Math.atan2(em.pos.x - entra.de.x, em.pos.z - entra.de.z), 0); }
       }
       deitar.hidden = !podeDeitar || (modo !== 'voa' && modo !== 'dirige'); rotular(deitar, 'deitar', cheia ? 'Tela em pé' : 'Tela deitada');
-      caixa.hidden = !(modo === 'voa' || modo === 'dirige' || (!modo && d < SOBE && k > .3)); rotular(acao, modo ? 'baixo' : 'enviar', modo === 'voa' ? 'Pousar' : modo ? 'Descer do carrinho' : perto?.tipo === 'carro' ? 'Dirigir o carrinho' : 'Voar no aviãozinho');
+      caixa.hidden = !(modo === 'voa' || modo === 'dirige' || (!modo && d < SOBE)); rotular(acao, modo ? 'baixo' : 'enviar', modo === 'voa' ? 'Pousar' : modo ? 'Descer do carrinho' : perto?.tipo === 'carro' ? 'Dirigir o carrinho' : 'Voar no aviãozinho');
     },
   };
 }

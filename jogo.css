@@ -81,7 +81,7 @@ h2 { margin: 0; font-size: 1.15rem; line-height: 1.25; font-weight: 800; letter-
   .voando :is(.doca, .vista-nota, .vista-topo, .vista-passear) { display: none; } .voando :is(.voo-som, .voo-deitar) span { display: none; } .voando .aqui { width: max-content; }
   .voando .voo-manche { flex-wrap: nowrap; align-items: flex-end; padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left); }
   .voando .voo-manche .chip { min-width: 62px; min-height: 60px; } .voando .voo-manche .chip.acelera { min-width: 132px; }
-  .voando .voo-manche .d { order: -1; } .voando .voo-manche .e { order: -2; }
+  .voando .voo-manche .reto { order: -1; } .voando .voo-manche .d { order: -1; } .voando .voo-manche .e { order: -2; }
   .voando .voo-manche .re:not([hidden]), .voando .voo-manche .re[hidden] ~ .acelera { margin-left: auto; }
   .voando .aqui { position: fixed; top: 10px; left: 50%; transform: translateX(-50%); width: auto; max-width: none; } .voando .aqui .chip { min-height: 44px; }
   .voando .argolas-placar { position: fixed; top: 62px; left: 50%; transform: translateX(-50%); white-space: nowrap; padding: 6px 14px; } .voando .argolas-placar[role="status"] { top: 102px; }

@@ -31,7 +31,7 @@ import { corDeFoto } from './cor.js';
 import { enfeitar } from './enfeites.js';
 import { bichos, lugares } from './bichos.js';
 import { pipoca } from './pipoca.js';
-import { brinquedos } from './brinquedos.js';
+import { brinquedos, dentro as noContorno } from './brinquedos.js';
 import { argolas } from './argolas.js';
 import { caca } from './saci.js';
 import { cameraLivre } from './camera-livre.js';
@@ -828,6 +828,8 @@ export async function criarCidade(area, avancar = async () => {}) {
   }
   let dtTeclas = 0;
   // dirigindo ou voando: a câmera se põe atrás do brinquedo, baixa, e faz a curva junto com ele. Quem arrasta olha em volta, e ela volta depois
+  // no brinquedo, a câmera de trás não entra nas casas nem na igreja: chega mais perto dele, e volta aos poucos
+  let solta_ = 99; const naParede = (x, z) => !noContorno(AREA, x, z) || (!Number.isFinite(piso(x, z)) && Math.hypot(x - elpidio.x, z - elpidio.y) > elpidio.raio + 2);
   const emVolta = new THREE.Spherical(), daMira = new THREE.Vector3();
   function atrasDoBrinquedo(dt) {
     emVolta.setFromVector3(daMira.subVectors(camera.position, controles.target)); const falta = voo.em.rumo + Math.PI - emVolta.theta;
@@ -919,6 +921,7 @@ export async function criarCidade(area, avancar = async () => {}) {
     let livre = distancia;
     const naNave = dentro && dentro.naNave(de.x, de.y, de.z); // dentro da igreja: a câmera fica entre as paredes e debaixo da abóbada
     if (naNave) for (let k = .25; k < livre; k += .25) if (!dentro.naNave(de.x + dir.x * k, de.y + dir.y * k, de.z + dir.z * k)) { livre = k; break; }
+    if (voo.dentro && !naNave) { let ate = distancia; for (let k = .5; k <= distancia + .3; k += .3) if (naParede(de.x + dir.x * k, de.z + dir.z * k)) { ate = Math.max(1.5, k - .3); break; } solta_ = Math.min(ate, solta_ + dt * 3); livre = Math.min(livre, solta_ + (solta_ < distancia ? .3 : 0)); } else solta_ = 99;
     if (livre < distancia) camera.position.copy(de).addScaledVector(dir, naNave ? Math.max(.4, livre - .2) : Math.max(1.2, livre - .3));
     // não entrar no chão: olhando para o alto, a câmera chega perto do boneco em vez de travar
     const chaoEm = (x, z) => { const h = piso(x, z); return (Number.isFinite(h) ? h : largo.altura(x, z)) + .35; };
