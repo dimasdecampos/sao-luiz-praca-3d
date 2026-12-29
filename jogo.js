@@ -24,7 +24,7 @@ try {
   let voltou = false; area.addEventListener('webglcontextrestored', () => { voltou = true; }, true);
   const { criarCidade } = await import('./cidade.js'); // aqui dentro: se a internet falhar ao baixar o jogo, o aviso aparece
   await criarCidade(area, passo);
-  clearInterval(relogio); abrindo(false);
+  clearInterval(relogio); abrindo(false); area.classList.remove('abrindo');
   nota.textContent = matchMedia('(pointer: coarse)').matches
     ? 'Toque no chão para andar. Arraste para olhar.' : 'Clique no chão para andar. Arraste para olhar em volta.'; // o resto está em Mais, Como jogar
   nota.classList.add('dica'); area.querySelector('.base').prepend(nota);

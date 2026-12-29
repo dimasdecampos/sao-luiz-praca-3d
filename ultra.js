@@ -3,6 +3,7 @@
 // - nas outras a luz vem de um ponto sorteado do céu, com sombra e tudo: a soma escurece os cantos, os beirais, o miolo das copas e debaixo dos bancos;
 // - em todas a imagem desliza uma fração de ponto: as bordas saem lisas.
 // Só para a foto, as árvores são refeitas com tronco redondo, casca em relevo, raízes e folhas menores, com nervuras e brilho.
+// O chão e as paredes ganham relevo e grão, e os vidros refletem o céu: é um trecho a mais em cada material, posto antes da foto e tirado depois.
 // Este arquivo só é baixado quando alguém pede a foto (cidade.js). Nada aqui roda durante o jogo.
 import * as THREE from 'three';
 import { halos, luzDoSol, rebatida } from './noite.js';
@@ -76,8 +77,10 @@ function ramo(flor, aniso) {
   const d = g.getImageData(0, 0, T, T).data; for (let i = 0; i < d.length; i += 4) if (d[i + 3] < 8) d[i] = d[i + 1] = d[i + 2] = 185; // sem isso a beira das folhas ficava preta de longe
   const t = textura(new Uint8Array(d.buffer), T, T, true, aniso); t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; return t;
 }
+// as manchas de nuvens.js, de perto: servem de grão, de reboco e de sujeira, conforme o tamanho em que são lidas
+function manchas(aniso) { const m = ruido(), px = new Uint8Array(m.length * 4); m.forEach((v, i) => px.fill(255 * v, i * 4, i * 4 + 4)); return textura(px, 256, 256, false, aniso); }
 let prontas = null;
-const texturas = aniso => (prontas ||= { casca: casca(aniso), folha: ramo(false, aniso), flor: ramo(true, aniso) });
+const texturas = aniso => (prontas ||= { casca: casca(aniso), folha: ramo(false, aniso), flor: ramo(true, aniso), ruido: manchas(aniso) });
 
 // ---------- as árvores da foto (arvores.js chama estas funções no lugar das do jogo) ----------
 function capricho(camera, celular, aniso) {
@@ -118,6 +121,87 @@ function capricho(camera, celular, aniso) {
   };
 }
 
+// ---------- o chão, as paredes e os vidros ----------
+// tudo em metros. h: a altura do relevo naquele ponto; a luz de lado é que o mostra. O que é miúdo demais para o tamanho do ponto na foto some aos poucos, em vez de cintilar
+const FERRAMENTAS = `#include <normalmap_pars_fragment>
+  uniform sampler2D ruidoF;
+  float grao(vec2 p, float tam) { return texture2D(ruidoF, p / tam / 32.).r - .5; } // manchas de mais ou menos tam metros
+  vec3 entalhar(vec3 n, float h, float frente) {
+    vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), a = cross(sy, n), b = cross(n, sx); float det = dot(sx, a) * frente;
+    return normalize(abs(det) * n - sign(det) * (dFdx(h) * a + dFdy(h) * b));
+  }`;
+const PISO = `#include <normal_fragment_maps>
+  float brilhoF = 0.;
+  {
+    vec2 p = vMundo.xz, g = vMapUv * repete * vec2(8., -16.); float fila = floor(g.y); g.x += mod(fila, 2.) * .5; // a mesma fiada do piso do jogo (praca.js): bloquetes de 20 por 10 cm
+    vec2 qual = floor(g), f = fract(g), sorte = fract(sin(vec2(dot(qual, vec2(127.1, 311.7)), dot(qual, vec2(269.5, 183.3)))) * 43758.5453);
+    float ponto = max(length(dFdx(p)), length(dFdy(p))), perto = 1. - smoothstep(.008, .035, ponto), fino = 1. - smoothstep(.002, .012, ponto);
+    float mato = smoothstep(.03, .12, (diffuseColor.g - diffuseColor.r) / max(diffuseColor.g, .001));
+    float beira = min(min(f.x, 1. - f.x) * .2, min(f.y, 1. - f.y) * .1) + grao(p, .012) * .004, topo = smoothstep(.0015, .009, beira), miudo = grao(p, .006), poros = grao(p.yx, .02), largo = grao(p, .5);
+    vec3 pedra = diffuseColor.rgb * (1. + (miudo * .5 + poros * .3) * fino + (sorte.x - .5) * .16 * perto + largo * .16);
+    pedra = mix(pedra, pedra * vec3(.5, .47, .42), (1. - smoothstep(.001, .0055, beira)) * perto);
+    pedra *= 1. - .45 * step(.985, sorte.y) * perto; // um ou outro mais escuro, trocado ou molhado
+    vec3 grama = diffuseColor.rgb * (1. + (grao(p, .015) * 1.1 + grao(p.yx, .05) * .9) * perto + grao(p, .4) * .5); grama = mix(grama, grama * vec3(1.35, 1.12, .7), smoothstep(.08, .3, grao(p + 7., .25)) * .6);
+    diffuseColor.rgb = max(mix(pedra, grama, mato), vec3(0.));
+    float h = mix(miudo * .0011 * fino, grao(p, .02) * .014 + grao(p, .07) * .02, mato) * perto + grao(p, .9) * .006;
+    // a quina e a inclinação de cada bloquete saem da fórmula, e não da diferença entre dois pontos da foto, que deixava as juntas serrilhadas
+    float sobe = clamp((beira - .0015) / .0075, 0., 1.); sobe = 6. * sobe * (1. - sobe) / .0075 * .0045; vec2 ate = min(f, 1. - f) * vec2(.2, .1), lado = ate.x < ate.y ? vec2(f.x < .5 ? sobe : -sobe, 0.) : vec2(0., f.y < .5 ? sobe : -sobe);
+    lado = (lado + (sorte - .5) * vec2(.05, .07) * topo) * perto * (1. - mato);
+    normal = normalize(entalhar(normal, h, faceDirection) - (viewMatrix * vec4(lado.x, 0., lado.y, 0.)).xyz); brilhoF = .035 * (1. - mato) * topo * (.6 + sorte.y * .8);
+  }`;
+const PAREDE = `#include <normal_fragment_maps>
+  float brilhoF = 0.;
+  {
+    vec3 face = normalize(cross(dFdx(vMundo), dFdy(vMundo))); float deitada = smoothstep(.55, .8, abs(face.y)); // o plano do pedaço: parede ou piso
+    vec2 p = abs(face.y) > .7 ? vMundo.xz : vec2(dot(vMundo.xz, normalize(vec2(-face.z, face.x) + 1e-5)), vMundo.y);
+    float ponto = max(length(dFdx(vMundo)), length(dFdy(vMundo))), perto = 1. - smoothstep(.01, .05, ponto), fino = 1. - smoothstep(.003, .015, ponto);
+    float vidro = 0.;
+    #ifdef JANELAS
+      vidro = smoothstep(.04, .14, 1. - diffuseColor.a);
+    #endif
+    float claro = dot(diffuseColor.rgb, vec3(.3, .59, .11)), miudo = grao(p, .012), medio = grao(p.yx, .06), largo = grao(p, .7);
+    float h = (miudo * .0022 * fino + medio * .006 * perto + largo * .012) * (1. - vidro);
+    #ifdef USE_MAP
+      h += sqrt(claro) * .012 * perto * (1. - vidro); // o que está pintado em claro e escuro (pedras, telhas, tábuas, molduras) ganha volume
+    #endif
+    float escorre = smoothstep(.02, .3, grao(vec2(p.x, p.y * .07), .09)) * smoothstep(-.1, .2, grao(p, 1.3)) * (1. - deitada); // a água da chuva desce em riscos
+    diffuseColor.rgb *= 1. + (1. - vidro) * (miudo * .16 * fino + medio * .12 * perto + largo * .16);
+    diffuseColor.rgb = max(mix(diffuseColor.rgb, diffuseColor.rgb * vec3(.76, .73, .67), escorre * .55 * (1. - vidro)), vec3(0.));
+    normal = entalhar(normal, h, faceDirection);
+    if (vidro > 0.) { // o céu no vidro: mais forte de lado; cada vidraça um pouco torta
+      vec3 olha = normalize(vMundo - cameraPosition), n = inverseTransformDirection(normal, viewMatrix); n = normalize(n + vec3(largo, medio * .3, -largo) * .025);
+      vec3 volta = reflect(olha, n); float de = 1. - abs(dot(olha, n)), quanto = .06 + .7 * de * de * de * de;
+      vec3 ceuF = mix(vec3(.62, .72, .8), vec3(.13, .3, .62), smoothstep(0., .7, volta.y)); ceuF = mix(vec3(.12, .11, .09), ceuF, smoothstep(-.06, .1, volta.y));
+      totalEmissiveRadiance += ceuF * quanto * vidro * (1. - noite);
+    }
+  }`;
+const BRILHO = `#include <aomap_fragment>
+  #if NUM_DIR_LIGHTS > 0
+    if (brilhoF > 0.) { vec3 luzF = directionalLights[0].direction; reflectedLight.directDiffuse += reflectedLight.directDiffuse / max(.02, dot(diffuseColor.rgb, vec3(.333)) ) * brilhoF * pow(max(0., dot(normal, normalize(luzF + normalize(vViewPosition)))), 24.) * 3.; }
+  #endif`;
+// acrescenta o capricho a um material e devolve quem o tira. O programa do jogo continua guardado na placa: na volta, nada é refeito
+function caprichar(m, trecho, mapa) {
+  const meu = Object.hasOwn(m, 'onBeforeCompile'), antes = m.onBeforeCompile, chave = `${antes}|${trecho === PISO ? 'piso' : 'parede'} da foto`;
+  m.onBeforeCompile = function (sh, r) {
+    antes.call(this, sh, r); sh.uniforms.ruidoF = { value: mapa };
+    sh.fragmentShader = sh.fragmentShader.replace('#include <normalmap_pars_fragment>', FERRAMENTAS).replace('#include <normal_fragment_maps>', trecho).replace('#include <aomap_fragment>', BRILHO);
+  };
+  m.customProgramCacheKey = () => chave; m.needsUpdate = true;
+  return () => { if (meu) m.onBeforeCompile = antes; else delete m.onBeforeCompile; delete m.customProgramCacheKey; m.needsUpdate = true; };
+}
+// só o que é grande e fosco: chão, casas, igreja, coreto, muros. Gente, bichos, plantas, grades e vidros soltos ficam como são
+function* foscos(cena, fora) {
+  const vistos = new Set(), lista = cena.children.filter(o => !fora.has(o)), bola = new THREE.Sphere();
+  while (lista.length) {
+    const o = lista.pop(); lista.push(...o.children); if (!o.isMesh || o.isInstancedMesh || !o.receiveShadow && !o.castShadow && !o.material.map) continue;
+    if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); if (bola.copy(o.geometry.boundingSphere).applyMatrix4(o.matrixWorld).radius < 1.5) continue;
+    for (const m of [].concat(o.material)) {
+      if (vistos.has(m) || !m.isMeshLambertMaterial) continue; vistos.add(m);
+      const piso = m.transparent && m.polygonOffsetFactor === -4; if (piso || !m.transparent && !m.alphaTest && !m.emissiveMap && !m.normalMap) yield [m, piso ? PISO : PAREDE];
+    }
+  }
+}
+
 // ---------- a revelação ----------
 const TRIANGULO = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
 function conta(uniforms, fragmentShader, mais = {}) {
@@ -149,6 +233,9 @@ export async function revelar({ renderer, cena, camera, sol, hemisferio, apontar
     cena.add(grupo); mata.esconder(true); desfazeres.push(() => { mata.esconder(false); cena.remove(grupo); grupo.traverse(o => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } }); });
     if (!dentro) for (const g of pessoas) g.traverse(o => { if (o.isMesh && !o.receiveShadow) { o.receiveShadow = true; desfazeres.push(() => { o.receiveShadow = false; }); } });
 
+    // o chão, as paredes e os vidros. As árvores da foto já vêm caprichadas, e as do jogo estão escondidas
+    { const fora = new Set([grupo, ...pessoas, cena.getObjectByName('fundo'), ...ceu.astros, ...mata.malhas]); for (const [m, trecho] of [...foscos(cena, fora)]) desfazeres.push(caprichar(m, trecho, texturas(aniso).ruido)); }
+
     // o piso da praça antes das grades de beirada suave: depois delas, sobrava um fio claro em volta de cada anel
     cena.traverse(o => { if (o.isMesh && o.material.transparent && o.material.polygonOffsetFactor === -4) { const r = o.renderOrder; o.renderOrder = -1; desfazeres.push(() => { o.renderOrder = r; }); } });
 
@@ -175,6 +262,7 @@ export async function revelar({ renderer, cena, camera, sol, hemisferio, apontar
 
     andamento(.16, 'Preparando a luz…'); renderer.setRenderTarget(quadro); mostrar('praca');
     const compilando = renderer.compileAsync(cena, camera); renderer.setRenderTarget(null); await compilando.catch(() => {}); if (!seguir()) return null;
+    for (const p of renderer.info.programs) if (!gl.getProgramParameter(p.program, gl.LINK_STATUS)) throw new Error(`a placa recusou um material: ${p.name}`); // melhor a foto normal que uma sem o chão
 
     halos.alto.value = A; desfazeres.push(() => { halos.naFoto.value = 0; });
     // a foto como está até agora, na tela: a pessoa vê a praça se revelar

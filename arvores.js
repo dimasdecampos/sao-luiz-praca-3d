@@ -265,5 +265,5 @@ export function bosque(cena, { sol, rumoSol }, fino = null) {
   // para a foto: as mesmas árvores, refeitas em outro grupo (uma por passo), e as do jogo escondidas enquanto isso
   function* fina(grupo, capricho) { const b = bosque(grupo, { sol, rumoSol }, { ...capricho, foco }); for (const p of pedidos) { b.plantar(p); yield; } b.pronto(); }
   const esconder = sim => { for (const [d, o] of malhas) if (d !== petalas) o.visible = !sim; };
-  return { fina, esconder, get quantas() { return pedidos.length; }, plantar, pronto, cuidar, inteiras, luz: { mapaSol: foco.mapaSol, paraSol: foco.paraSol, rumoSol: foco.rumoSol, temSol: foco.temSol } };
+  return { fina, esconder, get malhas() { return malhas.map(m => m[1]); }, get quantas() { return pedidos.length; }, plantar, pronto, cuidar, inteiras, luz: { mapaSol: foco.mapaSol, paraSol: foco.paraSol, rumoSol: foco.rumoSol, temSol: foco.temSol } };
 }

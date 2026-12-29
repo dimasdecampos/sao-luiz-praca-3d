@@ -39,6 +39,7 @@ h2 { margin: 0; font-size: 1.15rem; line-height: 1.25; font-weight: 800; letter-
 }
 
 .vista { flex: 1; min-height: 0; position: relative; overflow: hidden; background: linear-gradient(#5b9bdb, #b3d3ec 42%, #e6eff2); }
+.vista.abrindo > :not(canvas, .vista-ceu, #nota) { visibility: hidden; } /* os botões só aparecem com a praça pronta (jogo.js tira a classe) */
 .vista-ceu { position: absolute; inset: 0; pointer-events: none; opacity: 0; }
 .vista-ceu.tarde { background: linear-gradient(#41568f, #b97a86 38%, #f0a465 62%, #f6cf97); }
 .vista-ceu.noite { background: linear-gradient(#060b1c, #101b38 45%, #1c2a4c 75%, #263657); }

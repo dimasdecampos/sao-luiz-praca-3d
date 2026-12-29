@@ -38,6 +38,14 @@ let mostrar = () => {};
 // liga só as que estão na lista
 export const deixar = lista => { for (const nome of nomes) melhoria[nome].value = lista.includes(nome) ? 1 : 0; mudou(); };
 
+// só para a foto ultrarrealista: liga o que é de desenho, mesmo num aparelho que desligou para o jogo correr (o que precisa baixar ou montar fica como está).
+// Devolve quem põe tudo como era; nada disso é guardado
+export function tudoNaFoto() {
+  const tinha = nomes.filter(n => melhoria[n].value), montar = ['bonecos', 'miolo', 'morros', 'bichos'];
+  if (tinha.length === nomes.length) return () => {};
+  deixar(nomes.filter(n => melhoria[n].value || !montar.includes(n))); return () => deixar(tinha);
+}
+
 // ---------- quanto cada uma pesou neste aparelho ----------
 // { quadro: { nome: ms a mais por quadro }, montar: { nome: ms de montagem }, rede: KB por segundo }
 export const pesos = Object.assign({ quadro: {}, montar: {}, rede: null }, lembrar(PESOS));

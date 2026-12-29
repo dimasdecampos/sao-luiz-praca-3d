@@ -33,7 +33,7 @@ import { bichos, lugares } from './bichos.js';
 import { cameraLivre } from './camera-livre.js';
 import { gestos, GESTO } from './gestos.js';
 import { fazemSombra, sombrasDeGente } from './sombras.js';
-import { melhoria, aoMudar, quadroFeito, painelDeMelhorias, ritmo, anotarPeso } from './melhorias.js';
+import { melhoria, aoMudar, quadroFeito, painelDeMelhorias, ritmo, anotarPeso, tudoNaFoto } from './melhorias.js';
 import { rede, velocidade } from './carga.js';
 import { podeCapturar, capturar } from './captura.js';
 
@@ -563,10 +563,10 @@ export async function criarCidade(area, avancar = async () => {}) {
     const cena = await cine.cena(); return new Promise(ok => { cine.posar(cena); revelar = tela => { cine.posar(null); ok(tela); }; });
   }, ultra: async (andamento, parou) => { // ultra.js; o jogo fica parado enquanto a foto se revela
     andamento(0, 'Preparando a foto…'); const modulo = await import('./ultra.js'); if (!modulo.podeUltra(renderer)) throw new Error('sem somas na placa');
-    const imagem = await cine.cena(); let c = null;
+    const imagem = await cine.cena(); let c = null, comoEra = () => {};
     try {
       cine.posar(imagem); eu.marcas(false); const olho = await new Promise(ok => { pronta = ok; }); // daqui em diante, nenhum quadro do jogo
-      renderer.setAnimationLoop(null); posando = true; teclas.clear();
+      renderer.setAnimationLoop(null); posando = true; teclas.clear(); comoEra = tudoNaFoto();
       const r = area.getBoundingClientRect();
       c = await modulo.revelar({
         renderer, cena, camera: olho, sol, hemisferio, apontar, rumoSol, gente: () => sombraDeGente(eu.posicao), ceu: { astros: ceu.astros, pintar: ceu.pintar }, mata: largo.mata, pessoas: cena.children.filter(o => o.isGroup && fazemSombra(o)),
@@ -575,7 +575,7 @@ export async function criarCidade(area, avancar = async () => {}) {
       if (c) assinar(c.getContext('2d'), c);
     } finally {
       cine.posar(null); eu.marcas(!livreCam.solta); pronta = null;
-      if (posando) { posando = false; ampliado = 1; renderer.setPixelRatio(ESCALAS[nivel]); medir(); refazerSombras(); ceu.refazer(); antes = performance.now(); somaDt = quadros = 0; renderer.setAnimationLoop(t => quadro(t)); }
+      if (posando) { comoEra(); posando = false; ampliado = 1; renderer.setPixelRatio(ESCALAS[nivel]); medir(); refazerSombras(); ceu.refazer(); antes = performance.now(); somaDt = quadros = 0; renderer.setAnimationLoop(t => quadro(t)); }
     }
     return c;
   } });
