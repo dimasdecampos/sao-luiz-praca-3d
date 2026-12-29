@@ -3,6 +3,7 @@
 import { icone } from './icones.js';
 
 const LISTA = [
+  ['bonecos', 'Bonecos novos', 'Com dedos, roupas e movimentos; desligado, volta o boneco simples'],
   ['sombras', 'Sombras', 'Das casas e das árvores'],
   ['pessoas', 'Sombra das pessoas', 'De quem anda: gente, cachorros e bonecões'],
   ['relevo', 'Relevo das fachadas', 'Janelas e portas fundas, molduras saltadas'],

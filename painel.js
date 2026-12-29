@@ -4,7 +4,7 @@ import { curvar } from './lentes.js';
 import { rotular } from './icones.js';
 import { janela } from './doca.js';
 import * as THREE from 'three';
-import { PELES, CABELOS, CORES, ESTILOS, CHAPEUS, TEMAS, MAX_NOME, sortear, guardar, conferirNome } from './perfil.js';
+import { PELES, CABELOS, CORES, ESTILOS, BARBAS, ROUPAS, BAIXOS, ESTAMPAS, CALCADOS, ACESSORIOS, CHAPEUS, TEMAS, doTema, MAX_NOME, sortear, guardar, conferirNome } from './perfil.js';
 
 const novo = (tag, classe, pai, texto = '') => { const el = document.createElement(tag); el.className = classe; el.textContent = texto; if (tag === 'button') el.type = 'button'; pai?.append(el); return el; };
 
@@ -106,30 +106,29 @@ export function painel(area, camada, eu, { editando, entrou, doca }) {
 
   function desenhar() {
     const p = rascunho, mulher = p.sexo === 1;
+    const lista_ = (rotulo, nomes, campo) => { const l = linha(rotulo); nomes.forEach((n, i) => opcao(l, n, p[campo] === i, () => mudar({ [campo]: i }))); };
     corpo.replaceChildren(); bAbas.forEach((b, i) => b.setAttribute('aria-pressed', i === aba));
     if (aba === 0) {
     const sexo = linha('Corpo');
-    opcao(sexo, 'Homem', !mulher, () => mudar({ sexo: 0, saia: 0, estilo: p.estilo === 1 ? 0 : p.estilo }));
+    opcao(sexo, 'Homem', !mulher, () => mudar({ sexo: 0, roupa: p.roupa > 2 ? 0 : p.roupa, baixo: p.baixo > 1 ? 0 : p.baixo, estilo: p.estilo === 1 ? 0 : p.estilo }));
     opcao(sexo, 'Mulher', mulher, () => mudar({ sexo: 1, estilo: p.estilo === 0 ? 1 : p.estilo }));
-    const estilo = linha('Cabelo');
-    ESTILOS.forEach((n, i) => opcao(estilo, n, p.estilo === i, () => mudar({ estilo: i })));
-    const corCabelo = linha('Cor do cabelo');
-    CABELOS.forEach((c, i) => amostra(corCabelo, c, p.cabelo === i, `Cor do cabelo ${i + 1}`, () => mudar({ cabelo: i })));
+    lista_('Cabelo', ESTILOS, 'estilo');
+    if (p.estilo !== 2 || p.barba) { const corCabelo = linha('Cor do cabelo'); CABELOS.forEach((c, i) => amostra(corCabelo, c, p.cabelo === i, `Cor do cabelo ${i + 1}`, () => mudar({ cabelo: i }))); }
+    if (!mulher) lista_('Barba', BARBAS, 'barba');
     const pele = linha('Pele');
     PELES.forEach((c, i) => amostra(pele, c, p.pele === i, `Tom de pele ${i + 1}`, () => mudar({ pele: i })));
     } else if (aba === 1) {
-    paleta(linha('Camisa'), p.camisa, c => mudar({ camisa: c }), 'Cor da camisa');
-    if (mulher) {
-      const baixo = linha('Parte de baixo');
-      opcao(baixo, 'Calça', !p.saia, () => mudar({ saia: 0 })); opcao(baixo, 'Saia', !!p.saia, () => mudar({ saia: 1 }));
-    }
-    paleta(linha(mulher && p.saia ? 'Cor da saia' : 'Cor da calça'), p.calca, c => mudar({ calca: c }), mulher && p.saia ? 'Cor da saia' : 'Cor da calça');
+    const vestido = p.roupa > 3; lista_('Parte de cima', mulher ? ROUPAS : ROUPAS.slice(0, 3), 'roupa');
+    lista_('Tecido', ESTAMPAS, 'estampa');
+    paleta(linha(vestido ? 'Cor do vestido' : 'Cor de cima'), p.camisa, c => mudar({ camisa: c }), vestido ? 'Cor do vestido' : 'Cor de cima');
+    if (!vestido) lista_('Parte de baixo', mulher ? BAIXOS : BAIXOS.slice(0, 2), 'baixo');
+    paleta(linha(vestido ? 'Cor da faixa' : 'Cor de baixo'), p.calca, c => mudar({ calca: c }), vestido ? 'Cor da faixa' : 'Cor de baixo');
+    if (p.tema !== 4) lista_('Calçado', CALCADOS, 'calcado'); // o saci anda descalço
     } else {
-    const chapeu = linha('Chapéu');
-    CHAPEUS.forEach((n, i) => opcao(chapeu, n, p.chapeu === i, () => mudar({ chapeu: i })));
     const tema = linha('Tema da nossa terra');
-    TEMAS.forEach((t, i) => opcao(tema, t.nome, p.tema === i, () => mudar({ tema: i, ...(i ? t.predef : {}) }), t.dica));
+    TEMAS.forEach((t, i) => opcao(tema, t.nome, p.tema === i, () => mudar(doTema(i, p.sexo)), t.dica));
     novo('p', 'perfil-dica', corpo, TEMAS[p.tema].dica);
+    lista_('Chapéu', CHAPEUS, 'chapeu'); lista_('Acessório', ACESSORIOS, 'acessorio');
     }
   }
   bSortear.addEventListener('click', () => { rascunho = { ...sortear(), nome: rascunho.nome }; salvar(); desenhar(); });

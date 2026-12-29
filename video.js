@@ -35,7 +35,7 @@ export const podeFilmar = () => 'VideoEncoder' in self && 'VideoFrame' in self &
 const JUNTA = 10; // números por junta: lugar, giro e tamanho
 function novoElenco() {
   const t = [], atores = new Map(), q = new Quaternion(), p = new Vector3(); let i = 0, antes = null;
-  const juntas = grupo => { const l = []; grupo.traverse(o => { if (o.isGroup) l.push(o); }); return l; };
+  const juntas = grupo => { const l = []; grupo.traverse(o => { if (o.isGroup || o.isBone) l.push(o); }); return l; };
   const ler = l => { const v = new Float32Array(l.length * JUNTA); l.forEach((o, n) => { n *= JUNTA; o.position.toArray(v, n); o.quaternion.toArray(v, n + 3); o.scale.toArray(v, n + 7); }); return v; };
   const escrever = (l, v, w, k) => l.forEach((o, n) => { n *= JUNTA; o.position.fromArray(v, n).lerp(p.fromArray(w, n), k); o.quaternion.fromArray(v, n + 3).slerp(q.fromArray(w, n + 3), k); o.scale.fromArray(v, n + 7).lerp(p.fromArray(w, n + 7), k); });
   return {
