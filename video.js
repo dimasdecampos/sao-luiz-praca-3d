@@ -273,11 +273,11 @@ export function filmadora(area, jogo) {
   }
 
   // ---------- a janela de escolher o trecho do telão: devolve { desde, fluxo } (fluxo null: seguir sem o telão) ou undefined se a pessoa cancelou ----------
-  async function escolherTrecho(caixa, quanto, desde, desistiu, meu = null) { // meu: o vídeo do aparelho, que não precisa de autorização
+  async function escolherTrecho(caixa, quanto, desde, desistiu) { // só com o YouTube: o vídeo do aparelho entra direto
     const resto = [...caixa.children]; for (const el of resto) el.hidden = true; caixa.classList.add('larga');
     const linha = () => novo('div', 'video-linha', caixa), feitos = [];
     const por = el => { feitos.push(el); return el; };
-    por(novo('b', '', caixa, 'Escolha o trecho do telão')); const lugar = por(novo('div', 'video-lugar', caixa)), previa = (meu || telao).previa(lugar);
+    por(novo('b', '', caixa, 'Escolha o trecho do telão')); const lugar = por(novo('div', 'video-lugar', caixa)), previa = telao.previa(lugar);
     const regua = por(novo('input', '', caixa)); regua.type = 'range'; regua.min = 0; regua.step = .1; regua.setAttribute('aria-label', 'Onde o trecho começa');
     const pontas = por(novo('div', 'video-pontas', caixa)), eIni = novo('span', '', pontas), eDura = novo('span', 'video-dura', pontas), eFim = novo('span', '', pontas), passos = por(linha());
     let tocando = true, pulei = 0, adiado = 0, saiu = false;
@@ -294,7 +294,7 @@ export function filmadora(area, jogo) {
     passo(-5); passo(-1); const bToca = novo('button', 'chip', passos, 'Pausar'); passo(1); passo(5);
     const tocar = sim => { tocando = sim; bToca.textContent = sim ? 'Pausar' : 'Ouvir o trecho'; previa.tocar(sim); if (sim) saltar(); };
     bToca.addEventListener('click', () => tocar(!tocando));
-    const dica = por(novo('p', '', caixa, meu ? 'O trecho sai no telão com imagem e som.' : 'Ao clicar em Usar este trecho, o Chrome pergunta se pode copiar a aba: deixe o áudio ligado e clique em Compartilhar.')), botoes = por(linha());
+    const dica = por(novo('p', '', caixa, 'Ao clicar em Usar este trecho, o Chrome pergunta se pode copiar a aba: deixe o áudio ligado e clique em Compartilhar.')), botoes = por(linha());
     const usar = novo('button', 'chip principal', botoes, 'Usar este trecho'), sem = novo('button', 'chip', botoes, 'Seguir sem o telão'), bSair = novo('button', 'chip', botoes, 'Cancelar'); bSair.addEventListener('click', () => resto.at(-1).click());
     mudar(desde); usar.focus({ preventScroll: true });
     // a prévia fica dando voltas dentro do trecho
@@ -306,7 +306,6 @@ export function filmadora(area, jogo) {
       return await Promise.race([desistiu, new Promise(ok => {
         sem.addEventListener('click', () => ok({ desde, fluxo: null }));
         usar.addEventListener('click', () => {
-          if (meu) { ok({ desde, usar: true }); return; }
           usar.disabled = sem.disabled = true; const antes = tocando; if (antes) tocar(false);
           pedirAba().then(fluxo => { if (saiu) soltarAba(fluxo); else ok({ desde, fluxo }); }, () => { usar.disabled = sem.disabled = false; dica.textContent = 'O Chrome não recebeu a autorização. Clique de novo e escolha Compartilhar, ou siga sem o telão.'; if (antes) tocar(true); });
         });
@@ -339,11 +338,7 @@ export function filmadora(area, jogo) {
       const meu = rolo ? rolo.telao.local : telao.local;
       if (comTelao && meu) {
         telao.dormir(true); let trechos = rolo?.telao.trechos;
-        if (!rolo) { // passando pelas cenas: o vídeo desde o começo; se não couber inteiro, a pessoa escolhe o trecho
-          let desde = 0;
-          if (meu.dura > quanto + 1) { const trecho = await escolherTrecho(caixa, quanto, Math.min(telao.segundo, meu.dura - quanto - 1), desistiu, meu); if (cancelado) return; desde = trecho.usar ? trecho.desde : null; }
-          trechos = desde === null ? [] : emVoltas(desde, quanto, meu.dura);
-        }
+        if (!rolo) trechos = emVoltas(0, quanto, meu.dura); // passando pelas cenas: o vídeo desde o começo, sem perguntar nada; sendo mais curto, recomeça
         if (trechos.length) { titulo.textContent = 'Preparando o seu vídeo…'; barra.removeAttribute('value'); filme = await lerVideo(meu.arquivo, trechos, quanto, respirar, () => cancelado); if (cancelado) return; copia = filme; recuo = 0; }
       } else if (comTelao && telao.ligado && !telao.local && tocando > 1 && podeCopiar()) {
         jogo.pausar(true); // nesta parte a placa fica só para o vídeo do YouTube

@@ -45,11 +45,6 @@ export async function abrirVideo(arquivo) {
     som(mudo, volume) { v.muted = mudo; v.volume = volume; },
     copia() { copiar(true); return q.material; }, // o que está passando neste instante
     acompanhar() { copiar(false); return q.material; }, // a cada quadro: só copia se o vídeo andou
-    // a janela de escolher o trecho (video.js): outro tocador, com o mesmo arquivo, dentro do elemento lugar
-    previa(lugar) {
-      const p = document.createElement('video'); Object.assign(p, { playsInline: true, autoplay: true, volume: .7, src: url }); lugar.append(p);
-      return { ir(s) { p.currentTime = s; }, tocar(sim) { if (sim) p.play().catch(() => {}); else p.pause(); }, fechar() { p.pause(); p.removeAttribute('src'); p.load(); p.remove(); }, get segundo() { return p.paused || p.seeking ? null : p.currentTime; }, dura: v.duration };
-    },
   };
 }
 
