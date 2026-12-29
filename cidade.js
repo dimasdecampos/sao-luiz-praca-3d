@@ -440,7 +440,7 @@ export async function criarCidade(area, avancar = async () => {}) {
       if (sim) largo.obstaculos.push(...cine.obstaculos); else for (const o of cine.obstaculos) largo.obstaculos.splice(largo.obstaculos.indexOf(o), 1);
       mudouChao(elpidio.x, elpidio.y, 5);
     },
-    fixo: FILME, parou: refazerSombras,
+    fixo: FILME, parou: refazerSombras, meuVideo: GRAVAR, // por enquanto, só para quem tem a chave do ?gravar
     eu: () => ({ onde: eu.posicao, sentado: eu.sentado, sentar: eu.sentar, outros: eu.pessoas().map(p => eu.onde(p.id)) }),
   });
   // a hora do dia: céu, lampiões, janelas acesas e, em dezembro, as luzes de Natal

@@ -3,12 +3,14 @@
 // desenhada de novo, um quadro de cada vez, com o relógio parado entre um e outro. Demora mais que a cena, mas cada quadro sai no tempo certo.
 // O vídeo do telão é do YouTube e a página não pode ler. A pessoa escolhe o trecho e autoriza, e o Chrome copia a aba: o trecho toca uma vez, com som,
 // e depois entra no telão da praça, no ponto certo. Sem a cópia, fica uma imagem parada, como na foto, e o vídeo sai sem som.
+// Com um vídeo do próprio aparelho no telão (telao-local.js) nada disso é preciso, nem no celular: a imagem e o som entram direto, como apareceram na filmagem.
 import { rotular } from './icones.js';
 import { janela } from './doca.js';
+import { emVoltas, lerVideo } from './telao-local.js';
 import { CanvasTexture, MeshBasicMaterial, Quaternion, SRGBColorSpace, Vector3 } from 'three';
 
 const MUXER = './lib/mp4-muxer-5.2.2.js'; // só é baixado na hora de gerar
-const CEL = /Android/.test(navigator.userAgent); // no celular: sem a cópia do telão (o navegador não deixa), menos memória, e em pé se ele estiver em pé
+const CEL = /Android/.test(navigator.userAgent); // no celular: sem a cópia do YouTube no telão (o navegador não deixa), menos memória, e em pé se ele estiver em pé
 let L = 1920, A = 1080; const TEMPOS = [30, 60, 120, 180], LEMBRA = 'jogo3d-video-tempo'; // segundos: até quanto se filma ao vivo, à escolha
 let MAX = 60; try { const n = +localStorage.getItem(LEMBRA); if (TEMPOS.includes(n)) MAX = n; } catch { /* sem armazenamento */ }
 const QUADROS = CEL ? { 60: 26e6, 30: 16e6 } : { 120: 40e6, 60: 26e6, 30: 16e6 }; // quadros por segundo: bits por segundo
@@ -239,10 +241,11 @@ export function filmadora(area, jogo) {
   const aviso = document.createElement('p');
   const marcar = () => {
     for (const [n, b] of botoesFps) b.setAttribute('aria-pressed', n === fps); for (const [n, b] of botoesTempo) b.setAttribute('aria-pressed', n === MAX);
-    aviso.textContent = `Filme até ${MAX < 60 ? `${MAX} segundos` : MAX === 60 ? '1 minuto' : `${MAX / 60} minutos`} andando à vontade; dá para parar antes. O arquivo fica com até ${Math.round(QUADROS[fps] * MAX / 8e6 / 10) * 10} MB. Depois ${CEL ? 'o site monta o vídeo, sem picotar: em pé ou deitado, como estiver o celular. O telão sai como imagem parada e sem som.' : 'você escolhe o trecho do telão e o site monta o vídeo, sem picotar.'}${CEL && MAX > 60 ? ' Vídeo longo demora para montar: com 30 quadros fica bem mais rápido.' : ''}`;
+    aviso.textContent = `Filme até ${MAX < 60 ? `${MAX} segundos` : MAX === 60 ? '1 minuto' : `${MAX / 60} minutos`} andando à vontade; dá para parar antes. O arquivo fica com até ${Math.round(QUADROS[fps] * MAX / 8e6 / 10) * 10} MB. Depois ${CEL ? 'o site monta o vídeo, sem picotar: em pé ou deitado, como estiver o celular. ' : 'o site monta o vídeo, sem picotar. '}${telao.local ? 'O seu vídeo sai no telão com imagem e som.' : CEL ? 'O YouTube no telão sai como imagem parada e sem som; um vídeo do aparelho sai completo.' : 'Com o YouTube no telão, você escolhe o trecho e autoriza a cópia; um vídeo do aparelho entra direto.'}${CEL && MAX > 60 ? ' Vídeo longo demora para montar: com 30 quadros fica bem mais rápido.' : ''}`;
   }; marcar();
   const bTelao = novo('button', 'chip', menu, 'Com o vídeo e o som do telão'); bTelao.addEventListener('click', () => { comTelao = !comTelao; bTelao.setAttribute('aria-pressed', comTelao); }); bTelao.setAttribute('aria-pressed', comTelao);
   const opcao = (desenho, texto, fazer) => { const b = rotular(novo('button', 'chip', menu), desenho, texto); b.addEventListener('click', () => { mostrar(false); fazer(); }); return b; };
+  const bMeu = novo('button', 'chip', menu); bMeu.addEventListener('click', () => telao.escolherArquivo(erro => { if (erro) avisar(erro); else if (!menu.hidden) mostrar(true); }));
   opcao('filmar', 'Filmar agora', filmar).classList.add('principal');
   const bAngulos = opcao('lugar', 'Passar pelas cenas guardadas', () => gerar('angulos'));
   opcao('tour', 'Tour pronto', () => gerar('tour'));
@@ -250,7 +253,7 @@ export function filmadora(area, jogo) {
   function mostrar(sim) {
     if (sim) avisarJanela();
     menu.hidden = !sim; abrir.setAttribute('aria-expanded', sim); if (!sim) return;
-    bTelao.hidden = !telao.ligado || !podeCopiar(); bAngulos.disabled = livreCam.guardados < 2; bAngulos.title = bAngulos.disabled ? 'Guarde pelo menos 2 cenas no botão Câmera, em Cenas' : '';
+    marcar(); rotular(bMeu, 'telao', telao.local ? 'Trocar o meu vídeo do telão' : 'Pôr um vídeo meu no telão'); bTelao.hidden = !telao.ligado || !(telao.local || podeCopiar()); bAngulos.disabled = livreCam.guardados < 2; bAngulos.title = bAngulos.disabled ? 'Guarde pelo menos 2 cenas no botão Câmera, em Cenas' : '';
   }
   abrir.addEventListener('click', () => { abrir.blur(); if (!fita && !gerando) mostrar(menu.hidden); });
   tela.addEventListener('pointerdown', () => mostrar(false));
@@ -270,11 +273,11 @@ export function filmadora(area, jogo) {
   }
 
   // ---------- a janela de escolher o trecho do telão: devolve { desde, fluxo } (fluxo null: seguir sem o telão) ou undefined se a pessoa cancelou ----------
-  async function escolherTrecho(caixa, quanto, desde, desistiu) {
+  async function escolherTrecho(caixa, quanto, desde, desistiu, meu = null) { // meu: o vídeo do aparelho, que não precisa de autorização
     const resto = [...caixa.children]; for (const el of resto) el.hidden = true; caixa.classList.add('larga');
     const linha = () => novo('div', 'video-linha', caixa), feitos = [];
     const por = el => { feitos.push(el); return el; };
-    por(novo('b', '', caixa, 'Escolha o trecho do telão')); const lugar = por(novo('div', 'video-lugar', caixa)), previa = telao.previa(lugar);
+    por(novo('b', '', caixa, 'Escolha o trecho do telão')); const lugar = por(novo('div', 'video-lugar', caixa)), previa = (meu || telao).previa(lugar);
     const regua = por(novo('input', '', caixa)); regua.type = 'range'; regua.min = 0; regua.step = .1; regua.setAttribute('aria-label', 'Onde o trecho começa');
     const pontas = por(novo('div', 'video-pontas', caixa)), eIni = novo('span', '', pontas), eDura = novo('span', 'video-dura', pontas), eFim = novo('span', '', pontas), passos = por(linha());
     let tocando = true, pulei = 0, adiado = 0, saiu = false;
@@ -291,7 +294,7 @@ export function filmadora(area, jogo) {
     passo(-5); passo(-1); const bToca = novo('button', 'chip', passos, 'Pausar'); passo(1); passo(5);
     const tocar = sim => { tocando = sim; bToca.textContent = sim ? 'Pausar' : 'Ouvir o trecho'; previa.tocar(sim); if (sim) saltar(); };
     bToca.addEventListener('click', () => tocar(!tocando));
-    const dica = por(novo('p', '', caixa, 'Ao clicar em Usar este trecho, o Chrome pergunta se pode copiar a aba: deixe o áudio ligado e clique em Compartilhar.')), botoes = por(linha());
+    const dica = por(novo('p', '', caixa, meu ? 'O trecho sai no telão com imagem e som.' : 'Ao clicar em Usar este trecho, o Chrome pergunta se pode copiar a aba: deixe o áudio ligado e clique em Compartilhar.')), botoes = por(linha());
     const usar = novo('button', 'chip principal', botoes, 'Usar este trecho'), sem = novo('button', 'chip', botoes, 'Seguir sem o telão'), bSair = novo('button', 'chip', botoes, 'Cancelar'); bSair.addEventListener('click', () => resto.at(-1).click());
     mudar(desde); usar.focus({ preventScroll: true });
     // a prévia fica dando voltas dentro do trecho
@@ -303,6 +306,7 @@ export function filmadora(area, jogo) {
       return await Promise.race([desistiu, new Promise(ok => {
         sem.addEventListener('click', () => ok({ desde, fluxo: null }));
         usar.addEventListener('click', () => {
+          if (meu) { ok({ desde, usar: true }); return; }
           usar.disabled = sem.disabled = true; const antes = tocando; if (antes) tocar(false);
           pedirAba().then(fluxo => { if (saiu) soltarAba(fluxo); else ok({ desde, fluxo }); }, () => { usar.disabled = sem.disabled = false; dica.textContent = 'O Chrome não recebeu a autorização. Clique de novo e escolha Compartilhar, ou siga sem o telão.'; if (antes) tocar(true); });
         });
@@ -330,9 +334,18 @@ export function filmadora(area, jogo) {
     let cancelado = false, comecou = false, cod = null, erro = null; const desistiu = new Promise(ok => { bCancelar.addEventListener('click', () => { cancelado = true; ok(); }); });
     const tecla = ev => { ev.stopImmediatePropagation(); if (ev.key === 'Escape') { ev.preventDefault(); bCancelar.click(); } }; addEventListener('keydown', tecla, true); // o boneco não anda enquanto isso
     const real = performance.now.bind(performance), dataReal = Date.now, canal = new MessageChannel(), respirar = () => new Promise(ok => { canal.port1.onmessage = ok; canal.port2.postMessage(0); }); // não para com a aba escondida
-    let copia = null, filme = null; const acesa = CEL ? navigator.wakeLock?.request('screen').catch(() => null) : null; // a tela não apaga no meio
+    let copia = null, filme = null, recuo = vazio; const acesa = CEL ? navigator.wakeLock?.request('screen').catch(() => null) : null; // a tela não apaga no meio
     try {
-      if (comTelao && telao.ligado && tocando > 1 && podeCopiar()) {
+      const meu = rolo ? rolo.telao.local : telao.local;
+      if (comTelao && meu) {
+        telao.dormir(true); let trechos = rolo?.telao.trechos;
+        if (!rolo) { // passando pelas cenas: o vídeo desde o começo; se não couber inteiro, a pessoa escolhe o trecho
+          let desde = 0;
+          if (meu.dura > quanto + 1) { const trecho = await escolherTrecho(caixa, quanto, Math.min(telao.segundo, meu.dura - quanto - 1), desistiu, meu); if (cancelado) return; desde = trecho.usar ? trecho.desde : null; }
+          trechos = desde === null ? [] : emVoltas(desde, quanto, meu.dura);
+        }
+        if (trechos.length) { titulo.textContent = 'Preparando o seu vídeo…'; barra.removeAttribute('value'); filme = await lerVideo(meu.arquivo, trechos, quanto, CEL ? [1280, 720] : [1920, 1080], respirar, () => cancelado); if (cancelado) return; copia = filme; recuo = 0; }
+      } else if (comTelao && telao.ligado && !telao.local && tocando > 1 && podeCopiar()) {
         jogo.pausar(true); // nesta parte a placa fica só para o vídeo do YouTube
         try {
           const trecho = await escolherTrecho(caixa, tocando, rolo ? rolo.telao.ponto : telao.segundo, desistiu);
@@ -348,7 +361,7 @@ export function filmadora(area, jogo) {
       const pronto = await Promise.race([Promise.all([import(MUXER), escolher(n), jogo.preparar(filme?.material, rolo?.telao), rolo?.circulo.preparar()]), desistiu]);
       if (cancelado) return;
       const [{ Muxer, StreamTarget }, jeito] = pronto;
-      const arquivo = emPedacos(), alvo = new StreamTarget({ onData: arquivo.receber, chunked: true, chunkSize: 4 * 1024 * 1024 }), mp4 = new Muxer({ target: alvo, fastStart: false, video: { codec: 'avc', width: L, height: A, frameRate: n }, ...(copia?.som && { audio: { codec: 'aac', numberOfChannels: copia.som.canais, sampleRate: copia.som.sr } }) });
+      const arquivo = emPedacos(), alvo = new StreamTarget({ onData: arquivo.receber, chunked: true, chunkSize: 4 * 1024 * 1024 }), mp4 = new Muxer({ target: alvo, fastStart: false, video: { codec: 'avc', width: L, height: A, frameRate: n }, ...(copia?.som && { audio: { codec: copia.som.codec || 'aac', numberOfChannels: copia.som.canais, sampleRate: copia.som.sr } }) });
       for (const [pacote, meta] of copia?.som?.pacotes || []) if (!(pacote.timestamp >= (rolo?.telao.desligou ?? Infinity) * 1e6)) mp4.addAudioChunk(pacote, meta); // o telão desligou: acabou o som
       cod = new VideoEncoder({ output: (pedaco, meta) => mp4.addVideoChunk(pedaco, meta), error: x => { erro = x; } }); cod.configure(jeito);
       c.width = ceu.width = L; c.height = ceu.height = A; g = c.getContext('2d', { alpha: false }); pintado = -1e9; convite = 0;
@@ -361,12 +374,12 @@ export function filmadora(area, jogo) {
       const total = Math.max(1, Math.round(quanto * n)); barra.max = total;
       let contei = -1e9;
       for (let i = 0; i < total; i++) {
-        relogio = t0 + (i + 1) * 1000 / n; await filme?.em(Math.max(0, i / n - vazio)); jogo.passo(relogio, rolo, i / n); compor(relogio, 1 / n);
+        relogio = t0 + (i + 1) * 1000 / n; await filme?.em(Math.max(0, i / n - recuo)); jogo.passo(relogio, rolo, i / n); compor(relogio, 1 / n);
         const f = new VideoFrame(c, { timestamp: Math.round(i * 1e6 / n), duration: Math.round(1e6 / n) }); cod.encode(f, { keyFrame: i % (n * 2) === 0 }); f.close();
         do await respirar(); while (cod.encodeQueueSize > 4 && !erro && !cancelado);
         if (erro) throw erro; if (cancelado) return;
         if (real() - contei > 500) {
-          contei = real(); const resta = (contei - t0) / (i + 1) * (total - i - 1) / 1000; barra.value = i + 1; titulo.textContent = `${copia ? 'Etapa 2 de 2: montando' : 'Montando o vídeo:'} ${Math.floor((i + 1) / total * 100)}%`;
+          contei = real(); const resta = (contei - t0) / (i + 1) * (total - i - 1) / 1000; barra.value = i + 1; titulo.textContent = `${copia?.pedacos ? 'Etapa 2 de 2: montando' : 'Montando o vídeo:'} ${Math.floor((i + 1) / total * 100)}%`;
           if (i > n / 2) falta.textContent = `Falta ${resta > 90 ? `cerca de ${Math.round(resta / 60)} min` : `menos de ${Math.max(5, Math.ceil(resta / 5) * 5)} s`}. ${CEL ? 'Deixe esta tela aberta.' : 'Pode usar outra aba; só não feche esta.'}`;
         }
       }

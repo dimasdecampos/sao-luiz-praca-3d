@@ -22,6 +22,7 @@ Testar: `python servidor.py` e abrir http://localhost:8123 (no celular, o IP do 
 - `icones.js`: os ícones dos botões (Lucide, licença ISC).
 - `lib/`: three.js, supabase-js e mp4-muxer guardados aqui, sem depender de servidor de fora.
 - `agenda.js`: a agenda da cidade no coreto (hoje, próximos 7 dias e cada atração com o cartaz), com os dados e as regras de slparaitinga.com/agenda.html. Sem nada no dia, mostra a próxima atração e o pedido para ajudar a manter o calendário atualizado.
+- `telao-local.js`: um vídeo do próprio aparelho no telão, por enquanto só com a chave do `?gravar` (o arquivo não é enviado e só quem escolheu vê); sai com imagem e som na foto e no vídeo da praça.
 - `cartaz.js`: com o telão desligado, o cartaz da próxima programação (capa do YouTube, dia e hora).
 - `presenca.js`: a conexão com o Supabase usada pela sala.
 - `data/`: ruas, rio, matas e contorno das casas (`vista.json`), monumentos (`marcos.json`) e relevo (`relevo.json`), recortados em volta da praça por `recortar.py` (os da cidade inteira estão no histórico do git). Construções: Microsoft Building Footprints (ODbL).

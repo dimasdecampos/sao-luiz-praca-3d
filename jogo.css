@@ -202,6 +202,8 @@ button.linha:hover { background: var(--nevoa); }
 .projetor-barra > button.chip { flex: 1 1 auto; }
 .projetor-colar { flex-basis: 100%; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 .projetor-link { flex: 1; min-width: 160px; font: inherit; font-size: 16px; padding: 8px 12px; border: 1.5px solid var(--linha); border-radius: 12px; background: #fff; color: inherit; }
+/* o vídeo do aparelho: tocar, pausar e a régua */
+.projetor-regua { align-items: center; } .projetor-regua input { flex: 1; min-width: 120px; height: 32px; margin: 0; accent-color: var(--azul); } .projetor-regua span { font-size: .85rem; font-variant-numeric: tabular-nums; }
 .projetor-recado { flex-basis: 100%; margin: 0; text-align: center; font-size: .8rem; color: var(--suave); }
 /* assistindo, a doca encolhe e fica discreta, para não tapar o filme */
 .assistindo .doca { width: auto; max-width: 100%; border-radius: 18px; padding: 4px; transition: opacity .2s; }
@@ -279,6 +281,7 @@ button.linha:hover { background: var(--nevoa); }
 .video-caixa.larga { width: 640px; max-height: calc(100% - 16px); overflow: auto; gap: 9px; padding: 14px 20px; }
 .video-caixa [hidden] { display: none; }
 .video-lugar { flex: none; width: min(100%, 71vh); aspect-ratio: 16 / 9; background: #000; }
+.video-lugar video { display: block; width: 100%; height: 100%; object-fit: contain; }
 .video-caixa input[type=range] { appearance: none; flex: none; width: 100%; height: 26px; margin: 0; border-radius: 8px; background: var(--linha); cursor: pointer; }
 .video-caixa input[type=range]::-webkit-slider-thumb { appearance: none; width: var(--trecho, 16px); height: 26px; border: 0; border-radius: 8px; background: var(--perigo); cursor: grab; }
 .video-caixa input[type=range]:active::-webkit-slider-thumb { cursor: grabbing; }
