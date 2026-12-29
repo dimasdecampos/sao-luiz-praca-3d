@@ -1,5 +1,5 @@
-// Os brinquedos da praça: um aviãozinho e um carrinho. A Cuca (a velha feiticeira do folclore, com desenho próprio daqui) toma conta deles: quem chega perto
-// encolhe pelo feitiço, cabe no brinquedo e sobrevoa a praça (com teto de altura e sem passar das casas) ou dirige por ela. Longe, volta ao tamanho.
+// Os brinquedos da praça: um aviãozinho e um carrinho, cada um num canto. Quem chega perto encolhe, como por encanto, cabe no brinquedo e sobrevoa a praça
+// (com teto de altura e sem passar das casas) ou dirige por ela, com rampas e turbo. Longe, volta ao tamanho.
 // Só neste aparelho: para os outros, a pessoa continua parada onde subiu.
 import * as THREE from 'three';
 import { fundir } from './leve.js';
@@ -7,8 +7,10 @@ import { rotular } from './icones.js';
 import { manche } from './manche.js';
 import { motor } from './motor.js';
 import { carrinho } from './carrinho.js';
+import { rampas } from './rampas.js';
 
-const MENOR = .36, LONGE = 3.6, PERTO = 1.7, SOBE = 2.8, PISO = 2.6, TETO = 26, LENTO = 3.5, RAPIDO = 10, GIRO = 1.7, CORRE = 6.5, DEGRAU = .2;
+const ESCALA = .75, MENOR = .36 * ESCALA, VOA = 11, TURBO = 2.2, ENCHE = 5, PESO = 8, // o tamanho dos brinquedos; a velocidade, a duração e a recarga do turbo; a gravidade do salto
+  LONGE = 3.6, PERTO = 1.7, SOBE = 2.8, PISO = 2.6, TETO = 26, LENTO = 3.5, RAPIDO = 10, GIRO = 1.7, CORRE = 6.5, DEGRAU = .24, FORTE = 4;
 const mat = (cor, mais) => new THREE.MeshLambertMaterial({ color: cor, ...mais });
 const peca = (pai, geo, cor, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(geo, typeof cor === 'string' ? mat(cor) : cor); o.position.set(x, y, z); pai.add(o); return o; };
 const lim = THREE.MathUtils.clamp, suave = THREE.MathUtils.smoothstep;
@@ -33,36 +35,31 @@ function aviao() { // 1,8 m de asa a asa, o nariz para +z; o corpo balança em c
   raiz.traverse(o => { if (o.isMesh) o.castShadow = true; }); return { g: raiz, corpo: g, helice, trem, molas, asas, profundor, deriva };
 }
 
-function cuca() { // manto de folhas, chapéu de palha com penas de arara e um cajado com cabaça acesa
-  const g = new THREE.Group(), PELE = '#8a5a3c', bola = (r, x = 1, y = 1, z = 1) => new THREE.SphereGeometry(r, 12, 9).scale(x, y, z);
-  [['#4b5a2a', .5, .7, .35], ['#6f7a34', .43, .6, .68], ['#8c6b2c', .34, .5, .98]].forEach(([c, r, h, y]) => peca(g, new THREE.CylinderGeometry(r * .5, r, h, 9), c, 0, y));
-  peca(g, bola(.17, 1, 1.1, 1), PELE, 0, 1.38); peca(g, new THREE.ConeGeometry(.035, .15, 7).rotateX(Math.PI / 2 + .3), PELE, 0, 1.36, .2);
-  for (const l of [-1, 1]) { peca(g, bola(.026), '#f7e9a0', l * .065, 1.42, .15); peca(g, bola(.012), '#1c1c1c', l * .065, 1.42, .174); for (let k = 0; k < 5; k++) peca(g, bola(.05, 1, 1.1, 1), '#d9d6cf', l * .17, 1.32 - k * .085, .05); }
-  peca(g, bola(.18, 1, .9, .8), '#d9d6cf', 0, 1.41, -.06);
-  peca(g, new THREE.CylinderGeometry(.34, .36, .03, 14), '#cda349', 0, 1.52); peca(g, new THREE.CylinderGeometry(.13, .19, .2, 12), '#cda349', 0, 1.62);
-  ['#d2342c', '#1f6fb5', '#f2b705'].forEach((c, k) => peca(g, new THREE.ConeGeometry(.03, .34, 5).rotateZ(-.25 - k * .3), c, .14 + k * .05, 1.74 - k * .03));
-  peca(g, new THREE.CylinderGeometry(.018, .024, 1.5, 6), '#5a3b22', .46, .75, .16); fundir(g);
-  peca(g, bola(.1, 1, 1.2, 1), mat('#f0a83a', { emissive: '#c46a10' }), .46, 1.56, .16); g.traverse(o => { if (o.isMesh) o.castShadow = true; }); return g;
-}
-
 // vagas: { aviao, carro } ({ x, z } ou null); altura(x, z): o chão de andar; livre(x, z): dá para passar; eu(): o passeio; coreto: { x, z, raio, topo };
 // olhos(): altura do olhar; ligado(): se os bichos estão ligados; aproximar(d): traz a câmera
-export function brinquedos(area, casca, { vagas, centro, limites, altura, livre, coreto, olhos, eu, teclas, ligado, aproximar }) {
-  const lista = [['aviao', vagas.aviao, .4], ['carro', vagas.carro, 0]].filter(([, v]) => v).map(([tipo, v, alto]) => { const giro = Math.atan2(centro.x - v.x, centro.z - v.z), casa = new THREE.Vector3(v.x, altura(v.x, v.z) + alto, v.z); return { tipo, giro, casa, pos: casa.clone(), rumo: giro, m: null, mola: 0, vMola: 0, esterco: 0, s: null, r: tipo === 'aviao' ? .8 : .6 }; });
+export function brinquedos(area, casca, { vagas, centro, limites, altura, livre, fechado, derrubar, naPraca, coreto, olhos, eu, teclas, ligado, aproximar }) {
+  const lista = [['aviao', vagas.aviao, .4 * ESCALA], ['carro', vagas.carro, 0]].filter(([, v]) => v).map(([tipo, v, alto]) => { const giro = Math.atan2(centro.x - v.x, centro.z - v.z), casa = new THREE.Vector3(v.x, altura(v.x, v.z) + alto, v.z); return { tipo, giro, casa, pos: casa.clone(), rumo: giro, m: null, mola: 0, vMola: 0, esterco: 0, s: null, ar: null, incl: 0, turbo: 0, carga: 1, chamas: [], r: tipo === 'aviao' ? .8 : .6 }; });
   if (!lista.length) return { obstaculos: [], dentro: false, montar() {}, descer() {}, quadro() {} };
-  const chefe = lista[0], dela = { x: chefe.casa.x + Math.cos(chefe.giro) * 1.55, z: chefe.casa.z - Math.sin(chefe.giro) * 1.55 };
   const caixa = document.createElement('div'), acao = document.createElement('button'); caixa.className = 'vista-projetor voo-acao'; acao.type = 'button'; acao.className = 'chip principal'; caixa.append(acao); casca.aqui.append(caixa); caixa.hidden = true;
-  const guia = manche(casca, teclas), ronco = motor(caixa); let bruxa = null, brilhos = null, em = null, modo = '', vel = 0, subida = 0, tomba = 0, t = 0, volta = null, k = 0, magia = 0, longe = 9; // em: o brinquedo em uso; k: 0 tamanho normal, 1 encolhido
-  const tamanhos = new WeakMap(), tamanho = g => { if (!tamanhos.has(g)) tamanhos.set(g, g.scale.x); g.scale.setScalar(tamanhos.get(g) * (1 - (1 - MENOR) * k)); };
+  const pistas = rampas({ limites, livre, altura, naPraca, coreto, evitar: [{ x: coreto.x, z: coreto.z, r: coreto.raio + 2.5 }, ...Object.values(vagas).flat().filter(v => v && Number.isFinite(v.x)).map(v => ({ x: v.x, z: v.z, r: 2.6 }))] });
+  const salto = document.createElement('p'); salto.className = 'jogo-placar argolas-placar'; salto.setAttribute('role', 'status'); salto.hidden = true; casca.aqui.before(salto); let some = 0;
+  const guia = manche(casca, teclas), ronco = motor(caixa); let brilhos = null, em = null, modo = '', vel = 0, subida = 0, tomba = 0, t = 0, volta = null, k = 0, magia = 0, longe = 9; // em: o brinquedo em uso; k: 0 tamanho normal, 1 encolhido
+  // tela deitada: onde o navegador deixa (Android), um toque deita e prende; no iPhone, basta virar o celular
+  const deitar = document.createElement('button'), podeDeitar = matchMedia('(pointer: coarse)').matches && !!screen.orientation?.lock && !!document.fullscreenEnabled; let cheia = false;
+  deitar.type = 'button'; deitar.className = 'chip voo-deitar'; deitar.setAttribute('aria-label', 'Tela deitada'); deitar.hidden = true; caixa.append(deitar);
+  const levantar = () => { if (!cheia) return; cheia = false; try { screen.orientation.unlock(); } catch { /* já solta */ } if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); };
+  deitar.addEventListener('click', async () => { deitar.blur(); if (cheia) { levantar(); return; } try { await document.documentElement.requestFullscreen(); cheia = true; await screen.orientation.lock('landscape'); } catch { levantar(); } });
+  document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) cheia = false; });
+  const semEscala = new THREE.Matrix4(), tamanhos = new WeakMap(), tamanho = g => { if (!tamanhos.has(g)) tamanhos.set(g, g.scale.x); g.scale.setScalar(tamanhos.get(g) * (1 - (1 - MENOR) * k)); };
   const maisPerto = p => { let b = null, m = Infinity; for (const q of lista) { const d = Math.hypot(p.x - q.casa.x, p.z - q.casa.z); if (d < m && Math.abs(p.y - q.casa.y) < 2) { m = d; b = q; } } return [b, m]; };
   function sair() { // do avião, ao lado da vaga; do carrinho, onde ele estiver (e ele volta sozinho para a vaga)
     const q = em, g = eu().grupo, ar = q.tipo === 'aviao', c = Math.cos(q.rumo), s = Math.sin(q.rumo), x = ar ? q.casa.x - Math.cos(q.giro) * 1.5 : q.pos.x + c * .7, z = ar ? q.casa.z + Math.sin(q.giro) * 1.5 : q.pos.z - s * .7;
-    modo = ''; em = null; vel = subida = tomba = 0; q.s = null; q.esterco = 0; if (ar) { q.vMola = -1.1; if (volta) ronco.pousou(); } volta = null; ronco.desligar(); const rumo = q.rumo; q.pos.copy(q.casa); q.rumo = q.giro; guia.desligar(); area.classList.remove('voando'); eu().guiando = false; g.rotation.x = g.rotation.z = 0; eu().pular(x, z, rumo); eu().marcas(true); magia = 1; aproximar(longe); // a câmera volta à distância de antes
+    modo = ''; em = null; vel = subida = tomba = 0; q.s = q.ar = null; q.esterco = q.incl = q.turbo = 0; q.carga = 1; q.vai = undefined; for (const f of q.chamas) f.visible = false; pistas.mostrar(false); salto.hidden = true; if (ar) { q.vMola = -1.1; if (volta) ronco.pousou(); } volta = null; ronco.desligar(); levantar(); const rumo = q.rumo; q.pos.copy(q.casa); q.rumo = q.giro; guia.desligar(); area.classList.remove('voando'); eu().guiando = false; g.rotation.x = g.rotation.z = 0; eu().pular(x, z, rumo); eu().marcas(true); magia = 1; aproximar(longe); // a câmera volta à distância de antes
   }
   acao.addEventListener('click', () => {
     acao.blur(); if (modo === 'voa') { modo = 'volta'; guia.desligar(); volta = { t: 0, de: em.pos.clone(), dura: 2.5 + em.pos.distanceTo(em.casa) / 11 }; return; }
     if (modo === 'dirige') { sair(); return; } if (modo || eu().sentado || eu().voando) return;
-    const [q] = maisPerto(eu().posicao); if (!q) return; em = q; eu().pular(eu().posicao.x, eu().posicao.z, eu().rumo); modo = q.tipo === 'aviao' ? 'voa' : 'dirige'; vel = 0; k = 1; area.classList.add('voando'); eu().marcas(false); guia.ligar(modo === 'voa'); ronco.ligar(modo === 'voa'); longe = aproximar(modo === 'voa' ? 6 : 4.2);
+    const [q] = maisPerto(eu().posicao); if (!q) return; em = q; eu().pular(eu().posicao.x, eu().posicao.z, eu().rumo); modo = q.tipo === 'aviao' ? 'voa' : 'dirige'; vel = 0; k = 1; area.classList.add('voando'); eu().marcas(false); guia.ligar(modo === 'voa'); ronco.ligar(modo === 'voa'); if (modo === 'dirige') pistas.mostrar(true); longe = aproximar(modo === 'voa' ? 5.2 : 3.7);
   });
   function voar(dt, soTela) {
     const { pos, casa } = em, L = guia.ler(soTela); let vira = L.vira;
@@ -74,36 +71,55 @@ export function brinquedos(area, casca, { vagas, centro, limites, altura, livre,
     const falta = Math.hypot(fx - coreto.x, fz - coreto.z) < coreto.raio + 1.5 && pos.y < coreto.topo() ? .25 : 1; // diante do coreto, primeiro sobe
     const nx = pos.x + Math.sin(em.rumo) * vel * falta * dt, nz = pos.z + Math.cos(em.rumo) * vel * falta * dt, solo = altura(nx, nz), chao = Number.isFinite(solo) ? solo : casa.y;
     const noCoreto = Math.min(Math.hypot(nx - coreto.x, nz - coreto.z), Math.hypot(fx - coreto.x, fz - coreto.z)) < coreto.raio + 1.5, minimo = noCoreto ? coreto.topo() + 1 : chao + PISO, maximo = casa.y + TETO;
-    let quer = L.sobe * 4; if (pos.y < minimo) quer = noCoreto ? 9 : 3; else if (quer < 0) quer = Math.max(quer, (minimo - pos.y) * 2); else if (quer > 0) quer = Math.min(quer, Math.max(0, maximo - pos.y) * 2);
+    let quer = L.sobe * 5.5; if (pos.y < minimo) quer = noCoreto ? 9 : 3; else if (quer < 0) quer = Math.max(quer, (minimo - pos.y) * 2); else if (quer > 0) quer = Math.min(quer, Math.max(0, maximo - pos.y) * 2);
     subida += (quer - subida) * Math.min(1, dt * 5); pos.set(nx, Math.min(maximo, pos.y + subida * dt), nz);
   }
   function pousar(dt) { // sozinho, num arco, até a vaga
     const { pos, casa, giro } = em; volta.t += dt; ronco.quadro(dt, 3 * (1 - volta.t / volta.dura), false); const q = Math.min(1, volta.t / volta.dura), e = q * q * (3 - 2 * q); pos.lerpVectors(volta.de, casa, e); pos.y = Math.max(casa.y, volta.de.y + (casa.y - volta.de.y) * e ** 2.2);
     const g = (q < .75 ? Math.atan2(casa.x - volta.de.x, casa.z - volta.de.z) : giro) - em.rumo; em.rumo += Math.atan2(Math.sin(g), Math.cos(g)) * Math.min(1, dt * 3); tomba *= 1 - Math.min(1, dt * 4); subida = -1; if (q >= 1) sair();
   }
+  const palco = () => altura(coreto.x, coreto.z), naBeirada = (x, z) => Math.hypot(x - coreto.x, z - coreto.z) < coreto.raio + 1.5; // a borda de pedra em volta do piso do coreto
   function dirigir(dt, soTela) {
-    const { pos, casa } = em, L = guia.ler(soTela), quer = L.acelera ? CORRE : L.re ? -2.2 : 0, eraVel = vel, eraRumo = em.rumo; vel += (quer - vel) * Math.min(1, dt * (quer ? 1.6 : 2.4)); if (!quer && Math.abs(vel) < .05) vel = 0;
-    em.esterco += (L.vira - em.esterco) * Math.min(1, dt * 9); const gira = Math.max(L.acelera || L.re ? .5 : 0, Math.min(1, Math.abs(vel) / 2.5)); em.rumo += em.esterco * 2 * gira * (vel < -.1 ? -1 : 1) * dt; // encostado numa parede, acelerando, ainda vira
-    em.vai ??= em.rumo; const solto = em.rumo - em.vai; em.vai += solto * Math.min(1, dt * (11 - Math.abs(vel))); // o pneu escorrega um pouco: em velocidade, o carro demora a ir para onde aponta
-    const passa = (x, z) => { const h = altura(x, z); return Number.isFinite(h) && Math.abs(h - pos.y) <= DEGRAU && dentro(limites, x, z) && (livre(x, z) || Math.hypot(x - casa.x, z - casa.z) < 1 || !livre(pos.x, pos.z)); };
+    const { pos, casa } = em, L = guia.ler(soTela), eraVel = vel, eraRumo = em.rumo, chao = pistas.altura;
+    // turbo: um estouro de velocidade, que depois leva uns segundos para encher de novo
+    if (L.turbo && em.carga >= 1) { em.turbo = TURBO; em.carga = 0; ronco.turbo(); } em.turbo = Math.max(0, em.turbo - dt); if (!em.turbo) em.carga = Math.min(1, em.carga + dt / ENCHE); guia.carga(em.turbo ? em.turbo / TURBO : em.carga, em.turbo > 0);
+    const forte = em.turbo > 0, quer = forte ? VOA : L.acelera ? CORRE : L.re ? -2.2 : 0; if (!em.ar) { vel += (quer - vel) * Math.min(1, dt * (forte ? 2.6 : quer ? 1.6 : 2.4)); if (!quer && Math.abs(vel) < .05) vel = 0; }
+    em.esterco += (L.vira - em.esterco) * Math.min(1, dt * 9); const gira = Math.max(quer ? .5 : 0, Math.min(1, Math.abs(vel) / 2.5)) * (em.ar ? .35 : 1); em.rumo += em.esterco * 2 * gira * (vel < -.1 ? -1 : 1) * dt; // encostado numa parede, acelerando, ainda vira
+    em.vai ??= em.rumo; if (!em.ar) em.vai += (em.rumo - em.vai) * Math.min(1, dt * Math.max(4.5, 11 - Math.abs(vel))); // o pneu escorrega um pouco: em velocidade, o carro demora a ir para onde aponta
+    const naRampa = pistas.em(pos.x, pos.z), impulso = naRampa && !em.ar ? pistas.ladeira(pos.x, pos.z, em.vai) * vel : 0;
+    const passa = (x, z) => { let h = chao(x, z); if (em.ar && !Number.isFinite(h) && naBeirada(x, z)) h = palco(); const sobe = h - pos.y; return Number.isFinite(h) && sobe <= DEGRAU && (em.ar || naRampa || sobe >= -DEGRAU) && dentro(limites, x, z) && !fechado(x, z) && (livre(x, z) || Math.hypot(x - casa.x, z - casa.z) < 1 || !livre(pos.x, pos.z)); };
     const n = Math.max(1, Math.ceil(Math.abs(vel) * dt / .08)), p = vel * dt / n, dx = Math.sin(em.vai) * p, dz = Math.cos(em.vai) * p;
-    for (let i = 0; i < n; i++) { if (passa(pos.x + dx, pos.z + dz)) pos.set(pos.x + dx, altura(pos.x + dx, pos.z + dz), pos.z + dz); else { ronco.bateu(Math.abs(vel)); vel *= -.3; em.vai = em.rumo; break; } } // bateu: um pulinho para trás
-    ronco.quadro(dt, vel, L.acelera, em.esterco); tomba = subida = 0; if (dt > 0) molejo(em, dt, lim((vel - eraVel) / dt, -14, 14), lim((em.rumo - eraRumo) / dt * vel, -12, 12));
+    for (let i = 0; i < n; i++) {
+      if (!passa(pos.x + dx, pos.z + dz)) { ronco.bateu(Math.abs(vel)); vel *= -.3; em.vai = em.rumo; break; } // bateu: um pulinho para trás
+      pos.x += dx; pos.z += dz; if (em.ar) continue; const h = chao(pos.x, pos.z);
+      if (h < pos.y - (naRampa ? .06 : .12) && (naRampa || vel > 7.5)) { em.ar = { vy: Math.max(0, impulso), x: pos.x, z: pos.z, t: 0 }; } else pos.y = h; // acabou a tábua (ou desceu a escada no turbo): sai voando com a velocidade que tinha
+    }
+    if (em.ar) {
+      const a = em.ar, h = chao(pos.x, pos.z); a.t += dt; a.vy -= PESO * dt; pos.y += a.vy * dt;
+      if (!Number.isFinite(h)) { if (pos.y < palco() + .05) { pos.y = palco() + .05; a.vy = Math.max(a.vy, .5); vel = Math.max(vel, 3); } } else // por cima da beirada do coreto não se pousa: escorrega para fora
+      if (pos.y <= h) { pos.y = h; em.ar = null; if (em.s) em.s.vy += a.vy * .55; ronco.bateu(-a.vy * 1.3); const m = Math.hypot(pos.x - a.x, pos.z - a.z); if (a.t > .3 && m > 1) saltou(m); }
+    }
+    if (Math.abs(vel) > FORTE && derrubar(pos.x + Math.sin(em.rumo) * .3, pos.z + Math.cos(em.rumo) * .3, .85, Math.sin(em.vai) * vel, Math.cos(em.vai) * vel, eu().posicao)) { ronco.bateu(Math.abs(vel)); vel *= .6; } // atropelou com força: a pessoa voa, cai e se levanta
+    const L2 = .37 * ESCALA, s = Math.sin(em.rumo) * L2, c = Math.cos(em.rumo) * L2, bico = em.ar ? Math.atan2(em.ar.vy, Math.abs(vel) + 2) * .8 : lim(Math.atan2(chao(pos.x + s, pos.z + c) - chao(pos.x - s, pos.z - c), L2 * 2) || 0, -.45, .45);
+    em.incl += (bico - em.incl) * Math.min(1, dt * (em.ar ? 5 : 11)); for (const f of em.chamas) { f.visible = forte; f.scale.set(1, 1, .8 + Math.random() * .7); }
+    ronco.quadro(dt, vel, L.acelera || forte, em.ar ? 0 : em.esterco); tomba = subida = 0; if (dt > 0) molejo(em, dt, lim((vel - eraVel) / dt, -14, 14), em.ar ? 0 : lim((em.rumo - eraRumo) / dt * vel, -12, 12));
   }
+  let recorde = 0; const saltou = m => { const melhor = m > recorde + .05; recorde = Math.max(recorde, m); salto.textContent = `Salto de ${m.toFixed(1).replace('.', ',')} m!${melhor ? '' : ` O melhor foi ${recorde.toFixed(1).replace('.', ',')} m.`}`; salto.hidden = false; some = 2.5; };
   // as quatro molas: cada roda acompanha o chão embaixo dela e empurra o seu canto da carroceria; o amortecedor freia o balanço.
-  // s: altura, bico e tombo da carroceria, com as velocidades. Contas em passos curtos, para a mola não estourar em celular lento
+  // s: altura, bico e tombo da carroceria em relação ao carro, com as velocidades. Contas em passos curtos, para a mola não estourar em celular lento
   function molejo(q, dt, arranca, curva_) {
-    const { pos, rumo, m } = q, s = q.s ||= { y: pos.y, vy: 0, a: 0, va: 0, b: 0, vb: 0 }, sn = Math.sin(rumo), cs = Math.cos(rumo), K = 420, D = 17;
-    const chao = m.rodas.map(r => { const x = pos.x + r.x * cs + r.z * sn, z = pos.z - r.x * sn + r.z * cs, h = altura(x, z); return pos.y + (Number.isFinite(h) ? lim(h - pos.y, -.1, .1) : 0) + Math.sin(x * 23) * Math.sin(z * 23) * .006; }); // e o calçamento treme de leve
+    const { pos, rumo, m } = q, s = q.s ||= { y: 0, vy: 0, a: 0, va: 0, b: 0, vb: 0, era: pos.y }, sn = Math.sin(rumo) * ESCALA, cs = Math.cos(rumo) * ESCALA, K = 420, D = 17, plano = Math.tan(q.incl);
+    const pulo = pos.y - s.era; s.era = pos.y; if (!q.ar && Math.abs(pulo) > .03 && Math.abs(pulo) < .25 && !pistas.em(pos.x, pos.z)) s.y -= pulo / ESCALA; // subiu ou desceu a guia: a carroceria vem depois
+    const chao = m.rodas.map(r => { if (q.ar) return -.06; const x = pos.x + r.x * cs + r.z * sn, z = pos.z - r.x * sn + r.z * cs, h = pistas.altura(x, z); return (Number.isFinite(h) ? lim((h - pos.y) / ESCALA - r.z * plano, -.1, .1) : 0) + Math.sin(x * 23) * Math.sin(z * 23) * .006; }); // no ar, as rodas pendem; no chão, o calçamento treme de leve
     const n = Math.ceil(dt / .008), h = dt / n;
     for (let i = 0; i < n; i++) {
       let fy = 0, fa = 0, fb = 0;
-      m.rodas.forEach((r, j) => { const canto = s.y - s.a * r.z + s.b * r.x, v = s.vy - s.va * r.z + s.vb * r.x, f = ((chao[j] - canto) * K - v * D) / 4; fy += f; fa -= f * r.z * 7; fb += f * r.x * 7; });
+      m.rodas.forEach((r, j) => { const canto = s.y - s.a * r.z + s.b * r.x, v = s.vy - s.va * r.z + s.vb * r.x, f = (((q.ar ? 0 : chao[j]) - canto) * K - v * D) / 4; fy += f; fa -= f * r.z * 7; fb += f * r.x * 7; });
       s.vy += fy * h; s.va += (fa - arranca * 3.2) * h; s.vb += (fb + curva_ * 4) * h; s.y += s.vy * h; s.a += s.va * h; s.b += s.vb * h;
     }
-    s.y = lim(s.y, pos.y - .08, pos.y + .1); s.a = lim(s.a, -.16, .16); s.b = lim(s.b, -.16, .16);
-    m.corpo.position.y = s.y - pos.y; m.corpo.rotation.set(s.a, 0, s.b);
-    m.rodas.forEach((r, j) => { r.eixo.position.y = r.raio + chao[j] - pos.y; r.eixo.rotation.y = r.frente ? q.esterco * .5 : 0; r.roda.rotation.x += vel * dt / r.raio; esticar(r.mola, r.eixo.position.y, (r.frente ? .3 : .38) + s.y - pos.y - s.a * r.z + s.b * r.x); }); m.volante.rotation.z = -q.esterco * 1.4;
+    s.y = lim(s.y, -.08, .1); s.a = lim(s.a, -.16, .16); s.b = lim(s.b, -.16, .16);
+    m.corpo.position.y = s.y; m.corpo.rotation.set(s.a, 0, s.b);
+    m.rodas.forEach((r, j) => { r.eixo.position.y = r.raio + chao[j]; r.eixo.rotation.y = r.frente ? q.esterco * .5 : 0; r.roda.rotation.x += vel * dt / r.raio / ESCALA; esticar(r.mola, r.eixo.position.y, (r.frente ? .3 : .38) + s.y - s.a * r.z + s.b * r.x); }); m.volante.rotation.z = -q.esterco * 1.4;
   }
   // o avião: no ar as pernas esticam; ao tocar o chão, o corpo afunda nas molas e balança até parar
   function pernas(q, dt, ar) {
@@ -112,29 +128,32 @@ export function brinquedos(area, casca, { vagas, centro, limites, altura, livre,
     for (const o of m.molas) esticar(o, m.trem.position.y - .27, m.corpo.position.y - .1); leva(m.asas[0], 'x', v * .45); leva(m.asas[1], 'x', -v * .45); leva(m.profundor, 'x', s * .5); leva(m.deriva, 'y', v * .4);
   }
   return {
-    ronco, obstaculos: [...lista.map(q => ({ x: q.casa.x, z: q.casa.z, r: q.r })), { ...dela, r: .4 }], caixa, get dentro() { return !!modo; }, get voa() { return modo === 'voa'; }, get em() { return em; }, get vel() { return vel; },
+    ronco, pistas, guia, obstaculos: lista.map(q => ({ x: q.casa.x, z: q.casa.z, r: q.r })), caixa, get dentro() { return !!modo; }, get voa() { return modo === 'voa'; }, get em() { return em; }, get vel() { return vel; },
     montar(cena) {
-      for (const q of lista) { q.m = q.tipo === 'aviao' ? aviao() : carrinho(mola); q.m.g.rotation.order = 'YXZ'; cena.add(q.m.g); }
+      for (const q of lista) { q.m = q.tipo === 'aviao' ? aviao() : carrinho(mola); q.m.g.rotation.order = 'YXZ'; q.m.g.scale.setScalar(ESCALA); cena.add(q.m.g);
+        if (q.tipo === 'carro') q.chamas = [-1, 1].map(l => { const f = new THREE.Mesh(new THREE.ConeGeometry(.045, .3, 8).rotateX(-Math.PI / 2).translate(0, 0, -.15), new THREE.MeshBasicMaterial({ color: '#6fc4ff', transparent: true, opacity: .85, blending: THREE.AdditiveBlending, depthWrite: false })); f.position.set(l * .07, .2, -.68); f.visible = false; q.m.corpo.add(f); return f; }); // o fogo do turbo
+      }
+      pistas.montar(cena);
       const c = lista.find(q => q.tipo === 'carro'); if (c) { // o carrinho espera virado para o lado com mais caminho livre
         let melhor = -1; for (let i = 0; i < 24; i++) { const g = c.giro + i * Math.PI / 12; let d = 1.1; while (d < 14 && [-.35, 0, .35].every(l => livre(c.casa.x + Math.sin(g) * d + Math.cos(g) * l, c.casa.z + Math.cos(g) * d - Math.sin(g) * l))) d += .3; if (d > melhor + .2) { melhor = d; c.rumo = g; } } c.giro = c.rumo;
       }
-      bruxa = cuca(); bruxa.position.set(dela.x, altura(dela.x, dela.z), dela.z); bruxa.rotation.y = chefe.giro; cena.add(bruxa);
       const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(36 * 3), 3));
       brilhos = new THREE.Points(geo, new THREE.PointsMaterial({ color: '#b9f26a', size: .07, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); brilhos.frustumCulled = false; brilhos.visible = false; cena.add(brilhos);
     },
     descer() { if (modo) sair(); },
     quadro(dt, cameraSolta) { // depois de eu.andar: no brinquedo, quem manda na posição do boneco é ele
-      if (!bruxa || !ligado()) { if (modo) sair(); if (k) { k = 0; tamanho(eu().grupo); } caixa.hidden = true; return; }
+      if (!brilhos || !ligado()) { if (modo) sair(); if (k) { k = 0; tamanho(eu().grupo); } caixa.hidden = true; return; }
+      pistas.quadro(dt); if (!salto.hidden && (some -= dt) < 0) salto.hidden = true;
       t += dt; magia -= dt; const p = eu().posicao, antes = k, [perto, d] = maisPerto(p);
       if (!modo) { const quer = perto ? 1 - suave(d, PERTO, LONGE) : 0; k += lim(quer - k, -dt * 1.6, dt * 1.6); if (k || antes) tamanho(eu().grupo); }
       if (Math.abs(k - antes) > 1e-4) magia = .3; brilhos.visible = magia > 0;
       if (brilhos.visible) { const a = brilhos.geometry.attributes.position; for (let i = 0; i < a.count; i++) { const f = (i / a.count + t * .6) % 1, g = i * 2.4 + t * 4; a.setXYZ(i, p.x + Math.cos(g) * (.55 - f * .3), p.y + f * 1.8, p.z + Math.sin(g) * (.55 - f * .3)); } a.needsUpdate = true; }
-      bruxa.position.y = altura(dela.x, dela.z) + Math.abs(Math.sin(t * 1.6)) * .025; bruxa.rotation.y = chefe.giro + Math.sin(t * .7) * .18;
       if (modo === 'voa') voar(dt, cameraSolta); else if (modo === 'volta') pousar(dt); else if (modo === 'dirige') dirigir(dt, cameraSolta);
-      for (const q of lista) { if (dt > 0) { if (q.tipo === 'aviao') pernas(q, dt, q === em && q.pos.y > q.casa.y + .15); else if (q !== em) { q.vai = undefined; molejo(q, dt, 0, 0); } } q.m.g.position.copy(q.pos); q.m.g.rotation.set(q === em ? -subida * .07 : 0, q.rumo, q === em ? tomba : 0); if (q === em && q.m.helice) q.m.helice.rotation.z += dt * (10 + vel * 3); }
+      for (const q of lista) { if (dt > 0) { if (q.tipo === 'aviao') pernas(q, dt, q === em && q.pos.y > q.casa.y + .15); else if (q !== em) { q.vai = undefined; molejo(q, dt, 0, 0); } } q.m.g.position.copy(q.pos); q.m.g.rotation.set(q === em ? -subida * .07 - q.incl : 0, q.rumo, q === em ? tomba : 0); if (q === em && q.m.helice) q.m.helice.rotation.z += dt * (10 + vel * 3); }
       if (em) { // o corpo dentro do brinquedo, só do peito para cima
-        const g = eu().grupo, ar = em.tipo === 'aviao', { corpo } = em.m; em.m.g.updateMatrixWorld(true); eu().guiando = true; tamanho(g); g.rotation.order = 'YXZ'; g.quaternion.setFromRotationMatrix(corpo.matrixWorld); g.position.set(0, ar ? -.08 : .17, ar ? -.08 : -.14).applyMatrix4(corpo.matrixWorld); p.set(em.pos.x, em.pos.y - olhos() + (ar ? .2 : .6), em.pos.z);
+        const g = eu().grupo, ar = em.tipo === 'aviao', { corpo } = em.m; em.m.g.updateMatrixWorld(true); eu().guiando = true; tamanho(g); g.rotation.order = 'YXZ'; g.quaternion.setFromRotationMatrix(semEscala.extractRotation(corpo.matrixWorld)); g.position.set(0, ar ? -.08 : .17, ar ? -.08 : -.14).applyMatrix4(corpo.matrixWorld); p.set(em.pos.x, em.pos.y - olhos() + (ar ? .2 : .6), em.pos.z);
       }
+      deitar.hidden = !podeDeitar || (modo !== 'voa' && modo !== 'dirige'); rotular(deitar, 'deitar', cheia ? 'Tela em pé' : 'Tela deitada');
       caixa.hidden = !(modo === 'voa' || modo === 'dirige' || (!modo && d < SOBE && k > .3)); rotular(acao, modo ? 'baixo' : 'enviar', modo === 'voa' ? 'Pousar' : modo ? 'Descer do carrinho' : perto?.tipo === 'carro' ? 'Dirigir o carrinho' : 'Voar no aviãozinho');
     },
   };

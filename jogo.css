@@ -72,6 +72,20 @@ h2 { margin: 0; font-size: 1.15rem; line-height: 1.25; font-weight: 800; letter-
 .voo-manche { flex: none; display: flex; justify-content: center; gap: 8px; width: 100%; }
 .voo-manche .chip { min-width: 50px; padding: 8px; min-height: 56px; justify-content: center; border-radius: 18px; background: var(--vidro); color: var(--letra); -webkit-backdrop-filter: var(--fosco); backdrop-filter: var(--fosco); box-shadow: var(--borda); touch-action: none; user-select: none; -webkit-user-select: none; }
 .voo-manche .chip.acelera { min-width: 128px; padding: 8px 14px; background: var(--ipe); color: var(--tinta); }
+@media (max-width: 560px) { .voando .aqui .chip { flex: 0 1 auto !important; flex-direction: row !important; min-height: 48px !important; font-size: inherit !important; } }
+.voo-manche .chip.turbo { min-width: 88px; padding: 8px 12px; background: linear-gradient(90deg, #ff7a2f var(--carga, 100%), rgba(255,255,255,.72) var(--carga, 100%)); color: var(--tinta); }
+.voo-manche .chip.turbo.aceso { background: linear-gradient(90deg, #4fb4ff var(--carga, 100%), rgba(255,255,255,.72) var(--carga, 100%)); }
+@media (max-width: 560px) { .voo-manche { flex-wrap: wrap; } .voo-manche .re span, .aqui .voo-deitar span { display: none; } .aqui .voo-deitar { padding: 8px 14px; } .voo-manche .chip.acelera { min-width: 112px; } }
+/* celular deitado, pilotando: direção num canto, pedais no outro, o resto em cima, e o meio livre para ver o caminho */
+@media (orientation: landscape) and (max-height: 520px) {
+  .voando :is(.doca, .vista-nota, .vista-topo, .vista-passear) { display: none; } .voando :is(.voo-som, .voo-deitar) span { display: none; } .voando .aqui { width: max-content; }
+  .voando .voo-manche { flex-wrap: nowrap; align-items: flex-end; padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left); }
+  .voando .voo-manche .chip { min-width: 62px; min-height: 60px; } .voando .voo-manche .chip.acelera { min-width: 132px; }
+  .voando .voo-manche .d { order: -1; } .voando .voo-manche .e { order: -2; }
+  .voando .voo-manche .re:not([hidden]), .voando .voo-manche .re[hidden] ~ .acelera { margin-left: auto; }
+  .voando .aqui { position: fixed; top: 10px; left: 50%; transform: translateX(-50%); width: auto; max-width: none; } .voando .aqui .chip { min-height: 44px; }
+  .voando .argolas-placar { position: fixed; top: 62px; left: 50%; transform: translateX(-50%); white-space: nowrap; padding: 6px 14px; } .voando .argolas-placar[role="status"] { top: 102px; }
+}
 .voando .aqui > :not(.voo-acao), .voando .jogo-placar:not(.argolas-placar), :is(.assistindo, .camera-solta) .voo-manche, .base:has(> .folha:not([hidden])) > .voo-manche { display: none; }
 .jogo-placar[hidden], :is(.assistindo, .camera-solta) .jogo-placar, .base:has(> .folha:not([hidden])) > .jogo-placar { display: none; }
 .aqui .vista-projetor { display: contents; }

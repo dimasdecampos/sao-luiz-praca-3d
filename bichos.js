@@ -11,8 +11,8 @@ export function lugares(largo, centro, eixo, { a, c, dentro: [ix, iz] }) {
   const usados = [];
   const livre = (x, z, folga) => { for (let a = 0; a < 6.28; a += .5) if (largo.bloqueio(x + Math.cos(a) * folga, z + Math.sin(a) * folga) || largo.bloqueio(x + Math.cos(a) * folga / 2, z + Math.sin(a) * folga / 2)) return false;
     return !largo.bloqueio(x, z) && Math.hypot(x - centro.x, z - centro.z) > 7.8 + folga && largo.obstaculos.every(o => Math.hypot(o.x - x, o.z - z) > o.r + folga) && usados.every(u => Math.hypot(u.x - x, u.z - z) > u.folga + folga); };
-  const achar = (ang, raio, folga) => {
-    const x0 = centro.x + Math.cos(eixo + ang) * raio, z0 = centro.z + Math.sin(eixo + ang) * raio;
+  const achar = (ang, raio, folga) => perto(centro.x + Math.cos(eixo + ang) * raio, centro.z + Math.sin(eixo + ang) * raio, folga);
+  const perto = (x0, z0, folga) => {
     for (let r = 0; r < 8; r += .4) for (let a = 0; a < 6.28; a += r ? .5 : 7) { const x = x0 + Math.cos(a) * r, z = z0 + Math.sin(a) * r; if (livre(x, z, folga)) { const p = { x, z, folga }; usados.push(p); return p; } }
     return null;
   };
@@ -22,7 +22,7 @@ export function lugares(largo, centro, eixo, { a, c, dentro: [ix, iz] }) {
   const carrinho = { x: px - ix * (guia + .85), z: pz - iz * (guia + .85), folga: 1.5, giro: Math.atan2(-ix, -iz) }; usados.push(carrinho);
   const cachorro = achar(-.75, 9.6, .7);
   const pousos = [[1.9, 11], [-1.5, 12], [3, 12], [-2.4, 17], [.35, 19]].map(([a, r]) => achar(a, r, 1.1)).filter(Boolean);
-  const aviao = achar(2.5, 14, 2), carro = achar(2.75, 14, 1.2), saci = achar(-2.2, 14, .9); // os brinquedos (brinquedos.js)
+  const aviao = perto(-26, 16, 1.8), carro = perto(24, 16, 1.3), saci = achar(-2.2, 14, .9); // os brinquedos (brinquedos.js)
   return { carrinho, cachorro, pousos, aviao, carro, saci };
 }
 
@@ -54,7 +54,7 @@ export function bichos(cena, largo, centro, { carrinho, cachorro, pousos }, { bo
     const v = boneco(cena, chao, { nome: '', sexo: 1, pele: 3, cabelo: 0, estilo: 1, camisa: '#ffffff', calca: '#3b3b3b', chapeu: 1, tema: 0 });
     const a = g.rotation.y; v.colocar(x - Math.sin(a) * .85, z - Math.cos(a) * .85); v.olhar(a); v.grupo.rotation.y = a;
     let espera = 4;
-    quadros.push(dt => { v.andar(dt); if ((espera -= dt) < 0) { espera = 12; if (gente().some(p => Math.hypot(p.x - x, p.z - z) < 7)) v.gesto(0); } }); // acena para quem passa
+    quadros.push(dt => { v.andar(dt); if (!v.movendo && !v.voando) v.olhar(a); if ((espera -= dt) < 0) { espera = 12; if (gente().some(p => Math.hypot(p.x - x, p.z - z) < 7)) v.gesto(0); } }); // acena para quem passa
   }
 
   const latas = caes(cena, largo, centro, cachorro, { chao, gente }); quadros.push(dt => { if (!naFita) latas.quadro(dt); }); // os cachorros (caes.js)

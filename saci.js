@@ -62,7 +62,7 @@ export function caca(casca, { casa, centro, coreto, livre, chao, eu, pode, ocupa
     for (let i = 0; i < FOLHAS; i++) { const k = (i / FOLHAS + t * .22) % 1, a = i * 2.4 + t * (7 - k * 3), r = .28 + k * 1.05; obj.position.set(q.x + Math.cos(a) * r, y + .1 + k * ALTO * forca, q.z + Math.sin(a) * r); obj.rotation.set(t * 5 + i, a, i); obj.scale.setScalar(forca * (1 - k * .45)); obj.updateMatrix(); folhas.setMatrixAt(n * FOLHAS + i, obj.matrix); }
   }
   return {
-    get jogando() { return jogando; }, get onde() { return aqui; }, get falso() { return falso; }, get pegos() { return pegos; }, get lugares() { return lugares; }, som,
+    get boneco() { return v; }, get jogando() { return jogando; }, get onde() { return aqui; }, get falso() { return falso; }, get pegos() { return pegos; }, get lugares() { return lugares; }, som,
     montar(cena, boneco) {
       v = boneco(cena, chao, { nome: '', sexo: 0, pele: 4, cabelo: 0, estilo: 0, ...doTema(4, 0) }); v.colocar(casa.x, casa.z);
       const folha = new THREE.PlaneGeometry(.17, .1); folhas = new THREE.InstancedMesh(folha, new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), FOLHAS * 3); folhas.frustumCulled = false; const cores = ['#8a6a2c', '#b5792b', '#6f7f35', '#c9a13b'].map(c => new THREE.Color(c)); for (let i = 0; i < FOLHAS * 3; i++) folhas.setColorAt(i, cores[i % 4]); cena.add(folhas);

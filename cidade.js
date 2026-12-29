@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { igreja, coreto, cruzeiro, funcaoRelevo } from './modelos.js';
 import { casario } from './casario.js';
-import { passeio, boneco, livre as passa, AREA, MOVEIS, ampliar, mudouChao, adiantarCaminhos, baixarCorpos } from './passeio.js';
+import { passeio, boneco, derrubar, livre as passa, AREA, MOVEIS, ampliar, mudouChao, adiantarCaminhos, baixarCorpos } from './passeio.js';
 import { conversa, FRASES } from './conversa.js';
 import { painel } from './painel.js';
 import { guardado, guardar, sortear } from './perfil.js';
@@ -471,7 +471,7 @@ export async function criarCidade(area, avancar = async () => {}) {
   const lanternas = Array.from({ length: 8 }, (_, k) => noCanto(k, RC * .91 + FORA)), igr = subir.igreja;
   const vida = lugares(largo, CENTRO, EIXO, FRENTE_IGREJA), { carrinho } = vida; // pombos, cachorro e pipoqueira (bichos.js)
   const daVida = [[carrinho, .85], [vida.cachorro, .55]].filter(([p]) => p).map(([p, r]) => ({ x: p.x, z: p.z, r }));
-  const voo = brinquedos(area, casca, { vagas: vida, livre: passa, centro: CENTRO, limites: AREA, altura: (x, z) => piso(x, z), coreto: { x: elpidio.x, z: elpidio.y, raio: elpidio.raio, topo: () => CORETO + 8 }, olhos: () => OLHOS, eu: () => eu, teclas: { has: q => teclas.has(q) }, ligado: () => !!melhoria.bichos.value,
+  const voo = brinquedos(area, casca, { vagas: vida, livre: passa, derrubar, fechado: (x, z) => (PORTA[0] - x) * FRENTE_IGREJA.dentro[0] + (PORTA[1] - z) * FRENTE_IGREJA.dentro[1] > 1 /* da porta da Matriz para dentro */, naPraca: largo.naPraca, centro: CENTRO, limites: AREA, altura: (x, z) => piso(x, z), coreto: { x: elpidio.x, z: elpidio.y, raio: elpidio.raio, topo: () => CORETO + 8 }, olhos: () => OLHOS, eu: () => eu, teclas: { has: q => teclas.has(q) }, ligado: () => !!melhoria.bichos.value,
     aproximar: d => { const era = camera.position.distanceTo(controles.target); abertura = null; desvio.set(0, 0, 0); passo.subVectors(camera.position, controles.target).setLength(d); camera.position.copy(controles.target).add(passo); return era; } });
   const corrida = argolas(cena, casca, { voo, centro: CENTRO, limites: AREA, chao: CORETO });
   daVida.push(...voo.obstaculos); largo.obstaculos.push(...daVida);
@@ -728,6 +728,7 @@ export async function criarCidade(area, avancar = async () => {}) {
     { nome: 'Coreto', detalhe: 'Telão e agenda da cidade', foto: 'coreto', por: () => { const m = cine.palco.de.meio; return pular(cine.diante, Math.atan2(m.x - cine.diante[0], m.z - cine.diante[1])); } },
     { nome: 'Exposição', detalhe: 'Fotos de São Luiz', foto: 'exposicao', por: () => pular(expo.diante, Math.PI / 2) },
     { nome: 'Rio', detalhe: 'O nível da água agora', foto: 'rio', por: () => pular(regua.diante, Math.atan2(.907, .421)) },
+    ...[['aviao', 'Aviãozinho', 'Voar e correr nas argolas'], ['carro', 'Carrinho', 'Rampas, saltos e turbo']].filter(([k]) => vida[k]).map(([k, nome, detalhe]) => ({ nome, detalhe, foto: k, por: () => { const { x, z } = vida[k], d = Math.hypot(CENTRO.x - x, CENTRO.z - z), s = (CENTRO.x - x) / d, c = (CENTRO.z - z) / d; return pular([x + s * 1.6, z + c * 1.6], Math.atan2(-s, -c)); } })),
     { nome: 'Matriz', detalhe: 'Na porta da igreja', foto: 'matriz', por: () => pular(PORTA, paraAltar) },
     { nome: 'Dentro da Matriz', detalhe: 'A nave e o altar', foto: 'altar', por: async () => { if (!dentro) await (baixando || baixar()); if (dentro) return pular(ig.fora(ig.F - 12, 0), paraAltar); } },
   ];

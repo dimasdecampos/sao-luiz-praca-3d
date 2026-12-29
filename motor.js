@@ -40,6 +40,9 @@ export function motor(caixa) {
       som.tons.forEach((o, i) => vai(o.frequency, f * som.razao[i], .05)); vai(som.bate.frequency, som.voa ? 14 + g * 20 : 10 + g * 26, .05); vai(som.abafa.frequency, (som.voa ? 380 : 260) + g * 900);
       vai(som.vento.gain, som.voa ? .1 + v / 10 * .35 : Math.max(0, Math.abs(vira) * v / 6.5 - .35) * .5); if (som.voa) vai(som.sopro.frequency, 420 + v * 70); // no carrinho, o sopro é o pneu escorregando na curva
     },
+    turbo() { // o sopro do turbo
+      if (!ctx || mudo) return; const t = ctx.currentTime, s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = chiado; f.type = 'bandpass'; f.Q.value = .8; f.frequency.setValueAtTime(300, t); f.frequency.exponentialRampToValueAtTime(2600, t + .35); f.frequency.exponentialRampToValueAtTime(500, t + 2); g.gain.setValueAtTime(.001, t); g.gain.linearRampToValueAtTime(1, t + .12); g.gain.exponentialRampToValueAtTime(.001, t + 2.1); s.connect(f).connect(g).connect(geral); s.start(t); s.stop(t + 2.15);
+    },
     bateu(forca) { if (forca > .8) baque(150, Math.min(1.2, forca * .22), .16); }, pousou() { baque(95, .9, .25); },
     desligar() { botao.hidden = true; if (!som) return; const s = som; som = null; vai(s.saida.gain, 0, .1); for (const o of s.fontes) o.stop(ctx.currentTime + .6); setTimeout(() => s.saida.disconnect(), 800); },
     get saida() { return geral; }, get ligado() { return !!som; },
