@@ -17,8 +17,9 @@ const GUARDADOS = 'jogo3d-angulos', MAX = 20; // os ângulos ficam só neste apa
 
 // chao(x, z): altura do piso; boneco(): onde está o meu boneco (altura do peito); mudou(sim): entrou ou saiu
 // miniatura(): promessa da foto pequena do próximo quadro, para a fila de cenas
+// manter: ao sair, a lente escolhida continua, para andar pela praça com ela (no roteiro dos filmes, não)
 // lugares: [[rótulo, levar()]]: põe o boneco lá e devolve (ou promete) o rumo dele; semMarcas(sim): esconde os anéis do chão enquanto grava
-export function cameraLivre(area, { camera, controles, foto, miniatura, centro, chao, boneco, telao, mudou, lugares, semMarcas }) {
+export function cameraLivre(area, { camera, controles, foto, miniatura, centro, chao, boneco, telao, mudou, lugares, semMarcas, manter = true }) {
   const novo = (tag, classe, pai, texto = '') => { const el = document.createElement(tag); el.className = classe; el.textContent = texto; if (tag === 'button') el.type = 'button'; pai.append(el); return el; };
   const abrir = rotular(novo('button', 'chip', area.querySelector('.vista-topo')), 'camera', 'Câmera'); abrir.title = 'Câmera livre'; abrir.setAttribute('aria-label', 'Câmera livre'); abrir.setAttribute('aria-pressed', false);
   const barra = novo('div', 'camera-barra folha', area.querySelector('.base')); barra.hidden = true; barra.setAttribute('role', 'toolbar'); barra.setAttribute('aria-label', 'Câmera livre');
@@ -107,14 +108,24 @@ export function cameraLivre(area, { camera, controles, foto, miniatura, centro, 
     b.addEventListener('click', () => { b.blur(); parar(); lente = mm; marcarLente(); dica.textContent = `${b.title}.${falta()}`; });
     return [mm, b, larga];
   });
-  const falta = () => (escolhido >= 0 ? ` Em Cenas, toque em Atualizar para guardar na cena ${escolhido + 1}.` : '');
+  const normal = () => Math.abs(lente - PADRAO) < .1 && peixe < .01 && grande < .01;
+  const falta = () => (escolhido >= 0 ? ` Em Cenas, toque em Atualizar para guardar na cena ${escolhido + 1}.` : manter && !normal() ? ' Saindo da câmera, você anda pela praça com ela.' : '');
   const bPeixe = rotular(novo('button', 'chip', pLente), 'peixe', 'Olho de peixe'); bPeixe.title = 'Curvar a imagem como numa lente olho de peixe, com qualquer lente'; bPeixe.setAttribute('aria-pressed', false);
   bPeixe.addEventListener('click', () => { bPeixe.blur(); parar(); peixe = peixe > .5 ? 0 : 1; if (grande > .5) lente = deAntes; grande = 0; marcarLente(); dica.textContent = `Olho de peixe ${peixe ? 'ligado: vale com qualquer lente' : 'desligado'}.${falta()}`; });
   const bGrande = rotular(novo('button', 'chip', pLente), 'angular', 'Grande angular'); bGrande.title = 'Grande angular de fotógrafo, de 10 a 28 mm: abre bem o campo, com as linhas retas'; bGrande.setAttribute('aria-pressed', false);
   bGrande.addEventListener('click', () => { bGrande.blur(); parar(); grande = grande > .5 ? 0 : 1; peixe = 0; if (grande) { deAntes = lente; lente = 12; } else lente = deAntes; marcarLente(); dica.textContent = `${grande ? 'Grande angular: escolha a lente. Chegue perto de algo, que ele cresce e o resto se afasta' : `De volta à lente ${Math.round(lente)} mm`}.${falta()}`; });
   const marcarLente = () => { bPeixe.setAttribute('aria-pressed', peixe > .5); bGrande.setAttribute('aria-pressed', grande > .5); for (const [mm, b, larga] of botoesLente) { b.hidden = !!larga !== grande > .5; b.setAttribute('aria-pressed', Math.abs(mm - lente) < .1); } };
   const porLente = (mm, p, k) => { const graus = grausDe(mm, p, k, camera); lenteAgora = mm; camera.userData.peixe = peixeAgora = p; camera.userData.grande = grandeAgora = k; if (camera.fov === graus) return; camera.fov = graus; camera.updateProjectionMatrix(); };
-  const trocarLente = (mm, p = 0, k = 0) => { lente = mm; peixe = p; grande = k; porLente(mm, p, k); marcarLente(); }; // na hora
+  // desliza até a lente pedida; com a grande angular, confere sempre: ela depende de a tela estar em pé ou deitada
+  const ajustarLente = (dt, mm, p, g) => {
+    if (lenteAgora === mm && peixeAgora === p && grandeAgora === g && !g) return;
+    const k = Math.exp(-dt * 7), perto = (de, a) => { const d = (de - a) * k; return Math.abs(d) < .003 ? a : a + d; }; porLente(Math.abs(lenteAgora / mm - 1) < .002 ? mm : mm * (lenteAgora / mm) ** k, perto(peixeAgora, p), perto(grandeAgora, g));
+  };
+  // andando com outra lente: o botão que mostra qual é e volta para a normal
+  const bNormal = novo('button', 'chip lente-voltar', area.querySelector('.vista-topo')); bNormal.hidden = true; bNormal.title = 'Voltar à lente normal';
+  bNormal.addEventListener('click', () => { bNormal.blur(); lente = deAntes = PADRAO; peixe = grande = 0; marcarLente(); avisarLente(); });
+  const avisarLente = () => { bNormal.hidden = solta || normal(); if (bNormal.hidden) return; const n = nomeLente(lente, peixe, grande); rotular(bNormal, 'fechar', n[0].toUpperCase() + n.slice(1)); bNormal.setAttribute('aria-label', `${n}. Voltar à lente normal`); };
+  const trocarLente = (mm, p = 0, k = 0) => { lente = mm; peixe = p; grande = k; porLente(mm, p, k); marcarLente(); avisarLente(); }; // na hora
   // os ângulos guardados, um botão numerado para cada: o toque leva a câmera até ele, e aí dá para trocar pelo de agora ou excluir
   const filaCaixa = novo('div', 'camera-fila-caixa', pCenas), fila = novo('div', 'camera-cena camera-fila', filaCaixa), acoes = novo('div', 'camera-cena', pCenas); let escolhido = -1, anterior = null; // anterior: a lista antes da última mudança
   fila.setAttribute('role', 'group'); fila.setAttribute('aria-label', 'Cenas guardadas');
@@ -263,7 +274,7 @@ export function cameraLivre(area, { camera, controles, foto, miniatura, centro, 
   const mirar = p => { olhar(false); dica.textContent = levando ? dica.textContent : DICA; foco = p.clone(); };
   function soltar(sim) {
     if (sim === solta) return;
-    parar(); olhar(false); solta = sim; foco = null; convite.hidden = true; esconder(false); if (!sim) telao.soar(false); segurando.clear(); girar(false); levar(false); foco = null; trocarLente(PADRAO);
+    parar(); olhar(false); solta = sim; foco = null; convite.hidden = true; esconder(false); if (!sim) telao.soar(false); segurando.clear(); girar(false); levar(false); foco = null; if (!manter) trocarLente(PADRAO); marcarLente(); avisarLente();
     escolhido = -1; anterior = null; contar(); if (sim) { area.dispatchEvent(new CustomEvent('janela', { detail: 'camera' })); aba(0); } barra.hidden = !sim; abrir.setAttribute('aria-pressed', sim); area.classList.toggle('camera-solta', sim); mudou(sim);
     if (sim) olhar(altura() < BAIXA); else olhar(false); dica.textContent = DICA;
   }
@@ -277,6 +288,9 @@ export function cameraLivre(area, { camera, controles, foto, miniatura, centro, 
     duracao(qual) { return 1 + roteiro(qual).reduce((s, a) => s + (a.dura ?? PASSOS[passo] * (a.lista.length - 1)), 0); },
     gravar(qual) { soltar(true); tocar(roteiro(qual)); },
     get lente() { return lente; }, get peixe() { return peixe; }, get grande() { return grande; }, trocarLente,
+    get vezes() { return lente / PADRAO; }, // quanto a lente escolhida aproxima (1: a normal)
+    // a cada quadro, fora da câmera livre: a lente escolhida, ou a normal enquanto o telão, a galeria ou o editor do boneco estão abertos
+    andar(dt, comum) { if (manter) ajustarLente(dt, comum ? PADRAO : lente, comum ? 0 : peixe, comum ? 0 : grande); },
     get inclina() { return cena || olhando ? 172 : 118; }, // até onde o olhar sobe, em graus
     get levando() { return levando; }, soltar, mirar, mostrar,
     // teclas: as que estão apertadas (cidade.js)
@@ -286,9 +300,7 @@ export function cameraLivre(area, { camera, controles, foto, miniatura, centro, 
         if (!cena) { controles.target.add(anda); camera.position.add(anda); if (foco) foco.add(anda); }
       }
       if (cena) { seguir(dt); return; }
-      if (lenteAgora !== lente || peixeAgora !== peixe || grandeAgora !== grande || grande) { // com a grande angular, confere sempre: ela depende de a tela estar em pé ou deitada
-        const k = Math.exp(-dt * 7), perto = (de, a) => { const d = (de - a) * k; return Math.abs(d) < .003 ? a : a + d; }; porLente(Math.abs(lenteAgora / lente - 1) < .002 ? lente : lente * (lenteAgora / lente) ** k, perto(peixeAgora, peixe), perto(grandeAgora, grande));
-      }
+      ajustarLente(dt, lente, peixe, grande);
       const tem = q => (teclas.has(q) || segurando.has(q) ? 1 : 0), alvo = controles.target;
       if (olhando) {
         const d = camera.position.distanceTo(alvo); if (d > PERTO / 8 && d < PERTO * 8 && Math.abs(d / PERTO - 1) > .001) zoom(d / PERTO, 8); // a roda do mouse ou a pinça

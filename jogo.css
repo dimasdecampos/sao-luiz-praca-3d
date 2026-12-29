@@ -92,6 +92,7 @@ progress.carga::-webkit-progress-bar { background: #e8e4da; } progress.carga::-w
 .vista-topo .chip, .vista-passear { background: var(--vidro); color: var(--letra); -webkit-backdrop-filter: var(--fosco); backdrop-filter: var(--fosco); box-shadow: var(--borda); border-radius: 14px; padding: 8px 13px; }
 .vista-topo .chip:is([aria-pressed="true"], [aria-expanded="true"]), .vista-passear[aria-expanded="true"] { background: var(--ipe); color: var(--tinta); }
 @media (max-width: 700px) { .vista-topo .chip { width: 44px; padding: 0; } .vista-topo .chip span { display: none; } }
+.vista-topo .chip.lente-voltar { position: absolute; right: 0; top: calc(100% + 8px); width: auto; padding: 8px 13px; font-size: .8rem; } .vista-topo .lente-voltar[hidden], .assistindo .lente-voltar { display: none; } .vista-topo .lente-voltar span { display: inline; }
 
 /* ---------- janelas ---------- */
 .folha { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; width: 100%; max-width: 470px; padding: 26px 14px 14px; border-radius: 22px; background: var(--bandeirinhas) 50% 0 / 120px 14px repeat-x, var(--vidro-cheio); -webkit-backdrop-filter: var(--desfoque); backdrop-filter: var(--desfoque); box-shadow: var(--alta); overflow: hidden; animation: chega .2s ease-out; }

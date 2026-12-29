@@ -724,7 +724,7 @@ export async function criarCidade(area, avancar = async () => {}) {
   const troca = novo('div', 'troca', area); troca.hidden = true; troca.addEventListener('animationend', () => { troca.hidden = true; });
   casca.lugares(paradas.map(l => ({ ...l, foto: `img/lugares/${l.foto}.webp`, ir: async () => {
     teclas.clear(); cine.sair(); roda.fechar(); livreCam.soltar(false); abertura = null; const rumo = await l.por(); if (rumo === undefined) return;
-    troca.hidden = false; desvio.set(0, 0, 0); controles.target.copy(eu.posicao).setY(eu.posicao.y + OLHOS); camera.position.copy(controles.target).add(v.set(-Math.sin(rumo) * 7, 1.6, -Math.cos(rumo) * 7));
+    troca.hidden = false; desvio.set(0, 0, 0); controles.target.copy(eu.posicao).setY(eu.posicao.y + OLHOS); camera.position.copy(controles.target).add(v.set(-Math.sin(rumo) * 7, 1.6, -Math.cos(rumo) * 7).multiplyScalar(Math.max(1, livreCam.vezes * .5))); // com lente fechada, mais longe
   } })));
   let video = null, gravando = false; // video.js
   // recarregou a página: o boneco continua onde estava, com a câmera no mesmo ângulo e sem a descida da abertura. Vale para esta aba; uma visita nova começa do começo
@@ -745,13 +745,14 @@ export async function criarCidade(area, avancar = async () => {}) {
     }
     addEventListener('pagehide', lembrar); document.addEventListener('visibilitychange', () => { if (document.hidden) lembrar(); });
   }
-  const livreCam = cameraLivre(area, { lugares: paradas, semMarcas: sim => eu.marcas(!sim), camera, controles, foto, miniatura, centro: CENTRO, boneco: peito, telao: cine.palco, mudou: sim => {
+  const livreCam = cameraLivre(area, { manter: !FILME, lugares: paradas, semMarcas: sim => eu.marcas(!sim), camera, controles, foto, miniatura, centro: CENTRO, boneco: peito, telao: cine.palco, mudou: sim => {
       teclas.clear(); abertura = null; roda.fechar();
       if (sim) { // vindo do cinema, a câmera fica onde está em vez de voltar para o boneco
         if (cine.vendo) { const p = camera.position.clone(), a = controles.target.clone(); cine.sair(); camera.position.copy(p); controles.target.copy(a); }
         return;
       }
-      const d = v.subVectors(camera.position, controles.target); if (d.length() > 15) camera.position.copy(controles.target).add(d.setLength(15)); // volta para perto do boneco
+      // volta para perto do boneco; andando com outra lente, na distância em que ele cabe no quadro
+      const d = v.subVectors(camera.position, controles.target), n = livreCam.vezes, longe = THREE.MathUtils.clamp(15 * n, 6, 22), perto = n > 1.01 ? 4.2 * n : 0; if (d.length() > longe || d.length() < perto) camera.position.copy(controles.target).add(d.clampLength(perto, longe));
     },
     chao: (x, z) => { const h = piso(x, z); return Number.isFinite(h) ? h : largo.altura(x, z); } });
 
@@ -772,7 +773,7 @@ export async function criarCidade(area, avancar = async () => {}) {
     cine.sair(); roda.fechar(); livreCam.soltar(false);
     editando = sim; teclas.clear();
     controles.autoRotate = sim; controles.autoRotateSpeed = 1.6;
-    if (sim) { camera.position.copy(controles.target).add(new THREE.Vector3(Math.sin(eu.rumo) * 4.6, .35, Math.cos(eu.rumo) * 4.6)); distancia = 4.6; }
+    if (sim) { camera.position.copy(controles.target).add(new THREE.Vector3(Math.sin(eu.rumo) * 4.6, .35, Math.cos(eu.rumo) * 4.6)); distancia = 4.6; } else if (livreCam.vezes > 1.01) camera.position.sub(controles.target).clampLength(4.2 * livreCam.vezes, 140).add(controles.target); // andando com lente fechada: volta a caber no quadro
     ajustarVista();
   }
   new ResizeObserver(() => { if (area.clientWidth) medir(); }).observe(area); medir();
@@ -846,6 +847,7 @@ export async function criarCidade(area, avancar = async () => {}) {
     if (FILME && filme.livre) { // câmera do roteiro do filme, sem a de seguir o boneco
       filme.livre(camera); eu.grupo.visible = filme.boneco !== false; copas(); morros.quadro(camera); renderer.render(cena, camera); papo.quadro(camera, false); ui.quadro(camera); return;
     }
+    if (!livreCam.solta && !gravando) livreCam.andar(dt, cine.vendo || editando || roda.aberta || !!abertura);
     if (cine.vendo) {
       controles.enablePan = false; desvio.set(0, 0, 0);
       cine.camera(camera, controles.target, dt);
@@ -855,7 +857,7 @@ export async function criarCidade(area, avancar = async () => {}) {
       if (k > 0 && k < 1 && Math.hypot(de.x + dir.x * k - elpidio.x, de.z + dir.z * k - elpidio.y) < elpidio.raio) camera.position.copy(de).addScaledVector(dir, k);
       const piso_ = piso(camera.position.x, camera.position.z); // a câmera não entra no chão
       if (Number.isFinite(piso_) && camera.position.y < piso_ + .3) camera.position.y = piso_ + .3;
-      eu.grupo.visible = true; copas(); morros.quadro(camera); renderer.render(cena, camera); fotografou();
+      eu.grupo.visible = true; antesDaLente(); copas(); morros.quadro(camera); renderer.render(cena, camera); especiais.quadro(camera); fotografou(); // a lente de passeio ainda pode estar voltando à normal
       papo.quadro(camera, eu.perto(12), true); ui.quadro(camera); cine.quadro(camera, dt, eu.posicao); // 12 m: todo o coreto
       camera.position.copy(escolhida); return;
     }
@@ -881,7 +883,7 @@ export async function criarCidade(area, avancar = async () => {}) {
       controles.target.add(passo); camera.position.add(passo);
     }
     // modo drone: afastar (pinça ou scroll) sobe até 140 m, e a câmera vai se inclinando para o chão conforme sobe
-    const alto = livreCam.solta || abertura ? 0 : THREE.MathUtils.clamp((distancia - 15) / 45, 0, 1); // solta, ela pode ficar baixa mesmo longe
+    const alto = livreCam.solta || abertura ? 0 : THREE.MathUtils.clamp((distancia * Math.min(1, 1 / livreCam.vezes) - 15) / 45, 0, 1); // com lente fechada, longe não é alto; solta, ela pode ficar baixa mesmo longe
     controles.maxPolarAngle = THREE.MathUtils.degToRad(livreCam.solta ? livreCam.inclina : 118 - 78 * alto);
     if (veu.longe < veu.quer) veu.longe = Math.min(veu.quer, veu.longe * (1 + dt * .55)); // a névoa da abertura recua aos poucos
     cena.fog.near = veu.longe * 210 / 520 + distancia; cena.fog.far = veu.longe + distancia; // a neblina acompanha a altura do drone
