@@ -67,6 +67,13 @@ h2 { margin: 0; font-size: 1.15rem; line-height: 1.25; font-weight: 800; letter-
 
 /* o que dá para fazer onde o boneco está */
 .aqui { flex: none; display: flex; justify-content: center; gap: 8px; width: 100%; max-width: 560px; }
+.jogo-placar { flex: none; margin: 0; padding: 8px 16px; border-radius: 14px; background: var(--vidro-cheio); color: var(--letra); font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; box-shadow: var(--borda); }
+@media (max-width: 560px) { .aqui .voo-som { padding: 8px 14px; } .voo-som span { display: none; } }
+.voo-manche { flex: none; display: flex; justify-content: center; gap: 8px; width: 100%; }
+.voo-manche .chip { min-width: 50px; padding: 8px; min-height: 56px; justify-content: center; border-radius: 18px; background: var(--vidro); color: var(--letra); -webkit-backdrop-filter: var(--fosco); backdrop-filter: var(--fosco); box-shadow: var(--borda); touch-action: none; user-select: none; -webkit-user-select: none; }
+.voo-manche .chip.acelera { min-width: 128px; padding: 8px 14px; background: var(--ipe); color: var(--tinta); }
+.voando .aqui > :not(.voo-acao), .voando .jogo-placar:not(.argolas-placar), :is(.assistindo, .camera-solta) .voo-manche, .base:has(> .folha:not([hidden])) > .voo-manche { display: none; }
+.jogo-placar[hidden], :is(.assistindo, .camera-solta) .jogo-placar, .base:has(> .folha:not([hidden])) > .jogo-placar { display: none; }
 .aqui .vista-projetor { display: contents; }
 .aqui .chip { flex: 0 1 auto; min-height: 48px; padding: 8px 18px; border-radius: 16px; background: var(--vidro); color: var(--letra); -webkit-backdrop-filter: var(--fosco); backdrop-filter: var(--fosco); box-shadow: var(--borda); animation: chega .25s ease-out both; }
 .aqui .chip.principal { background: linear-gradient(168deg, rgba(46,122,216,.8), rgba(20,78,156,.74)); color: #fff; }

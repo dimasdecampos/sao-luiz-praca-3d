@@ -264,7 +264,7 @@ export function boneco(cena, chao, perfil) {
     c.alvo = eu.amigo && !destino && !fila.length ? eu.amigo.topo(mira).setY(mira.y - .28) : null;
   }
   const eu = {
-    posicao, get grupo() { return g; }, altura, perfil: p, get corpo() { return c; }, trocarCorpo() { if (novo !== usaNovo()) { vestir(); eu.andar(0); } }, amigo: null, pressa: 1, preso: 0, ia: null, // pressa, preso e ia (para onde o último aviso mandou): só nos bonecos dos outros
+    posicao, get grupo() { return g; }, altura, perfil: p, get corpo() { return c; }, trocarCorpo() { if (novo !== usaNovo()) { vestir(); eu.andar(0); } }, amigo: null, guiando: false, pressa: 1, preso: 0, ia: null, // pressa, preso e ia (para onde o último aviso mandou): só nos bonecos dos outros
     topo(v) { v.setFromMatrixPosition(c.cabeca.matrixWorld); v.y += c.alto * g.scale.y + .04; return v; }, // logo acima da cabeça (ou do chapéu), em pé, sentado ou voando
     get destino() { return voo ? depois?.slice(0, 2) || voo.ate : fim || destino || [x, z]; },
     get voando() { return !!voo; },
@@ -377,7 +377,7 @@ export function boneco(cena, chao, perfil) {
       corre += ((andando && rapido ? 1 : 0) - corre) * Math.min(1, dt * 6); // passa de andar para correr aos poucos
       if (gesto !== null) { tempoGesto += dt; if (tempoGesto >= DURA[gesto] || destino || fila.length || (gesto === 1 && assento)) gesto = null; }
       olharGente(dt); por();
-      c.quadro(dt, { fase, mexe, corre, sente: assento ? sente : 0, noChao: !!assento && assento.y - assento.chao < .3, assento: assento ? assento.y - assento.chao : 0, gesto, tg: tempoGesto }); // noChao: sentado no piso (o cinema do coreto)
+      c.quadro(dt, { fase, mexe, corre, sente: eu.guiando ? 1 : assento ? sente : 0, noChao: !eu.guiando && !!assento && assento.y - assento.chao < .3, assento: eu.guiando ? .42 : assento ? assento.y - assento.chao : 0, gesto, tg: tempoGesto }); // noChao: sentado no piso (o cinema do coreto)
     },
     remover() { semSombra(g); c.remover(); PESSOAS.delete(eu); },
   };
@@ -477,6 +477,7 @@ export function passeio(cena, { chao, obstaculos, bloqueio }, perfilInicial, aoM
     get sentado() { return !!eu.banco; }, // no banco ou no chão (ou indo sentar)
     get rumo() { return eu.grupo.rotation.y; }, // para onde o boneco está virado
     get grupo() { return eu.grupo; },
+    set guiando(sim) { eu.guiando = sim; }, // sentado num brinquedo (brinquedos.js)
     acompanhar() { eu.posicao.copy(eu.grupo.position); eu.corpo.acompanhar?.(); }, // o vídeo (video.js) pôs o boneco numa pose: o resto vai junto
     olhar: a => eu.olhar(a),
     // aparece na praça (só para mim); entrar() é que põe na sala, depois de escolher o perfil

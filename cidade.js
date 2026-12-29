@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { igreja, coreto, cruzeiro, funcaoRelevo } from './modelos.js';
 import { casario } from './casario.js';
-import { passeio, boneco, AREA, MOVEIS, ampliar, mudouChao, adiantarCaminhos, baixarCorpos } from './passeio.js';
+import { passeio, boneco, livre as passa, AREA, MOVEIS, ampliar, mudouChao, adiantarCaminhos, baixarCorpos } from './passeio.js';
 import { conversa, FRASES } from './conversa.js';
 import { painel } from './painel.js';
 import { guardado, guardar, sortear } from './perfil.js';
@@ -30,6 +30,9 @@ import { planta } from './tempo.js';
 import { corDeFoto } from './cor.js';
 import { enfeitar } from './enfeites.js';
 import { bichos, lugares } from './bichos.js';
+import { pipoca } from './pipoca.js';
+import { brinquedos } from './brinquedos.js';
+import { argolas } from './argolas.js';
 import { cameraLivre } from './camera-livre.js';
 import { gestos, GESTO } from './gestos.js';
 import { fazemSombra, sombrasDeGente } from './sombras.js';
@@ -466,7 +469,11 @@ export async function criarCidade(area, avancar = async () => {}) {
   const RC = elpidio.raio, giroC = -EIXO, noCanto = (k, r) => { const a = EIXO + Math.PI / 8 + k * Math.PI / 4; return { x: elpidio.x + Math.cos(a) * r, z: elpidio.y + Math.sin(a) * r }; };
   const lanternas = Array.from({ length: 8 }, (_, k) => noCanto(k, RC * .91 + FORA)), igr = subir.igreja;
   const vida = lugares(largo, CENTRO, EIXO, FRENTE_IGREJA), { carrinho } = vida; // pombos, cachorro e pipoqueira (bichos.js)
-  const daVida = [[carrinho, .85], [vida.cachorro, .55]].filter(([p]) => p).map(([p, r]) => ({ x: p.x, z: p.z, r })); largo.obstaculos.push(...daVida);
+  const daVida = [[carrinho, .85], [vida.cachorro, .55]].filter(([p]) => p).map(([p, r]) => ({ x: p.x, z: p.z, r }));
+  const voo = brinquedos(area, casca, { vagas: vida, livre: passa, centro: CENTRO, limites: AREA, altura: (x, z) => piso(x, z), coreto: { x: elpidio.x, z: elpidio.y, raio: elpidio.raio, topo: () => CORETO + 8 }, olhos: () => OLHOS, eu: () => eu, teclas: { has: q => teclas.has(q) }, ligado: () => !!melhoria.bichos.value,
+    aproximar: d => { const era = camera.position.distanceTo(controles.target); abertura = null; desvio.set(0, 0, 0); passo.subVectors(camera.position, controles.target).setLength(d); camera.position.copy(controles.target).add(passo); return era; } });
+  const corrida = argolas(cena, casca, { voo, centro: CENTRO, limites: AREA, chao: CORETO });
+  daVida.push(...voo.obstaculos); largo.obstaculos.push(...daVida);
   await avancar(.75, 'Acendendo os lampiões…');
   const ceu = noite({
     cena, area, renderer, ceu: { hemisferio, sol }, moverSol, filme: FILME, chao: sup,
@@ -516,9 +523,10 @@ export async function criarCidade(area, avancar = async () => {}) {
   eu.mostrar(true);
   const morros = fundo({ renderer, cena, centro: new THREE.Vector3(CENTRO.x, PLANO, CENTRO.z), longe, ceu: ceu.astros, luzes: [hemisferio, sol] });
   let animais = { outros: [], quadro() {} }, bichada = null; // os bichos, a pipoqueira e os bonecões entram depois
+  const jogoPipoca = pipoca(casca, { carrinho, aves: () => (melhoria.bichos.value && animais.pipoca) || null, eu: { posicao: eu.posicao, giro: () => eu.grupo.rotation.y, jogar: () => eu.gesto(null, 0) } });
   const osBichos = () => {
-    const antesDeles = new Set(cena.children); animais = bichos(cena, largo, CENTRO, vida, { boneco, chao: piso, noite: () => ceu.noite, filme: FILME, tapa: (vx, vz) => eu.tapa(vx, vz), gente: () => [eu.posicao, ...eu.pessoas().map(p => eu.onde(p.id)).filter(Boolean)] });
-    bichada = { tudo: cena.children.filter(o => !antesDeles.has(o)), dentro: true, moveis: [] }; for (const o of bichada.tudo) cena.remove(o); bichada.dentro = false; return bichada.tudo;
+    const antesDeles = new Set(cena.children); animais = bichos(cena, largo, CENTRO, vida, { boneco, chao: piso, noite: () => ceu.noite, filme: FILME, tapa: (vx, vz) => { if (!voo.dentro) eu.tapa(vx, vz); }, gente: () => [eu.posicao, ...eu.pessoas().map(p => eu.onde(p.id)).filter(Boolean)] });
+    voo.montar(cena); bichada = { tudo: cena.children.filter(o => !antesDeles.has(o)), dentro: true, moveis: [] }; for (const o of bichada.tudo) cena.remove(o); bichada.dentro = false; return bichada.tudo;
   };
   const mostrarBichos = () => { // desligados, não aparecem, não se mexem e ninguém esbarra neles
     const sim = !!melhoria.bichos.value, ha = largo.obstaculos.includes(daVida[0]);
@@ -652,6 +660,7 @@ export async function criarCidade(area, avancar = async () => {}) {
     // com a câmera livre, ela pode estar de um lado da porta e o boneco do outro: a igreja de fora também tapa
     const livre = livreCam.solta, laDentro = dentro && (naIgreja(eu.posicao) || livre);
     const [toque] = mira.intersectObjects([...clicaveis, largo.chao, chaoCidade, ...(laDentro ? [dentro.grupo] : []), ...(livre ? [fachada] : [])], true);
+    if (voo.dentro) return; // no aviãozinho não se anda
     const banco = acharBanco(mira.ray, toque ? toque.distance + .5 : 300, laDentro ? [...largo.bancos, ...dentro.bancos] : largo.bancos);
     if (banco) eu.sentar(banco.b, banco.u);
     else if (toque && cine.eh(toque.object)) { if (cine.perto(eu.posicao) && !livre) cine.abrir(); else eu.ir(...cine.diante); }
@@ -723,7 +732,7 @@ export async function criarCidade(area, avancar = async () => {}) {
   // pela janela Lugares: o boneco aparece lá, com a câmera atrás dele; um clarão curto cobre a troca
   const troca = novo('div', 'troca', area); troca.hidden = true; troca.addEventListener('animationend', () => { troca.hidden = true; });
   casca.lugares(paradas.map(l => ({ ...l, foto: `img/lugares/${l.foto}.webp`, ir: async () => {
-    teclas.clear(); cine.sair(); roda.fechar(); livreCam.soltar(false); abertura = null; const rumo = await l.por(); if (rumo === undefined) return;
+    teclas.clear(); voo.descer(); cine.sair(); roda.fechar(); livreCam.soltar(false); abertura = null; const rumo = await l.por(); if (rumo === undefined) return;
     troca.hidden = false; desvio.set(0, 0, 0); controles.target.copy(eu.posicao).setY(eu.posicao.y + OLHOS); camera.position.copy(controles.target).add(v.set(-Math.sin(rumo) * 7, 1.6, -Math.cos(rumo) * 7).multiplyScalar(Math.max(1, livreCam.vezes * .5))); // com lente fechada, mais longe
   } })));
   let video = null, gravando = false; // video.js
@@ -814,6 +823,13 @@ export async function criarCidade(area, avancar = async () => {}) {
     eu.ir(eu.posicao.x + frente.x * f * 2.5, eu.posicao.z + frente.z * f * 2.5, { teclado: true, correr: teclas.has('correr') });
   }
   let dtTeclas = 0;
+  // dirigindo ou voando: a câmera se põe atrás do brinquedo, baixa, e faz a curva junto com ele. Quem arrasta olha em volta, e ela volta depois
+  const emVolta = new THREE.Spherical(), daMira = new THREE.Vector3();
+  function atrasDoBrinquedo(dt) {
+    emVolta.setFromVector3(daMira.subVectors(camera.position, controles.target)); const falta = voo.em.rumo + Math.PI - emVolta.theta;
+    emVolta.theta += Math.atan2(Math.sin(falta), Math.cos(falta)) * (1 - Math.exp(-dt * 5)); emVolta.phi += ((voo.voa ? 1.3 : 1.2) - emVolta.phi) * (1 - Math.exp(-dt * 3));
+    camera.position.copy(controles.target).add(daMira.setFromSpherical(emVolta));
+  }
 
   const v = new THREE.Vector3(), passo = new THREE.Vector3();
   let antes = 0, distancia = 9;
@@ -838,8 +854,8 @@ export async function criarCidade(area, avancar = async () => {}) {
       }
     }
     ceu.quadro(t, camera);
-    dtTeclas = dt; if (teclas.size && !livreCam.solta) { cine.sair(); andarComTeclas(); }
-    if (!fita) eu.andar(dt); if (melhoria.bichos.value) animais.quadro(dt, !!fita); igrejaQuadro(dt); sombraDeGente(eu.posicao);
+    dtTeclas = dt; if (teclas.size && !livreCam.solta && !voo.dentro) { cine.sair(); andarComTeclas(); }
+    if (!fita) eu.andar(dt); if (melhoria.bichos.value) animais.quadro(dt, !!fita); if (!fita) { jogoPipoca.quadro(dt); voo.quadro(dt, livreCam.solta); corrida.quadro(dt); } igrejaQuadro(dt); sombraDeGente(eu.posicao);
     if (gravando && fita) { // o vídeo do que foi filmado ao vivo: a câmera e o boneco refazem o caminho anotado
       const longe = fita.por(segundo); eu.acompanhar(); cena.fog.far = longe; cena.fog.near = Math.max(longe * .4, longe - 310);
       antesDaLente(); copas(); morros.quadro(camera); renderer.render(cena, camera); especiais.quadro(camera); fita.circulo.desenhar(segundo, camera); return;
@@ -868,6 +884,7 @@ export async function criarCidade(area, avancar = async () => {}) {
     }
     // andando, a câmera vai sozinha para trás do boneco, olhando para onde ele vai (menos andando de ré)
     else if (livreCam.solta) livreCam.quadro(dt, teclas);
+    else if (voo.dentro) { if (!arrastando && t - soltou > 1500) atrasDoBrinquedo(dt); }
     else if (eu.movendo && !teclas.has('t') && !arrastando && t - soltou > 1500) {
       const az = Math.atan2(camera.position.x - controles.target.x, camera.position.z - controles.target.z), quer = eu.rumo + Math.PI;
       girar(Math.atan2(Math.sin(quer - az), Math.cos(quer - az)) * Math.min(1, dt * 2.2));
@@ -879,7 +896,8 @@ export async function criarCidade(area, avancar = async () => {}) {
       if (eu.movendo && !arrastando) desvio.multiplyScalar(Math.exp(-dt * 3)); // andou: a câmera volta para ele
       passo.copy(eu.posicao).add(desvio).sub(v.set(CENTRO.x, 0, CENTRO.z)).setY(0).clampLength(0, 92).add(v); // não sai da praça
       desvio.subVectors(passo, eu.posicao).setY(0); const h = piso(passo.x, passo.z), solo = Number.isFinite(h) ? h : largo.altura(passo.x, passo.z);
-      passo.setY(desvio.lengthSq() > .01 ? Math.max(eu.posicao.y + OLHOS, solo + .5) : eu.posicao.y + OLHOS).sub(controles.target).multiplyScalar(Math.min(1, dt * 6));
+      passo.setY(desvio.lengthSq() > .01 ? Math.max(eu.posicao.y + OLHOS, solo + .5) : eu.posicao.y + OLHOS).sub(controles.target);
+      if (voo.dentro) { const k = 1 - Math.exp(-dt * 16); passo.set(passo.x * k, passo.y * (1 - Math.exp(-dt * 7)), passo.z * k); } else passo.multiplyScalar(Math.min(1, dt * 6)); // no brinquedo ela não fica para trás, e o degrau da guia não dá tranco
       controles.target.add(passo); camera.position.add(passo);
     }
     // modo drone: afastar (pinça ou scroll) sobe até 140 m, e a câmera vai se inclinando para o chão conforme sobe

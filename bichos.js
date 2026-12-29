@@ -22,7 +22,8 @@ export function lugares(largo, centro, eixo, { a, c, dentro: [ix, iz] }) {
   const carrinho = { x: px - ix * (guia + .85), z: pz - iz * (guia + .85), folga: 1.5, giro: Math.atan2(-ix, -iz) }; usados.push(carrinho);
   const cachorro = achar(-.75, 9.6, .7);
   const pousos = [[1.9, 11], [-1.5, 12], [3, 12], [-2.4, 17], [.35, 19]].map(([a, r]) => achar(a, r, 1.1)).filter(Boolean);
-  return { carrinho, cachorro, pousos };
+  const aviao = achar(2.5, 14, 2), carro = achar(2.75, 14, 1.2); // os brinquedos (brinquedos.js)
+  return { carrinho, cachorro, pousos, aviao, carro };
 }
 
 const mat = cor => new THREE.MeshLambertMaterial({ color: cor });
@@ -31,7 +32,7 @@ const bola = (a, b, c) => new THREE.SphereGeometry(1, 10, 8).scale(a, b, c);
 
 // boneco: função que cria um (passeio.js); gente(): posições de quem está na praça; noite(): 0 a 1
 export function bichos(cena, largo, centro, { carrinho, cachorro, pousos }, { boneco, chao, gente, noite, tapa, filme }) {
-  const quadros = []; let naFita = false; // no vídeo, os cachorros e os bonecões refazem o que foi filmado (video.js)
+  const quadros = []; let comida = null, naFita = false; // no vídeo, os cachorros e os bonecões refazem o que foi filmado (video.js)
 
   if (carrinho) {
     const g = new THREE.Group(), { x, z } = carrinho; g.position.set(x, chao(x, z), z); g.rotation.y = carrinho.giro;
@@ -74,35 +75,65 @@ export function bichos(cena, largo, centro, { carrinho, cachorro, pousos }, { bo
     // só no calçamento: a mureta e a terra dos canteiros são mais altas que o piso, e ali o pombo ficava enterrado até a barriga
     const r = Math.random, pisa = (x, z) => { if (largo.bloqueio(x, z)) return false; for (let a = 0; a < 6.28; a += .785) if (largo.bloqueio(x + Math.cos(a) * .3, z + Math.sin(a) * .3)) return false; return true; };
     const em = p => { for (let n = 0; n < 20; n++) { const a = r() * 6.28, d = Math.sqrt(r()) * 1.5, x = p.x + Math.cos(a) * d, z = p.z + Math.sin(a) * d; if (pisa(x, z)) return [x, z]; } return [p.x, p.z]; };
-    const bandos = [0, 1].map(b => ({ pouso: b })), aves = Array.from({ length: N }, (_, i) => { const bando = bandos[i % 2], [x, z] = em(pousos[bando.pouso]); return { bando, x, z, y: chao(x, z), giro: r() * 6.28, bica: r() * 5, anda: 0, voo: null }; });
+    const bandos = [0, 1].map(b => ({ pouso: b })), aves = Array.from({ length: N }, (_, i) => { const bando = bandos[i % 2], [x, z] = em(pousos[bando.pouso]); return { bando, x, z, y: chao(x, z), giro: r() * 6.28, bica: r() * 5, anda: 0, voo: null, grao: null, come: 0, so: 0 }; });
+    // a pipoca do jogo (pipoca.js): cada grão cai no calçamento, um pombo o escolhe e vai até ele, andando ou num voo curto
+    const MAX = 90, graos = [], milhos = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(.032, 0), mat('#fbf0c8'), MAX); milhos.frustumCulled = false; milhos.count = 0; cena.add(milhos);
+    comida = {
+      ativa: false, medo: 2.3, comeu: 0, dormem: () => noite() >= .6, sobra: () => graos.length > 0,
+      limpar() { graos.length = 0; for (const a of aves) { a.grao = null; a.come = 0; } },
+      jogar(p, giro) { // um punhado, uns dois metros à frente
+        let n = 0;
+        for (let k = 0; k < 6 && graos.length < MAX; k++) for (let v = 0; v < 8; v++) {
+          const a = giro + (r() - .5) * 1.1, d = 1.7 + r() * 1.5, x = p.x + Math.sin(a) * d, z = p.z + Math.cos(a) * d, y = chao(x, z);
+          if (!pisa(x, z) || Math.abs(y - p.y) > .6) continue;
+          graos.push({ x, z, y: y + .03, de: [p.x, p.y + 1.15, p.z], t: -k * .03, dono: null }); n++; break;
+        }
+        return n;
+      },
+    };
+    const voar = (a, x, z, dura, alto, t = 0) => { a.voo = { de: [a.x, a.y, a.z], para: [x, chao(x, z), z], t, dura, alto }; if (a.grao) a.grao.dono = null; a.grao = null; a.come = 0; };
+    const atrasDoGrao = (a, dt) => { // devolve a inclinação do corpo, ou null se não há pipoca para ele
+      if (a.grao && !graos.includes(a.grao)) a.grao = null;
+      if (!a.grao) { let menor = 45; for (const g of graos) { const d = Math.hypot(g.x - a.x, g.z - a.z); if (g.t >= .55 && !g.dono && d < menor) { menor = d; a.grao = g; } } if (a.grao) a.grao.dono = a; }
+      const g = a.grao; if (!g) return null; a.so = 0; a.anda = 0;
+      const dx = g.x - a.x, dz = g.z - a.z, d = Math.hypot(dx, dz); if (d > .01) a.giro = Math.atan2(dx, dz);
+      if (d < .2) { a.come += dt; if (a.come > .45) { graos.splice(graos.indexOf(g), 1); a.grao = null; a.come = 0; comida.comeu++; } return Math.sin(Math.min(1, a.come / .45) * Math.PI) * .85; }
+      const passo = Math.min(1.15 * dt, d - .17), nx = a.x + dx / d * passo, nz = a.z + dz / d * passo;
+      if (d > 4 || !pisa(nx, nz)) { const [x, z] = d > 4 ? em(g) : [g.x, g.z]; voar(a, x, z, .8 + d * .13, .5 + d * .14, -r() * .4); return 0; } // longe, ou com um canteiro no caminho
+      a.x = nx; a.z = nz; a.y = chao(nx, nz); return Math.sin(t * 18) * .06;
+    };
     const o = new THREE.Object3D(), asa = new THREE.Object3D(); o.rotation.order = 'YXZ'; let t = 0;
     quadros.push(dt => {
-      const visivel = noite() < .6; corpos.visible = asas.visible = visivel; if (!visivel) return; // de noite dormem
+      const visivel = noite() < .6; corpos.visible = asas.visible = milhos.visible = visivel; if (!visivel) return; // de noite dormem
       t += dt; const pessoas = [...gente(), latas.solto, ...gigantes.onde]; // o cachorro que passeia e os bonecões também espantam os pombos
       for (const b of bandos) {
         if (aves.some(a => a.bando === b && (a.voo || false))) continue;
-        if (!aves.some(a => a.bando === b && pessoas.some(p => Math.hypot(p.x - a.x, p.z - a.z) < 2.3 && Math.abs(p.y - a.y) < 1.5))) continue;
+        if (!aves.some(a => a.bando === b && pessoas.some((p, i) => Math.hypot(p.x - a.x, p.z - a.z) < (comida.ativa && !i ? comida.medo : 2.3) && Math.abs(p.y - a.y) < 1.5))) continue;
         // assustou: o bando vai para o pouso livre mais longe das pessoas
         const longe = i => Math.min(99, ...pessoas.map(p => Math.hypot(p.x - pousos[i].x, p.z - pousos[i].z))), opcoes = pousos.map((_, i) => i).filter(i => bandos.every(c => c.pouso !== i));
         if (!opcoes.length) continue;
         b.pouso = opcoes.sort((i, j) => longe(j) - longe(i))[0];
-        for (const a of aves) if (a.bando === b) { const [x, z] = em(pousos[b.pouso]); a.voo = { de: [a.x, a.y, a.z], para: [x, chao(x, z), z], t: -r() * .35, dura: 2.2 + r() * .9 + Math.hypot(x - a.x, z - a.z) * .06, alto: 5.5 + r() * 2.5 }; }
+        for (const a of aves) if (a.bando === b) { const [x, z] = em(pousos[b.pouso]); voar(a, x, z, 2.2 + r() * .9 + Math.hypot(x - a.x, z - a.z) * .06, 5.5 + r() * 2.5, -r() * .35); }
       }
       aves.forEach((a, i) => {
-        let bate = 0, inclina = 0;
+        let bate = 0, inclina = 0, bico = null;
         if (a.voo) {
           const v = a.voo; v.t += dt; const k = Math.min(1, Math.max(0, v.t / v.dura)), e = k * k * (3 - 2 * k);
           a.x = v.de[0] + (v.para[0] - v.de[0]) * e; a.z = v.de[2] + (v.para[2] - v.de[2]) * e; a.y = v.de[1] + (v.para[1] - v.de[1]) * e + v.alto * Math.sin(Math.PI * k ** .75);
           if (k > 0) { a.giro = Math.atan2(v.para[0] - v.de[0], v.para[2] - v.de[2]); bate = Math.sin(t * (k > .8 ? 22 : 30) + i) * .95; inclina = -.35 * Math.cos(Math.PI * k); } if (k >= 1) a.voo = null;
-        } else if (a.anda > 0) { // uns passinhos, sem sair de perto do pouso
+        } else if (graos.length && (bico = atrasDoGrao(a, dt)) !== null) inclina = bico;
+        else if (Math.hypot(a.x - pousos[a.bando.pouso].x, a.z - pousos[a.bando.pouso].z) > 2.4 && (a.so += dt) > 4) { const [x, z] = em(pousos[a.bando.pouso]); a.so = 0; voar(a, x, z, 1.8 + r(), 2.5 + r(), -r() * .5); } // acabou a pipoca: volta ao pouso
+        else if (a.anda > 0) { // uns passinhos, sem sair de perto do pouso
           a.anda -= dt; const nx = a.x + Math.sin(a.giro) * .35 * dt, nz = a.z + Math.cos(a.giro) * .35 * dt, p = pousos[a.bando.pouso];
           if (Math.hypot(nx - p.x, nz - p.z) < 1.8 && pisa(nx, nz)) { a.x = nx; a.z = nz; a.y = chao(nx, nz); } else a.giro += 2.6; inclina = Math.sin(t * 16 + i) * .06;
         } else { a.bica -= dt; if (a.bica < 0) { a.bica = 1 + r() * 4; if (r() < .6) { a.anda = .6 + r() * 1.4; a.giro += (r() - .5) * 2.4; } } else if (a.bica < .7) inclina = Math.sin((.7 - a.bica) / .7 * Math.PI * 2) ** 2 * .85; } // bicando o chão
         o.position.set(a.x, a.y, a.z); o.rotation.set(inclina, a.giro, 0); o.scale.setScalar(1.15); o.updateMatrix(); corpos.setMatrixAt(i, o.matrix);
         for (const l of [0, 1]) { asa.position.set(0, .165, .02); asa.rotation.set(0, l ? Math.PI : 0, bate); asa.scale.set(1, 1, 1).multiplyScalar(bate ? 1 : 0.0001); if (l) asa.rotation.set(Math.PI, 0, 0), asa.rotation.set(0, Math.PI, bate); asa.updateMatrix(); asa.matrix.premultiply(o.matrix); asas.setMatrixAt(i * 2 + l, asa.matrix); }
       });
+      graos.forEach((g, i) => { g.t += dt; const k = Math.min(1, Math.max(0, g.t / .55)); o.position.set(g.de[0] + (g.x - g.de[0]) * k, g.de[1] + (g.y - g.de[1]) * k + Math.sin(Math.PI * k) * .45, g.de[2] + (g.z - g.de[2]) * k); o.rotation.set(g.x * 9, g.z * 9, 0); o.scale.setScalar(1); o.updateMatrix(); milhos.setMatrixAt(i, o.matrix); });
+      milhos.count = graos.length; milhos.instanceMatrix.needsUpdate = true;
       corpos.instanceMatrix.needsUpdate = asas.instanceMatrix.needsUpdate = true;
     });
   }
-  return { outros: [...latas.outros, ...gigantes.outros], quadro(dt, fita = false) { naFita = fita; for (const f of quadros) f(dt); } };
+  return { outros: [...latas.outros, ...gigantes.outros], pipoca: comida, quadro(dt, fita = false) { naFita = fita; for (const f of quadros) f(dt); } };
 }
