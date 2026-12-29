@@ -1,7 +1,7 @@
 // Dirigir inclinando o celular, com um botão só para acelerar. Sem o sensor (computador, ou quem não deu licença), entram as setas na tela; o teclado vale sempre.
 import { rotular } from './icones.js';
 
-const GRAU = Math.PI / 180, FOLGA = 4 * GRAU, CHEIO = 26 * GRAU, FOLGA_BICO = 5 * GRAU, CHEIO_BICO = 20 * GRAU, QUIETA = 3 * GRAU, PERTO = 9 * GRAU; // para subir e descer basta inclinar menos do que para virar
+const GRAU = Math.PI / 180, FOLGA = 4 * GRAU, CHEIO = 26 * GRAU, FOLGA_BICO = 5 * GRAU, CHEIO_BICO = 20 * GRAU, QUIETA = 3 * GRAU; // para subir e descer basta inclinar menos do que para virar
 const curva = (a, folga = FOLGA, cheio = CHEIO) => { const m = Math.abs(a); return m < folga ? 0 : Math.sign(a) * Math.min(1, (m - folga) / (cheio - folga)); };
 
 export function manche(casca, teclas) {
@@ -26,7 +26,7 @@ export function manche(casca, teclas) {
       if (agora - mao.t < 350 && agora - comeco < 1500) return; zero = [r, p]; antes = agora;
     }
     const dt = Math.min(.1, (agora - antes) / 1000), k = 1 - Math.exp(-dt * 14), q = p - zero[1]; antes = agora; rola += (r - zero[0] - rola) * k; bico += (Math.atan2(Math.sin(q), Math.cos(q)) - bico) * k; // sem o tremor da mão
-    if (Math.abs(rola) < PERTO && Math.abs(bico) < PERTO) { const d = 1 - Math.exp(-dt / 7); zero[0] += rola * d; zero[1] += bico * d; } // a mão cansa e escorrega: o reto vai atrás, bem devagar
+    if (Math.abs(rola) < FOLGA && Math.abs(bico) < FOLGA_BICO) { const d = 1 - Math.exp(-dt / 7); zero[0] += rola * d; zero[1] += bico * d; } // a mão cansa e escorrega: o reto vai atrás, bem devagar, e só dentro da folga; se valesse também na curva, a pessoa inclinaria mais para compensar e o reto fugiria
   };
   const botoes = () => { B.e.hidden = B.d.hidden = sente; B.f.hidden = B.t.hidden = sente || !ar; B.re.hidden = B.turbo.hidden = ar; B.reto.hidden = !sente; };
   addEventListener('keydown', ev => { if (ev.code !== 'Space' || caixa.hidden || ev.target.closest?.('input, textarea, button')) return; ev.preventDefault(); preso.add(ar ? 'acelera' : 'turbo'); });
