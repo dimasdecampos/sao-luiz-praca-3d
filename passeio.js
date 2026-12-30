@@ -224,9 +224,9 @@ const anel = (cena, r1, r2, cor) => {
 };
 
 // um boneco que anda: o meu e o de cada pessoa na sala. chao(x, z): altura do piso; perfil: corpo, cores, chapéu e tema (perfil.js)
-// alguém foi atingido em (x, z), a menos de r metros, com a velocidade (vx, vz): cai longe, levanta e volta para onde estava. Devolve quantos caíram
+// alguém foi atingido em (x, z), a menos de r metros, com a velocidade (vx, vz): cai longe, levanta e volta para onde estava. Devolve quantos atingiu; o xerife conta, mas fica de pé
 export function derrubar(x, z, r, vx, vz, menos) {
-  let n = 0; for (const o of PESSOAS) { if (o.posicao === menos || o.voando || !o.grupo.visible || Math.hypot(o.posicao.x - x, o.posicao.z - z) > r) continue; const de = [o.posicao.x, o.posicao.z]; if (o.tapa(vx, vz)) o.ir(...de); n++; }
+  let n = 0; for (const o of PESSOAS) { if (o.posicao === menos || o.voando || !o.grupo.visible || Math.hypot(o.posicao.x - x, o.posicao.z - z) > r) continue; const de = [o.posicao.x, o.posicao.z]; if (o.perfil.xerife !== 1 && o.tapa(vx, vz)) o.ir(...de); n++; }
   return n;
 }
 export function boneco(cena, chao, perfil) {
