@@ -5,6 +5,7 @@ import { rotular } from './icones.js';
 
 const VOLTA = 8, RAIO = 1.9, MARGEM = 10, CHAVE = 'praca-argolas-recorde';
 const ler = () => { try { return Number(localStorage.getItem(CHAVE)) || 0; } catch { return 0; } };
+export const completou = () => ler() > 0; // já passou por todas alguma vez neste aparelho: é o que libera virar bonecão (gigante.js)
 const gravar = n => { try { localStorage.setItem(CHAVE, n); } catch { /* sem guardar, o jogo segue */ } };
 const tempo = s => `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, '0').replace('.', ',')}`;
 
@@ -46,7 +47,7 @@ export function argolas(cena, casca, { voo, centro, limites, chao }) {
         const a = v.subVectors(antes, alvo).dot(n), b = v.subVectors(p, alvo).dot(n);
         if (a * b <= 0 && a !== b && v.lerpVectors(antes, p, a / (a - b)).distanceTo(alvo) < RAIO + .35) {
           pondo(malhas[3], vez); estouro = .5; vez++;
-          if (vez === pontos.length) { const velho = ler(), s = Math.round(relogio * 10) / 10, melhor = !velho || s < velho; if (melhor) gravar(s); parar(); malhas[3].visible = true; dizer(`Todas as argolas em ${tempo(s)}! ${melhor ? 'É o seu recorde.' : `Seu recorde é ${tempo(velho)}.`}`, 10); }
+          if (vez === pontos.length) { const velho = ler(), s = Math.round(relogio * 10) / 10, melhor = !velho || s < velho; if (melhor) gravar(s); parar(); malhas[3].visible = true; dizer(`Todas as argolas em ${tempo(s)}! ${melhor ? 'É o seu recorde.' : `Seu recorde é ${tempo(velho)}.`}${velho ? '' : ' Você liberou os bonecões: desça e abra Mais, Ser um bonecão!'}`, velho ? 10 : 16); }
           else arrumar();
         }
         antes.copy(p);

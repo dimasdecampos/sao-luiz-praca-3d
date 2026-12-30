@@ -248,7 +248,7 @@ export function boneco(cena, chao, perfil) {
   // um passo de (x, z) para (nx, nz) só vale sem desnível maior que um degrau e sem entrar num obstáculo (quem já está dentro pode sair)
   const pode = (nx, nz) => { if (!(Math.abs(altura(nx, nz) - altura(x, z)) <= DEGRAU)) return false; const i = invade(nx, nz); return i < .03 || i <= invade(x, z); };
   const posicao = new THREE.Vector3();
-  const por = () => { posicao.set(x, assento ? assento.chao : altura(x, z), z); g.position.copy(posicao); };
+  const por = () => { posicao.set(x, assento ? assento.chao : altura(x, z), z); g.position.copy(posicao); if (eu.oculto) g.position.y -= 60; }; // dentro de um bonecão, o corpo fica guardado embaixo do chão
 
   const aj = (px, pz) => ajustar(px, pz, posicao);
   const tapa = [0, 0];
@@ -289,8 +289,8 @@ export function boneco(cena, chao, perfil) {
     c.alvo = eu.amigo && !destino && !fila.length ? eu.amigo.topo(mira).setY(mira.y - .28) : null;
   }
   const eu = {
-    posicao, get grupo() { return g; }, altura, perfil: p, get corpo() { return c; }, trocarCorpo() { if (novo !== usaNovo()) { vestir(); eu.andar(0); } }, amigo: null, filme: null, meu: false, falaDe: 0, falaAte: 0, guiando: false, pressa: 1, preso: 0, ia: null, // pressa, preso e ia (para onde o último aviso mandou): só nos bonecos dos outros
-    topo(v) { v.setFromMatrixPosition(c.cabeca.matrixWorld); v.y += c.alto * g.scale.y + .04; return v; }, // logo acima da cabeça (ou do chapéu), em pé, sentado ou voando
+    posicao, get grupo() { return g; }, altura, perfil: p, get corpo() { return c; }, trocarCorpo() { if (novo !== usaNovo()) { vestir(); eu.andar(0); } }, amigo: null, filme: null, meu: false, falaDe: 0, falaAte: 0, gigante: null, oculto: 0, guiando: false, pressa: 1, preso: 0, ia: null, // pressa, preso e ia (para onde o último aviso mandou): só nos bonecos dos outros
+    topo(v) { if (eu.oculto) { v.copy(posicao); v.y += eu.oculto; return v; } v.setFromMatrixPosition(c.cabeca.matrixWorld); v.y += c.alto * g.scale.y + .04; return v; }, // logo acima da cabeça (ou do chapéu), em pé, sentado ou voando
     get destino() { return voo ? depois?.slice(0, 2) || voo.ate : fim || destino || [x, z]; },
     get voando() { return !!voo; },
     get movendo() { return !!destino || fila.length > 0; },
@@ -307,7 +307,7 @@ export function boneco(cena, chao, perfil) {
     // levou uma mãozada de bonecão: sai voando e cai longe (devolve { de, ate }); sem lugar livre para cair, só é empurrado (vx, vz em m/s)
     // e escorrega até parar. Quem está sentado não sai do banco
     tapa(vx, vz) {
-      if (modo || voo) return null;
+      if (modo || voo || eu.gigante) return null;
       const de = [x, z], ate = queda(altura, x, z, vx, vz); if (ate) { this.voar(de, ate); return { de, ate }; }
       tapa[0] = vx; tapa[1] = vz; destino = fim = null; rota = []; return null;
     },
@@ -450,7 +450,7 @@ export function passeio(cena, { chao, obstaculos, bloqueio }, perfilInicial, aoM
   const gente = new Map(); // id → boneco
   // troca o boneco por outro com o visual novo, no mesmo lugar e virado para o mesmo lado
   const refazer = (velho, novo) => {
-    const b = visitante(novo); b.meu = velho.meu; b.falaDe = velho.falaDe; b.falaAte = velho.falaAte; velho.remover(); // o velho sai antes, para o novo não ser empurrado por ele
+    const b = visitante(novo); b.meu = velho.meu; b.falaDe = velho.falaDe; b.falaAte = velho.falaAte; b.gigante = velho.gigante; b.oculto = velho.oculto; velho.remover(); // o velho sai antes, para o novo não ser empurrado por ele
     b.colocar(velho.posicao.x, velho.posicao.z); b.grupo.rotation.y = velho.grupo.rotation.y; b.olhar(velho.grupo.rotation.y);
     b.grupo.visible = velho.grupo.visible; return b;
   };
@@ -461,7 +461,7 @@ export function passeio(cena, { chao, obstaculos, bloqueio }, perfilInicial, aoM
   const mesmoBanco = (a, b) => !!a && a.trilho.at(-1).every((n, i) => Math.abs(n - b.trilho.at(-1)[i]) < .05);
   let espera = null; // montando um vídeo: id → último aviso (null: saiu), para ninguém pular no meio da cena
   const recebe = {
-    estado: () => ({ de: eu.origem, para: eu.destino, perfil, banco: eu.banco, sentado: eu.sentado, filme: filme.estado() }),
+    estado: () => ({ de: eu.origem, para: eu.destino, perfil, banco: eu.banco, sentado: eu.sentado, filme: filme.estado(), ...(eu.gigante && { gigante: eu.gigante }) }),
     filme: f => filme.receber(f),
     chegou(id, e) {
       filme.receber(e.filme); if (espera) { espera.set(id, e); return; }
@@ -470,6 +470,7 @@ export function passeio(cena, { chao, obstaculos, bloqueio }, perfilInicial, aoM
       if (!p) { p = visitante(novo); gente.set(id, p); mudou = true; }
       else if (visual(p.perfil) !== visual(novo)) { p = refazer(p, novo); gente.set(id, p); mudou = true; }
       else if (p.perfil.nome !== novo.nome) { p.perfil.nome = novo.nome; mudou = true; }
+      p.gigante = e.gigante === 'joao' || e.gigante === 'maria' ? e.gigante : null;
       const banco = bancoValido(e.banco);
       if (banco && mesmoBanco(p.banco, banco)) { /* já está nele, ou indo */ }
       else if (banco && e.sentado === true) p.sentarJa(banco);
@@ -509,7 +510,17 @@ export function passeio(cena, { chao, obstaculos, bloqueio }, perfilInicial, aoM
     for (const [id, p] of gente) if (p.banco && entre(p.banco, eu.banco) < VAGA * .7 && (p.sentado === eu.sentado ? rede.id > id : p.sentado)) { sentarEm(...meuBanco); return; }
   }
 
+  // quem está dentro do bonecão, na mesma conta em todos os aparelhos: [id, boneco] ou null
+  const noGigante = qual => { let quem = eu.gigante === qual ? [rede.id, eu] : null; for (const g of gente) if (g[1].gigante === qual && (!quem || g[0] < quem[0])) quem = g; return quem; };
   return {
+    get gigante() { return eu.gigante; }, set gigante(qual) { eu.gigante = qual; alvo.visible = false; rede.avisar(); },
+    donoDe(qual) { const q = noGigante(qual); return q && q[1] !== eu ? q[0] : null; }, // outra pessoa, se houver
+    // quem carrega cada bonecão: { joao, maria }, cada um { id, posicao, rumo } ou null. altos: a altura deles ({ joao, maria }), ou null se não estão na praça (aí se vê o boneco mesmo)
+    donos(altos) {
+      eu.oculto = 0; for (const p of gente.values()) p.oculto = 0; const r = {};
+      for (const qual of ['joao', 'maria']) { const q = altos && noGigante(qual); if (q) q[1].oculto = altos[qual]; r[qual] = q ? { id: q[0], posicao: q[1].posicao, rumo: q[1].grupo.rotation.y } : null; }
+      return r;
+    },
     // o vídeo (video.js): os bonecos das outras pessoas; congelar(true) segura os avisos da rede até congelar(false)
     outros: () => [...gente.values()].map(p => ({ grupo: p.grupo, depois() { p.posicao.copy(p.grupo.position); p.corpo.acompanhar?.(); } })),
     congelar(sim) { if (sim) { espera ||= new Map(); return; } const avisos = espera || []; espera = null; for (const [id, e] of avisos) if (e) recebe.chegou(id, e); else recebe.saiu(id); },
