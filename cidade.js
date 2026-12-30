@@ -8,6 +8,7 @@ import { passeio, boneco, derrubar, livre as passa, AREA, MOVEIS, ampliar, mudou
 import { conversa, FRASES } from './conversa.js';
 import { painel } from './painel.js';
 import { guardado, guardar, sortear } from './perfil.js';
+import { opcaoXerife } from './xerife.js';
 import { praca as montarPraca, CENTRO, POLICIA, EIXO, FRENTE_IGREJA } from './praca.js';
 import { escadas } from './escadas.js';
 import { entorno, lotes, TIRADAS, dentro as naPlanta } from './entorno.js';
@@ -520,9 +521,9 @@ export async function criarCidade(area, avancar = async () => {}) {
   clicaveis.push(cine.grupo, expo.grupo, regua.grupo);
   const eu = passeio(cena, { chao: piso, obstaculos: largo.obstaculos, bloqueio: largo.barra }, guardado() || sortear(), () => { ui.listar(); papo.listar(); },
     (id, n, texto, privado) => { if (n === GESTO + GIRO) { const g = gigantes?.dentro && ['joao', 'maria'].find(q => eu.donoDe(q) === id); if (g) gigantes.girar(g, true); return; } if (n >= GESTO) { if (!ui.mudo(id)) eu.gesto(id, n - GESTO); return; } if (!ui.mudo(id) && (texto || FRASES[n])) papo.falou(id, n, texto, privado); }, cine);
-  const papo = conversa(area, nomes, { topo: eu.topo, dizer: eu.dizer, falando: eu.falando, nome: id => (id === null ? eu.perfil.nome : eu.pessoas().find(p => p.id === id)?.nome), doca: casca, sozinho: () => ui.chamar(), pessoas: eu.pessoas, segredo: eu.segredo });
+  const papo = conversa(area, nomes, { topo: eu.topo, dizer: eu.dizer, falando: eu.falando, nome: id => (id === null ? eu.perfil.nome : eu.pessoas().find(p => p.id === id)?.nome), doca: casca, sozinho: () => ui.chamar(), pessoas: eu.pessoas, segredo: eu.segredo, denunciar: eu.denunciar });
   let editando = false;
-  const ui = painel(area, nomes, eu, { editando: sim => editar(sim), entrou: () => eu.entrar(), doca: casca, privado: id => papo.com(id) }); casca.opcao('info', 'Dados do mapa', 'De onde vieram as ruas e as casas', mostrarCreditos); if (GRAVAR) painelDeMelhorias(casca);
+  const ui = painel(area, nomes, eu, { editando: sim => editar(sim), entrou: () => eu.entrar(), doca: casca, privado: id => papo.com(id), denunciar: id => papo.denunciar(id) }); opcaoXerife(casca, () => eu.xerife()); casca.opcao('info', 'Dados do mapa', 'De onde vieram as ruas e as casas', mostrarCreditos); if (GRAVAR) painelDeMelhorias(casca);
   eu.mostrar(true);
   const morros = fundo({ renderer, cena, centro: new THREE.Vector3(CENTRO.x, PLANO, CENTRO.z), longe, ceu: ceu.astros, luzes: [hemisferio, sol] });
   let animais = { outros: [], quadro() {} }, bichada = null, gigantes = null, horaDaFita = 5; // os bichos, a pipoqueira e os bonecões entram depois; no filme, o relógio dos bonecões é o da gravação

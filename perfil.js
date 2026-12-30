@@ -50,9 +50,11 @@ export function limparPerfil(p) {
     barba: sexo || crianca ? 0 : indice(p.barba, BARBAS.length),
     acessorio: indice(p.acessorio, ACESSORIOS.length),
     chapeu: indice(p.chapeu, CHAPEUS.length),
-    tema,
+    tema, ...(p.xerife === 1 && { xerife: 1 }), // só do administrador (xerife.js): o que vem da sala, sala.js confere com o banco
   };
 }
+// o traje de xerife por cima do visual da pessoa: ficam o corpo, o cabelo, a barba e os óculos
+export const trajeDeXerife = p => ({ ...p, tema: 1, roupa: 0, camisa: '#efe3c8', estampa: 0, baixo: 0, saia: 0, calca: '#46362c', estampaBaixo: 0, calcado: 1, chapeu: 3, acessorio: p.acessorio === 3 ? 0 : p.acessorio });
 
 export function sortear() {
   const sexo = Math.random() < .5 ? 1 : 0, n = l => Math.floor(Math.random() * l.length), talvez = (chance, l) => (Math.random() < chance ? sorte(l) : 0);
@@ -64,8 +66,8 @@ export function sortear() {
 }
 
 const CHAVE = 'jogo3d-perfil';
-export const guardado = () => { try { const t = localStorage.getItem(CHAVE); return t ? limparPerfil(JSON.parse(t)) : null; } catch { return null; } };
-export const guardar = p => { try { localStorage.setItem(CHAVE, JSON.stringify(p)); } catch { /* navegação privada: vale só nesta visita */ } };
+export const guardado = () => { try { const t = localStorage.getItem(CHAVE); return t ? limparPerfil({ ...JSON.parse(t), xerife: 0 }) : null; } catch { return null; } };
+export const guardar = p => { try { localStorage.setItem(CHAVE, JSON.stringify({ ...p, xerife: undefined })); } catch { /* navegação privada: vale só nesta visita */ } };
 
 // confere o apelido digitado: { texto } ou { erro }
 export const conferirNome = t => (t.trim() ? conferir(t, MAX_NOME) : { texto: '' });

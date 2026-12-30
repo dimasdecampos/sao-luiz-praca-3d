@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { sala } from './sala.js';
 import { fazSombra, semSombra } from './sombras.js';
 import { limparPerfil } from './perfil.js';
+import { comTraje } from './xerife.js';
 import { carregar, corpoNovo, NO_AR, QUIQUE, VOO, DURA } from './corpo.js';
 import { corpoAntigo } from './corpo-antigo.js';
 import { melhoria, aoMudar as aoTrocarMelhoria } from './melhorias.js';
@@ -442,7 +443,7 @@ function bancoValido(b) {
 export function passeio(cena, { chao, obstaculos, bloqueio }, perfilInicial, aoMudar, aoFalar, filme) {
   OBSTACULOS = obstaculos; BLOQUEIO = bloqueio || BLOQUEIO; grade = null;
   const visitante = p => { const b = boneco(cena, chao, p); b.filme = filme; return b; };
-  let perfil = limparPerfil(perfilInicial), eu = visitante(perfil); eu.meu = true;
+  let perfil = comTraje(limparPerfil(perfilInicial)), eu = visitante(perfil); eu.meu = true;
   // cada um começa num ponto do anel, para não nascerem um em cima do outro
   const a = Math.atan2(.42, .9) + 1.25 + (Math.random() - .5) * .5; // em volta do coreto, ao lado da escada (que dá para a Matriz)
   eu.colocar(1.5 + Math.cos(a) * 8.4, 5 + Math.sin(a) * 8.4);
@@ -531,14 +532,14 @@ export function passeio(cena, { chao, obstaculos, bloqueio }, perfilInicial, aoM
     // quem está na sala: [{ id, nome }]
     pessoas: () => [...gente].map(([id, p]) => ({ id, nome: p.perfil.nome })),
     perto: (alcance = ALCANCE) => [...gente.values()].some(p => p.posicao.distanceTo(eu.posicao) < alcance),
-    id: rede.id, dizer: rede.dizer, segredo: rede.segredo,
+    id: rede.id, dizer: rede.dizer, segredo: rede.segredo, denunciar: rede.denunciar, async xerife() { this.vestir(perfil); if (!await rede.xerife()) this.vestir(perfil); },
     falando(id, ms) { const p = id === null ? eu : gente.get(id); if (p) { p.falaDe = performance.now(); p.falaAte = p.falaDe + ms; } }, // o balão dele apareceu, e fica ms: os outros olham para ele
     gesto: (id, n) => (id === null ? eu : gente.get(id))?.gesto(n), // id null: o meu
     passarFilme: rede.passarFilme,
     get perfil() { return perfil; },
     // muda o meu visual (e avisa os outros, se já estiver na sala)
     vestir(novo) {
-      const limpo = limparPerfil(novo);
+      const limpo = comTraje(limparPerfil({ ...novo, xerife: 0 }));
       if (JSON.stringify(limpo) === JSON.stringify(perfil)) return;
       const refaz = visual(limpo) !== visual(perfil);
       perfil = limpo; if (refaz) eu = refazer(eu, perfil); else eu.perfil.nome = perfil.nome;

@@ -197,6 +197,9 @@ button.linha:hover { background: var(--nevoa); }
 .papo-historico { flex: 0 1 auto; min-height: 60px; max-height: 38vh; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 2px 4px; } .papo-historico[hidden], .papo-vazio[hidden], .vista-livre[hidden], .frases-prontas[hidden] { display: none; }
 .papo-historico p { flex: none; max-width: 88%; margin: 0; padding: 7px 12px; border-radius: 14px; background: var(--nevoa); font-size: .9rem; line-height: 1.35; overflow-wrap: anywhere; } .papo-historico .minha { align-self: flex-end; background: #dcebfb; }
 .papo-historico b { display: block; font-size: .76rem; } .papo-historico time { margin-left: 6px; font-weight: 500; color: var(--suave); }
+/* denunciar (conversa.js) */
+.papo-historico p[data-de] { position: relative; padding-right: 46px; min-height: 44px; } .papo-bandeira { position: absolute; right: 0; top: 0; width: 44px; height: 44px; display: grid; place-items: center; padding: 0; border: 0; background: none; color: var(--suave); cursor: pointer; } .papo-bandeira .icone { width: 16px; height: 16px; } .punido .papo-bandeira { display: none; }
+.papo-denunciar { align-self: flex-start; } .papo-denuncia { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px; border-radius: 12px; background: #fdebea; font-size: .88rem; } .papo-denuncia p { flex: 1 0 100%; margin: 0; line-height: 1.4; } .papo-denuncia[hidden], .papo-denunciar[hidden], .papo-recado[hidden] { display: none; }
 .papo-vazio { margin: 0; padding: 4px 6px; font-size: .88rem; color: var(--suave); }
 
 /* quem está na praça */

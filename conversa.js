@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { rotular, icone } from './icones.js';
 import { janela } from './doca.js';
 import { conferir, MAX_FALA } from './moderacao.js';
+import { meuCastigo, avisoDoCastigo, aoMudar, escreverAoAdmin } from './castigo.js';
 
 export const FRASES = ['Oi! 👋', 'Tchau! 👋', 'Vamos ver um vídeo no coreto? 🎬']; // só o básico: o resto a pessoa escreve no campo de texto
 const DURA = 5000, INTERVALO = 1500; // ms: quanto o balão fica, e o mínimo entre duas falas
@@ -14,8 +15,8 @@ const SOBE = 9000, NA_TELA = 5, HISTORICO = 80, MUDO = 'jogo3d-fala-muda'; // ms
 const CORES = ['#ffd166', '#8ce0a4', '#8fd0ff', '#ffb3c7', '#d7b8ff', '#ffbe8a']; // a cor do nome, no escuro
 
 // area: a vista; camada: onde vão os balões; topo(id, v): põe em v o alto da cabeça do boneco (id null = o meu), ou undefined; dizer(n): avisa os outros; nome(id): o apelido, se tiver
-export function conversa(area, camada, { topo, dizer, nome, doca, sozinho, falando, pessoas, segredo }) { // pessoas(): quem mais está na praça; segredo(id, texto): manda só para essa pessoa; sozinho(): tocou em Falar sem ninguém por perto; falando(id, ms): o balão dele apareceu
-  const novo = (tag, classe, pai, texto = '') => { const el = document.createElement(tag); el.className = classe; el.textContent = texto; if (tag === 'button') el.type = 'button'; pai.append(el); return el; };
+export function conversa(area, camada, { topo, dizer, nome, doca, sozinho, falando, pessoas, segredo, denunciar }) { // pessoas(): quem mais está na praça; segredo(id, texto): manda só para essa pessoa; sozinho(): tocou em Falar sem ninguém por perto; falando(id, ms): o balão dele apareceu
+  const novo = (tag, classe, pai, texto = '') => { const el = document.createElement(tag); el.className = classe; el.textContent = texto; if (tag === 'button') el.type = 'button'; pai?.append(el); return el; };
   const abrir = doca.item('fala', 'Falar', 2, 'vista-falar'), menu = novo('div', 'vista-frases folha', doca.base); doca.barra.before(menu); let temGente = false;
   const avisarJanela = janela(area, 'falar', () => mostrarMenu(false));
   // o histórico, com o botão do som
@@ -30,6 +31,26 @@ export function conversa(area, camada, { topo, dizer, nome, doca, sozinho, falan
   campo.type = 'text'; campo.maxLength = MAX_FALA; campo.placeholder = 'Escreva uma mensagem…'; campo.autocomplete = 'off'; campo.enterKeyHint = 'send'; campo.setAttribute('aria-label', 'Mensagem');
   const bEnviar = rotular(novo('button', 'chip principal vista-enviar', livre), 'enviar'); bEnviar.type = 'submit'; bEnviar.setAttribute('aria-label', 'Enviar'); const prontas = novo('div', 'frases-prontas', menu);
   aviso.hidden = true; aviso.setAttribute('role', 'alert');
+  // denunciar: a bandeirinha em cada fala dos outros, ou o botão ao escolher uma pessoa; pede confirmação antes de enviar
+  const bDenunciar = novo('button', 'chip papo-denunciar', null), caixaD = novo('div', 'papo-denuncia', null), textoD = novo('p', '', caixaD), bSim = novo('button', 'chip', caixaD, 'Denunciar'), bNao = novo('button', 'chip', caixaD, 'Cancelar'); let suspeito = null;
+  destino.after(bDenunciar, caixaD); caixaD.hidden = bDenunciar.hidden = true; caixaD.setAttribute('role', 'group'); caixaD.setAttribute('aria-label', 'Denunciar');
+  const abrirDenuncia = (id, quem) => { suspeito = { id, quem }; textoD.textContent = `Denunciar ${quem} por desrespeitar as regras? O administrador recebe as últimas falas. Se outra pessoa também denunciar, ${quem} fica sem falar.`; bSim.hidden = false; bSim.disabled = false; bNao.textContent = 'Cancelar'; caixaD.hidden = false; bNao.focus({ preventScroll: true }); };
+  const fecharDenuncia = () => { suspeito = null; caixaD.hidden = true; };
+  bDenunciar.addEventListener('click', () => abrirDenuncia(para, paraNome)); bNao.addEventListener('click', fecharDenuncia);
+  bSim.addEventListener('click', async () => {
+    const alvo = suspeito; if (!alvo) return; bSim.disabled = true; let r = 'falhou';
+    const falas = [...historico.children].filter(p => p.dataset.de === alvo.id).slice(-4).map(p => p.querySelector('span').textContent).join('\n');
+    try { r = await denunciar(alvo.id, nome(alvo.id) || '', falas); } catch { /* sem conexão */ } if (suspeito !== alvo) return;
+    textoD.textContent = { ok: 'Denúncia enviada. Obrigado por avisar.', calado: `Denúncia enviada. ${alvo.quem} está sem falar até o administrador decidir.`, repetida: `Você já denunciou ${alvo.quem}.`, recusada: 'Não deu para enviar esta denúncia. Se já fez várias hoje, tente amanhã.', antiga: `${alvo.quem} está com uma página antiga aberta, e não dá para denunciar agora.` }[r] || 'Não foi. Confira a conexão e tente de novo.';
+    bSim.hidden = r !== 'falhou'; bSim.disabled = false; bNao.textContent = 'Fechar';
+  });
+  // silenciado: só escreve para o administrador
+  const recado = novo('form', 'vista-livre papo-recado', menu), campoR = novo('input', 'vista-campo', recado), bRecado = novo('button', 'chip principal', recado, 'Enviar'), notaR = novo('p', 'papo-vazio', menu); recado.hidden = notaR.hidden = true; notaR.setAttribute('role', 'status');
+  campoR.type = 'text'; campoR.maxLength = 300; campoR.autocomplete = 'off'; campoR.placeholder = 'Escreva para o administrador…'; campoR.setAttribute('aria-label', 'Mensagem para o administrador'); bRecado.type = 'submit';
+  recado.addEventListener('submit', async ev => {
+    ev.preventDefault(); const t = campoR.value.trim(); if (!t || bRecado.disabled) return; bRecado.disabled = true; let foi = null; try { foi = await escreverAoAdmin(nome(null) || '', t); } catch { /* sem conexão */ }
+    bRecado.disabled = false; if (foi) campoR.value = ''; notaR.hidden = false; notaR.textContent = foi ? 'Mensagem enviada ao administrador.' : foi === false ? 'Não foi: são até 5 mensagens por dia.' : 'Não foi. Confira a conexão e tente de novo.';
+  });
   const avisar = msg => { aviso.textContent = msg; aviso.hidden = !msg; };
   // quem saiu continua escolhido: se voltasse para "todos" sozinho, o que era privado sairia em público
   function escolher(id) { para = id; paraNome = id ? comNumero().find(p => p.id === id)?.nome || paraNome || 'Visitante' : ''; if (id && novaDe === id) marcarNova(null); avisar(''); arrumarMenu(); historico.scrollTop = historico.scrollHeight; }
@@ -42,10 +63,13 @@ export function conversa(area, camada, { topo, dizer, nome, doca, sozinho, falan
     let tem = 0; for (const p of historico.children) { p.hidden = !!para && p.dataset.com !== para; if (!p.hidden) tem++; }
     const ha = gente.length > 0; destino.hidden = !ha && !para; livre.hidden = !ha || !aqui; prontas.hidden = !ha || !!para; historico.hidden = !tem;
     vazio.textContent = para && !aqui ? `${paraNome} saiu da praça.` : para ? (tem ? '' : `O que vocês dois escreverem aqui, só vocês leem.`) : !ha ? 'Agora não há mais ninguém na praça.' : tem ? '' : 'Ninguém falou ainda. Comece a conversa!'; vazio.hidden = !vazio.textContent;
+    const c = meuCastigo(); bDenunciar.hidden = !para || !!c; if (para) rotular(bDenunciar, 'denunciar', `Denunciar ${paraNome}`); if (c && !caixaD.hidden) fecharDenuncia(); menu.classList.toggle('punido', !!c);
+    recado.hidden = c?.tipo !== 'silenciado'; if (recado.hidden) notaR.hidden = true;
+    if (c) { destino.hidden = livre.hidden = prontas.hidden = true; vazio.textContent = avisoDoCastigo(); vazio.hidden = false; }
   };
-  const mostrarMenu = sim => { if (sim) { avisarJanela(); if (novaDe && !campo.value) escolher(novaDe); marcarNova(null); arrumarMenu(); } menu.hidden = !sim; if (sim) historico.scrollTop = historico.scrollHeight; abrir.setAttribute('aria-expanded', sim); if (!sim) avisar(''); };
+  const mostrarMenu = sim => { if (sim) { avisarJanela(); if (novaDe && !campo.value) escolher(novaDe); marcarNova(null); arrumarMenu(); } menu.hidden = !sim; if (sim) historico.scrollTop = historico.scrollHeight; abrir.setAttribute('aria-expanded', sim); if (!sim) { avisar(''); fecharDenuncia(); } };
   mostrarMenu(false);
-  abrir.addEventListener('click', () => { abrir.blur(); if (!menu.hidden) mostrarMenu(false); else if (alguem() || historico.childElementCount) mostrarMenu(true); else sozinho(); });
+  abrir.addEventListener('click', () => { abrir.blur(); if (!menu.hidden) mostrarMenu(false); else if (alguem() || historico.childElementCount || meuCastigo()) mostrarMenu(true); else sozinho(); });
 
   // ---------- as falas subindo no canto da tela ----------
   const live = novo('div', 'papo-live', doca.base), calmo = matchMedia('(prefers-reduced-motion: reduce)'); live.setAttribute('role', 'log'); live.setAttribute('aria-label', 'Conversa da praça');
@@ -61,6 +85,7 @@ export function conversa(area, camada, { topo, dizer, nome, doca, sozinho, falan
   }
   function guardar(id, quem, t, com) { // com: a outra pessoa, se foi privada
     const noFim = historico.scrollHeight - historico.scrollTop - historico.clientHeight < 30, el = novo('p', `${id === null ? 'minha' : ''}${com ? ' privada' : ''}`, historico), b = novo('b', '', el, quem); if (com) { el.dataset.com = com; b.insertAdjacentHTML('afterbegin', icone('cadeado')); } novo('time', '', b, new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })); novo('span', '', el, t);
+    if (id !== null) { el.dataset.de = id; const d = rotular(novo('button', 'papo-bandeira', el), 'denunciar'); d.title = 'Denunciar'; d.setAttribute('aria-label', `Denunciar ${nome(id) || 'Visitante'}`); d.addEventListener('click', () => abrirDenuncia(id, nome(id) || 'Visitante')); }
     while (historico.childElementCount > HISTORICO) historico.firstChild.remove();
     if (!menu.hidden) { arrumarMenu(); if (noFim || id === null) historico.scrollTop = historico.scrollHeight; } // quem está lendo lá em cima não perde o lugar
   }
@@ -94,6 +119,7 @@ export function conversa(area, camada, { topo, dizer, nome, doca, sozinho, falan
     const ms = DURA + (texto ? Math.min(6000, texto.length * 60) : 0); baloes.set(id, { el, ate: performance.now() + ms }); falando?.(id, ms);
     const quem = id === null ? 'Você' : nome(id) || 'Visitante'; subir(id, quem, t); guardar(id, quem, t); if (id !== null) tocar();
   }
+  let punido = false; aoMudar(() => { const c = meuCastigo(); if (c) subir('praca', 'Praça', avisoDoCastigo()); else if (punido) subir('praca', 'Praça', 'Você já pode conversar de novo.'); punido = !!c; if (!menu.hidden) arrumarMenu(); });
   const pode = () => performance.now() - ultima >= INTERVALO;
   FRASES.forEach((frase, n) => novo('button', 'chip', prontas, frase).addEventListener('click', () => {
     mostrarMenu(false);
@@ -118,7 +144,7 @@ export function conversa(area, camada, { topo, dizer, nome, doca, sozinho, falan
 
   const v = new THREE.Vector3();
   return {
-    falou,
+    falou, denunciar(id) { mostrarMenu(true); abrirDenuncia(id, nome(id) || 'Visitante'); },
     listar() { if (!menu.hidden) arrumarMenu(); }, // chegou ou saiu alguém
     com(id) { mostrarMenu(true); escolher(id); campo.focus({ preventScroll: true }); }, // abre a conversa só com essa pessoa
     // a cada quadro: perto = há alguém ao alcance; vendo = assistindo ao filme do coreto

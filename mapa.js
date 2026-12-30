@@ -11,6 +11,7 @@ import { programa, horaCerta } from './programa.js';
 import { buscar, quandoE } from './agenda.js';
 import { GESTOS, GESTO } from './gestos.js';
 import { guardado, guardar, sortear, limparPerfil, conferirNome, MAX_NOME } from './perfil.js';
+import { comTraje, opcaoXerife } from './xerife.js';
 import { pessoa, cachorro, LARGO, ALTO } from './pixel.js';
 import { clima, sons } from './clima.js';
 import { lembrar } from './carga.js';
@@ -77,7 +78,7 @@ export async function abrirMapa(area) {
   const COMECO = [2.2, 13.37];
   let guardadoOnde = null; try { guardadoOnde = JSON.parse(sessionStorage.getItem('jogo3d-onde')); } catch { /* sem armazenamento */ }
   const inicio = Array.isArray(guardadoOnde) && par(guardadoOnde.slice(0, 2)) && andar.livre(guardadoOnde.slice(0, 2)) ? guardadoOnde.slice(0, 2) : COMECO;
-  const jaTinha = !!guardado(), eu = boneco(guardado() || sortear(), inicio.slice()); guardar(eu.perfil); // o mesmo personagem da praça em 3D
+  const jaTinha = !!guardado(), eu = boneco(comTraje(guardado() || sortear()), inicio.slice()); guardar(eu.perfil); // o mesmo personagem da praça em 3D
   addEventListener('pagehide', () => { try { sessionStorage.setItem('jogo3d-onde', JSON.stringify([...eu.p, 0])); } catch { /* idem */ } });
   const gente = new Map();
   const irPara = (b, para, correr) => {
@@ -122,7 +123,7 @@ export async function abrirMapa(area) {
   let k = 3, canto = [0, 0], naCapa = true; // k: pontos da tela por ponto do desenho; naCapa: a tela de abertura ainda está na frente
   const naTela = (p, h) => { const [x, y] = no(p, h); return [(x - canto[0]) * k, (y - canto[1]) * k]; };
   const papo = conversa(area, camada, {
-    doca: casca, dizer: (...a) => { jogos.fez('fala'); return rede.dizer(...a); }, segredo: (...a) => { jogos.fez('fala'); return rede.segredo(...a); }, nome: id => gente.get(id)?.perfil.nome,
+    doca: casca, denunciar: rede.denunciar, dizer: (...a) => { jogos.fez('fala'); return rede.dizer(...a); }, segredo: (...a) => { jogos.fez('fala'); return rede.segredo(...a); }, nome: id => gente.get(id)?.perfil.nome,
     topo(id, v) { const b = de(id); if (!b) return undefined; const [x, y] = naTela(b.p, b.h); return v.set(x, y - (jogos.escondido(b) ? 54 : b.perfil.crianca ? 18 : 23) * k, 0); },
     pessoas: () => [...gente].map(([id, b]) => ({ id, nome: b.perfil.nome })), sozinho: () => avisar('Agora não há mais ninguém na praça.'), falando: () => {},
   });
@@ -289,7 +290,7 @@ export async function abrirMapa(area) {
   new MutationObserver(() => { if (video.el.hidden) video.corpo.textContent = ''; }).observe(video.el, { attributes: true, attributeFilter: ['hidden'] }); // fechou a janela: o vídeo para
 
   // ---------- Mais: nome, visual e a volta ao 3D ----------
-  const vestir = p => { eu.perfil = limparPerfil(p); if (!naCapa) rede.avisar(); }, meu = { get perfil() { return eu.perfil; }, vestir };
+  const vestir = p => { eu.perfil = comTraje(limparPerfil({ ...p, xerife: 0 })); if (!naCapa) rede.avisar(); }, meu = { get perfil() { return eu.perfil; }, vestir };
   // o retrato em pixels, virando devagar: na abertura e no editor
   const retratar = tela => { tela.width = LARGO; tela.height = ALTO; let pose = 0; const c = tela.getContext('2d'), posar = () => { if (!tela.isConnected) { clearInterval(gira); return; } if (!tela.offsetParent) return; pose++; c.clearRect(0, 0, LARGO, ALTO); tela.classList.toggle('crianca', eu.perfil.crianca === 1); c.drawImage(pessoa(eu.perfil, [0, 0, 0, 2, 1, 2][Math.floor(pose / 8) % 6], pose % 4, false, 0, false), 0, 0); }, gira = setInterval(posar, 160); return () => { pose = 0; posar(); }; };
   const caixa = novo('section', 'vista-perfil', area); caixa.hidden = true; caixa.setAttribute('role', 'dialog'); caixa.setAttribute('aria-label', 'Seu personagem');
@@ -300,6 +301,7 @@ export async function abrirMapa(area) {
   const provador = novo('canvas', 'mapa-provador'); ed.bloco.prepend(provador); retratar(provador);
   acompanhar(meu, () => caixa.hidden, () => mudouPerfil());
   casca.opcao('pessoa', 'Meu personagem', 'Homem ou mulher, roupa, cabelo e nome', () => abrirPerfil(true));
+  opcaoXerife(casca, async () => { vestir(eu.perfil); if (!await rede.xerife()) vestir(eu.perfil); });
   casca.opcao('lugar', 'Voltar à praça em 3D', 'Pode engasgar em aparelho fraco', () => { lembrar('jogo3d-2d', false); location.href = `${location.pathname}?2d=0`; });
   const opSom = casca.opcao('som', 'Sons da praça', som.mudo ? 'Desligados' : 'Ligados', () => { som.mudo = !som.mudo; opSom.querySelector('small').textContent = som.mudo ? 'Desligados' : 'Ligados'; som.acordar(); som.entrar(); });
   novo('div', 'mapa-moldura', area); // o escurinho nas beiradas
@@ -315,6 +317,6 @@ export async function abrirMapa(area) {
   const legenda = novo('p', 'mapa-legenda'), editar = novo('button', 'chip', null, 'Mudar visual'); espelho.after(legenda, editar); editar.addEventListener('click', () => abrirPerfil(true));
   const visuais = [eu.perfil], posar = retratar(retrato); let qual = 0; const mostrar = () => { legenda.textContent = qual ? 'Outro visual' : jaTinha ? 'Seu personagem da praça' : 'Seu personagem'; menos.disabled = !qual; posar(); }, trocar = () => { eu.perfil = visuais[qual]; mostrar(); }; mostrar();
   mudouPerfil = () => { visuais[qual] = eu.perfil; apelido.value = eu.perfil.nome; mostrar(); };
-  menos.addEventListener('click', () => { qual = Math.max(0, qual - 1); trocar(); }); mais.addEventListener('click', () => { if (++qual === visuais.length) visuais.push(limparPerfil({ ...sortear(), crianca: eu.perfil.crianca })); trocar(); });
+  menos.addEventListener('click', () => { qual = Math.max(0, qual - 1); trocar(); }); mais.addEventListener('click', () => { if (++qual === visuais.length) visuais.push(comTraje(limparPerfil({ ...sortear(), crianca: eu.perfil.crianca }))); trocar(); });
   ficha.addEventListener('submit', ev => { ev.preventDefault(); const r = conferirNome(apelido.value); if (r.erro) { nota.textContent = r.erro; return; } if (!caixa.hidden) abrirPerfil(false); eu.perfil = limparPerfil({ ...eu.perfil, nome: r.texto }); guardar(eu.perfil); mudouPerfil = () => {}; som.acordar(); setTimeout(som.entrar, 60); capa.remove(); comecar(); });
 }

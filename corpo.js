@@ -1,7 +1,7 @@
 // O corpo do boneco: contínuo e com esqueleto (clavícula, cotovelo, punho e duas juntas em cada dedo). As peças vêm de gente/*.bin.gz (feitas por
 // boneco-novo/modelar.py, no Blender); aqui entram a escolha das peças e das cores pelo perfil, os ossos e os movimentos. Quem anda, desvia e senta é o passeio.js.
 import * as THREE from 'three';
-import { PELES, CABELOS, BARBAS } from './perfil.js';
+import { PELES, CABELOS, BARBAS, trajeDeXerife } from './perfil.js';
 import { sombraMole } from './tempo.js';
 import { iluminar } from './noite.js';
 
@@ -40,7 +40,10 @@ material.onBeforeCompile = sh => {
       if (r < .30 + .07 * cos(a * 5.)) cor = s < .4 ? vec3(.95, .55, .02) : s < .72 ? vec3(.92, .88, .82) : vec3(.85, .06, .22);
       if (r < .20 + .05 * cos(a * 5.) && r > .13) cor *= .72; if (r < .095) cor = s < .4 ? vec3(.5, .05, .03) : vec3(.95, .6, .05);
     } return cor; }\n` + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
-    if (vPano.x > .5) {
+    if (vPano.x > 3.5) { // o colete do xerife, aberto na frente, por cima da camisa
+      float ax = abs(vParado.x), y = vParado.y, abre = mix(.022, .062, clamp((y - .95) / .3, 0., 1.));
+      if (y > .86 && !(ax > .172 && y > 1.) && !(vVirado.z > 0. && ax < abre)) diffuseColor.rgb = (vVirado.z > 0. && ax < abre + .009 || y < .872 ? vec3(.10, .045, .02) : vec3(.20, .085, .035)) * vPano.y;
+    } else if (vPano.x > .5) {
       vec2 q = vec2(abs(vVirado.x) > .8 ? vParado.z : vParado.x, vParado.y); vec3 base = diffuseColor.rgb;
       if (vPano.x < 1.5) { vec2 f = fract(q / .062); float a = step(f.x, .42), b = step(f.y, .42); base *= 1. - .42 * a - .42 * b * (1. - .35 * a); vec2 g = abs(fract(q / .062 - .21) - .5); base = mix(base, vec3(vPano.y), .5 * max(step(.46, g.x), step(.46, g.y))); }
       else if (vPano.x < 2.5) base = mix(base, vec3(.86 * vPano.y), step(.5, fract(q.y / .058)));
@@ -62,13 +65,37 @@ function escolher(p) {
   return { nomes: t, vestido, porFora: mulher && !justa, bota: calcado === 1 };
 }
 
+// ---------- o xerife do velho oeste: chapéu de aba virada, estrela no peito e no chapéu, cinto com fivela e coldre. Medidas do corpo parado, em metros ----------
+let traje = null;
+function pecasDoXerife() {
+  const M = (cor, extra) => { const m = new THREE.MeshLambertMaterial({ color: cor, side: THREE.DoubleSide, ...extra }); m.onBeforeCompile = iluminar; return m; }, couro = M('#6b3f22'), fita = M('#2a1a12'), ouro = M('#f2b52a', { emissive: '#5a3a00' }), aco = M('#8d9096'), madeira = M('#8a5a34');
+  // a copa, com o vinco no alto, e a aba, que sobe dos lados e desce na frente
+  const copa = new THREE.CylinderGeometry(.098, .14, .165, 28, 5); { const q = copa.attributes.position; for (let i = 0; i < q.count; i++) { const x = q.getX(i), z = q.getZ(i), k = Math.max(0, q.getY(i) / .0825); q.setY(i, q.getY(i) - .042 * k * Math.exp(-((x / .04) ** 2)) + .012 * k * (z > 0 ? -1 : 1)); q.setX(i, x * (z > 0 ? 1 - .22 * k : 1)); q.setZ(i, z * 1.08); } copa.computeVertexNormals(); }
+  const aba = new THREE.RingGeometry(.128, .27, 40, 5); aba.rotateX(-Math.PI / 2); { const q = aba.attributes.position; for (let i = 0; i < q.count; i++) { const x = q.getX(i), z = q.getZ(i) * 1.12, r = Math.max(0, Math.hypot(x, z) - .13) / .14; q.setZ(i, z); q.setY(i, r * r * (.085 * (x / .27) ** 2 - .035 * (z / .3) ** 2)); } aba.computeVertexNormals(); }
+  const banda = new THREE.CylinderGeometry(.134, .1425, .03, 28, 1, true).scale(1, 1, 1.08);
+  // a estrela de cinco pontas, com uma bolinha em cada uma
+  const f = new THREE.Shape(); for (let i = 0; i < 10; i++) { const a = Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? .44 : 1; f[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r); } f.closePath();
+  const estrela = new THREE.ExtrudeGeometry(f, { depth: .12, bevelEnabled: true, bevelSize: .06, bevelThickness: .1, bevelSegments: 1 }), ponta = new THREE.SphereGeometry(.15, 8, 6), cinto = new THREE.CylinderGeometry(1, 1, .046, 28, 1, true), caixa = new THREE.BoxGeometry(1, 1, 1);
+  return { couro, fita, ouro, aco, madeira, copa, aba, banda, estrela, ponta, cinto, caixa };
+}
+function aparamentar(O, abs, crianca) {
+  const t = traje ||= pecasDoXerife(), sobe = crianca ? encurta(1.4) - 1.4 : 0; // sobe: a criança tem a perna mais curta
+  const em = (pai, x, y, z) => { const o = new THREE.Group(), q = abs[pai]; o.position.set(x - q[0], y + sobe - q[1], z - q[2]); O[pai].add(o); return o; }, poe = (pai, geo, mat, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(geo, mat); o.position.set(x, y, z); pai.add(o); return o; };
+  const estrela = (pai, tam) => { const e = new THREE.Group(); e.scale.setScalar(tam); poe(e, t.estrela, t.ouro); for (let i = 0; i < 5; i++) { const a = Math.PI / 2 + i * Math.PI * .4; poe(e, t.ponta, t.ouro, Math.cos(a) * 1.05, Math.sin(a) * 1.05, .06); } pai.add(e); return e; };
+  const ch = em('cabeca', 0, 1.655, -.012); ch.rotation.x = -.05; poe(ch, t.aba, t.couro); poe(ch, t.copa, t.couro, 0, .08); poe(ch, t.banda, t.fita, 0, .018); const ec = estrela(ch, .026); ec.position.set(0, .05, .147); ec.rotation.x = -.22;
+  const ep = estrela(em('peito', .088, 1.185, .124), .036); ep.rotation.set(-.12, .3, 0);
+  const ci = em('corpo', 0, .905, 0); poe(ci, t.cinto, t.fita).scale.set(.214, 1, .158); poe(ci, t.caixa, t.ouro, 0, 0, .159).scale.set(.052, .044, .012); poe(ci, t.caixa, t.fita, 0, 0, .164).scale.set(.028, .022, .008);
+  const co = em('quadrilD', -.222, .80, .03); co.rotation.z = -.06; poe(co, t.caixa, t.couro, 0, -.02, 0).scale.set(.034, .17, .075); poe(co, t.caixa, t.fita, 0, .035, 0).scale.set(.038, .022, .08); const cabo = poe(co, t.caixa, t.madeira, 0, .095, -.02); cabo.scale.set(.022, .075, .032); cabo.rotation.x = -.45; poe(co, t.caixa, t.aco, 0, .07, .012).scale.set(.02, .03, .045);
+}
+
 // p: perfil (perfil.js), com os campos novos: roupa, baixo, estampa, estampaBaixo, calcado, acessorio e barba (índices das listas acima)
 export function corpoNovo(p) {
+  const xerife = p.xerife === 1; if (xerife) p = { ...trajeDeXerife(p), chapeu: 7 }; // 7: o chapéu dele é feito aqui, em aparamentar
   const crianca = p.crianca === 1, f = formas[p.sexo === 1 && !crianca ? 'mulher' : 'homem'], j = crianca ? juntasDeCrianca(f.juntas) : f.juntas, tamCabeca = crianca ? CRIANCA.cabeca : CABECA, g = new THREE.Group(), O = {}, saci = p.tema === 4, { nomes, vestido, porFora, bota } = escolher(p), curta = nomes.includes('Saia');
   const C = c => new THREE.Color(c), pele = C(PELES[p.pele]), escuro = p.pele > 3, mistura = (a, b, k) => C(a).lerp(C(b), k), camisa = C(p.camisa), calca = vestido ? camisa : C(p.calca);
   const cor = { pele, boca: crianca ? mistura(pele, '#a8433c', .5) : mistura(pele, p.sexo ? '#b01f35' : '#7a1f1c', p.sexo ? .62 : .55), cabelo: C(CABELOS[p.cabelo]), camisa, detalhe: mistura(camisa, '#000', .22), calca, cos: mistura(p.calca, '#000', .4), sapato: C(p.sapato || (p.sexo ? '#8a3b2e' : '#6b4428')), sola: C('#efe9dc'), branco: C('#fbf8f2'),
     iris: C(escuro ? '#3a2012' : '#5e3a1c'), traco: C('#170e0b'), brilho: C('#fff'), palha: C('#e2c27a'), couro: C('#7a4a2a'), preto: C('#26201c'), vermelho: C('#c1121f'), amarelo: C('#ffc21a'), verde: C('#22a45d'), azul: C('#1d6fd1'), rosa: C('#ff5d8f'), roxo: C('#7b2cbf'), dourado: C('#e0a92a'), mochila: C('#2f6b4f') };
-  const lisa = f.cores.map(c => (c === 'camisa' || (c === 'calca' && vestido) ? p.estampa || 0 : c === 'calca' ? p.estampaBaixo || 0 : 0)); let alto = 0; // alto: do pescoço ao topo do cabelo ou do chapéu
+  const lisa = f.cores.map(c => (c === 'camisa' && xerife ? 4 : c === 'camisa' || (c === 'calca' && vestido) ? p.estampa || 0 : c === 'calca' ? p.estampaBaixo || 0 : 0)); let alto = 0; // alto: do pescoço ao topo do cabelo ou do chapéu
   // junta as peças numa malha só; leve: a versão de longe
   function montar(leve) {
   const partes = nomes.map(n => [n, f.partes.get(leve ? n + '~' : n)]).filter(([, q]) => q);
@@ -113,6 +140,7 @@ export function corpoNovo(p) {
     // ao ser desenhada, vê a que distância está (contando o zoom da lente) e deixa pronta para o próximo quadro a de perto ou a de longe
     m.onBeforeRender = (_, __, camera) => { if (!camera.isPerspectiveCamera) return; const d = olho.setFromMatrixPosition(camera.matrixWorld).distanceTo(g.position) * Math.tan(camera.fov * Math.PI / 360) / .52, leve = d > (malhas[1].visible ? LONGE - 1 : LONGE + 1); malhas[0].visible = !leve; malhas[1].visible = leve; };
   }
+  if (xerife) { aparamentar(O, abs, crianca); alto = Math.max(alto, 1.84 + (crianca ? encurta(1.4) - 1.4 : 0)); }
   O.cabeca.scale.setScalar(tamCabeca); g.scale.setScalar(ESC); g.add(sombraMole(.95, .95));
   if (saci) { O.quadrilD.scale.setScalar(.001); O.quadrilE.position.x = .045; } // uma perna só
 

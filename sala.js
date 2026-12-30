@@ -3,6 +3,9 @@
 // são pequenas, os avisos têm um intervalo mínimo e as respostas a quem chega são espalhadas no tempo.
 import { conectar, SUFIXO } from './presenca.js';
 import { receber, MAX_FALA } from './moderacao.js';
+import { aparelho, denunciar, castigoDe, ehXerife, meuCastigo, aoMudar, lerCastigos, vigiar } from './castigo.js';
+import { souXerife, contarXerife } from './xerife.js';
+import { GESTO } from './gestos.js';
 
 const LOTACAO = 15, SALAS = 6; // lotadas todas, quem chega passeia sozinho
 const INTERVALO = 700; // ms entre dois avisos do mesmo aparelho
@@ -18,6 +21,18 @@ export function sala({ estado, chegou, saiu, falou, filme, voou }) {
   const id = Math.random().toString(36).slice(2, 12); // um por aba, sorteado
   let canal = null, banco = null, vez = 0, presentes = new Set(), ultimo = 0, marcado = null;
   const conhecidos = new Set(), ausentes = new Map(); // ausentes: id → o relógio que o tira da praça
+
+  // ---------- silenciados e bloqueados (castigo.js) ----------
+  const aparelhos = new Map(), ultimos = new Map(); let quero = false; // aparelhos: id → o código do navegador, da lista de presença; ultimos: id → o último estado que veio; quero: estou na praça
+  const punido = quem => { const a = canal?.presenceState()[quem]?.at(-1)?.a; if (typeof a === 'string') aparelhos.set(quem, a); return castigoDe(aparelhos.get(quem))?.tipo; };
+  const mostrar = (quem, p) => { ultimos.set(quem, p); chegou(quem, { ...p, perfil: { ...p.perfil, xerife: ehXerife(quem) ? 1 : 0, ...(punido(quem) && { nome: '' }) } }); }; // silenciado: o apelido também é um jeito de falar
+  let eu_ = null; aoMudar(() => {
+    const antes = eu_; eu_ = meuCastigo()?.tipo || null;
+    if (eu_ === 'bloqueado') { if (quero) { vez++; fechar(); } return; }
+    if (antes === 'bloqueado' && quero) { entrar(); return; }
+    for (const quem of [...conhecidos]) if (punido(quem) === 'bloqueado') esquecer(quem); else if (ultimos.has(quem)) mostrar(quem, ultimos.get(quem));
+    if (antes && !eu_ || !antes && eu_) avisar();
+  });
 
   // ---------- conversa privada: a sala entrega tudo a todos, então o texto vai cifrado e só quem recebe consegue abrir.
   // Cada aba cria o seu par de chaves (a secreta nunca sai dela); a pública vai na lista de presença, que é a que diz quem é quem na sala ----------
@@ -43,7 +58,7 @@ export function sala({ estado, chegou, saiu, falou, filme, voou }) {
   // junta toques seguidos: vai só o destino mais novo
   const avisar = (espera = 0) => { if (canal && !marcado) marcado = setTimeout(enviar, Math.max(espera, ultimo + INTERVALO - agora())); };
   const voltou = quem => { clearTimeout(ausentes.get(quem)); ausentes.delete(quem); };
-  const esquecer = quem => { voltou(quem); conhecidos.delete(quem); saiu(quem); };
+  const esquecer = quem => { voltou(quem); conhecidos.delete(quem); ultimos.delete(quem); saiu(quem); };
 
   function fechar() {
     clearTimeout(marcado); marcado = null;
@@ -67,49 +82,62 @@ export function sala({ estado, chegou, saiu, falou, filme, voou }) {
         if (fila.findIndex(([k]) => k === id) >= LOTACAO) { fechar(); abrir(n + 1, minha); return; }
         sentado = true;
         c.send({ type: 'broadcast', event: 'oi', payload: { id } });
-        avisar();
+        avisar(); if (souXerife()) xerife();
       }
       presentes = new Set(Object.keys(lista));
+      for (const quem of [...conhecidos]) if (punido(quem) === 'bloqueado') esquecer(quem);
       for (const quem of conhecidos) if (presentes.has(quem)) voltou(quem); else if (!ausentes.has(quem)) ausentes.set(quem, setTimeout(esquecer, AUSENTE, quem));
     })
       .on('broadcast', { event: 'oi' }, () => { if (c === canal && sentado) avisar(Math.random() * 2500); })
       .on('broadcast', { event: 'ir' }, ({ payload: p }) => {
         // vem de fora: confere antes de usar, e não aceita mais bonecos do que cabem na sala
-        if (c !== canal || !sentado || typeof p?.id !== 'string' || p.id === id || !ponto(p.de) || !ponto(p.para)) return;
+        if (c !== canal || !sentado || typeof p?.id !== 'string' || p.id === id || !ponto(p.de) || !ponto(p.para) || punido(p.id) === 'bloqueado') return;
         if (!conhecidos.has(p.id) && conhecidos.size >= LOTACAO && ausentes.size) esquecer(ausentes.keys().next().value); // sala cheia: quem já saiu cede o lugar
         if (!conhecidos.has(p.id) && (!presentes.has(p.id) && presentes.size >= LOTACAO || conhecidos.size >= LOTACAO)) return;
-        conhecidos.add(p.id); chegou(p.id, p);
+        conhecidos.add(p.id); mostrar(p.id, p);
       })
       .on('broadcast', { event: 'filme' }, ({ payload: p }) => { if (c === canal && conhecidos.has(p?.id)) filme(p.f); })
       .on('broadcast', { event: 'voo' }, ({ payload: p }) => { if (c === canal && conhecidos.has(p?.id) && ponto(p.de) && ponto(p.ate)) voou(p.id, p.de, p.ate); })
       .on('broadcast', { event: 'fala' }, ({ payload: p }) => {
-        if (c !== canal || !conhecidos.has(p?.id)) return;
+        if (c !== canal || !conhecidos.has(p?.id) || (punido(p.id) && !(p.n >= GESTO))) return; // silenciado: só os gestos
         if (Number.isInteger(p.n)) falou(p.id, p.n);
         else if (typeof p.t === 'string') { const texto = receber(p.t, MAX_FALA); if (texto) falou(p.id, null, texto); } // texto livre: confere de novo aqui, sem confiar em quem mandou
       })
-      .on('broadcast', { event: 'segredo' }, ({ payload: p }) => { if (c === canal && p?.para === id && conhecidos.has(p.id) && typeof p.iv === 'string' && p.iv.length < 30 && typeof p.c === 'string' && p.c.length < 1600) abrirSegredo(p); })
+      .on('broadcast', { event: 'segredo' }, ({ payload: p }) => { if (c === canal && p?.para === id && conhecidos.has(p.id) && !punido(p.id) && typeof p.iv === 'string' && p.iv.length < 30 && typeof p.c === 'string' && p.c.length < 1600) abrirSegredo(p); })
+      // o painel silenciou ou soltou alguém: relê já a lista no banco (o aviso sozinho não pune ninguém)
+      .on('broadcast', { event: 'castigo' }, () => { if (c === canal) setTimeout(lerCastigos, Math.random() * 1500); })
       // também ao reconectar (celular que apagou a tela): volta a se apresentar
-      .subscribe(situacao => { if (situacao === 'SUBSCRIBED' && c === canal) { sentado = false; minhaChave.then(k => { if (c === canal) c.track({ desde, k }); }); } });
+      .subscribe(situacao => { if (situacao === 'SUBSCRIBED' && c === canal) { sentado = false; minhaChave.then(k => { if (c === canal) c.track({ desde, k, a: aparelho }); }); } });
+  }
+
+  const relerTodos = () => { canal?.send({ type: 'broadcast', event: 'castigo', payload: {} }); return lerCastigos(); };
+  // de xerife, ou tirou o traje: primeiro o banco, depois os outros releem
+  async function xerife() { try { const vale = await contarXerife(id); relerTodos(); return vale; } catch (e) { console.warn('Xerife sem conexão:', e); return false; } }
+  async function entrar() {
+    const minha = ++vez; quero = true;
+    try { [banco] = await Promise.all([conectar(), vigiar()]); } catch (e) { console.warn('Passeio sem as outras pessoas:', e); return; }
+    if (minha === vez && meuCastigo()?.tipo !== 'bloqueado') { fechar(); abrir(1, minha); } // saiu enquanto conectava: não abre
   }
 
   return {
-    id,
-    async entrar() {
-      const minha = ++vez;
-      try { banco = await conectar(); } catch (e) { console.warn('Passeio sem as outras pessoas:', e); return; }
-      if (minha === vez) { fechar(); abrir(1, minha); } // saiu enquanto conectava: não abre
-    },
-    sair() { vez++; fechar(); },
+    id, entrar, xerife,
+    sair() { quero = false; vez++; fechar(); },
     avisar: () => avisar(),
     passarFilme: f => { canal?.send({ type: 'broadcast', event: 'filme', payload: { id, f } }); },
     voar: (de, ate) => { canal?.send({ type: 'broadcast', event: 'voo', payload: { id, de, ate } }); },
     // só para uma pessoa; devolve se foi (a versão antiga do jogo não tem chave e não recebe)
     async segredo(para, t) {
+      if (meuCastigo()) return false;
       const c = canal, chave = await chaveCom(para).catch(() => null); if (!chave || c !== canal || !presentes.has(para)) return false;
       const iv = crypto.getRandomValues(new Uint8Array(12)), cifra = await crypto.subtle.encrypt(selo(iv, id, para), chave, new TextEncoder().encode(t));
       return await c.send({ type: 'broadcast', event: 'segredo', payload: { id, para, iv: em64(iv), c: em64(cifra) } }) === 'ok';
     },
+    // devolve 'ok', 'calado', 'repetida', 'recusada' ou 'antiga' (a pessoa está com a página de antes, sem código)
+    async denunciar(quem, nome, falas) {
+      const alvo = (punido(quem), aparelhos.get(quem)); if (!alvo) return 'antiga';
+      const r = await denunciar(alvo, nome, falas); if (r === 'calado') relerTodos(); return r;
+    },
     // n: número da frase pronta, ou texto livre (já conferido por quem escreveu)
-    dizer: (n, t) => { canal?.send({ type: 'broadcast', event: 'fala', payload: t ? { id, t } : { id, n } }); },
+    dizer: (n, t) => { if (!meuCastigo() || n >= GESTO) canal?.send({ type: 'broadcast', event: 'fala', payload: t ? { id, t } : { id, n } }); },
   };
 }

@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { fundir } from './leve.js';
 import { sombraMole } from './tempo.js';
-import { PELES, CABELOS } from './perfil.js';
+import { PELES, CABELOS, trajeDeXerife } from './perfil.js';
 import { NO_AR, QUIQUE, ESTIRADO, LEVANTA, DURA, BEIRA } from './corpo.js';
 
 // peças iguais para todos os bonecos (uma pessoa de 1,75 m; as juntas giram pela ponta de cima)
@@ -24,6 +24,7 @@ const FITA = new THREE.CylinderGeometry(.121, .121, .025, 14), ABA_COURO = new T
 const BONE = new THREE.SphereGeometry(.127, 14, 8, 0, Math.PI * 2, 0, Math.PI * .5).scale(1, .95, 1.05), BICO = new THREE.BoxGeometry(.17, .012, .1).translate(0, 0, .125);
 const CARTOLA = new THREE.CylinderGeometry(.085, .09, .2, 14), ABA_CARTOLA = new THREE.CylinderGeometry(.15, .15, .012, 16), FITA_CARTOLA = new THREE.CylinderGeometry(.092, .092, .04, 14);
 // a carapuça do saci: um tubo mole que veste a cabeça e cai para trás, com a barra dobrada. [altura, para trás, raio, inclinação de cada anel]
+const ESTRELA = (() => { const f = new THREE.Shape(); for (let i = 0; i < 10; i++) { const a = Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? .02 : .045; f[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r); } return new THREE.ExtrudeGeometry(f, { depth: .012, bevelEnabled: false }); })(); // a do xerife
 const GORRO = (() => {
   const aneis = [[0, 0, .127, 0], [.05, 0, .125, 0], [.1, -.006, .108, -.1], [.145, -.022, .084, -.35], [.18, -.052, .06, -.75], [.193, -.092, .041, -1.2], [.183, -.13, .026, -1.7], [.158, -.156, .012, -2.2], [.146, -.162, .001, -2.4]];
   const n = 16, pos = [], idx = [];
@@ -78,6 +79,7 @@ const suave = (t, a, b) => { const k = Math.min(1, Math.max(0, (t - a) / (b - a)
 
 // a mesma tomada do corpoNovo: o passeio.js não sabe qual dos dois está usando
 export function corpoAntigo(perfil) {
+  if (perfil.xerife) perfil = trajeDeXerife(perfil);
   const p = { ...perfil, estilo: ESTILO[perfil.estilo] ?? 0, chapeu: perfil.chapeu > 5 ? 0 : perfil.chapeu, tema: perfil.tema > 4 ? 0 : perfil.tema, calca: perfil.roupa > 3 ? perfil.camisa : perfil.calca }, crianca = p.crianca === 1, mulher = p.sexo === 1 && !crianca;
   const g = new THREE.Group(); g.scale.setScalar(crianca ? .74 : mulher ? 1.07 : 1.12); // um tico maior, como os casarões
   const corpo = new THREE.Group(), juntas = []; g.add(corpo);
@@ -108,6 +110,7 @@ export function corpoAntigo(perfil) {
   if (p.chapeu === 1) { peca(cabeca, ABA, '#e2c27a', 0, .08); peca(cabeca, COPA, '#e2c27a', 0, .13); peca(cabeca, FITA, '#8b3a2b', 0, .1); }
   if (p.chapeu === 2) { peca(cabeca, BONE, camisa, 0, .05); peca(cabeca, BICO, camisa, 0, .075); }
   if (p.chapeu === 3) { peca(cabeca, ABA_COURO, '#7a4a2a', 0, .085); peca(cabeca, COPA_COURO, '#7a4a2a', 0, .15); peca(cabeca, FITA, '#3a2c22', 0, .105); }
+  if (perfil.xerife) { peca(cabeca, ESTRELA, '#ffc21a', 0, .15, .2); peca(corpo, ESTRELA, '#ffc21a', .08, 1.27, .16); }
   if (p.chapeu === 4) { peca(cabeca, ABA_CARTOLA, '#7b2cbf', 0, .085); peca(cabeca, CARTOLA, '#7b2cbf', 0, .18); peca(cabeca, FITA_CARTOLA, '#ffc21a', 0, .11); }
   if (p.chapeu === 5) { peca(cabeca, GORRO, '#d62828', 0, .06, -.004).rotation.x = -.2; }
   // temas da cultura local

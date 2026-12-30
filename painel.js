@@ -9,9 +9,9 @@ import { editor, acompanhar } from './editor.js';
 const novo = (tag, classe, pai, texto = '') => { const el = document.createElement(tag); el.className = classe; el.textContent = texto; if (tag === 'button') el.type = 'button'; pai?.append(el); return el; };
 
 // area: a vista; camada: onde ficam os apelidos; eu: o passeio (passeio.js)
-// privado(id): abrir a conversa só com essa pessoa
+// privado(id): abrir a conversa só com essa pessoa; denunciar(id): abrir a denúncia dela
 // editando(sim): o editor abriu ou fechou (a câmera chega perto do boneco); entrou(): a pessoa escolheu e entrou na praça
-export function painel(area, camada, eu, { editando, entrou, doca, privado }) {
+export function painel(area, camada, eu, { editando, entrou, doca, privado, denunciar }) {
   const mudos = new Set(); // quem eu silenciei (só neste aparelho)
   let primeira = false; // o jogo abre direto na praça; o editor só abre pelo botão
 
@@ -41,6 +41,7 @@ export function painel(area, camada, eu, { editando, entrou, doca, privado }) {
       ir.title = 'Ir até a pessoa';
       ir.addEventListener('click', () => { eu.irAte(id); if (area.clientWidth < 700) abrirLista(false); });
       const so = novo('button', 'vista-pessoa-mudo', linha); rotular(so, 'fala'); so.title = `Conversar só com ${nome || 'esta pessoa'}`; so.setAttribute('aria-label', so.title); so.addEventListener('click', () => { abrirLista(false); privado(id); });
+      const den = novo('button', 'vista-pessoa-mudo', linha); rotular(den, 'denunciar'); den.title = `Denunciar ${nome || 'esta pessoa'}`; den.setAttribute('aria-label', den.title); den.addEventListener('click', () => { abrirLista(false); denunciar(id); });
       const mudo = novo('button', 'vista-pessoa-mudo', linha); rotular(mudo, mudos.has(id) ? 'mudo' : 'som');
       mudo.title = mudos.has(id) ? 'Ouvir de novo' : 'Silenciar as mensagens desta pessoa';
       mudo.setAttribute('aria-label', mudo.title);

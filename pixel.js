@@ -1,5 +1,5 @@
 // Os desenhos em pixel art da praça em 2D (mapa.js): a pessoa, com as cores do perfil, e o cachorro. Tudo feito em código, ponto a ponto, e guardado.
-import { PELES, CABELOS } from './perfil.js';
+import { PELES, CABELOS, trajeDeXerife } from './perfil.js';
 
 const tom = (cor, f) => { const n = parseInt(cor.slice(1), 16), c = [n >> 16, n >> 8 & 255, n & 255].map((v, i) => Math.max(0, Math.min(255, Math.round(f < 0 ? v * (1 + f) + [6, 0, 16][i] * -f : v + (255 - v) * f)))); return `rgb(${c})`; }; // f < 0: sombra, puxando para o roxo
 const prontos = new Map(), CONTORNO = [44, 24, 44, 255];
@@ -16,7 +16,8 @@ function guardar(chave, L, A, pintar) {
 export const LARGO = 16, ALTO = 23;
 // lado: 0 de frente, 1 de costas, 2 de lado (virado para a direita); passo: 0 a 3; bracos: 0, 1 (um levantado) ou 2 (os dois)
 export function pessoa(p, lado, passo, sentado, bracos, pisca) {
-  return guardar(['p', p.pele, p.cabelo, p.estilo, p.camisa, p.calca, p.chapeu, p.roupa, p.baixo, p.estampa, p.barba, p.acessorio, p.calcado, p.tema, p.estampaBaixo, p.sexo, p.crianca, lado, passo, sentado, bracos, pisca].join(), LARGO, ALTO, r => {
+  if (p.xerife) p = trajeDeXerife(p);
+  return guardar(['p', p.pele, p.cabelo, p.estilo, p.camisa, p.calca, p.chapeu, p.roupa, p.baixo, p.estampa, p.barba, p.acessorio, p.calcado, p.tema, p.estampaBaixo, p.sexo, p.crianca, p.xerife, lado, passo, sentado, bracos, pisca].join(), LARGO, ALTO, r => {
     const pele = PELES[p.pele], cab = CABELOS[p.cabelo], vestido = p.roupa > 3, saia = vestido || p.baixo > 1, longa = p.baixo === 3 || p.roupa === 5, calca = vestido ? p.camisa : p.calca, sapato = ['#f4f1ea', '#5a3420', '#c98a4a', '#2a2026', pele][p.calcado] || '#2a2026';
     const saci = p.tema === 4, tecido = (qual, base, x, y0, w, h) => { // xadrez, listrado ou chita por cima da cor lisa
       if (!qual || h < 1) return; for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
@@ -70,6 +71,11 @@ export function pessoa(p, lado, passo, sentado, bracos, pisca) {
     if (p.tema === 2 && lado !== 1) { if (lado === 0) { r('#ffc21a', 3, y + 3, 8, 3); r('#ff5d8f', 3, y + 3, 2, 1); r('#22a45d', 9, y + 3, 2, 1); r('#2a1a2c', 5, y + 4, 1, pisca ? 1 : 2); r('#2a1a2c', 8, y + 4, 1, pisca ? 1 : 2); } else { r('#ffc21a', 7, y + 3, 4, 3); r('#2a1a2c', 9, y + 4, 1, pisca ? 1 : 2); } }
     if (p.tema === 2 && lado !== 1) for (let i = 0; i < 6; i++) r(['#ffc21a', '#22a45d', '#ff5d8f'][i % 3], 4 + i, t + (i > 0 && i < 5 ? 1 : 0));
     if (saci && !p.crianca && lado !== 1) { const x = lado === 2 ? 11 : 9; r('#7a4a2a', x, y + 7, 3, 1); r('#5a3420', x + 2, y + 6, 2, 2); }
+    if (p.xerife) { // colete de couro, estrela no peito, cinto e coldre
+      const V = '#7a4a2a', E = '#573219', O = '#ffd23c', c = Math.min(15, t + 6);
+      if (lado === 0) { r(V, 4, t + 1, 2, c - t - 1); r(V, 8, t + 1, 2, c - t - 1); r(O, 8, t + 2, 2, 2); r('#fff3b0', 8, t + 2); } else r(V, 4, t + 1, lado === 1 ? 6 : 5, c - t - 1);
+      r('#2c1a10', 4, c, 6, 1); if (lado === 0) r(O, 6, c, 2, 1); if (!sentado && lado !== 1) { r(E, lado === 2 ? 6 : 3, c, 1, 3); r('#d9d2c4', lado === 2 ? 6 : 3, c - 1); }
+    }
     // chapéu
     const h = p.chapeu; if (h) {
       const cor = ['', '#e6bf62', '#d8342c', '#7a4a2a', '#352a48', '#d8342c', '#ffd23c'][h], s = tom(cor, -.25), l = tom(cor, .3);
@@ -78,6 +84,7 @@ export function pessoa(p, lado, passo, sentado, bracos, pisca) {
       if (h === 2) r(s, lado === 2 ? 9 : 3, y + 1, lado === 2 ? 5 : 8, lado === 1 ? 0 : 1);
       if (h === 4) { r(cor, 4, y - 3, 6, 2); r('#ffd23c', 3, y, 8, 1); r(cor, 1, y + 1, 12, 1); }
       if (h === 5) { r(cor, 2, y, 10, 2); r(s, 2, y + 1, 10, 1); r(cor, 10, y - 2, 3, 1); }
+      if (p.xerife && lado !== 1) r('#ffd23c', lado === 2 ? 8 : 6, y - 1, 2, 1); // a estrela do chapéu
       if (h === 6) { r('#e0263d', 3, y, 2, 1); r('#1d4fb8', 6, y, 2, 1); r('#22a45d', 9, y, 2, 1); }
     }
   });
