@@ -115,7 +115,7 @@ export function sala({ estado, chegou, saiu, falou, filme, voou }) {
   async function xerife() { try { const vale = await contarXerife(id); relerTodos(); return vale; } catch (e) { console.warn('Xerife sem conexão:', e); return false; } }
   async function entrar() {
     const minha = ++vez; quero = true;
-    try { [banco] = await Promise.all([conectar(), vigiar()]); } catch (e) { console.warn('Passeio sem as outras pessoas:', e); return; }
+    try { [banco] = await Promise.all([conectar(), (souXerife() ? contarXerife(id).catch(() => {}) : Promise.resolve()).then(vigiar)]); /* o xerife se apresenta antes: o bloqueio da internet não vale para ele */ } catch (e) { console.warn('Passeio sem as outras pessoas:', e); return; }
     if (minha === vez && meuCastigo()?.tipo !== 'bloqueado') { fechar(); abrir(1, minha); } // saiu enquanto conectava: não abre
   }
 

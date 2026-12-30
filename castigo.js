@@ -11,10 +11,11 @@ export const aparelho = (() => {
   return novo;
 })();
 
-let punidos = new Map(), xerifes = new Set(), texto = '', lendo = null, comecou = false; const ouvintes = [];
+let punidos = new Map(), xerifes = new Set(), daRede = null, texto = '', lendo = null, comecou = false; const ouvintes = [];
 export const castigoDe = a => punidos.get(a) || null; // { tipo: 'silenciado' | 'bloqueado', ate: ms ou null }
 export const ehXerife = id => xerifes.has(id); // id: o do boneco na sala
-export const meuCastigo = () => castigoDe(aparelho);
+// o meu: o deste navegador ou, por até 24 horas, o da internet que estou usando (alguém foi bloqueado nela)
+export const meuCastigo = () => { const c = castigoDe(aparelho); return daRede && c?.tipo !== 'bloqueado' ? { tipo: 'bloqueado', rede: true, ate: daRede } : c; };
 export const aoMudar = f => { ouvintes.push(f); };
 
 export async function pedir(funcao, dados) {
@@ -28,9 +29,9 @@ export const escreverAoAdmin = (nome, texto) => pedir('praca_recado', { p_aparel
 export function lerCastigos() {
   return lendo ||= (async () => {
     try {
-      const dados = await pedir('praca_regras', {}), lista = dados.castigos, t = JSON.stringify(dados); if (t === texto) return; texto = t;
+      const dados = await pedir('praca_regras', { p_aparelho: aparelho }), lista = dados.castigos, t = JSON.stringify(dados); if (t === texto) return; texto = t;
       punidos = new Map(lista.filter(c => VALE.test(c.a)).map(c => [c.a, { tipo: c.t === 'bloqueado' ? 'bloqueado' : 'silenciado', denuncias: c.o === 'denuncias', ate: Number.isFinite(c.ate) ? c.ate : null }]));
-      xerifes = new Set(dados.xerifes); for (const f of ouvintes) f();
+      xerifes = new Set(dados.xerifes); daRede = Number.isFinite(dados.rede) ? dados.rede : null; for (const f of ouvintes) f();
     } catch (e) { console.warn('Sem a lista de silenciados:', e); } // fica com o que já tinha
     finally { lendo = null; }
   })();
@@ -46,6 +47,7 @@ export function vigiar() {
 export function avisoDoCastigo(c = meuCastigo()) {
   if (!c) return '';
   const ate = c.ate ? ` até ${new Date(c.ate).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(', ', ' às ')}` : '';
+  if (c.rede) return `Alguém foi bloqueado nesta internet por desrespeitar as regras, e ela fica fora da conversa${ate}. Dá para passear, mas sem ver as outras pessoas. Se não foi você, tente por outra internet.`;
   if (c.denuncias) return `Duas pessoas denunciaram você, e você está sem falar${ate}. Se foi engano, escreva para o administrador em Falar.`;
   return c.tipo === 'bloqueado' ? `Você foi bloqueado${ate} por desrespeitar as regras da praça. Dá para passear, mas sem ver as outras pessoas.` : `Você foi silenciado${ate} por desrespeitar as regras da praça. Dá para passear, fazer gestos e escrever para o administrador em Falar.`;
 }
