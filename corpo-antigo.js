@@ -151,6 +151,7 @@ export function corpoAntigo(perfil) {
     });
     ajeitarSaia();
   }
+  let olhaX = 0, olhaY = 0; const v = new THREE.Vector3();
   function quadro(dt, eu) {
       const { fase, mexe, corre, sente, noChao, gesto, tg } = eu, anda = 1 - corre; corpo.position.z = 0; pernas.forEach(({ quadril }) => { quadril.rotation.z = 0; });
       const amplo = (.7 + .3 * corre) * mexe, b = Math.sin(fase) * amplo;
@@ -195,7 +196,12 @@ export function corpoAntigo(perfil) {
         pernas.forEach(({ quadril, joelho }, i) => { const p = Math.max(0, i ? b : -b); ir(quadril, 'x', -p * .75); ir(joelho, 'x', p * 1.15); });
       }
       }
+      // a cabeça vira para o alvo (quem fala, ou o telão)
+      let ax = 0, ay = 0;
+      if (este.alvo) { g.updateWorldMatrix(true, false); g.worldToLocal(v.copy(este.alvo)); ax = Math.atan2(v.x, v.z); ay = Math.atan2(1.62 + corpo.position.y - v.y, Math.hypot(v.x, v.z)); if (Math.abs(ax) > 1.9) ax = ay = 0; }
+      const k = 1 - Math.exp(-dt * 6), lim = (n, m) => Math.max(-m, Math.min(m, n)); olhaX += (lim(ax, .95) - olhaX) * k; olhaY += (lim(ay, .4) - olhaY) * k; cabeca.rotation.set(olhaY, olhaX, 0, 'YXZ');
       ajeitarSaia();
   }
-  return { grupo: g, cabeca, alto: ALTO_CABECA[p.chapeu] ?? .28, alvo: null, passo: [3.5, 2.1], quadro, poseVoo, acompanhar: ajeitarSaia, remover() { g.removeFromParent(); g.traverse(o => o.geometry?.dispose()); } };
+  const este = { grupo: g, cabeca, alto: ALTO_CABECA[p.chapeu] ?? .28, alvo: null, passo: [3.5, 2.1], quadro, poseVoo, acompanhar: ajeitarSaia, remover() { g.removeFromParent(); g.traverse(o => o.geometry?.dispose()); } };
+  return este;
 }

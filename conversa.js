@@ -11,7 +11,7 @@ export const FRASES = ['Oi! 👋', 'Tchau! 👋', 'Vamos ver um vídeo no coreto
 const DURA = 5000, INTERVALO = 1500; // ms: quanto o balão fica, e o mínimo entre duas falas
 
 // area: a vista; camada: onde vão os balões; topo(id, v): põe em v o alto da cabeça do boneco (id null = o meu), ou undefined; dizer(n): avisa os outros; nome(id): o apelido, se tiver
-export function conversa(area, camada, { topo, dizer, nome, doca, sozinho }) { // sozinho(): tocou em Falar sem ninguém por perto
+export function conversa(area, camada, { topo, dizer, nome, doca, sozinho, falando }) { // sozinho(): tocou em Falar sem ninguém por perto; falando(id, ms): o balão dele apareceu
   const novo = (tag, classe, pai, texto = '') => { const el = document.createElement(tag); el.className = classe; el.textContent = texto; if (tag === 'button') el.type = 'button'; pai.append(el); return el; };
   const abrir = doca.item('fala', 'Falar', 2, 'vista-falar'), menu = novo('div', 'vista-frases folha', doca.base); doca.barra.before(menu); let temGente = false;
   const avisarJanela = janela(area, 'falar', () => mostrarMenu(false));
@@ -35,7 +35,7 @@ export function conversa(area, camada, { topo, dizer, nome, doca, sozinho }) { /
     const t = texto || FRASES[n];
     if (!t) return;
     const el = novo('div', 'vista-balao', camada, t);
-    baloes.set(id, { el, ate: performance.now() + DURA + (texto ? Math.min(6000, texto.length * 60) : 0) });
+    const ms = DURA + (texto ? Math.min(6000, texto.length * 60) : 0); baloes.set(id, { el, ate: performance.now() + ms }); falando?.(id, ms);
   }
   const pode = () => performance.now() - ultima >= INTERVALO;
   FRASES.forEach((frase, n) => novo('button', 'chip', prontas, frase).addEventListener('click', () => {

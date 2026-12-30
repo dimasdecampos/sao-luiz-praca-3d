@@ -405,6 +405,9 @@ export function projetor(cena, area, tela3d, { x, z, chao, frente, assistindo, i
     get vendo() { return vendo; },
     get deslizando() { return desliza; },
     perto: p => longe(p) < PERTO,
+    get passando() { return ligado; },
+    // o meio do telão, para quem está em p olhar: no coreto, do lado da imagem e com o telão em pé; senão null
+    olhado: p => (altura > .5 && longe(p) < PERTO && Math.abs(p.y - chao) < .6 && (p.x - x) * fx + (p.z - z) * fz > .6 - FUNDO ? meio : null),
     obstaculos, // só enquanto ele não está guardado (ocupar)
     diante: ponto(1.2, 0),
     eh(obj) { for (; obj; obj = obj.parent) if (obj === g) return true; return false; },

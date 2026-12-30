@@ -138,7 +138,7 @@ export function corpoNovo(p) {
   let t = Math.random() * 20, fase = 0, mexe = 0, corre = 0, pisca = 1 + Math.random() * 3, olhaX = 0, olhaY = 0, vaga = 0, vagaAte = 0, sente = 0, danca = 0, gesto = null, tg = 0, voo = null;
   const QY = j.quadril[1], v = new THREE.Vector3(), eixo = new THREE.Vector3(), PENDE = p.sexo ? .15 : .17, base = [j.ombro[0], j.ombro[1] - j.peito[1]];
   const eu = {
-    grupo: g, passo: [3.8, 2.3], ossos: O, pernas, bracos, malhas, cabeca: O.cabeca, alto: (alto - j.cabeca[1]) * CABECA, modo: 'parado', alvo: null, assento: .43, // modo: parado, andar, correr, sentar, chao ou dancar; assento: altura do banco
+    grupo: g, passo: [3.8, 2.3], ossos: O, pernas, bracos, malhas, cabeca: O.cabeca, alto: (alto - j.cabeca[1]) * CABECA, modo: 'parado', alvo: null, atento: false, assento: .43, // modo: parado, andar, correr, sentar, chao ou dancar; assento: altura do banco
     acenar() { if (!voo) { gesto = 0; tg = 0; } }, palmas() { if (!voo) { gesto = 2; tg = 0; } }, get voando() { return !!voo; },
     voar() { if (!voo) { voo = { t: 0, z: 0 }; gesto = null; } }, // a mãozada do bonecão: voa de costas, cai, quica, senta e se levanta
     // e: no jogo, quem manda é o passeio.js: { fase, mexe, corre, sente, noChao, assento, gesto, tg }; sem ele (página de teste), vale o modo
@@ -168,7 +168,7 @@ export function corpoNovo(p) {
       // cabeça: olha para o alvo; sem alvo, de vez em quando olha para um lado
       let ax = 0, ay = 0;
       if (eu.alvo) { g.updateWorldMatrix(true, false); v.copy(eu.alvo); g.worldToLocal(v); ax = Math.atan2(v.x, v.z); ay = Math.atan2(1.54 + corpo.position.y - v.y, Math.hypot(v.x, v.z)); if (Math.abs(ax) > 1.9) ax = ay = 0; }
-      else { if (t > vagaAte) { vaga = Math.random() < .5 ? 0 : (Math.random() - .5) * 1.3; vagaAte = t + 1.5 + Math.random() * 3; } ax = vaga * (1 - mexe) * (1 - danca); }
+      else { if (t > vagaAte) { vaga = Math.random() < .5 ? 0 : (Math.random() - .5) * 1.3; vagaAte = t + 1.5 + Math.random() * 3; } ax = eu.atento ? 0 : vaga * (1 - mexe) * (1 - danca); }
       const k = 1 - Math.exp(-dt * 6); olhaX += (lim(ax, -.95, .95) - olhaX) * k; olhaY += (lim(ay, -.4, .4) - olhaY) * k; let tomba = peso * .02 + olhaX * .05, ergue = piscar(dt);
 
       if (sente > 0) { // sentado: quadril na altura do assento, coxas para a frente e mãos nelas; no chão, joelhos para cima e mãos neles

@@ -262,14 +262,33 @@ export function boneco(cena, chao, perfil) {
     if (t < VOO) return;
     voo = null; mexe = 0; if (depois) { const d = depois; depois = null; eu.ir(...d); }
   }
-  // parado, olha para quem está por perto (e na frente dele)
+  // para onde olha, parado. Visitante (tem filme): quem estiver falando por perto, só enquanto fala; senão o telão, se estiver no coreto
+  // com ele em pé; senão para a frente. Personagem da praça (pipoqueira, saci): quem estiver por perto
   const mira = new THREE.Vector3(); let procura = Math.random() * .5;
+  const vira = v => { virar = Math.atan2(v.x - x, v.z - z); }, deLado = v => { const q = Math.atan2(v.x - x, v.z - z) - virar; return Math.abs(Math.atan2(Math.sin(q), Math.cos(q))); };
+  function olharVisitante(dt) {
+    const agora = performance.now(), fala = o => o.falaAte > agora, parado = !destino && !fila.length && !eu.guiando;
+    if ((procura -= dt) < 0) {
+      procura = .25; let menor = ALCANCE, perto = null, quem = null;
+      for (const o of PESSOAS) if (o !== eu && o.filme && o.grupo.visible) {
+        const d = o.posicao.distanceTo(posicao); if (d >= ALCANCE) continue;
+        if (d < menor) { menor = d; perto = o; } if (fala(o) && !(quem?.falaDe > o.falaDe)) quem = o; // dois falando: o último que começou
+      }
+      eu.amigo = quem || (fala(eu) ? perto : null); // quem fala olha para quem está mais perto
+    }
+    // sentado, quem fala bem atrás dele não conta: o pescoço não chega lá
+    const papo = parado && eu.amigo && (fala(eu.amigo) || fala(eu)) && !(assento && deLado(eu.amigo.posicao) > 1.9), telao = parado && !papo ? eu.filme.olhado(posicao) : null;
+    c.alvo = papo ? eu.amigo.topo(mira).setY(mira.y - .28) : telao; c.atento = !!assento; // sentado, não fica olhando para os lados à toa
+    // em pé, o corpo também se vira: para quem fala de lado ou de trás, e para o telão (o meu boneco, só assistindo: fora disso, quem o vira sou eu)
+    if (parado && !assento) { if (papo) { if (deLado(eu.amigo.posicao) > .9) vira(eu.amigo.posicao); } else if (telao && eu.filme.passando && (!eu.meu || eu.filme.vendo)) vira(telao); }
+  }
   function olharGente(dt) {
+    if (eu.filme) { olharVisitante(dt); return; }
     if ((procura -= dt) < 0) { procura = .4; eu.amigo = null; let menor = 4.5; for (const o of PESSOAS) if (o !== eu && o.grupo.visible) { const d = o.posicao.distanceTo(posicao); if (d < menor) { menor = d; eu.amigo = o; } } }
     c.alvo = eu.amigo && !destino && !fila.length ? eu.amigo.topo(mira).setY(mira.y - .28) : null;
   }
   const eu = {
-    posicao, get grupo() { return g; }, altura, perfil: p, get corpo() { return c; }, trocarCorpo() { if (novo !== usaNovo()) { vestir(); eu.andar(0); } }, amigo: null, guiando: false, pressa: 1, preso: 0, ia: null, // pressa, preso e ia (para onde o último aviso mandou): só nos bonecos dos outros
+    posicao, get grupo() { return g; }, altura, perfil: p, get corpo() { return c; }, trocarCorpo() { if (novo !== usaNovo()) { vestir(); eu.andar(0); } }, amigo: null, filme: null, meu: false, falaDe: 0, falaAte: 0, guiando: false, pressa: 1, preso: 0, ia: null, // pressa, preso e ia (para onde o último aviso mandou): só nos bonecos dos outros
     topo(v) { v.setFromMatrixPosition(c.cabeca.matrixWorld); v.y += c.alto * g.scale.y + .04; return v; }, // logo acima da cabeça (ou do chapéu), em pé, sentado ou voando
     get destino() { return voo ? depois?.slice(0, 2) || voo.ate : fim || destino || [x, z]; },
     get voando() { return !!voo; },
@@ -405,11 +424,12 @@ function bancoValido(b) {
 // o passeio: o meu boneco (com o anel amarelo) e os das outras pessoas que estão passeando (sala.js)
 // aoMudar(): a lista de pessoas na sala mudou (chegou, saiu ou trocou de visual)
 // chao(x, z): altura do piso onde se pisa; obstaculos: círculos { x, z, r }
-// filme: { estado(), receber(f) } do cinema do coreto (projetor.js)
+// filme: { estado(), receber(f), olhado(p), passando, vendo } do cinema do coreto (projetor.js)
 // aoFalar(id, n, texto): alguém falou: n = número da frase pronta, ou texto livre (já conferido pela moderação) quando n é null
 export function passeio(cena, { chao, obstaculos, bloqueio }, perfilInicial, aoMudar, aoFalar, filme) {
   OBSTACULOS = obstaculos; BLOQUEIO = bloqueio || BLOQUEIO; grade = null;
-  let perfil = limparPerfil(perfilInicial), eu = boneco(cena, chao, perfil);
+  const visitante = p => { const b = boneco(cena, chao, p); b.filme = filme; return b; };
+  let perfil = limparPerfil(perfilInicial), eu = visitante(perfil); eu.meu = true;
   // cada um começa num ponto do anel, para não nascerem um em cima do outro
   const a = Math.atan2(.42, .9) + 1.25 + (Math.random() - .5) * .5; // em volta do coreto, ao lado da escada (que dá para a Matriz)
   eu.colocar(1.5 + Math.cos(a) * 8.4, 5 + Math.sin(a) * 8.4);
@@ -417,7 +437,7 @@ export function passeio(cena, { chao, obstaculos, bloqueio }, perfilInicial, aoM
   const gente = new Map(); // id → boneco
   // troca o boneco por outro com o visual novo, no mesmo lugar e virado para o mesmo lado
   const refazer = (velho, novo) => {
-    const b = boneco(cena, chao, novo); velho.remover(); // o velho sai antes, para o novo não ser empurrado por ele
+    const b = visitante(novo); b.meu = velho.meu; b.falaDe = velho.falaDe; b.falaAte = velho.falaAte; velho.remover(); // o velho sai antes, para o novo não ser empurrado por ele
     b.colocar(velho.posicao.x, velho.posicao.z); b.grupo.rotation.y = velho.grupo.rotation.y; b.olhar(velho.grupo.rotation.y);
     b.grupo.visible = velho.grupo.visible; return b;
   };
@@ -434,7 +454,7 @@ export function passeio(cena, { chao, obstaculos, bloqueio }, perfilInicial, aoM
       filme.receber(e.filme); if (espera) { espera.set(id, e); return; }
       const novo = limparPerfil(e.perfil);
       let p = gente.get(id), mudou = false;
-      if (!p) { p = boneco(cena, chao, novo); gente.set(id, p); mudou = true; }
+      if (!p) { p = visitante(novo); gente.set(id, p); mudou = true; }
       else if (visual(p.perfil) !== visual(novo)) { p = refazer(p, novo); gente.set(id, p); mudou = true; }
       else if (p.perfil.nome !== novo.nome) { p.perfil.nome = novo.nome; mudou = true; }
       const banco = bancoValido(e.banco);
@@ -466,6 +486,7 @@ export function passeio(cena, { chao, obstaculos, bloqueio }, perfilInicial, aoM
     pessoas: () => [...gente].map(([id, p]) => ({ id, nome: p.perfil.nome })),
     perto: (alcance = ALCANCE) => [...gente.values()].some(p => p.posicao.distanceTo(eu.posicao) < alcance),
     dizer: rede.dizer,
+    falando(id, ms) { const p = id === null ? eu : gente.get(id); if (p) { p.falaDe = performance.now(); p.falaAte = p.falaDe + ms; } }, // o balão dele apareceu, e fica ms: os outros olham para ele
     gesto: (id, n) => (id === null ? eu : gente.get(id))?.gesto(n), // id null: o meu
     passarFilme: rede.passarFilme,
     get perfil() { return perfil; },
