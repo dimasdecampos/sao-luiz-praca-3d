@@ -182,7 +182,7 @@ export function corpoNovo(p) {
         });
       }
       if (danca > 0) { // no compasso: joelhos marcam, o quadril vai de um lado para o outro e os braços se revezam no alto
-        const w = danca, c = t * 6.4, s = Math.sin(c / 2), q = Math.abs(Math.sin(c / 2 + Math.PI / 2)), giro = Math.sin(c / 8) * .5;
+        const w = danca, c = t * 11.5, s = Math.sin(c / 2), q = Math.abs(Math.sin(c / 2 + Math.PI / 2)), giro = Math.sin(c / 8) * .5;
         corpo.rotation.y = giro * w; corpo.rotation.z = s * -.05 * w; peito.rotation.z = s * .13 * w; peito.rotation.y = -s * .16 * w; tomba += -s * .10 * w; corpo.position.x = s * .045 * w;
         const baixa = (.018 + .030 * q) * w; corpo.position.y = -baixa;
         pernas.forEach(({ quadril, joelho, pe }, i) => { const l = i ? 1 : -1, sobe = Math.max(0, -s * l) ** 2 * (saci ? 0 : 1), dobra = Math.acos(lim(1 - baixa / .73, -1, 1)); quadril.rotation.x = -dobra - sobe * .42 * w; joelho.rotation.x = dobra * 2 + sobe * .85 * w; quadril.rotation.z = (l * .06 - s * .02) * w; pe.rotation.x = -(quadril.rotation.x + joelho.rotation.x) + sobe * .3 * w; });
