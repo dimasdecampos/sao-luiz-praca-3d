@@ -474,6 +474,28 @@ export function passeio(cena, { chao, obstaculos, bloqueio }, perfilInicial, aoM
   };
   const rede = sala(recebe);
 
+  // ---------- um lugar por pessoa: VAGA é a distância entre dois sentados lado a lado ----------
+  const VAGA = .58, ondeSenta = a => a.trilho.at(-1), entre = (a, b) => Math.hypot(ondeSenta(a)[0] - ondeSenta(b)[0], ondeSenta(a)[1] - ondeSenta(b)[1]);
+  const vazio = a => [...gente.values()].every(p => !p.banco || entre(p.banco, a) > VAGA - .02); // conta também quem ainda está indo sentar
+  // o lugar livre mais perto de u no banco b, ou null se está cheio; b.lugares(): os lugares marcados, em ordem (o chão do coreto)
+  function vaga(b, u) {
+    if (b.lugares) return b.lugares().find(vazio) || null;
+    const quer = Math.max(-b.uso, Math.min(b.uso, u)), opcoes = [quer]; // colado em cada vizinho, de um lado e do outro
+    for (const p of gente.values()) if (p.banco) { const [x, z] = ondeSenta(p.banco), v = (x - b.c[0]) * b.eixo[0] + (z - b.c[1]) * b.eixo[1]; opcoes.push(v - VAGA, v + VAGA); }
+    return opcoes.filter(v => Math.abs(v) <= b.uso + .001).sort((v, w) => Math.abs(v - quer) - Math.abs(w - quer)).map(v => b.assento(v)).find(vazio) || null;
+  }
+  let meuBanco = null, confere = 0; // meuBanco: [banco, u] onde pedi para sentar
+  function sentarEm(b, u) {
+    const a = vaga(b, u), frente = a || (b.lugares ? b.lugares()[0] : b.assento(Math.max(-b.uso, Math.min(b.uso, u)))); if (!frente) return;
+    meuBanco = [b, u]; const [cx, cz] = a ? eu.sentar(a) : eu.ir(...frente.trilho[0]); // cheio: fica em pé, na frente dele
+    alvo.position.set(cx, frente.chao + .05, cz); alvo.visible = true; rede.avisar();
+  }
+  // dois foram para o mesmo lugar ao mesmo tempo: quem já sentou fica; empatados, sai o de id maior (a mesma conta nos dois aparelhos)
+  function semColo(dt) {
+    if ((confere -= dt) > 0) return; confere = .5; if (!eu.banco || !meuBanco || espera) return;
+    for (const [id, p] of gente) if (p.banco && entre(p.banco, eu.banco) < VAGA * .7 && (p.sentado === eu.sentado ? rede.id > id : p.sentado)) { sentarEm(...meuBanco); return; }
+  }
+
   return {
     // o vídeo (video.js): os bonecos das outras pessoas; congelar(true) segura os avisos da rede até congelar(false)
     outros: () => [...gente.values()].map(p => ({ grupo: p.grupo, depois() { p.posicao.copy(p.grupo.position); p.corpo.acompanhar?.(); } })),
@@ -523,11 +545,9 @@ export function passeio(cena, { chao, obstaculos, bloqueio }, perfilInicial, aoM
       this.ir(p.posicao.x - dx / d * parar, p.posicao.z - dz / d * parar, { correr: d > 25 });
       return true;
     },
-    // tocou num banco (praça ou igreja): vai até a frente dele, a u metros do meio, e senta
+    // tocou num banco (praça ou igreja): vai até a frente dele, a u metros do meio (ou na vaga mais perto dali), e senta
     sentar(b, u) {
-      const a = b.assento(Math.max(-b.uso, Math.min(b.uso, u))), [cx, cz] = eu.sentar(a);
-      alvo.position.set(cx, a.chao + .05, cz); alvo.visible = true;
-      rede.avisar();
+      sentarEm(b, u);
     },
     soltarTecla() { if (eu.soltarTecla()) rede.avisar(); },
     // teclado: sem o anel do destino (ele muda a cada passo)
@@ -537,7 +557,7 @@ export function passeio(cena, { chao, obstaculos, bloqueio }, perfilInicial, aoM
       rede.avisar();
     },
     andar(dt) {
-      eu.andar(dt); for (const p of gente.values()) p.andar(dt);
+      semColo(dt); eu.andar(dt); for (const p of gente.values()) p.andar(dt);
       sob.position.set(eu.posicao.x, eu.posicao.y + .08, eu.posicao.z);
       if (alvo.visible && Math.hypot(alvo.position.x - eu.posicao.x, alvo.position.z - eu.posicao.z) < .3) alvo.visible = false;
     },

@@ -74,6 +74,7 @@ export function sala({ estado, chegou, saiu, falou, filme, voou }) {
   }
 
   return {
+    id,
     async entrar() {
       const minha = ++vez;
       try { banco = await conectar(); } catch (e) { console.warn('Passeio sem as outras pessoas:', e); return; }

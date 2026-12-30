@@ -273,10 +273,9 @@ export function projetor(cena, area, tela3d, { x, z, chao, frente, assistindo, i
   const LUGARES = [[-1.5, .75], [-1.5, -.75], [-1.5, 1.65], [-1.5, -1.65], [-.6, 1.2], [-.6, -1.2], [-.6, 2.1], [-.6, -2.1], [1.4, .8], [1.4, -.8], [1.4, 1.7], [1.4, -1.7], [2.4, 0], [2.4, 1.2], [2.4, -1.2]];
   function sentar() {
     if (eu().sentado) { ir(...ponto(.2, 2)); return; } // levanta
-    const outros = eu().outros, livre = LUGARES.find(([f, l]) => { const [px, pz] = ponto(f, l); return outros.every(o => Math.hypot(o.x - px, o.z - pz) > .7); });
-    if (!livre) return;
-    const [f, l] = livre;
-    eu().sentar({ uso: 0, assento: () => ({ trilho: [ponto(f - .3, l), ponto(f, l)], y: chao + .08, giro: Math.atan2(-fx, -fz), chao }) }, 0);
+    const lugares = () => { const outros = eu().outros; return LUGARES.filter(([f, l]) => { const [px, pz] = ponto(f, l); return outros.every(o => Math.hypot(o.x - px, o.z - pz) > .7); }).map(([f, l]) => ({ trilho: [ponto(f - .3, l), ponto(f, l)], y: chao + .08, giro: Math.atan2(-fx, -fz), chao })); };
+    if (!lugares().length) return;
+    eu().sentar({ lugares }, 0);
     desliza = vendo; // assistindo: a câmera recua para mostrar também quem está sentado
   }
   bChao.addEventListener('click', sentar); bChao2.addEventListener('click', sentar);
