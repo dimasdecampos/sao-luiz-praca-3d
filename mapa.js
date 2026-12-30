@@ -29,7 +29,7 @@ export function caminhos({ x0, z0, nx, nz, cel, ok }) {
   const perto = p => { const [i, k] = celula(p); for (let r = 0; r < 60; r++) { let melhor = null; for (let a = -r; a <= r; a++) for (let b = -r; b <= r; b++) if (Math.max(Math.abs(a), Math.abs(b)) === r && livre(i + a, k + b) && (!melhor || a * a + b * b < melhor[0])) melhor = [a * a + b * b, (k + b) * nx + i + a]; if (melhor) return melhor[1]; } return null; };
   const reto = (a, b) => { const n = Math.ceil(dist(a, b) / (cel / 2)); for (let s = 1; s < n; s++) if (!livre(...celula([a[0] + (b[0] - a[0]) * s / n, a[1] + (b[1] - a[1]) * s / n]))) return false; return true; };
   return {
-    livre: p => livre(...celula(p)),
+    livre: p => livre(...celula(p)), direto: reto,
     // a lista de pontos de `de` até `para` (ou até o lugar mais perto em que se pode pisar)
     rota(de, para) {
       const a = perto(de), b = perto(para); if (a === null || b === null) return [];
@@ -148,13 +148,15 @@ export async function abrirMapa(area) {
     marca.p = eu.rota.at(-1) || null; marca.ate = performance.now() + 900; rede.avisar();
   }
   const dedos = new Map(); let arrastou = false, abre = 0, zoom = 1, solta = null; // solta: a vista arrastada para longe do boneco
-  tela.addEventListener('pointerdown', ev => { area.dispatchEvent(new CustomEvent('janela', { detail: '' })); tela.setPointerCapture(ev.pointerId); dedos.set(ev.pointerId, [ev.clientX, ev.clientY, ev.clientX, ev.clientY]); if (dedos.size === 1) arrastou = false; else { arrastou = true; const [a, b] = [...dedos.values()]; abre = dist(a, b) || 1; } });
+  tela.addEventListener('pointerdown', ev => { area.dispatchEvent(new CustomEvent('janela', { detail: '' })); tela.setPointerCapture(ev.pointerId); if (jogos.dirigindo) { mirar(ev); return; } dedos.set(ev.pointerId, [ev.clientX, ev.clientY, ev.clientX, ev.clientY]); if (dedos.size === 1) arrastou = false; else { arrastou = true; const [a, b] = [...dedos.values()]; abre = dist(a, b) || 1; } });
+  const mirar = ev => { const r = tela.getBoundingClientRect(); solta = null; jogos.apontar([ev.clientX - r.left, ev.clientY - r.top]); }; // no aviãozinho e no carrinho, ele vai para onde se segura
   tela.addEventListener('pointermove', ev => {
+    if (jogos.dirigindo) { if (ev.buttons) mirar(ev); return; }
     const d = dedos.get(ev.pointerId); if (!d) return; const dx = ev.clientX - d[0], dy = ev.clientY - d[1]; d[0] = ev.clientX; d[1] = ev.clientY;
     if (dedos.size === 2) { const [a, b] = [...dedos.values()], n = dist(a, b) || 1; zoom = Math.max(.4, Math.min(2.5, zoom * n / abre)); abre = n; return; }
     if (!arrastou && dist([d[0], d[1]], [d[2], d[3]]) < 8) return; arrastou = true; solta ||= olhar.slice(); solta = [Math.max(0, Math.min(LM, solta[0] - dx / k)), Math.max(0, Math.min(AM, solta[1] - dy / k))];
   });
-  const largar = ev => { if (!dedos.delete(ev.pointerId) || arrastou || ev.type !== 'pointerup') return; const r = tela.getBoundingClientRect(); solta = null; tocar([canto[0] + (ev.clientX - r.left) / k, canto[1] + (ev.clientY - r.top) / k]); };
+  const largar = ev => { jogos.apontar(null); if (!dedos.delete(ev.pointerId) || arrastou || ev.type !== 'pointerup') return; const r = tela.getBoundingClientRect(); solta = null; tocar([canto[0] + (ev.clientX - r.left) / k, canto[1] + (ev.clientY - r.top) / k]); };
   tela.addEventListener('pointerup', largar); tela.addEventListener('pointercancel', largar);
   tela.addEventListener('wheel', ev => { ev.preventDefault(); zoom = Math.max(.4, Math.min(2.5, zoom * Math.exp(-ev.deltaY / 600))); }, { passive: false });
   const TECLAS = { ArrowUp: [0, -1], KeyW: [0, -1], ArrowDown: [0, 1], KeyS: [0, 1], ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0] }, apertadas = new Set();
@@ -162,15 +164,16 @@ export async function abrirMapa(area) {
   addEventListener('keydown', ev => { correndo = ev.shiftKey; if (naCapa || eu.voo || !TECLAS[ev.code] || ev.ctrlKey || ev.metaKey || ev.target.matches?.('input, select, textarea')) return; ev.preventDefault(); apertadas.add(ev.code); solta = null; });
   addEventListener('keyup', ev => { correndo = ev.shiftKey; if (apertadas.delete(ev.code) && !apertadas.size) { eu.rota = []; rede.avisar(); } });
   addEventListener('blur', () => apertadas.clear());
-  let passoTecla = 0;
+  let passoTecla = 0; const direcao = () => { let dx = 0, dy = 0; for (const t of apertadas) { dx += TECLAS[t][0]; dy += TECLAS[t][1]; } return dx || dy ? [dx, dy] : null; };
   function teclado(dt) {
-    if (!apertadas.size || eu.voo || (passoTecla -= dt) > 0) return; passoTecla = .15;
-    let dx = 0, dy = 0; for (const t of apertadas) { dx += TECLAS[t][0]; dy += TECLAS[t][1]; } if (!dx && !dy) return;
-    const [x, y] = no(eu.p), n = Math.hypot(dx, dy); irPara(eu, doChao([x + dx / n * 1.5 * A, y + dy / n * 1.5 * A]), correndo); rede.avisar();
+    if (!apertadas.size || eu.voo || jogos.dirigindo || (passoTecla -= dt) > 0) return; passoTecla = .15;
+    const seta_ = direcao(); if (!seta_) return; const [dx, dy] = seta_;
+    // o rumo da seta no chão da praça; se ali não dá, tenta um pouco para os lados, e assim contorna canteiro, parede e beirada de escada
+    const wx = lu * dx - cu * dy, wz = lv * dx - cv * dy, n = Math.hypot(wx, wz); for (const a of [0, .4, -.4, .8, -.8, 1.2, -1.2]) for (const d of [1.5, .8]) { const c = Math.cos(a) * d / n, s = Math.sin(a) * d / n, p = [eu.p[0] + wx * c - wz * s, eu.p[1] + wx * s + wz * c]; if (andar.livre(p) && andar.direto(eu.p, p)) { irPara(eu, p, correndo); rede.avisar(); return; } }
   }
 
   function mover(b, dt) {
-    if (b.voo) { const v = b.voo; v.t = Math.min(1, v.t + dt / 1.2); b.p = [v.de[0] + (v.ate[0] - v.de[0]) * v.t, v.de[1] + (v.ate[1] - v.de[1]) * v.t]; if (v.t === 1) b.voo = null; return; }
+    if (b.voo) { const v = b.voo; v.t = Math.min(1, v.t + dt / 1.2); b.p = [v.de[0] + (v.ate[0] - v.de[0]) * v.t, v.de[1] + (v.ate[1] - v.de[1]) * v.t]; if (v.t === 1) { b.voo = null; if (v.volta) irPara(b, v.volta); } return; }
     let falta = (b.corre ? CORRIDA : PASSO) * dt; b.andando = b.rota.length > 0;
     while (falta > 0 && b.rota.length) {
       const [x, z] = b.rota[0], d = Math.hypot(x - b.p[0], z - b.p[1]);
@@ -223,9 +226,10 @@ export async function abrirMapa(area) {
     if (vaiPara) { iris -= dt * 3; if (iris <= 0) { iris = 0; eu.rota = []; eu.banco = null; eu.sentado = false; eu.p = vaiPara.slice(); eu.h = altura(eu.p) || 0; olhar = no(eu.p); solta = null; vaiPara = null; rede.avisar(); } } else iris = Math.min(1, iris + dt * 2.2);
     if (!naCapa) teclado(dt); mover(eu, dt); for (const b of gente.values()) mover(b, dt); jogos.quadro(dt); levarCao(dt); som.quadro(dt, n);
     k = Math.max(1, Math.min(W, H) / 235) * zoom; k = Math.max(k, W / LM, H / AM); k = Math.max(1, Math.round(k * ratio)) / ratio; // sempre um número inteiro de pontos da tela: o pixel fica quadrado
-    const vw = Math.ceil(W / k) + 1, vh = Math.ceil(H / k) + 1, meu = no(eu.p, eu.h), alvo = solta || (naCapa ? [no([cx, cz], 0)[0] + Math.sin(t * .11) * 95, 300 - Math.cos(t * .12) * 130] : [meu[0], meu[1] - 14]), m1 = naCapa ? 1 : Math.min(1, dt * 5);
+    const vw = Math.ceil(W / k) + 1, vh = Math.ceil(H / k) + 1, meu = no(eu.p, eu.h), alvo = solta || (naCapa ? [no([cx, cz], 0)[0] + Math.sin(t * .11) * 95, 300 - Math.cos(t * .12) * 130] : jogos.dirigindo ? jogos.foco() : [meu[0], meu[1] - 14]), m1 = naCapa ? 1 : Math.min(1, dt * 5);
     olhar = solta ? alvo : [olhar[0] + (alvo[0] - olhar[0]) * m1, olhar[1] + (alvo[1] - olhar[1]) * m1];
-    const real = [[olhar[0], W / k, LM], [olhar[1], H / k, AM]].map(([c, v, l]) => (v >= l ? (l - v) / 2 : Math.max(0, Math.min(l - v, c - v / 2)))); if (jogos.treme) real[1] = Math.max(0, real[1] + Math.sin(t * 70) * jogos.treme * 8); canto = real.map(Math.floor);
+    const real = [[olhar[0], W / k, LM], [olhar[1], H / k, AM, naCapa ? 0 : Math.min(H * .3, 230) / k]].map(([c, v, l, sobra = 0]) => (v >= l + sobra ? (l - v) / 2 : Math.max(0, Math.min(l + sobra - v, c - v / 2)))); // embaixo sobra um pouco, para os botões não taparem quem está na última rua
+    if (jogos.treme) real[1] = Math.max(0, real[1] + Math.sin(t * 70) * jogos.treme * 8); canto = real.map(Math.floor);
     if (fundo.width !== vw || fundo.height !== vh) { fundo.width = vw; fundo.height = vh; }
     f.imageSmoothingEnabled = false; f.fillStyle = '#241a30'; f.fillRect(0, 0, vw, vh); if (n < 1) f.drawImage(dia, -canto[0], -canto[1]); if (n) { f.globalAlpha = n; f.drawImage(escura, -canto[0], -canto[1]); f.globalAlpha = 1; }
     const [kx, ky] = no([cx, cz], 1.2), toca = daSala?.v && (performance.now() - daSala.inicio) / 1000 < (prog.videos?.find(v => v.youtube === daSala.v)?.dura ?? 0) || prog.agora()?.video; if (toca && Math.random() < dt * 1.6) ar.nota(kx, ky - 42);
@@ -233,7 +237,7 @@ export async function abrirMapa(area) {
     jogos.chao(f, canto, t, n, (x, y, p) => longe[Math.max(0, Math.min(AM - 1, Math.round(y))) * LM + Math.max(0, Math.min(LM - 1, Math.round(x)))] < distanciaDe(p, altura(p) || 0) - 1.6);
     nomes.length = 0;
     const chao = p => no(p, 0)[1], todos = [[cao.p, () => { const hc = altura(cao.p) || 0, para = !cao.rota.length; sombra(cao.p, hc, 4); const r = emPe(cachorro(para ? (cao.feliz > 0 ? Math.floor(t * 10) : Math.floor(t * 1.5)) : Math.floor(cao.passo), para), cao.p, hc, { vira: cao.vira, n, alto: .9, pulo: cao.feliz > 0 ? Math.abs(Math.sin(t * 8)) * 3 : 0 }); if (cao.feliz > 0) { f.fillStyle = '#ff5d7a'; const X = Math.round(r.x), Y = Math.round(r.y - 5 - (2.5 - cao.feliz) * 4); f.fillRect(X - 2, Y, 2, 2); f.fillRect(X + 1, Y, 2, 2); f.fillRect(X - 1, Y + 1, 3, 2); f.fillRect(X, Y + 3, 1, 1); } }], ...(naCapa ? [...gente.values()] : [eu, ...gente.values()]).filter(b => !jogos.escondido(b)).map(b => [b.p, () => figura(b, agora, n)]), ...jogos.lista(f, canto, t, n, nomes)];
-    for (const [, pintar] of todos.sort((a, b) => chao(a[0]) - chao(b[0]))) pintar();
+    for (const [, pintar] of todos.sort((a, b) => chao(a[0]) + (a[2] || 0) - chao(b[0]) - (b[2] || 0))) pintar();
     ar.quadro(f, canto[0], canto[1], vw, vh, dt, t, n); jogos.cima(f, canto, vw, vh, dt, t);
     if (iris < 1) { const [x, y] = [meu[0] - canto[0], meu[1] - 10 - canto[1]], r = iris * Math.hypot(vw, vh); f.fillStyle = '#160e1e'; f.beginPath(); f.rect(0, 0, vw, vh); f.arc(x, y, Math.max(.1, r), 0, 7, true); f.fill(); }
     const fx = Math.round((real[0] - canto[0]) * k * ratio), fy = Math.round((real[1] - canto[1]) * k * ratio); g.imageSmoothingEnabled = false; g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(fundo, -fx, -fy, Math.round(vw * k * ratio), Math.round(vh * k * ratio));
@@ -245,7 +249,7 @@ export async function abrirMapa(area) {
     }
     papo.quadro(olho, gente.size > 0, false);
   }
-  const jogos = festa({ m, folha: turma, andar, altura, no, eu, gente, rede, casca, area, som, ar, emPe, sombra, noite, naCapa: () => naCapa, irPara, saltar, avisar });
+  const jogos = festa({ m, folha: turma, andar, altura, no, eu, gente, rede, casca, area, som, ar, emPe, sombra, noite, naCapa: () => naCapa, irPara, saltar, avisar, versao: VERSAO, longe, distanciaDe, naTela, direcao });
   const letra = getComputedStyle(area).fontFamily; let seta = 0; // seta: até quando a setinha mostra qual é o meu boneco
   requestAnimationFrame(quadro);
   area.mapa = { eu, gente, no, naTela, jogos }; // para os testes

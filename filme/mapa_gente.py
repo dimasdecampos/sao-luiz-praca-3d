@@ -112,3 +112,4 @@ for nome, x, y, quem in [('praca', 335, 760, []), ('coreto', 373, 625, []), ('ma
     c = dia.copy()
     for n, a, b in quem: q = sai.crop((n * LADO, 0, (n + 1) * LADO, LADO)); c.paste(q, (a - LADO // 2, b - LADO), q)
     c.crop((x - 80, y - 50, x + 80, y + 50)).resize((320, 200), Image.NEAREST).convert('RGB').save(f'img/mapa-lugares/{nome}.webp', quality=82)
+# aviao.webp e carro.webp são fotos da tela do jogo, porque os dois são pintados pelo próprio mapa-brinquedos.js

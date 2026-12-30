@@ -451,3 +451,5 @@ button.linha:hover { background: var(--nevoa); }
 /* as brincadeiras da praça em 2D (festa.js) */
 .vista.mapa :is(.jogo-placar, .gigante-tempo) { border-radius: 4px; background: #3a2036; color: #ffe9b8; box-shadow: 0 0 0 2px #1d0f22; }
 .caderno-linha i { flex: none; width: 24px; height: 24px; display: grid; place-items: center; background: #fff; border: 2px solid #3a2036; font-style: normal; font-weight: 800; color: #2f7d3a; } .caderno-linha.feita b { opacity: .65; text-decoration: line-through; }
+.vista.mapa .mapa-manche { align-items: flex-end; flex-wrap: nowrap; } .vista.mapa .mapa-manche .chip { border-radius: 4px; min-width: 92px; background: #fff3d8; } .vista.mapa .mapa-manche .joystick { background: rgba(58,32,54,.45); border: 3px solid #fff3d8; margin-right: auto; } .vista.mapa .mapa-manche .turbo { background: linear-gradient(90deg, #ffb02e var(--carga, 100%), #fff3d8 var(--carga, 100%)); } .vista.mapa .mapa-manche .turbo.aceso { background: linear-gradient(90deg, #6fc4ff var(--carga, 100%), #fff3d8 var(--carga, 100%)); }
+.vista.mapa.voando .doca { display: none; }

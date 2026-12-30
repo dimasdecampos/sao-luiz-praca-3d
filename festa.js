@@ -7,6 +7,7 @@ import { completou } from './argolas.js';
 import { pipoca } from './pipoca.js';
 import { caca } from './saci.js';
 import { GESTO } from './gestos.js';
+import { brinquedos2d } from './mapa-brinquedos.js';
 
 const FAIXA = { maria: 0, joao: 3, carrinho: 6, saci: 7 }, LADO = 56; // cada desenho ocupa um quadrado de LADO pontos, com o pé no meio da base; frente, lado (para a esquerda) e costas
 export const CARRINHO = [6.36, 23.78]; // no 2D a pipoqueira fica num ponto aberto da praça: no lugar dela no 3D uma árvore taparia o carrinho e os pombos
@@ -15,7 +16,10 @@ const ler = (c, senao) => { try { return JSON.parse(localStorage.getItem(c)) ?? 
 const gravar = (c, v) => { try { localStorage.setItem(c, JSON.stringify(v)); } catch { /* vale só nesta visita */ } };
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 
-export function festa({ m, folha: desenhos, andar, altura, no, eu, gente, rede, casca, area, som, ar, emPe, sombra, noite, naCapa, irPara, saltar, avisar }) {
+export function festa({ m, folha: desenhos, andar, altura, no, eu, gente, rede, casca, area, som, ar, emPe, sombra, noite, naCapa, irPara, saltar, avisar, versao, longe, distanciaDe, naTela, direcao }) {
+  const vagas = { aviao: [-25, 1.5], carro: [-16.3, -16.66] }; // o carrinho espera um pouco mais para o meio da rua do que no 3D, onde o telhado não o tapa
+  let toys = null; // o aviãozinho e o carrinho, que chegam depois da praça
+  const montado = () => !!toys?.dentro;
   const [cx, cz, raio] = m.coreto, { lado: [lu, lv], cima: [cu, cv] } = m.vista, vida = { ...m.vida, carrinho: CARRINHO }, chao = (x, z) => altura([x, z]) ?? 0;
   const corte = (n, vira = false) => { const c = document.createElement('canvas'); c.width = c.height = LADO; const q = c.getContext('2d'); if (vira) { q.translate(LADO, 0); q.scale(-1, 1); } q.drawImage(desenhos, n * LADO, 0, LADO, LADO, 0, 0, LADO, LADO); return c; };
   const figuras = Array.from({ length: 8 }, (_, n) => corte(n));
@@ -32,19 +36,19 @@ export function festa({ m, folha: desenhos, andar, altura, no, eu, gente, rede, 
     return null;
   }
   const grade = m.gigantes.grade, bois = bonecoes({ add() {} }, { x: m.gigantes.centro[0], z: m.gigantes.centro[1] }, {
-    chao, naPraca: () => true, grade, gente: () => [naCapa() ? LONGE : xyz(eu), ...[...gente.values()].map(xyz)],
+    chao, naPraca: () => true, grade, gente: () => [naCapa() || montado() ? LONGE : xyz(eu), ...[...gente.values()].map(xyz)],
     tapa(vx, vz) {
-      if (eu.sentado || eu.voo || eu.gigante || naCapa()) return; const ate = queda(eu.p, vx, vz); if (!ate || dist(eu.p, ate) > VOO_MAX) return;
+      if (eu.sentado || eu.voo || eu.gigante || naCapa() || montado()) return; const ate = queda(eu.p, vx, vz); if (!ate || dist(eu.p, ate) > VOO_MAX) return;
       const de = eu.p.slice(); eu.voo = { de, ate, t: 0 }; eu.rota = []; eu.banco = null; rede.voar(de, ate); som.tapa(); treme = .35; fez('tapa');
     },
   });
   let treme = 0;
   const dentro = qual => { let q = eu.gigante === qual ? [rede.id, eu] : null; for (const g of gente) if (g[1].gigante === qual && (!q || g[0] < q[0])) q = g; return q; }; // a mesma conta do 3D: vale o id menor
   const euNo3D = { get gigante() { return eu.gigante; }, set gigante(q) { eu.gigante = q; eu.rota = []; rede.avisar(); if (q) fez('bonecao'); }, donoDe(q) { const d = dentro(q); return d && d[1] !== eu ? d[0] : null; }, get posicao() { return xyz(eu); } };
-  const livre = () => !eu.sentado && !eu.banco && !eu.voo && !naCapa(), recorde = () => +ler('praca-saci-recorde', 0) || 0;
+  const livre = () => !eu.sentado && !eu.banco && !eu.voo && !naCapa() && !montado(), recorde = () => +ler('praca-saci-recorde', 0) || 0;
   const ser = gigante(area, casca, {
     eu: () => euNo3D, bonecoes: () => bois, livre, entrou() { eu.gesto = null; som.entrar(); }, saiu() {}, girar: () => rede.dizer(GESTO + GIRO),
-    desafio: { feito: () => completou() || recorde() >= PEGAR, texto: `Para virar bonecão, pegue o Saci ${PEGAR} vezes numa caçada só. Quem já passou pelas argolas no 3D também pode.`, icone: 'ir', botao: 'Ir até o Saci', ir: () => saltar(pertoDe(vida.saci)) },
+    desafio: { feito: () => completou() || recorde() >= PEGAR, texto: `Para virar bonecão, pegue o Saci ${PEGAR} vezes numa caçada só, ou passe por todas as argolas com o aviãozinho.`, icone: 'ir', botao: 'Ir até o Saci', ir: () => saltar(pertoDe(vida.saci)) },
   });
   function boi(qual, n) { // um deles, com os braços de pano que abrem no giro
     const o = bois.lugar(qual); if (!o) return null; const p = [o.x, o.z], h = chao(o.x, o.z);
@@ -89,10 +93,10 @@ export function festa({ m, folha: desenhos, andar, altura, no, eu, gente, rede, 
     }
     if ((o.t -= dt) < 0) { o.t = .4 + Math.random() * 2; const p = [o.p[0] + Math.random() * .8 - .4, o.p[1] + Math.random() * .8 - .4]; if (andar.livre(p)) { o.vira = no(p)[0] < no(o.p)[0]; o.p = p; } }
   }
-  const jogoPipoca = pipoca(casca, { carrinho: { x: vida.carrinho[0], z: vida.carrinho[1] }, aves: () => (naCapa() || eu.gigante ? null : aves), eu: { get posicao() { return xyz(eu); }, giro: () => eu.rumo, jogar() { eu.gesto = 0; eu.ate = performance.now() + 500; } } });
+  const jogoPipoca = pipoca(casca, { carrinho: { x: vida.carrinho[0], z: vida.carrinho[1] }, aves: () => (naCapa() || eu.gigante || montado() ? null : aves), eu: { get posicao() { return xyz(eu); }, giro: () => eu.rumo, jogar() { eu.gesto = 0; eu.ate = performance.now() + 500; } } });
 
   // ---------- o Saci ----------
-  const pecas = [], jogoSaci = caca(casca, { casa: { x: vida.saci[0], z: vida.saci[1] }, centro: { x: m.gigantes.centro[0], z: m.gigantes.centro[1] }, coreto: { x: cx, z: cz, raio }, livre: (x, z) => andar.livre([x, z]), chao, eu: () => ({ posicao: xyz(eu) }), pode: () => !naCapa(), ocupado: () => jogoPipoca.jogando || !!eu.gigante });
+  const pecas = [], jogoSaci = caca(casca, { casa: { x: vida.saci[0], z: vida.saci[1] }, centro: { x: m.gigantes.centro[0], z: m.gigantes.centro[1] }, coreto: { x: cx, z: cz, raio }, livre: (x, z) => andar.livre([x, z]), chao, eu: () => ({ posicao: xyz(eu) }), pode: () => !naCapa(), ocupado: () => jogoPipoca.jogando || !!eu.gigante || montado() });
   const saci = { grupo: { visible: true }, p: vida.saci, colocar(x, z) { this.p = [x, z]; }, olhar() {}, andar() {}, gesto() {} };
   jogoSaci.montar({ add: o => pecas.push(o) }, () => saci); const colunas = pecas.filter(o => !o.isInstancedMesh); // os três redemoinhos: saci.js mexe neles e aqui se desenha no lugar deles
   const FOLHAS = ['#c9a13b', '#b5792b', '#7f9a3c', '#e2c25a'];
@@ -106,7 +110,7 @@ export function festa({ m, folha: desenhos, andar, altura, no, eu, gente, rede, 
   const COISAS = [
     ['banco', 'Sentar num banco', 'Toque num banco da praça'], ['cao', 'Fazer carinho no caramelo', 'Toque no cachorro'], ['fala', 'Dizer alguma coisa', 'Botão Falar'],
     ['pipoca', 'Dar 10 pipocas aos pombos', 'No carrinho da pipoqueira'], ['saci', 'Pegar o Saci', 'Siga o redemoinho de folhas'], ['tapa', 'Levar uma mãozada dos bonecões', 'Fique perto enquanto eles giram'],
-    ['matriz', 'Visitar a Matriz', 'A igreja, no alto do desenho'], ['bonecao', 'Ser um bonecão', `Pegue o Saci ${PEGAR} vezes numa caçada só`],
+    ['matriz', 'Visitar a Matriz', 'A igreja, no alto do desenho'], ['carro', 'Dirigir o carrinho', 'Está na rua de baixo, do lado esquerdo'], ['aviao', 'Voar no aviãozinho', 'Está na rua de baixo'], ['argolas', 'Passar por todas as argolas', 'No aviãozinho, toque em Argolas'], ['bonecao', 'Ser um bonecão', `Pegue o Saci ${PEGAR} vezes ou complete as argolas`],
   ];
   const feitas = new Set([].concat(ler('jogo3d-caderninho', [])).filter(c => COISAS.some(o => o[0] === c))), pronto = () => `${feitas.size} de ${COISAS.length}`; let fogos = 0;
   function fez(qual) {
@@ -121,24 +125,28 @@ export function festa({ m, folha: desenhos, andar, altura, no, eu, gente, rede, 
 
   function pertoDe([x, z]) { const frente = Math.atan2(-cv, -cu); for (let r = 2; r < 8; r += .5) for (let i = 0; i < 12; i++) { const a = frente + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * .52, p = [x + Math.cos(a) * r, z + Math.sin(a) * r]; /* de preferência na frente, para quem olha */ if (andar.livre(p) && dist(p, [x, z]) > 1.2) return p; } return [x, z]; }
   casca.aqui.before(casca.aqui.querySelector('.mapa-aviso')); // o aviso numa linha só dele
+  const aoLado = ([x, z]) => { for (const l of [-2.3, 2.3]) { const p = [x + lu * l, z + lv * l]; if (andar.livre(p)) return p; } return pertoDe([x, z]); }; // para não tapar o brinquedo
   let pegos = 0;
+  brinquedos2d({ m, versao, carrinhoDaPipoca: CARRINHO, no, distanciaDe, longe, andar, eu, gente, casca, area, ar, emPe, noite, naCapa, rede, direcao, fez, avisar, queda, vagas: { aviao: { x: vagas.aviao[0], z: vagas.aviao[1] }, carro: { x: vagas.carro[0], z: vagas.carro[1] } }, pertoDe, ocupado: () => jogoPipoca.jogando || jogoSaci.jogando }).then(b => { b.ligarTela(naTela); toys = b; }).catch(e => console.warn('Sem o aviãozinho e o carrinho:', e));
+  
   return {
+    get dirigindo() { return montado(); }, foco: () => toys.foco(), apontar(p) { toys?.apontar(p); }, get toys() { return toys; },
     fez, pombos,
     get treme() { return treme; }, get jogando() { return jogoSaci.jogando || jogoPipoca.jogando; },
-    escondido: b => ['joao', 'maria'].some(q => b.gigante === q && dentro(q)?.[1] === b), // está dentro de um bonecão: não se desenha a pessoa
+    escondido: b => (b === eu && montado()) || ['joao', 'maria'].some(q => b.gigante === q && dentro(q)?.[1] === b), // está dentro de um bonecão: não se desenha a pessoa
     // o gesto que veio da rede; devolve se era o giro de um bonecão
     giro(id, n) { if (n !== GESTO + GIRO) return false; for (const q of ['joao', 'maria']) if (dentro(q)?.[0] === id) bois.girar(q, true); return true; },
     girar() { if (!eu.gigante) return false; ser.rodar(); return true; },
     // o toque no desenho: na pipoqueira ou no Saci, o boneco vai até perto
     tocar(ponto) {
-      for (const [p, alto] of [[vida.carrinho, 34], ...(saci.grupo.visible ? [[saci.p, 22]] : [])]) { const [x, y] = no(p); if (Math.abs(ponto[0] - x) < 15 && ponto[1] < y + 4 && ponto[1] > y - alto) { irPara(eu, p === saci.p && jogoSaci.jogando ? p : pertoDe(p), jogoSaci.jogando); return true; } }
+      for (const [p, alto] of [[vida.carrinho, 34], ...(saci.grupo.visible ? [[saci.p, 22]] : []), ...(toys ? [[vagas.aviao, 18], [vagas.carro, 16]] : [])]) { const [x, y] = no(p); if (Math.abs(ponto[0] - x) < 15 && ponto[1] < y + 4 && ponto[1] > y - alto) { irPara(eu, p === saci.p && jogoSaci.jogando ? p : p === vagas.aviao || p === vagas.carro ? aoLado(p) : pertoDe(p), jogoSaci.jogando); return true; } }
       return false;
     },
-    lugares: [['Pipoqueira', 'pipoqueira', pertoDe(vida.carrinho)], ['Saci', 'saci', pertoDe(vida.saci)], ['Bonecões', 'bonecoes', () => { const o = bois.lugar('maria'); return o ? pertoDe([o.x, o.z]) : [2.2, 13.37]; }]],
+    lugares: [['Pipoqueira', 'pipoqueira', pertoDe(vida.carrinho)], ['Saci', 'saci', pertoDe(vida.saci)], ['Aviãozinho', 'aviao', aoLado(vagas.aviao)], ['Carrinho', 'carro', aoLado(vagas.carro)], ['Bonecões', 'bonecoes', () => { const o = bois.lugar('maria'); return o ? pertoDe([o.x, o.z]) : [2.2, 13.37]; }]],
     quadro(dt) {
       treme = Math.max(0, treme - dt); bois.quadro(dt, Object.fromEntries(['joao', 'maria'].map(q => { const d = dentro(q); return [q, d && { id: d[0], posicao: xyz(d[1]), rumo: d[1].rumo }]; })));
       for (const g of graos) g.t = Math.min(1, g.t + dt * 2.6); for (const o of pombos) pombo(o, dt);
-      if (naCapa()) { jogoSaci.quadro(dt); return; } ser.quadro(); jogoPipoca.quadro(dt); jogoSaci.quadro(dt);
+      if (naCapa()) { jogoSaci.quadro(dt); return; } ser.quadro(); jogoPipoca.quadro(dt); jogoSaci.quadro(dt); toys?.quadro(dt);
       if (jogoSaci.pegos > pegos) { fez('saci'); treme = .15; } pegos = jogoSaci.pegos;
       if (eu.sentado) fez('banco'); if (dist(eu.p, [44.56, 24.33]) < 5) fez('matriz');
     },
@@ -148,10 +156,11 @@ export function festa({ m, folha: desenhos, andar, altura, no, eu, gente, rede, 
       for (const q of ['maria', 'joao']) { const b = boi(q, n); if (b) l.push(b); }
       if (saci.grupo.visible) l.push([saci.p, () => { const h = chao(...saci.p), pulo = Math.abs(Math.sin(t * 5)) * 4; sombra(saci.p, h, 4); emPe(figuras[FAIXA.saci], saci.p, h, { n, pulo, vira: no(eu.p)[0] > no(saci.p)[0], alto: 1.5 }); }]);
       for (const c of colunas) if (c.visible) { const p = [c.position.x, c.position.z]; l.push([p, () => redemoinho(f, canto, p, c.scale.y, t)]); }
-      return l;
+      if (toys) l.push(...toys.lista(f, canto, t, n)); return l;
     },
     // o que fica rente ao chão: pipocas e pombos
     chao(f, canto, t, n, tapado) {
+      toys?.chao(f, canto);
       for (const g of graos) { const [ax, ay] = no(g.de), [bx, by] = no(g.p), k = g.t, x = Math.round(ax + (bx - ax) * k - canto[0]), y = Math.round(ay + (by - ay) * k - Math.sin(k * Math.PI) * 12 - (1 - k) * 9 - canto[1]); f.fillStyle = '#2c182c'; f.fillRect(x - 1, y, 4, 2); f.fillStyle = '#fff6d0'; f.fillRect(x, y - 1, 2, 2); }
       for (const o of pombos) {
         const [x, y] = no(o.p), X = Math.round(x - canto[0]), sobe = o.voo ? Math.sin(o.voo.t * Math.PI) * 26 : 0, Y = Math.round(y - canto[1] - sobe), asa = o.voo && Math.floor(t * 11) % 2, bica = !o.voo && (o.come ? Math.floor(t * 9) % 2 : aves.dormem() || Math.floor(t * 2 + o.t) % 3 === 0); if (!o.voo && tapado(x, y, o.p)) continue;
@@ -162,7 +171,7 @@ export function festa({ m, folha: desenhos, andar, altura, no, eu, gente, rede, 
     cima(f, canto, vw, vh, dt, t) {
       if (!naCapa()) {
         const bal = (p, alto) => { const [x, y] = no(p), X = Math.round(x - canto[0]), Y = Math.round(y - canto[1] - alto - Math.abs(Math.sin(t * 3)) * 3); f.fillStyle = '#2c182c'; f.fillRect(X - 3, Y - 10, 7, 12); f.fillStyle = '#ffd23c'; f.fillRect(X - 2, Y - 9, 5, 10); f.fillStyle = '#c8322a'; f.fillRect(X, Y - 8, 1, 5); f.fillRect(X, Y - 2, 1, 2); };
-        if (!jogoPipoca.jogando && !feitas.has('pipoca')) bal(vida.carrinho, 48); if (!jogoSaci.jogando && !feitas.has('saci') && saci.grupo.visible) bal(saci.p, 32);
+        if (!jogoPipoca.jogando && !feitas.has('pipoca')) bal(vida.carrinho, 48); if (!jogoSaci.jogando && !feitas.has('saci') && saci.grupo.visible) bal(saci.p, 32); if (toys && !montado()) for (const q of ['aviao', 'carro']) if (!feitas.has(q)) bal(vagas[q], 26); toys?.cima(f, canto, t);
         if (jogoSaci.jogando) for (const q of [jogoSaci.onde, jogoSaci.falso]) if (q) { const [x, y] = no([q.x, q.z]), X = x - canto[0], Y = y - canto[1] - 12; if (X > 4 && Y > 4 && X < vw - 4 && Y < vh - 4) continue; const px = Math.round(Math.max(9, Math.min(vw - 10, X))), py = Math.round(Math.max(24, Math.min(vh - 40, Y))); f.fillStyle = 'rgba(44,24,44,.7)'; f.fillRect(px - 6, py - 6, 13, 13); for (let i = 0; i < 7; i++) { const a = t * 6 + i * .9; f.fillStyle = FOLHAS[i % 4]; f.fillRect(Math.round(px + Math.cos(a) * (1 + i * .7)), Math.round(py + Math.sin(a) * (1 + i * .7)), 2, 1); } }
       }
       if ((fogos -= dt) > 0 && Math.random() < dt * (fogos > 1.5 ? 4 : 5)) { const x = vw * (.15 + Math.random() * .7), y = vh * (.12 + Math.random() * .4), c = ['#ffd23c', '#ff6b8b', '#8ce0a4', '#8fd0ff', '#fff6dc'][Math.floor(Math.random() * 5)]; for (let i = 0; i < 22; i++) { const a = i / 22 * 6.283, v = 14 + Math.random() * 22; brilhos.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0, c }); } }

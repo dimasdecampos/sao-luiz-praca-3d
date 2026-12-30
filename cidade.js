@@ -975,7 +975,7 @@ export async function criarCidade(area, avancar = async () => {}) {
   if (FILME) {
     document.body.classList.add('filme');
     let relogio = 0;
-    Object.assign(filme, { THREE, vida, gigantes: () => gigantes, cena, renderer, livre: passa, AREA, CORETO: elpidio, PORTA_IGREJA: PORTA, livreCam, cine, eu, camera, controles, papo, largo, piso, PORTA, girar, passo: dt => { relogio += dt * 1000; quadro(relogio); }, perfil: p => eu.vestir(p) });
+    Object.assign(filme, { THREE, voo, vida, gigantes: () => gigantes, cena, renderer, livre: passa, AREA, CORETO: elpidio, PORTA_IGREJA: PORTA, livreCam, cine, eu, camera, controles, papo, largo, piso, PORTA, girar, passo: dt => { relogio += dt * 1000; quadro(relogio); }, perfil: p => eu.vestir(p) });
     await trabalhar(); await baixarCorpos(); window.__filme = filme;
   } else {
     await avancar(.85, 'Ligando a luz…');

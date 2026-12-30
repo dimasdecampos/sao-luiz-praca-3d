@@ -41,13 +41,14 @@ function aviao() { // 1,8 m de asa a asa, o nariz para +z; o corpo balança em c
 
 // vagas: { aviao, carro } ({ x, z } ou null); altura(x, z): o chão de andar; livre(x, z): dá para uma pessoa passar; cabe(x, z): dá para o carrinho; eu(): o passeio; coreto: { x, z, raio, piso, eixo } (eixo: para onde olha a face da escada);
 // coisas(): em que o avião bate (batidas.js); terreno(x, z): o chão fora da praça; predios(): as construções (alturas.js); olhos(): altura do olhar; ligado(): se os brinquedos estão em uso; aproximar(d): traz a câmera
-export function brinquedos(area, casca, { vagas, centro, limites, altura, livre, cabe, fechado, derrubar, naPraca, coreto, coisas, terreno, predios, olhos, eu, teclas, ligado, aproximar }) {
+// no 2D (mapa-brinquedos.js): guia: outro jeito de dirigir; casas: as alturas das construções, já medidas; sobra: até onde o avião vai além da praça
+export function brinquedos(area, casca, { vagas, centro, limites, altura, livre, cabe, fechado, derrubar, naPraca, coreto, coisas, terreno, predios, olhos, eu, teclas, ligado, aproximar, guia = null, casas = null, sobra = SOBRA }) {
   const lista = [['aviao', vagas.aviao, .4 * ESCALA], ['carro', vagas.carro, 0]].filter(([, v]) => v).map(([tipo, v, alto]) => { const giro = Math.atan2(centro.x - v.x, centro.z - v.z), casa = new THREE.Vector3(v.x, altura(v.x, v.z) + alto, v.z); return { tipo, giro, casa, pos: casa.clone(), rumo: giro, m: null, mola: 0, vMola: 0, esterco: 0, s: null, ar: null, incl: 0, turbo: 0, carga: 1, chamas: [], r: tipo === 'aviao' ? .8 : .6 }; });
   if (!lista.length) return { obstaculos: [], dentro: false, montar() {}, descer() {}, quadro() {} };
   const caixa = document.createElement('div'), acao = document.createElement('button'); caixa.className = 'vista-projetor voo-acao'; acao.type = 'button'; acao.className = 'chip principal'; caixa.append(acao); casca.aqui.append(caixa); caixa.hidden = true;
   const pistas = rampas({ limites, livre, altura, naPraca, coreto, evitar: [{ x: coreto.x, z: coreto.z, r: coreto.raio + 2.5 }, ...Object.values(vagas).flat().filter(v => v && Number.isFinite(v.x)).map(v => ({ x: v.x, z: v.z, r: 2.6 }))] });
   const salto = document.createElement('p'); salto.className = 'jogo-placar argolas-placar'; salto.setAttribute('role', 'status'); salto.hidden = true; casca.aqui.before(salto); let some = 0;
-  const guia = manche(casca, teclas), ronco = motor(caixa); let entra = null, brilhos = null, em = null, modo = '', vel = 0, subida = 0, tomba = 0, t = 0, volta = null, k = 0, magia = 0, longe = 9; // em: o brinquedo em uso; k: 0 tamanho normal, 1 encolhido
+  guia ||= manche(casca, teclas); const ronco = motor(caixa); let entra = null, brilhos = null, em = null, modo = '', vel = 0, subida = 0, tomba = 0, t = 0, volta = null, k = 0, magia = 0, longe = 9; // em: o brinquedo em uso; k: 0 tamanho normal, 1 encolhido
   // tela deitada: onde o navegador deixa (Android), um toque deita e prende; no iPhone, basta virar o celular
   const deitar = document.createElement('button'), podeDeitar = matchMedia('(pointer: coarse)').matches && !!screen.orientation?.lock && !!document.fullscreenEnabled; let cheia = false;
   const toque = matchMedia('(pointer: coarse)').matches; deitar.type = 'button'; deitar.className = 'chip voo-deitar'; deitar.setAttribute('aria-label', 'Tela deitada'); deitar.hidden = true; caixa.append(deitar);
@@ -76,9 +77,9 @@ export function brinquedos(area, casca, { vagas, centro, limites, altura, livre,
     const beira = Math.abs(r - RC) < .75; return r > coreto.raio + .4 ? [-Infinity, p + 3.05] : [p + (beira ? 1.5 : .5), p + (beira ? 3.05 : 3.5)];
   }
   // ---------- o avião no chão: pousa em qualquer lugar livre, corre, para, decola de novo; e cai quando bate ----------
-  const casas = alturas({ limites, margem: SOBRA + 12, predios });
+  casas ||= alturas({ limites, margem: SOBRA + 12, predios });
   const daBeirada = (x, z) => { let m = Infinity; limites.forEach(([ax, az], i) => { const [bx, bz] = limites[(i + 1) % limites.length], dx = bx - ax, dz = bz - az, q = lim(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz), 0, 1); m = Math.min(m, Math.hypot(x - ax - dx * q, z - az - dz * q)); }); return m; };
-  const longeDemais = (x, z) => Math.hypot(x - centro.x, z - centro.z) > ALCANCE || (!dentro(limites, x, z) && daBeirada(x, z) > SOBRA);
+  const longeDemais = (x, z) => Math.hypot(x - centro.x, z - centro.z) > ALCANCE || (!dentro(limites, x, z) && daBeirada(x, z) > sobra);
   const bate = batidas({ coisas, cabe, colunas, coreto }), dizer = (texto, s = 2.5) => { salto.textContent = texto; salto.hidden = false; some = s; };
   const noPalco = (x, z) => Math.hypot(x - coreto.x, z - coreto.z) < coreto.raio + .9, deCasa = (x, z) => Math.hypot(x - em.casa.x, z - em.casa.z) < 1.1;
   const pista = (x, z) => Number.isFinite(altura(x, z)) && !noPalco(x, z) && dentro(limites, x, z) && !fechado(x, z) && (cabe(x, z) || deCasa(x, z)); // dá para o avião ficar no chão aqui
@@ -213,7 +214,7 @@ export function brinquedos(area, casca, { vagas, centro, limites, altura, livre,
     for (const o of m.molas) esticar(o, m.trem.position.y - .27, m.corpo.position.y - .1); leva(m.asas[0], 'x', v * .45); leva(m.asas[1], 'x', -v * .45); leva(m.profundor, 'x', s * .5); leva(m.deriva, 'y', v * .4);
   }
   return {
-    ronco, pistas, guia, obstaculos: lista.map(q => ({ x: q.casa.x, z: q.casa.z, r: q.r })), caixa, get dentro() { return !!modo; }, get voa() { return modo === 'voa'; }, construcao: casas.altura, get noChao() { return modo === 'voa' && !!(em.solo || em.queda); }, get noCoreto() { return modo === 'voa' && !!em.noCoreto; }, vao, colunas, get em() { return em; }, get vel() { return vel; },
+    brinquedos: lista, ronco, pistas, guia, casas, dados: { cabe, coisas, terreno, naPraca, fechado }, obstaculos: lista.map(q => ({ x: q.casa.x, z: q.casa.z, r: q.r })), caixa, get dentro() { return !!modo; }, get voa() { return modo === 'voa'; }, construcao: casas.altura, get noChao() { return modo === 'voa' && !!(em.solo || em.queda); }, get noCoreto() { return modo === 'voa' && !!em.noCoreto; }, vao, colunas, get em() { return em; }, get vel() { return vel; },
     montar(cena) {
       for (const q of lista) { q.m = q.tipo === 'aviao' ? aviao() : carrinho(mola); q.m.g.rotation.order = 'YXZ'; q.m.g.scale.setScalar(ESCALA); cena.add(q.m.g);
         if (q.tipo === 'carro') q.chamas = [-1, 1].map(l => { const f = new THREE.Mesh(new THREE.ConeGeometry(.045, .3, 8).rotateX(-Math.PI / 2).translate(0, 0, -.15), new THREE.MeshBasicMaterial({ color: '#6fc4ff', transparent: true, opacity: .85, blending: THREE.AdditiveBlending, depthWrite: false })); f.position.set(l * .07, .2, -.68); f.visible = false; q.m.corpo.add(f); return f; }); // o fogo do turbo
