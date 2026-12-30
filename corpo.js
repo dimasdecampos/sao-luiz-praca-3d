@@ -10,6 +10,7 @@ const CABECA = .86; // a cabeça, em relação à da forma feita no Blender: mai
 // a criança: cabeça maior para o corpo, pernas mais curtas e passo mais miúdo; usa sempre a forma reta, também na menina
 const CRIANCA = { esc: .74, cabeca: 1.06, perna: .91, passo: [5.5, 3.1] }, QUADRIL = .8, encurta = y => (y < QUADRIL ? y * CRIANCA.perna : y - QUADRIL * (1 - CRIANCA.perna));
 const juntasDeCrianca = j => Object.fromEntries(Object.entries(j).map(([k, v]) => [k, ['peito', 'cabeca', 'ombro', 'clav', 'quadril', 'joelho', 'pe', 'olhos', 'sobr', 'saia'].includes(k) ? [v[0], encurta(v[1]), v[2]] : v]));
+export const BEIRA = .16; // metros: a coxa da criança é curta, e ela senta mais na beira do banco, para a canela cair fora do assento
 const LONGE = 13; // metros: daí para lá o corpo é a versão leve
 
 const formas = {};
@@ -177,7 +178,7 @@ export function corpoNovo(p) {
 
       if (sente > 0) { // sentado: quadril na altura do assento, coxas para a frente e mãos nelas; no chão, joelhos para cima e mãos neles
         const e = suave(sente, 0, 1), chao = eu.noChao, alto = chao ? .105 : eu.assento / ESC + .088, estica = chao && curta, coxa = estica ? -1.50 : chao ? -2.15 : -Math.PI / 2 + lim((alto - .435) * 1.2, -.3, crianca ? .04 : .25), canela = estica ? .02 : chao ? 1.26 : -coxa;
-        corpo.position.y = mix(corpo.position.y, alto - QY, e); corpo.position.z = mix(0, chao ? -.1 : 0, e); peito.rotation.x += (chao ? .16 : .03) * e; corpo.rotation.x += Math.sin(sente * Math.PI) * .30; // inclina para sentar e para levantar
+        corpo.position.y = mix(corpo.position.y, alto - QY, e); corpo.position.z = mix(0, chao ? -.1 : crianca ? BEIRA / ESC : 0, e); peito.rotation.x += (chao ? .16 : .03) * e; corpo.rotation.x += Math.sin(sente * Math.PI) * .30; // inclina para sentar e para levantar
         pernas.forEach(({ quadril, joelho, pe }, i) => { const l = i ? 1 : -1; quadril.rotation.x = mix(quadril.rotation.x, coxa, e); quadril.rotation.z = l * (p.sexo ? (chao && !estica ? .02 : -.03) : .07) * e; joelho.rotation.x = mix(joelho.rotation.x, canela, e); pe.rotation.x = estica ? mix(pe.rotation.x, .25, e) : -(quadril.rotation.x + joelho.rotation.x) * mix(1, .9, e); });
         const by = QY - j.peito[1], perna = j.quadril[1] - j.joelho[1], jy = by - Math.cos(coxa) * perna, jz = -Math.sin(coxa) * perna + .0; // o joelho, visto do peito
         bracos.forEach((_, i) => {

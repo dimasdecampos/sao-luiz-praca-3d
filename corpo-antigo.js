@@ -5,7 +5,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { fundir } from './leve.js';
 import { sombraMole } from './tempo.js';
 import { PELES, CABELOS } from './perfil.js';
-import { NO_AR, QUIQUE, ESTIRADO, LEVANTA, DURA } from './corpo.js';
+import { NO_AR, QUIQUE, ESTIRADO, LEVANTA, DURA, BEIRA } from './corpo.js';
 
 // peças iguais para todos os bonecos (uma pessoa de 1,75 m; as juntas giram pela ponta de cima)
 const capsula = (r, l) => new THREE.CapsuleGeometry(r, l, 3, 8);
@@ -182,7 +182,7 @@ export function corpoAntigo(perfil) {
         // noChao: sentado no chão (o cinema do coreto), joelhos dobrados para cima e as mãos neles
         pernas.forEach(({ quadril: q, joelho }) => { ir(q, noChao ? -2.2 : -Math.PI / 2); ir(joelho, noChao ? 1.5 : Math.PI / 2); });
         bracos.forEach(({ ombro, cotovelo }) => { ir(ombro, noChao ? -1 : -.45); ir(cotovelo, noChao ? -.35 : -.75); });
-        corpo.position.y += (quadril - corpo.position.y) * e;
+        corpo.position.y += (quadril - corpo.position.y) * e; if (crianca && !noChao) corpo.position.z = BEIRA / g.scale.y * e;
       }
       if (gesto !== null) {
         const t = tg, f = Math.max(0, Math.min(1, t * 4, (DURA[gesto] - t) * 4)); // entra e sai aos poucos

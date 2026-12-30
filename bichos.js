@@ -21,7 +21,7 @@ export function lugares(largo, centro, eixo, { a, c, dentro: [ix, iz] }) {
   const carrinho = { x: px - ix * (guia + .85), z: pz - iz * (guia + .85), folga: 1.5, giro: Math.atan2(-ix, -iz) }; usados.push(carrinho);
   const cachorro = achar(-.75, 9.6, .7);
   const pousos = [[1.9, 11], [-1.5, 12], [3, 12], [-2.4, 17], [.35, 19]].map(([a, r]) => achar(a, r, 1.1)).filter(Boolean);
-  const aviao = perto(-26, 16, 1.8), carro = perto(-9.5, -22, 1.3), saci = achar(-2.2, 14, .9); // os brinquedos (brinquedos.js)
+  const aviao = perto(-25, 1.5, 1.4), carro = perto(-18, -17.5, 1.1), saci = achar(-2.2, 14, .9); // os brinquedos (brinquedos.js) esperam na rua, encostados na guia, fora da praça
   return { carrinho, cachorro, pousos, aviao, carro, saci };
 }
 
