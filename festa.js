@@ -7,6 +7,7 @@ import { completou } from './argolas.js';
 import { pipoca } from './pipoca.js';
 import { caca } from './saci.js';
 import { GESTO } from './gestos.js';
+import { souXerife } from './xerife.js';
 import { brinquedos2d } from './mapa-brinquedos.js';
 
 const FAIXA = { maria: 0, joao: 3, carrinho: 6, saci: 7 }, LADO = 56; // cada desenho ocupa um quadrado de LADO pontos, com o pé no meio da base; frente, lado (para a esquerda) e costas
@@ -39,7 +40,7 @@ export function festa({ m, folha: desenhos, andar, altura, no, eu, gente, rede, 
   const grade = m.gigantes.grade, bois = bonecoes({ add() {} }, { x: m.gigantes.centro[0], z: m.gigantes.centro[1] }, {
     chao, naPraca: () => true, grade, gente: () => [naCapa() || montado() ? LONGE : xyz(eu), ...[...gente.values()].map(xyz)],
     tapa(vx, vz) {
-      if (eu.sentado || eu.voo || eu.gigante || naCapa() || montado()) return; const ate = queda(eu.p, vx, vz); if (!ate || dist(eu.p, ate) > VOO_MAX) return;
+      if (souXerife() /* ninguém o derruba */ || eu.sentado || eu.voo || eu.gigante || naCapa() || montado()) return; const ate = queda(eu.p, vx, vz); if (!ate || dist(eu.p, ate) > VOO_MAX) return;
       const de = eu.p.slice(); eu.voo = { de, ate, t: 0 }; eu.rota = []; eu.banco = null; rede.voar(de, ate); som.tapa(); treme = .35; fez('tapa');
     },
   });

@@ -8,7 +8,7 @@ import { passeio, boneco, derrubar, livre as passa, AREA, MOVEIS, ampliar, mudou
 import { conversa, FRASES } from './conversa.js';
 import { painel } from './painel.js';
 import { guardado, guardar, sortear } from './perfil.js';
-import { opcaoXerife } from './xerife.js';
+import { opcaoXerife, souXerife } from './xerife.js';
 import { praca as montarPraca, CENTRO, POLICIA, EIXO, FRENTE_IGREJA } from './praca.js';
 import { escadas } from './escadas.js';
 import { entorno, lotes, TIRADAS, dentro as naPlanta } from './entorno.js';
@@ -542,7 +542,7 @@ export async function criarCidade(area, avancar = async () => {}) {
   };
   // João Paulino e Maria Angu, com a chave só deles: ficam mesmo quando os bichos saem para o aparelho dar conta
   const osBonecoes = () => {
-    gigantes = bonecoes(cena, CENTRO, { chao: piso, naPraca: largo.naPraca, tapa: (vx, vz) => { if (!voo.dentro) eu.tapa(vx, vz); }, gente: naPraca, ...(FILME && { relogio: () => horaDaFita }) });
+    gigantes = bonecoes(cena, CENTRO, { chao: piso, naPraca: largo.naPraca, tapa: (vx, vz) => { if (!voo.dentro && !souXerife()) eu.tapa(vx, vz); } /* de xerife, ninguém o derruba */, gente: naPraca, ...(FILME && { relogio: () => horaDaFita }) });
     gigantes.moveis = MOVEIS.splice(0); gigantes.dentro = false; for (const { grupo } of gigantes.outros) cena.remove(grupo); return gigantes.outros.map(o => o.grupo);
   };
   const mostrarBonecoes = () => {
