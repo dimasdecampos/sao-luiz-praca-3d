@@ -345,9 +345,9 @@ export async function criarCidade(area, avancar = async () => {}) {
   if (devagar) chaoCidade.material.color.set('#a7a98f'); else acabar(chaoCidade.userData.pintar(512));
 
   // ---------- em segundo plano (TAREFAS, no fim) ----------
-  let outras = [];
+  let outras = []; const vizinhos = []; // vizinhos: as malhas delas
   function* vizinhas() {
-    outras = yield* entorno(obra(cena), sup, d.casas, ocupado, CENTRO, AREA, bloqueios);
+    outras = yield* entorno({ add(...l) { vizinhos.push(...l); obra(cena).add(...l); } }, sup, d.casas, ocupado, CENTRO, AREA, bloqueios);
     for (const o of [...solidos, fachada, ...novas.map(([o]) => o)]) if (o) o.userData.construcao = true; // o lugar delas fica reservado (miolo.js)
     for (const b of [...bloqueios, ...outras]) montadas.push({ x: b.x, z: b.z, r: Math.hypot(b.L, b.D) / 2 });
   }
@@ -471,7 +471,7 @@ export async function criarCidade(area, avancar = async () => {}) {
   const lanternas = Array.from({ length: 8 }, (_, k) => noCanto(k, RC * .91 + FORA)), igr = subir.igreja;
   const vida = lugares(largo, CENTRO, EIXO, FRENTE_IGREJA), { carrinho } = vida; // pombos, cachorro e pipoqueira (bichos.js)
   const daVida = [[carrinho, .85], [vida.cachorro, .55]].filter(([p]) => p).map(([p, r]) => ({ x: p.x, z: p.z, r }));
-  const voo = brinquedos(area, casca, { vagas: vida, livre: passa, cabe: (x, z) => !largo.barra(x, z) && largo.obstaculos.every(o => { const dx = x - o.x, dz = z - o.z, r = Math.max(.12, o.r - .2); return dx * dx + dz * dz > r * r; }) /* o carrinho é mais estreito que uma pessoa */, derrubar, fechado: (x, z) => (PORTA[0] - x) * FRENTE_IGREJA.dentro[0] + (PORTA[1] - z) * FRENTE_IGREJA.dentro[1] > 1 /* da porta da Matriz para dentro */, naPraca: largo.naPraca, centro: CENTRO, limites: AREA, altura: (x, z) => piso(x, z), coreto: { x: elpidio.x, z: elpidio.y, raio: elpidio.raio, piso: CORETO, eixo: EIXO }, coisas: () => ({ ...largo, telao: largo.obstaculos.includes(cine.obstaculos[1]) ? cine.obstaculos.slice(1) : [] }), olhos: () => OLHOS, eu: () => eu, teclas: { has: q => teclas.has(q) }, ligado: () => true,
+  const voo = brinquedos(area, casca, { vagas: vida, livre: passa, cabe: (x, z) => !largo.barra(x, z) && largo.obstaculos.every(o => { const dx = x - o.x, dz = z - o.z, r = Math.max(.12, o.r - .2); return dx * dx + dz * dz > r * r; }) /* o carrinho é mais estreito que uma pessoa */, derrubar, fechado: (x, z) => (PORTA[0] - x) * FRENTE_IGREJA.dentro[0] + (PORTA[1] - z) * FRENTE_IGREJA.dentro[1] > 1 /* da porta da Matriz para dentro */, naPraca: largo.naPraca, centro: CENTRO, limites: AREA, altura: (x, z) => piso(x, z), coreto: { x: elpidio.x, z: elpidio.y, raio: elpidio.raio, piso: CORETO, eixo: EIXO }, terreno: sup, predios: () => [...solidos.map(o => [o, 'no casarão']), [fachada, 'na igreja'], ...vizinhos.map(o => [o, 'na casa'])], coisas: () => ({ ...largo, telao: largo.obstaculos.includes(cine.obstaculos[1]) ? cine.obstaculos.slice(1) : [] }), olhos: () => OLHOS, eu: () => eu, teclas: { has: q => teclas.has(q) }, ligado: () => true,
     aproximar: d => { const era = camera.position.distanceTo(controles.target); abertura = null; desvio.set(0, 0, 0); passo.subVectors(camera.position, controles.target).setLength(d); camera.position.copy(controles.target).add(passo); return era; } });
   const corrida = argolas(cena, casca, { voo, centro: CENTRO, limites: AREA, chao: CORETO });
   largo.obstaculos.push(...voo.obstaculos, ...daVida);
@@ -921,7 +921,7 @@ export async function criarCidade(area, avancar = async () => {}) {
     let livre = distancia;
     const naNave = dentro && dentro.naNave(de.x, de.y, de.z); // dentro da igreja: a câmera fica entre as paredes e debaixo da abóbada
     if (naNave) for (let k = .25; k < livre; k += .25) if (!dentro.naNave(de.x + dir.x * k, de.y + dir.y * k, de.z + dir.z * k)) { livre = k; break; }
-    if (voo.dentro && !naNave) { let ate = distancia; for (let k = .5; k <= distancia + .3; k += .3) if (naParede(de.x + dir.x * k, de.z + dir.z * k)) { ate = Math.max(1.5, k - .3); break; } solta_ = Math.min(ate, solta_ + dt * 3); livre = Math.min(livre, solta_ + (solta_ < distancia ? .3 : 0)); } else solta_ = 99;
+    if (voo.dentro && !naNave) { let ate = distancia; for (let k = .5; k <= distancia + .3; k += .3) if (voo.voa ? voo.construcao(de.x + dir.x * k, de.z + dir.z * k) > de.y + dir.y * k - .2 : naParede(de.x + dir.x * k, de.z + dir.z * k)) { ate = Math.max(1.5, k - .3); break; } solta_ = Math.min(ate, solta_ + dt * 3); livre = Math.min(livre, solta_ + (solta_ < distancia ? .3 : 0)); } else solta_ = 99;
     if (livre < distancia) camera.position.copy(de).addScaledVector(dir, naNave ? Math.max(.4, livre - .2) : Math.max(1.2, livre - .3));
     // não entrar no chão: olhando para o alto, a câmera chega perto do boneco em vez de travar
     const chaoEm = (x, z) => { const h = piso(x, z); return (Number.isFinite(h) ? h : largo.altura(x, z)) + .35; };
