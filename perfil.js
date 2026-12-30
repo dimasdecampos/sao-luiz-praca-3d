@@ -32,12 +32,12 @@ const sorte = l => l[Math.floor(Math.random() * l.length)];
 // aceita qualquer coisa (o que veio da rede ou do localStorage) e devolve um perfil válido
 export function limparPerfil(p) {
   p = p && typeof p === 'object' ? p : {};
-  const sexo = p.sexo === 1 ? 1 : 0, tema = indice(p.tema, TEMAS.length);
+  const sexo = p.sexo === 1 ? 1 : 0, crianca = p.crianca === 1 ? 1 : 0, tema = indice(p.tema, TEMAS.length);
   // perfil guardado antes do boneco novo: sem as peças, ganha as de costume
   const roupa = indice(p.roupa, sexo ? ROUPAS.length : 3, sexo ? 3 : 0), baixo = indice(p.baixo, sexo ? BAIXOS.length : 2, sexo && p.saia === 1 ? 2 : 0);
   return {
     nome: receber(p.nome, MAX_NOME),
-    sexo,
+    sexo, crianca,
     pele: indice(p.pele, PELES.length),
     cabelo: indice(p.cabelo, CABELOS.length),
     estilo: indice(p.estilo, ESTILOS.length),
@@ -47,7 +47,7 @@ export function limparPerfil(p) {
     estampa: indice(p.estampa, ESTAMPAS.length, tema === 1 ? 1 : 0),
     estampaBaixo: indice(p.estampaBaixo, ESTAMPAS.length), // o tecido da calça, da bermuda ou da saia
     calcado: indice(p.calcado, CALCADOS.length, sexo ? 3 : 0),
-    barba: sexo ? 0 : indice(p.barba, BARBAS.length),
+    barba: sexo || crianca ? 0 : indice(p.barba, BARBAS.length),
     acessorio: indice(p.acessorio, ACESSORIOS.length),
     chapeu: indice(p.chapeu, CHAPEUS.length),
     tema,

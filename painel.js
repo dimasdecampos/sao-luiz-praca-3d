@@ -107,16 +107,18 @@ export function painel(area, camada, eu, { editando, entrou, doca, privado }) {
   };
 
   function desenhar() {
-    const p = rascunho, mulher = p.sexo === 1;
+    const p = rascunho, mulher = p.sexo === 1, crianca = p.crianca === 1;
     const lista_ = (rotulo, nomes, campo) => { const l = linha(rotulo); nomes.forEach((n, i) => opcao(l, n, p[campo] === i, () => mudar({ [campo]: i }))); };
     corpo.replaceChildren(); bAbas.forEach((b, i) => b.setAttribute('aria-pressed', i === aba));
     if (aba === 0) {
+    const idade = linha('Idade');
+    opcao(idade, 'Adulto', !crianca, () => mudar({ crianca: 0 })); opcao(idade, 'Criança', crianca, () => mudar({ crianca: 1 }));
     const sexo = linha('Corpo');
-    opcao(sexo, 'Homem', !mulher, () => mudar({ sexo: 0, roupa: p.roupa > 2 ? 0 : p.roupa, baixo: p.baixo > 1 ? 0 : p.baixo, estilo: p.estilo === 1 ? 0 : p.estilo }));
-    opcao(sexo, 'Mulher', mulher, () => mudar({ sexo: 1, estilo: p.estilo === 0 ? 1 : p.estilo }));
+    opcao(sexo, crianca ? 'Menino' : 'Homem', !mulher, () => mudar({ sexo: 0, roupa: p.roupa > 2 ? 0 : p.roupa, baixo: p.baixo > 1 ? 0 : p.baixo, estilo: p.estilo === 1 ? 0 : p.estilo }));
+    opcao(sexo, crianca ? 'Menina' : 'Mulher', mulher, () => mudar({ sexo: 1, estilo: p.estilo === 0 ? 1 : p.estilo }));
     lista_('Cabelo', ESTILOS, 'estilo');
     if (p.estilo !== 2 || p.barba) { const corCabelo = linha('Cor do cabelo'); CABELOS.forEach((c, i) => amostra(corCabelo, c, p.cabelo === i, `Cor do cabelo ${i + 1}`, () => mudar({ cabelo: i }))); }
-    if (!mulher) lista_('Barba', BARBAS, 'barba');
+    if (!mulher && !crianca) lista_('Barba', BARBAS, 'barba');
     const pele = linha('Pele');
     PELES.forEach((c, i) => amostra(pele, c, p.pele === i, `Tom de pele ${i + 1}`, () => mudar({ pele: i })));
     } else if (aba === 1) {
@@ -133,7 +135,7 @@ export function painel(area, camada, eu, { editando, entrou, doca, privado }) {
     lista_('Chapéu', CHAPEUS, 'chapeu'); lista_('Acessório', ACESSORIOS, 'acessorio');
     }
   }
-  bSortear.addEventListener('click', () => { rascunho = { ...sortear(), nome: rascunho.nome }; salvar(); desenhar(); });
+  bSortear.addEventListener('click', () => { rascunho = { ...sortear(), nome: rascunho.nome, crianca: rascunho.crianca }; salvar(); desenhar(); });
 
   function abrirPerfil(sim) {
     if (sim) {

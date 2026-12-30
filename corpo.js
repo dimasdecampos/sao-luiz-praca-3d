@@ -7,6 +7,9 @@ import { iluminar } from './noite.js';
 
 const CAB = ['Curto', 'Longo', null, 'Raspado', 'Chanel', 'Cachos', 'Black', 'Coque', 'Rabo', 'Trancas'], TAPA_ORELHA = [1, 4, 5, 6], CH = [null, 'Palha', 'Bone', 'Couro', 'Cartola', 'Gorro', 'Fitas']; // na ordem das listas do perfil.js
 const CABECA = .86; // a cabeça, em relação à da forma feita no Blender: maior que isso fica desproporcional ao corpo
+// a criança: cabeça maior para o corpo, pernas mais curtas e passo mais miúdo; usa sempre a forma reta, também na menina
+const CRIANCA = { esc: .74, cabeca: 1.06, perna: .91, passo: [5.5, 3.1] }, QUADRIL = .8, encurta = y => (y < QUADRIL ? y * CRIANCA.perna : y - QUADRIL * (1 - CRIANCA.perna));
+const juntasDeCrianca = j => Object.fromEntries(Object.entries(j).map(([k, v]) => [k, ['peito', 'cabeca', 'ombro', 'clav', 'quadril', 'joelho', 'pe', 'olhos', 'sobr', 'saia'].includes(k) ? [v[0], encurta(v[1]), v[2]] : v]));
 const LONGE = 13; // metros: daí para lá o corpo é a versão leve
 
 const formas = {};
@@ -54,15 +57,15 @@ function escolher(p) {
   if (CAB[p.estilo || 0]) t.push('Cab_' + CAB[p.estilo || 0]); const orelha = !TAPA_ORELHA.includes(p.estilo); if (orelha) t.push('Orelhas');
   if (!mulher && p.barba) t.push(BARBAS[p.barba] + (p.barba === 1 && p.estilo === 2 ? 'Careca' : '')); if (chapeu) t.push('Ch_' + CH[chapeu]);
   t.push(...[[], ['Oculos'], ['OculosEscuros'], ['Mochila'], orelha ? ['Brincos'] : []][p.acessorio || 0]);
-  t.push(...[[], ['Lenco'], ['Mascara', 'Colar'], ['Capa', 'FitaDivino'], ['Cachimbo'], ['FitasCruzadas', 'Paias']][p.tema || 0]);
+  t.push(...[[], ['Lenco'], ['Mascara', 'Colar'], ['Capa', 'FitaDivino'], p.crianca ? [] : ['Cachimbo'], ['FitasCruzadas', 'Paias']][p.tema || 0]);
   return { nomes: t, vestido, porFora: mulher && !justa, bota: calcado === 1 };
 }
 
 // p: perfil (perfil.js), com os campos novos: roupa, baixo, estampa, estampaBaixo, calcado, acessorio e barba (índices das listas acima)
 export function corpoNovo(p) {
-  const f = formas[p.sexo === 1 ? 'mulher' : 'homem'], j = f.juntas, g = new THREE.Group(), O = {}, saci = p.tema === 4, { nomes, vestido, porFora, bota } = escolher(p), curta = nomes.includes('Saia');
+  const crianca = p.crianca === 1, f = formas[p.sexo === 1 && !crianca ? 'mulher' : 'homem'], j = crianca ? juntasDeCrianca(f.juntas) : f.juntas, tamCabeca = crianca ? CRIANCA.cabeca : CABECA, g = new THREE.Group(), O = {}, saci = p.tema === 4, { nomes, vestido, porFora, bota } = escolher(p), curta = nomes.includes('Saia');
   const C = c => new THREE.Color(c), pele = C(PELES[p.pele]), escuro = p.pele > 3, mistura = (a, b, k) => C(a).lerp(C(b), k), camisa = C(p.camisa), calca = vestido ? camisa : C(p.calca);
-  const cor = { pele, boca: mistura(pele, p.sexo ? '#b01f35' : '#7a1f1c', p.sexo ? .62 : .55), cabelo: C(CABELOS[p.cabelo]), camisa, detalhe: mistura(camisa, '#000', .22), calca, cos: mistura(p.calca, '#000', .4), sapato: C(p.sapato || (p.sexo ? '#8a3b2e' : '#6b4428')), sola: C('#efe9dc'), branco: C('#fbf8f2'),
+  const cor = { pele, boca: crianca ? mistura(pele, '#a8433c', .5) : mistura(pele, p.sexo ? '#b01f35' : '#7a1f1c', p.sexo ? .62 : .55), cabelo: C(CABELOS[p.cabelo]), camisa, detalhe: mistura(camisa, '#000', .22), calca, cos: mistura(p.calca, '#000', .4), sapato: C(p.sapato || (p.sexo ? '#8a3b2e' : '#6b4428')), sola: C('#efe9dc'), branco: C('#fbf8f2'),
     iris: C(escuro ? '#3a2012' : '#5e3a1c'), traco: C('#170e0b'), brilho: C('#fff'), palha: C('#e2c27a'), couro: C('#7a4a2a'), preto: C('#26201c'), vermelho: C('#c1121f'), amarelo: C('#ffc21a'), verde: C('#22a45d'), azul: C('#1d6fd1'), rosa: C('#ff5d8f'), roxo: C('#7b2cbf'), dourado: C('#e0a92a'), mochila: C('#2f6b4f') };
   const lisa = f.cores.map(c => (c === 'camisa' || (c === 'calca' && vestido) ? p.estampa || 0 : c === 'calca' ? p.estampaBaixo || 0 : 0)); let alto = 0; // alto: do pescoço ao topo do cabelo ou do chapéu
   // junta as peças numa malha só; leve: a versão de longe
@@ -81,6 +84,7 @@ export function corpoNovo(p) {
       if (leve && nome === 'Cab_Raspado') { x *= 1.03; y = 1.5 + (y - 1.5) * 1.03; z = -.012 + (z + .012) * 1.03; } // de longe há menos pontos: afasta da pele, senão ela aparece em manchas
       if (deBaixo && porFora && y > .80) { const k = mix(1, .86, suave(y, .80, .88)); x *= k; z *= k; } // camisa por fora: o cós fica escondido
       if (nome === 'Calca' && bota && y < .33) { const k = mix(.72, 1, suave(y, .25, .33)), m = Math.sign(x) * .097; x = m + (x - m) * k; z = -.008 + (z + .008) * k; } // calça dentro da bota
+      if (crianca) y = encurta(y);
       if (y > alto) alto = y;
       pos[(a + i) * 3] = x; pos[(a + i) * 3 + 1] = y; pos[(a + i) * 3 + 2] = z;
       const s = f.cor[v0 + i], c = cor[f.cores[s]], l = (f.luz[v0 + i] / 255) ** 1.3; cores[(a + i) * 3] = c.r * l; cores[(a + i) * 3 + 1] = c.g * l; cores[(a + i) * 3 + 2] = c.b * l; pano[(a + i) * 2] = bone ? 0 : lisa[s]; pano[(a + i) * 2 + 1] = l;
@@ -101,14 +105,14 @@ export function corpoNovo(p) {
     for (const [nm, pai] of [['quadril', 'corpo'], ['joelho', 'quadril' + s], ['pe', 'joelho' + s]]) osso(nm + s, pai, l * j[nm][0], j[nm][1], j[nm][2]);
   }
   osso('saiaF', 'corpo', ...j.saia); osso('saiaT', 'corpo', ...j.saia); osso('barraF', 'saiaF', 0, j.joelho[1], .10); osso('barraT', 'saiaT', 0, j.joelho[1], -.10);
-  const ESC = p.sexo === 1 ? 1.03 : 1.08, malhas = [false, true].map(leve => new THREE.SkinnedMesh(montar(leve), material)), esqueleto = new THREE.Skeleton(f.ossos.map(k => O[k])), olho = new THREE.Vector3();
+  const ESC = crianca ? CRIANCA.esc : p.sexo === 1 ? 1.03 : 1.08, malhas = [false, true].map(leve => new THREE.SkinnedMesh(montar(leve), material)), esqueleto = new THREE.Skeleton(f.ossos.map(k => O[k])), olho = new THREE.Vector3();
   g.add(...malhas); g.updateMatrixWorld(true); esqueleto.calculateInverses(); malhas[1].visible = false;
   for (const m of malhas) {
     m.bind(esqueleto, m.matrixWorld); m.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1.2, 0), 2.6);
     // ao ser desenhada, vê a que distância está (contando o zoom da lente) e deixa pronta para o próximo quadro a de perto ou a de longe
     m.onBeforeRender = (_, __, camera) => { if (!camera.isPerspectiveCamera) return; const d = olho.setFromMatrixPosition(camera.matrixWorld).distanceTo(g.position) * Math.tan(camera.fov * Math.PI / 360) / .52, leve = d > (malhas[1].visible ? LONGE - 1 : LONGE + 1); malhas[0].visible = !leve; malhas[1].visible = leve; };
   }
-  O.cabeca.scale.setScalar(CABECA); g.scale.setScalar(ESC); g.add(sombraMole(.95, .95));
+  O.cabeca.scale.setScalar(tamCabeca); g.scale.setScalar(ESC); g.add(sombraMole(.95, .95));
   if (saci) { O.quadrilD.scale.setScalar(.001); O.quadrilE.position.x = .045; } // uma perna só
 
   const pernas = ['D', 'E'].map(s => ({ quadril: O['quadril' + s], joelho: O['joelho' + s], pe: O['pe' + s] })), bracos = ['D', 'E'].map(s => ({ clav: O['clav' + s], ombro: O['ombro' + s], cotovelo: O['cotovelo' + s], mao: O['mao' + s], dedos: [0, 1, 2, 3, 4].map(i => [O[`dedo${i}a${s}`], O[`dedo${i}b${s}`]]) }));
@@ -138,7 +142,7 @@ export function corpoNovo(p) {
   let t = Math.random() * 20, fase = 0, mexe = 0, corre = 0, pisca = 1 + Math.random() * 3, olhaX = 0, olhaY = 0, vaga = 0, vagaAte = 0, sente = 0, danca = 0, gesto = null, tg = 0, voo = null;
   const QY = j.quadril[1], v = new THREE.Vector3(), eixo = new THREE.Vector3(), PENDE = p.sexo ? .15 : .17, base = [j.ombro[0], j.ombro[1] - j.peito[1]];
   const eu = {
-    grupo: g, passo: [3.8, 2.3], ossos: O, pernas, bracos, malhas, cabeca: O.cabeca, alto: (alto - j.cabeca[1]) * CABECA, modo: 'parado', alvo: null, atento: false, assento: .43, // modo: parado, andar, correr, sentar, chao ou dancar; assento: altura do banco
+    grupo: g, passo: crianca ? CRIANCA.passo : [3.8, 2.3], ossos: O, pernas, bracos, malhas, cabeca: O.cabeca, alto: (alto - j.cabeca[1]) * tamCabeca, modo: 'parado', alvo: null, atento: false, assento: .43, // modo: parado, andar, correr, sentar, chao ou dancar; assento: altura do banco
     acenar() { if (!voo) { gesto = 0; tg = 0; } }, palmas() { if (!voo) { gesto = 2; tg = 0; } }, get voando() { return !!voo; },
     voar() { if (!voo) { voo = { t: 0, z: 0 }; gesto = null; } }, // a mãozada do bonecão: voa de costas, cai, quica, senta e se levanta
     // e: no jogo, quem manda é o passeio.js: { fase, mexe, corre, sente, noChao, assento, gesto, tg }; sem ele (página de teste), vale o modo
@@ -167,12 +171,12 @@ export function corpoNovo(p) {
       });
       // cabeça: olha para o alvo; sem alvo, de vez em quando olha para um lado
       let ax = 0, ay = 0;
-      if (eu.alvo) { g.updateWorldMatrix(true, false); v.copy(eu.alvo); g.worldToLocal(v); ax = Math.atan2(v.x, v.z); ay = Math.atan2(1.54 + corpo.position.y - v.y, Math.hypot(v.x, v.z)); if (Math.abs(ax) > 1.9) ax = ay = 0; }
+      if (eu.alvo) { g.updateWorldMatrix(true, false); v.copy(eu.alvo); g.worldToLocal(v); ax = Math.atan2(v.x, v.z); ay = Math.atan2(j.olhos[1] + corpo.position.y - v.y, Math.hypot(v.x, v.z)); if (Math.abs(ax) > 1.9) ax = ay = 0; }
       else { if (t > vagaAte) { vaga = Math.random() < .5 ? 0 : (Math.random() - .5) * 1.3; vagaAte = t + 1.5 + Math.random() * 3; } ax = eu.atento ? 0 : vaga * (1 - mexe) * (1 - danca); }
       const k = 1 - Math.exp(-dt * 6); olhaX += (lim(ax, -.95, .95) - olhaX) * k; olhaY += (lim(ay, -.4, .4) - olhaY) * k; let tomba = peso * .02 + olhaX * .05, ergue = piscar(dt);
 
       if (sente > 0) { // sentado: quadril na altura do assento, coxas para a frente e mãos nelas; no chão, joelhos para cima e mãos neles
-        const e = suave(sente, 0, 1), chao = eu.noChao, alto = chao ? .105 : eu.assento / ESC + .088, estica = chao && curta, coxa = estica ? -1.50 : chao ? -2.15 : -Math.PI / 2 + lim((alto - .435) * 1.2, -.3, .25), canela = estica ? .02 : chao ? 1.26 : -coxa;
+        const e = suave(sente, 0, 1), chao = eu.noChao, alto = chao ? .105 : eu.assento / ESC + .088, estica = chao && curta, coxa = estica ? -1.50 : chao ? -2.15 : -Math.PI / 2 + lim((alto - .435) * 1.2, -.3, crianca ? .04 : .25), canela = estica ? .02 : chao ? 1.26 : -coxa;
         corpo.position.y = mix(corpo.position.y, alto - QY, e); corpo.position.z = mix(0, chao ? -.1 : 0, e); peito.rotation.x += (chao ? .16 : .03) * e; corpo.rotation.x += Math.sin(sente * Math.PI) * .30; // inclina para sentar e para levantar
         pernas.forEach(({ quadril, joelho, pe }, i) => { const l = i ? 1 : -1; quadril.rotation.x = mix(quadril.rotation.x, coxa, e); quadril.rotation.z = l * (p.sexo ? (chao && !estica ? .02 : -.03) : .07) * e; joelho.rotation.x = mix(joelho.rotation.x, canela, e); pe.rotation.x = estica ? mix(pe.rotation.x, .25, e) : -(quadril.rotation.x + joelho.rotation.x) * mix(1, .9, e); });
         const by = QY - j.peito[1], perna = j.quadril[1] - j.joelho[1], jy = by - Math.cos(coxa) * perna, jz = -Math.sin(coxa) * perna + .0; // o joelho, visto do peito

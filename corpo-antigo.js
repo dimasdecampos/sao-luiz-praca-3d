@@ -78,8 +78,8 @@ const suave = (t, a, b) => { const k = Math.min(1, Math.max(0, (t - a) / (b - a)
 
 // a mesma tomada do corpoNovo: o passeio.js não sabe qual dos dois está usando
 export function corpoAntigo(perfil) {
-  const p = { ...perfil, estilo: ESTILO[perfil.estilo] ?? 0, chapeu: perfil.chapeu > 5 ? 0 : perfil.chapeu, tema: perfil.tema > 4 ? 0 : perfil.tema, calca: perfil.roupa > 3 ? perfil.camisa : perfil.calca }, mulher = p.sexo === 1;
-  const g = new THREE.Group(); g.scale.setScalar(mulher ? 1.07 : 1.12); // um tico maior, como os casarões
+  const p = { ...perfil, estilo: ESTILO[perfil.estilo] ?? 0, chapeu: perfil.chapeu > 5 ? 0 : perfil.chapeu, tema: perfil.tema > 4 ? 0 : perfil.tema, calca: perfil.roupa > 3 ? perfil.camisa : perfil.calca }, crianca = p.crianca === 1, mulher = p.sexo === 1 && !crianca;
+  const g = new THREE.Group(); g.scale.setScalar(crianca ? .74 : mulher ? 1.07 : 1.12); // um tico maior, como os casarões
   const corpo = new THREE.Group(), juntas = []; g.add(corpo);
   const pele = PELES[p.pele], cabelo = CABELOS[p.cabelo], camisa = p.camisa, calca = p.calca, tema = p.tema;
   const blusa = tema === 1 ? tintaXadrez(camisa) : camisa; // caipira: xadrez
@@ -100,7 +100,7 @@ export function corpoAntigo(perfil) {
   if (mulher) { tronco.scale.set(.88, 1, .95); quadril.scale.set(1.12, 1, 1.05); }
   if (saci) peca(corpo, TOCO, calca, -.085, .93);
   if (!p.saia && !saci && tema !== 3) peca(corpo, CINTO, '#3a2c22', 0, 1.03).scale.set(mulher ? .98 : 1.02, 1, 1);
-  const cabeca = junta(corpo, 0, 1.62); peca(cabeca, CABECA, pele, 0, 0);
+  const cabeca = junta(corpo, 0, 1.62); if (crianca) cabeca.scale.setScalar(1.25); peca(cabeca, CABECA, pele, 0, 0);
   if (p.estilo !== 2) peca(cabeca, CABELO, cabelo, 0, .01, -.008).rotation.x = -.5; // inclinado para trás: a testa e os olhos aparecem
   if (p.estilo === 1) peca(cabeca, CABELO_LONGO, cabelo, 0, -.1, -.065);
   peca(cabeca, BRANCO_OLHOS, '#f7f4ee', 0, 0); peca(cabeca, TRACOS, p.pele > 3 ? '#120d0a' : '#33211a', 0, 0);
@@ -121,7 +121,7 @@ export function corpoAntigo(perfil) {
     const capa = peca(corpo, CAPA, '#c1121f', 0, 1.06, -.13); capa.rotation.x = .08;
     const fita = peca(corpo, FAIXA, '#e5243b', 0, 1.24, .11); fita.rotation.z = .6;
   }
-  if (tema === 4) { peca(cabeca, CACHIMBO, '#5a3b22', .035, -.045, .14); peca(cabeca, FORNILHO, '#3a2c22', .035, -.025, .185); } // saci: cachimbo
+  if (tema === 4 && !crianca) { peca(cabeca, CACHIMBO, '#5a3b22', .035, -.045, .14); peca(cabeca, FORNILHO, '#3a2c22', .035, -.025, .185); } // saci: cachimbo
 
   g.traverse(o => { if (o.isGroup) juntas.push(o); }); for (const o of juntas) fundir(o, true); // cada parte que se mexe vira uma ou duas malhas
   const saia = p.saia ? fazerSaia(calca) : null; if (saia) corpo.add(saia); // depois de juntar as peças: ela muda de forma com as pernas
@@ -202,6 +202,6 @@ export function corpoAntigo(perfil) {
       const k = 1 - Math.exp(-dt * 6), lim = (n, m) => Math.max(-m, Math.min(m, n)); olhaX += (lim(ax, .95) - olhaX) * k; olhaY += (lim(ay, .4) - olhaY) * k; cabeca.rotation.set(olhaY, olhaX, 0, 'YXZ');
       ajeitarSaia();
   }
-  const este = { grupo: g, cabeca, alto: ALTO_CABECA[p.chapeu] ?? .28, alvo: null, passo: [3.5, 2.1], quadro, poseVoo, acompanhar: ajeitarSaia, remover() { g.removeFromParent(); g.traverse(o => o.geometry?.dispose()); } };
+  const este = { grupo: g, cabeca, alto: (ALTO_CABECA[p.chapeu] ?? .28) * (crianca ? 1.25 : 1), alvo: null, passo: crianca ? [5, 2.9] : [3.5, 2.1], quadro, poseVoo, acompanhar: ajeitarSaia, remover() { g.removeFromParent(); g.traverse(o => o.geometry?.dispose()); } };
   return este;
 }

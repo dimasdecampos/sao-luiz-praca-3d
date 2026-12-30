@@ -879,7 +879,7 @@ export async function criarCidade(area, avancar = async () => {}) {
     }
     ceu.quadro(t, camera);
     dtTeclas = dt; if (teclas.size && !livreCam.solta && !voo.dentro) { cine.sair(); andarComTeclas(); }
-    if (!fita) eu.andar(dt); if (melhoria.bichos.value) animais.quadro(dt, !!fita); if (!fita) { serGigante.quadro(); OLHOS += ((eu.gigante ? 2.6 : 1.5) - OLHOS) * Math.min(1, dt * 4); } if (gigantes?.dentro) { horaDaFita += dt; if (!fita) gigantes.quadro(dt, eu.donos(gigantes.altos)); } else if (!fita) eu.donos(null); if (!fita) { jogoPipoca.quadro(dt); voo.quadro(dt, livreCam.solta); corrida.quadro(dt); jogoSaci.quadro(dt); } igrejaQuadro(dt); sombraDeGente(eu.posicao);
+    if (!fita) eu.andar(dt); if (melhoria.bichos.value) animais.quadro(dt, !!fita); if (!fita) { serGigante.quadro(); OLHOS += ((eu.gigante ? 2.6 : eu.perfil.crianca ? 1.1 : 1.5) - OLHOS) * Math.min(1, dt * 4); } if (gigantes?.dentro) { horaDaFita += dt; if (!fita) gigantes.quadro(dt, eu.donos(gigantes.altos)); } else if (!fita) eu.donos(null); if (!fita) { jogoPipoca.quadro(dt); voo.quadro(dt, livreCam.solta); corrida.quadro(dt); jogoSaci.quadro(dt); } igrejaQuadro(dt); sombraDeGente(eu.posicao);
     if (gravando && fita) { // o vídeo do que foi filmado ao vivo: a câmera e o boneco refazem o caminho anotado
       const longe = fita.por(segundo); eu.acompanhar(); cena.fog.far = longe; cena.fog.near = Math.max(longe * .4, longe - 310);
       antesDaLente(); copas(); morros.quadro(camera); renderer.render(cena, camera); especiais.quadro(camera); fita.circulo.desenhar(segundo, camera); return;
