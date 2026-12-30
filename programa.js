@@ -35,6 +35,13 @@ export function fundo({ videos }, agora) {
   return { chave: `f${volta}-${i}-${lista[i].youtube}`, video: lista[i], s };
 }
 
+// o link que o administrador mandou tocar agora (painel): passa na frente da programação. Sem duração: transmissão ao vivo, até ele parar
+export function doDono({ tocando: d }, agora) {
+  if (!d) return null; const dura = d.dura || 43200, s = Math.max(0, (agora - d.inicio) / 1000); if (s >= dura) return null;
+  const video = { youtube: d.youtube, nome: d.nome || 'Ao vivo', artista: '', dura, aoVivo: !d.dura };
+  return { chave: `a${d.inicio}`, nome: video.nome, video, s, falta: dura - s, proximo: video };
+}
+
 // o que ainda vem: [{ quando (ms, hora de Brasília), falta (segundos), dia: 'Hoje', hora: '19h30', nome (da programação), video }], cada vídeo só na próxima vez dele
 const SEMANA = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'], dois = n => String(n).padStart(2, '0');
 export function proximas({ videos, sessoes }, agora, max = 8) {
@@ -70,13 +77,13 @@ export function programa(aoMudar) {
       const antes = real();
       const r = await fetch(`${URL_BASE}/rest/v1/rpc/praca_programacao`, { method: 'POST', headers: { apikey: CHAVE, 'Content-Type': 'application/json' }, body: '{}' });
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
-      const { agora, videos, sessoes } = await r.json();
+      const { agora, videos, sessoes, tocando } = await r.json();
       diferenca = agora - (antes + real()) / 2;
-      const novo = JSON.stringify([videos, sessoes]);
-      if (novo !== texto) { texto = novo; dados = { videos, sessoes }; aoMudar(); }
+      const novo = JSON.stringify([videos, sessoes, tocando]);
+      if (novo !== texto) { texto = novo; dados = { videos, sessoes, tocando }; aoMudar(); }
     } catch (e) { console.warn('Cinema sem a programação:', e); } // fica com o que já tinha
   }
   ler(); setInterval(() => { if (!document.hidden) ler(); }, RELER);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) ler(); });
-  return { get videos() { return dados?.videos; }, agora: () => dados && noAr(dados, Date.now() + diferenca), fundo: () => dados && fundo(dados, Date.now() + diferenca), proximas: () => (dados ? proximas(dados, Date.now() + diferenca) : []) };
+  return { get videos() { return dados?.videos; }, agora: () => dados && (doDono(dados, Date.now() + diferenca) || noAr(dados, Date.now() + diferenca)), fundo: () => dados && fundo(dados, Date.now() + diferenca), proximas: () => (dados ? proximas(dados, Date.now() + diferenca) : []) };
 }
