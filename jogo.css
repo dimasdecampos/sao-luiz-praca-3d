@@ -229,6 +229,9 @@ button.linha:hover { background: var(--nevoa); }
 .projetor-colar { flex-basis: 100%; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 .projetor-link { flex: 1; min-width: 160px; font: inherit; font-size: 16px; padding: 8px 12px; border: 1.5px solid var(--linha); border-radius: 12px; background: #fff; color: inherit; }
 /* o vídeo do aparelho: tocar, pausar e a régua */
+.projetor-quem { flex: 1 1 100%; display: flex; gap: 4px; padding: 4px; border-radius: 16px; background: rgba(20,40,80,.09); } .projetor-quem[hidden], .projetor-aviso[hidden] { display: none; }
+.projetor-quem button { flex: 1; min-height: 40px; padding: 6px 12px; border: 0; border-radius: 12px; background: none; color: inherit; font: inherit; font-size: .88rem; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.projetor-quem button[aria-pressed="true"] { background: #fff; color: var(--azul); box-shadow: 0 1px 4px rgba(0,0,0,.18); } .projetor-quem button:disabled { opacity: .45; cursor: not-allowed; }
 .projetor-regua { align-items: center; } .projetor-regua input { flex: 1; min-width: 120px; height: 32px; margin: 0; accent-color: var(--azul); } .projetor-regua span { font-size: .85rem; font-variant-numeric: tabular-nums; }
 .projetor-recado { flex-basis: 100%; margin: 0; text-align: center; font-size: .8rem; color: var(--suave); }
 /* assistindo, a doca encolhe e fica discreta, para não tapar o filme */
@@ -379,10 +382,10 @@ button.linha:hover { background: var(--nevoa); }
   .camera-lentes { gap: 3px; } .camera-lentes span { display: none; }
 }
 /* no computador, os controles do telão numa linha só, sem tapar o filme */
-@media (min-width: 900px) { .projetor-barra:not(:has(.projetor-colar:not([hidden]))) { flex-wrap: nowrap; max-width: 860px; } .projetor-barra .projetor-nome { display: none; } .projetor-barra .projetor-escolha { flex: 1 1 0; } .projetor-barra > button.chip { flex: none; } }
+@media (min-width: 900px) { .projetor-barra { max-width: 860px; } .projetor-barra .projetor-quem { flex: 0 0 auto; } .projetor-barra .projetor-aviso { flex: 1 1 0; min-width: 200px; align-self: center; text-align: left; } .projetor-barra select { min-width: 150px; } .projetor-barra .projetor-nome { display: none; } .projetor-barra .projetor-escolha { flex: 1 1 0; } .projetor-barra > button.chip { flex: none; } }
 @media (max-height: 520px) {
   .base { gap: 8px; padding-top: 62px; }
-  .projetor-barra { flex-wrap: nowrap; max-width: 760px; } .projetor-barra:has(.projetor-colar:not([hidden])) { flex-wrap: wrap; } .projetor-nome { display: none; } .projetor-escolha { flex: 1 1 0; } .projetor-barra > button.chip { flex: none; padding-inline: 10px; font-size: .8rem; }
+  .projetor-barra { max-width: 760px; gap: 6px; padding: 8px; } .projetor-barra .projetor-quem { flex: 0 0 auto; } .projetor-barra .projetor-aviso { flex: 1 1 0; min-width: 200px; align-self: center; text-align: left; } .projetor-barra select { min-width: 150px; } .projetor-quem button { min-height: 36px; font-size: .8rem; } .projetor-nome { display: none; } .projetor-escolha { flex: 1 1 0; } .projetor-barra > button.chip { flex: none; padding-inline: 10px; font-size: .8rem; }
   .doca-item { min-height: 46px; } .doca-foto .icone { width: 42px; height: 42px; padding: 10px; }
   /* os lugares numa fila só, que corre para o lado */
   .base .folha-lugares { max-width: 760px; } .base .folha-lugares .folha-corpo { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 184px; overflow: auto hidden; }

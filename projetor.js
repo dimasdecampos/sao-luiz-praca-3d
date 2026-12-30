@@ -40,7 +40,7 @@ function lerLink(texto) {
 
 // x, z, chao: o meio do piso do coreto; frente: [x, z] para onde o telão está virado (a escada)
 // assistindo(sim): a câmera passou a girar em volta do telão ou voltou para o boneco; ir(x, z): leva o boneco;
-// eu(): { sentado, sentar(b, u), outros: posições das outras pessoas }
+// eu(): { id (o meu, na sala), nome(id): o apelido de quem está na praça, ou undefined se já saiu, sentado, sentar(b, u), outros: posições das outras pessoas }
 // avisar(f): conta para a sala que o filme mudou; ocupar(sim): o telão começou a subir (ninguém passa por ele) ou acabou de se guardar;
 // parou(): acabou de subir ou de descer (a sombra muda); fixo: sempre em pé (os roteiros de filme/); meuVideo: oferecer o vídeo do aparelho na lista
 export function projetor(cena, area, tela3d, { x, z, chao, frente, assistindo, ir, eu, avisar, ocupar, parou, fixo, meuVideo }) {
@@ -117,6 +117,9 @@ export function projetor(cena, area, tela3d, { x, z, chao, frente, assistindo, i
   barra.addEventListener('pointerleave', ev => { if (ev.pointerType === 'mouse') recolher(1200); });
   barra.addEventListener('click', () => recolher(5000));
   const letreiro = novo('p', 'projetor-nome', barra);
+  // para quem toca o que eu escolher. Quem põe um vídeo para todos é o dono dele: enquanto estiver na praça, só ele troca ou desliga; os outros podem ver outro só no seu aparelho
+  const quemVe = novo('div', 'projetor-quem', barra), bTodos = novo('button', '', quemVe, 'Para todos'), bMim = novo('button', '', quemVe, 'Só para mim'), aviso = novo('p', 'projetor-recado projetor-aviso', barra); let soMim = false;
+  quemVe.setAttribute('role', 'group'); quemVe.setAttribute('aria-label', 'Para quem toca o vídeo'); aviso.hidden = true; aviso.setAttribute('role', 'status');
   let quadroYT = null, ligado = false, vendo = false, volume = -1, pausado = false, vez = 0, olhei = 0, desliza = false, comControles = false;
   const mandar = (func, ...args) => quadroYT?.contentWindow?.postMessage(JSON.stringify({ event: 'command', func, args }), YOUTUBE);
   const escolha = novo('select', 'chip projetor-escolha', barra); escolha.setAttribute('aria-label', 'Escolher o vídeo');
@@ -137,7 +140,7 @@ export function projetor(cena, area, tela3d, { x, z, chao, frente, assistindo, i
   }
   colar.addEventListener('submit', ev => { ev.preventDefault(); tocarLink(); });
   campo.addEventListener('paste', () => setTimeout(() => { if (lerLink(campo.value)) tocarLink(); }));
-  const largarLink = () => { trocarMeu(null); listar(); aplicar(); };
+  const largarLink = () => { trocarMeu(null); listar(); aplicar(); if (vendo) mostrarQuem(); };
   // um vídeo do aparelho: também só aqui, e o arquivo não é enviado para ninguém
   const pegar = novo('div', 'projetor-colar', barra), arquivo = novo('input', '', pegar); pegar.hidden = arquivo.hidden = true; arquivo.type = 'file'; arquivo.accept = 'video/*,.mkv';
   const LOCAL = 'Toca só no seu aparelho: o vídeo não é enviado para ninguém.';
@@ -158,8 +161,7 @@ export function projetor(cena, area, tela3d, { x, z, chao, frente, assistindo, i
     colar.hidden = true; pegar.hidden = v !== ARQUIVO;
     if (v === ARQUIVO) { if (passando) escolha.value = passando.video.youtube; escolheu = null; if (navigator.userActivation?.isActive !== false) arquivo.click(); return; }
     if (meu && v === meu.youtube) return;
-    if (meu) largarLink();
-    mudar(v);
+    tocar(v);
   });
   // os controles do YouTube (pausar, avançar, volume) começam escondidos; o botão reabre o vídeo, no mesmo ponto, com eles. Enquanto ligado, o toque vai para o tocador em vez de girar a câmera
   const bMexer = rotular(novo('button', 'chip', barra), 'pausar', 'Pausar ou avançar');
@@ -172,10 +174,9 @@ export function projetor(cena, area, tela3d, { x, z, chao, frente, assistindo, i
   regua.addEventListener('input', () => { meu?.local?.ir(+regua.value); recolher(5000); }); regua.addEventListener('change', () => regua.blur());
   const bChao2 = novo('button', 'chip', barra, '');
   rotular(novo('button', 'chip principal', barra), 'andar', 'Voltar à praça').addEventListener('click', () => ver(false));
-  const bDesligar = rotular(novo('button', 'chip', barra), 'desligar', 'Desligar'); bDesligar.title = 'Desligar o vídeo para todos'; bDesligar.addEventListener('click', () => { if (meu) largarLink(); else mudar(null); }); // no link colado, só ele sai
+  const bDesligar = rotular(novo('button', 'chip', barra), 'desligar', 'Desligar'); bDesligar.title = 'Desligar o vídeo para todos'; bDesligar.addEventListener('click', () => { if (meu) largarLink(); else mudar(null); mostrarQuem(); }); // no link colado, só ele sai
 
   // ---------- o filme da sala: { r: quantas vezes já mudou, q: quem mudou, v: o código do vídeo no YouTube (null: desligado) } e quando começou ----------
-  const eu_ = Math.random().toString(36).slice(2, 10);
   let filme = { r: 0, q: '', v: null }, inicio = 0, mudei = -1e9;
   // o que está no telão: { chave, video, inicio } ou null. A programação do painel tem prioridade sobre o que os visitantes escolhem
   let passando = null, noAr = null, comeca = Infinity; // comeca: quando entra o próximo da programação (performance.now())
@@ -184,7 +185,7 @@ export function projetor(cena, area, tela3d, { x, z, chao, frente, assistindo, i
   const prog = programa(() => { listar(); aplicar(); });
   function listar() {
     escolha.replaceChildren(...catalogo().filter(v => v.visivel).map(v => new Option(v.artista ? `${v.nome} · ${v.artista}` : v.nome, v.youtube)));
-    if (meu) escolha.add(new Option(meu.nome, meu.youtube));
+    if (meu && !meu.lista) escolha.add(new Option(meu.nome, meu.youtube));
     if (meuVideo) escolha.add(new Option('Vídeo do aparelho…', ARQUIVO));
     escolha.add(new Option('Colar link do YouTube…', COLAR));
     if (passando) escolha.value = passando.video.youtube;
@@ -196,10 +197,32 @@ export function projetor(cena, area, tela3d, { x, z, chao, frente, assistindo, i
   const emFullHD = (f, x, y, w) => { if (+f.width !== 1920) { f.width = 1920; f.height = 1080; } f.style.visibility = 'visible'; f.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px) scale(${w / 1920})`; };
   let palco = false; // no tour da câmera o som fica no volume cheio, mesmo com o boneco longe
   const estado = () => (filme.r ? { ...filme, s: Math.round((performance.now() - inicio) / 100) / 10 } : null);
-  function mudar(v) {
-    if (noAr) return; // na hora da programação ninguém troca
+  const deTodos = () => { const v = filme.v && achar(filme.v); return v && performance.now() - inicio < v.dura * 1000 ? v : null; }; // o que alguém pôs para todos e ainda não acabou
+  const dono = () => (deTodos() && filme.q !== eu().id ? eu().nome(filme.q) : undefined); // o apelido de outra pessoa que é a dona do vídeo; undefined: está livre (ou o dono já foi embora)
+  // toca um vídeo da lista: para todos, ou só aqui
+  function tocar(id) {
+    if (noAr) return; const v = achar(id); if (!v) return;
+    if (!soMim && dono() === undefined) { if (meu) trocarMeu(null); mudar(id); listar(); }
+    else { trocarMeu({ ...v, inicio: performance.now(), lista: true }); listar(); aplicar(); }
+    mostrarQuem();
+  }
+  function mostrarQuem() {
+    const d = dono(), mim = soMim || d !== undefined || !!meu, meuPublico = !meu && !!deTodos() && filme.q === eu().id; quemVe.hidden = !!noAr;
+    bTodos.disabled = d !== undefined; bTodos.setAttribute('aria-pressed', !mim); bMim.setAttribute('aria-pressed', mim); bTodos.title = d !== undefined ? `${d} está passando um vídeo para todos` : 'Todos na praça veem o vídeo que você escolher'; bMim.title = 'Só o seu aparelho vê o vídeo que você escolher';
+    const texto = noAr ? '' : d !== undefined ? (meu ? `Este toca só para você. ${d} está passando outro para todos.` : `${d} está passando este vídeo para todos. O que você escolher toca só para você.`) : meu ? 'Este toca só para você.' : soMim ? 'O próximo que você escolher toca só para você.' : meuPublico ? 'Você está passando este vídeo para todos. Só você pode trocar.' : '';
+    if (aviso.textContent !== texto) aviso.textContent = texto; aviso.hidden = !texto || !colar.hidden || !pegar.hidden; barra.classList.toggle('com-aviso', !aviso.hidden);
+    bDesligar.hidden = !!noAr || (d !== undefined && !meu); const volta = !!meu && !!deTodos(); rotular(bDesligar, volta ? 'recarregar' : 'desligar', volta ? 'Ver o de todos' : 'Desligar'); bDesligar.title = volta ? 'Voltar para o vídeo que todos estão vendo' : meu ? 'Tirar o meu vídeo do telão' : 'Desligar o vídeo para todos';
+  }
+  bMim.addEventListener('click', () => { bMim.blur(); soMim = true; mostrarQuem(); });
+  bTodos.addEventListener('click', () => { // se já via um da lista só para si, ele passa para todos, do ponto em que está
+    bTodos.blur(); if (dono() !== undefined) return; soMim = false;
+    if (meu?.lista) { const { youtube, inicio: de } = meu; if (performance.now() - mudei < 1000) return; trocarMeu(null); mudar(youtube, de); listar(); } else if (meu) largarLink();
+    mostrarQuem();
+  });
+  function mudar(v, de) { // de: desde quando já está tocando
+    if (noAr || dono() !== undefined) return; // na hora da programação ninguém troca; nem o vídeo de quem está na praça
     if (v !== null && performance.now() - mudei < 1000) return; // cliques seguidos não enchem a sala de avisos
-    mudei = performance.now(); filme = { r: filme.r + 1, q: eu_, v }; inicio = mudei;
+    mudei = performance.now(); filme = { r: filme.r + 1, q: eu().id, v }; inicio = de ?? mudei;
     aplicar(); avisar(estado());
   }
   // veio da rede: confere antes de usar; vale a mudança mais nova (empate: a mesma escolha em todos os aparelhos)
@@ -224,7 +247,7 @@ export function projetor(cena, area, tela3d, { x, z, chao, frente, assistindo, i
     if (novo?.chave === passando?.chave && novo?.video.youtube === passando?.video.youtube) { if (novo) passando.inicio = novo.inicio; return; }
     if (meu && noAr) meu = null; // entrou a programação: ela vale para todos
     passando = novo; quadroYT = null; camada.replaceChildren(); // o tocador entra no próximo quadro, se o boneco estiver perto o bastante
-    if (!posado) buraco.material = vazado; bMexer.hidden = !!local(); controle.hidden = !local(); bDesligar.title = novo && novo.video === meu ? 'Tirar o meu vídeo do telão' : 'Desligar o vídeo para todos'; if (local()) regua.max = local().dura;
+    if (!posado) buraco.material = vazado; bMexer.hidden = !!local(); controle.hidden = !local(); if (local()) regua.max = local().dura;
     const sim = !!novo; if (sim) escolha.value = novo.video.youtube;
     if (sim !== ligado) { ligado = sim; pano.visible = !sim; buraco.visible = sim; bSom.hidden = !sim; }
     if (!sim && !noAr) ver(false);
@@ -265,7 +288,7 @@ export function projetor(cena, area, tela3d, { x, z, chao, frente, assistindo, i
   // a câmera vai para a frente do telão e passa a girar em volta dele, ou volta para o boneco
   function ver(sim) {
     if (vendo === sim) return;
-    vendo = desliza = sim; mexer(false); if (sim) mostrarBarra(); else { clearTimeout(some); barra.hidden = icone.hidden = true; } area.classList.toggle('assistindo', sim);
+    vendo = desliza = sim; mexer(false); if (sim) { mostrarQuem(); mostrarBarra(); } else { clearTimeout(some); barra.hidden = icone.hidden = true; } area.classList.toggle('assistindo', sim);
     if (!sim) document.activeElement?.blur(); // o teclado volta para o jogo
     assistindo(sim);
   }
@@ -280,7 +303,7 @@ export function projetor(cena, area, tela3d, { x, z, chao, frente, assistindo, i
   }
   bChao.addEventListener('click', sentar); bChao2.addEventListener('click', sentar);
   // alguém pediu o telão sem dizer o vídeo: um dos marcados no painel como plano de fundo (cada hora é um), ou o primeiro da lista
-  const pedir = () => { const id = prog.fundo()?.video.youtube || escolha.options[0]?.value; if (id && id !== COLAR && id !== ARQUIVO) mudar(id); };
+  const pedir = () => { const id = prog.fundo()?.video.youtube || escolha.options[0]?.value; if (id && id !== COLAR && id !== ARQUIVO) tocar(id); };
   function abrir() {
     if (!eu().sentado) ir(...ponto(.2, 2)); // o boneco fica ao lado do projetor, fora da frente do telão
     if (!ligado && !jaVem()) pedir(); // faltando pouco para a programação, espera por ela
@@ -425,7 +448,7 @@ export function projetor(cena, area, tela3d, { x, z, chao, frente, assistindo, i
       const d = longe(p);
       const resta = (comeca - performance.now()) / 1000; if (resta <= 0) { comeca = Infinity; olhei = 1; } // chegou a hora
       if ((olhei += dt) > .5) { // começou ou acabou um vídeo da programação?
-        olhei = 0; aplicar();
+        olhei = 0; aplicar(); if (vendo) mostrarQuem();
         const vem = noAr ? (noAr.video ? [] : [{ dia: 'A seguir', hora: '', falta: noAr.falta, nome: noAr.nome, video: noAr.proximo }]) : prog.proximas();
         comeca = vem.length ? performance.now() + vem[0].falta * 1000 : Infinity;
         if (!ligado && movel.parent && d < LONGE * 2 && !(vem[0]?.falta <= CONTAGEM)) pano.material = anuncio.mostrar(vem) || branco;

@@ -464,7 +464,7 @@ export async function criarCidade(area, avancar = async () => {}) {
       mudouChao(elpidio.x, elpidio.y, 5);
     },
     fixo: FILME, parou: refazerSombras, meuVideo: GRAVAR, // por enquanto, só para quem tem a chave do ?gravar
-    eu: () => ({ onde: eu.posicao, sentado: eu.sentado, sentar: eu.sentar, outros: eu.pessoas().map(p => eu.onde(p.id)) }),
+    eu: () => ({ id: eu.id, nome: id => { const p = eu.pessoas().find(q => q.id === id); return p && (p.nome || 'Um visitante'); }, onde: eu.posicao, sentado: eu.sentado, sentar: eu.sentar, outros: eu.pessoas().map(p => eu.onde(p.id)) }),
   });
   // a hora do dia: céu, lampiões, janelas acesas e, em dezembro, as luzes de Natal
   const RC = elpidio.raio, giroC = -EIXO, noCanto = (k, r) => { const a = EIXO + Math.PI / 8 + k * Math.PI / 4; return { x: elpidio.x + Math.cos(a) * r, z: elpidio.y + Math.sin(a) * r }; };

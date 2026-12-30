@@ -507,7 +507,7 @@ export function passeio(cena, { chao, obstaculos, bloqueio }, perfilInicial, aoM
     // quem está na sala: [{ id, nome }]
     pessoas: () => [...gente].map(([id, p]) => ({ id, nome: p.perfil.nome })),
     perto: (alcance = ALCANCE) => [...gente.values()].some(p => p.posicao.distanceTo(eu.posicao) < alcance),
-    dizer: rede.dizer,
+    id: rede.id, dizer: rede.dizer,
     falando(id, ms) { const p = id === null ? eu : gente.get(id); if (p) { p.falaDe = performance.now(); p.falaAte = p.falaDe + ms; } }, // o balão dele apareceu, e fica ms: os outros olham para ele
     gesto: (id, n) => (id === null ? eu : gente.get(id))?.gesto(n), // id null: o meu
     passarFilme: rede.passarFilme,
