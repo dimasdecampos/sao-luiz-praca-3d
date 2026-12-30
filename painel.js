@@ -9,8 +9,9 @@ import { PELES, CABELOS, CORES, ESTILOS, BARBAS, ROUPAS, BAIXOS, ESTAMPAS, CALCA
 const novo = (tag, classe, pai, texto = '') => { const el = document.createElement(tag); el.className = classe; el.textContent = texto; if (tag === 'button') el.type = 'button'; pai?.append(el); return el; };
 
 // area: a vista; camada: onde ficam os apelidos; eu: o passeio (passeio.js)
+// privado(id): abrir a conversa só com essa pessoa
 // editando(sim): o editor abriu ou fechou (a câmera chega perto do boneco); entrou(): a pessoa escolheu e entrou na praça
-export function painel(area, camada, eu, { editando, entrou, doca }) {
+export function painel(area, camada, eu, { editando, entrou, doca, privado }) {
   const mudos = new Set(); // quem eu silenciei (só neste aparelho)
   let primeira = false; // o jogo abre direto na praça; o editor só abre pelo botão
 
@@ -39,6 +40,7 @@ export function painel(area, camada, eu, { editando, entrou, doca }) {
       const ir = novo('button', 'vista-pessoa-ir', linha, nome || 'Visitante');
       ir.title = 'Ir até a pessoa';
       ir.addEventListener('click', () => { eu.irAte(id); if (area.clientWidth < 700) abrirLista(false); });
+      const so = novo('button', 'vista-pessoa-mudo', linha); rotular(so, 'fala'); so.title = `Conversar só com ${nome || 'esta pessoa'}`; so.setAttribute('aria-label', so.title); so.addEventListener('click', () => { abrirLista(false); privado(id); });
       const mudo = novo('button', 'vista-pessoa-mudo', linha); rotular(mudo, mudos.has(id) ? 'mudo' : 'som');
       mudo.title = mudos.has(id) ? 'Ouvir de novo' : 'Silenciar as mensagens desta pessoa';
       mudo.setAttribute('aria-label', mudo.title);

@@ -8,15 +8,33 @@ const LOTACAO = 15, SALAS = 6; // lotadas todas, quem chega passeia sozinho
 const INTERVALO = 700; // ms entre dois avisos do mesmo aparelho
 const AUSENTE = 5000; // ms: a conexão oscila; só some da praça quem ficou fora esse tempo
 const agora = Date.now.bind(Date); // o de verdade: montando um vídeo, o Date.now da página é o da cena (video.js)
+const em64 = b => btoa(String.fromCharCode(...new Uint8Array(b))), de64 = t => Uint8Array.from(atob(t), l => l.charCodeAt(0));
 const ponto = p => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite);
 
-// estado(): { de, para, perfil, filme } do meu boneco; chegou(id, estado), saiu(id) e falou(id, frase, texto): os dos outros
+// estado(): { de, para, perfil, filme } do meu boneco; chegou(id, estado), saiu(id) e falou(id, frase, texto, privado): os dos outros
 // voou(id, de, ate): alguém levou a mãozada dos bonecões (bonecoes.js)
 // filme(f): alguém ligou, trocou ou desligou o filme do coreto (projetor.js); quem chega depois o recebe junto do estado dos outros
 export function sala({ estado, chegou, saiu, falou, filme, voou }) {
   const id = Math.random().toString(36).slice(2, 12); // um por aba, sorteado
   let canal = null, banco = null, vez = 0, presentes = new Set(), ultimo = 0, marcado = null;
   const conhecidos = new Set(), ausentes = new Map(); // ausentes: id → o relógio que o tira da praça
+
+  // ---------- conversa privada: a sala entrega tudo a todos, então o texto vai cifrado e só quem recebe consegue abrir.
+  // Cada aba cria o seu par de chaves (a secreta nunca sai dela); a pública vai na lista de presença, que é a que diz quem é quem na sala ----------
+  const CURVA = { name: 'ECDH', namedCurve: 'P-256' }, par = Promise.resolve().then(() => crypto.subtle.generateKey(CURVA, false, ['deriveKey'])).catch(() => null);
+  const minhaChave = par.then(p => p && crypto.subtle.exportKey('raw', p.publicKey)).then(b => (b ? em64(b) : undefined)).catch(() => undefined), feitas = new Map(); // feitas: chave pública → a chave dos dois
+  async function chaveCom(quem) {
+    const k = canal?.presenceState()[quem]?.at(-1)?.k, meu = await par; if (!meu || typeof k !== 'string' || k.length > 120) return null;
+    if (!feitas.has(k)) feitas.set(k, crypto.subtle.importKey('raw', de64(k), CURVA, false, []).then(publica => crypto.subtle.deriveKey({ name: 'ECDH', public: publica }, meu.privateKey, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt'])));
+    return feitas.get(k);
+  }
+  const selo = (iv, de, para) => ({ name: 'AES-GCM', iv, additionalData: new TextEncoder().encode(`${de}>${para}`) });
+  async function abrirSegredo(p) {
+    try {
+      const chave = await chaveCom(p.id); if (!chave) return;
+      const texto = receber(new TextDecoder().decode(await crypto.subtle.decrypt(selo(de64(p.iv), p.id, id), chave, de64(p.c))), MAX_FALA); if (texto && conhecidos.has(p.id)) falou(p.id, null, texto, true);
+    } catch { /* não era para mim, ou veio estragado */ }
+  }
 
   const enviar = () => {
     marcado = null; ultimo = agora();
@@ -69,8 +87,9 @@ export function sala({ estado, chegou, saiu, falou, filme, voou }) {
         if (Number.isInteger(p.n)) falou(p.id, p.n);
         else if (typeof p.t === 'string') { const texto = receber(p.t, MAX_FALA); if (texto) falou(p.id, null, texto); } // texto livre: confere de novo aqui, sem confiar em quem mandou
       })
+      .on('broadcast', { event: 'segredo' }, ({ payload: p }) => { if (c === canal && p?.para === id && conhecidos.has(p.id) && typeof p.iv === 'string' && p.iv.length < 30 && typeof p.c === 'string' && p.c.length < 1600) abrirSegredo(p); })
       // também ao reconectar (celular que apagou a tela): volta a se apresentar
-      .subscribe(situacao => { if (situacao === 'SUBSCRIBED' && c === canal) { sentado = false; c.track({ desde }); } });
+      .subscribe(situacao => { if (situacao === 'SUBSCRIBED' && c === canal) { sentado = false; minhaChave.then(k => { if (c === canal) c.track({ desde, k }); }); } });
   }
 
   return {
@@ -84,6 +103,12 @@ export function sala({ estado, chegou, saiu, falou, filme, voou }) {
     avisar: () => avisar(),
     passarFilme: f => { canal?.send({ type: 'broadcast', event: 'filme', payload: { id, f } }); },
     voar: (de, ate) => { canal?.send({ type: 'broadcast', event: 'voo', payload: { id, de, ate } }); },
+    // só para uma pessoa; devolve se foi (a versão antiga do jogo não tem chave e não recebe)
+    async segredo(para, t) {
+      const c = canal, chave = await chaveCom(para).catch(() => null); if (!chave || c !== canal || !presentes.has(para)) return false;
+      const iv = crypto.getRandomValues(new Uint8Array(12)), cifra = await crypto.subtle.encrypt(selo(iv, id, para), chave, new TextEncoder().encode(t));
+      return await c.send({ type: 'broadcast', event: 'segredo', payload: { id, para, iv: em64(iv), c: em64(cifra) } }) === 'ok';
+    },
     // n: número da frase pronta, ou texto livre (já conferido por quem escreveu)
     dizer: (n, t) => { canal?.send({ type: 'broadcast', event: 'fala', payload: t ? { id, t } : { id, n } }); },
   };

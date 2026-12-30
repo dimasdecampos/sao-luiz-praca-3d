@@ -438,7 +438,7 @@ function bancoValido(b) {
 // aoMudar(): a lista de pessoas na sala mudou (chegou, saiu ou trocou de visual)
 // chao(x, z): altura do piso onde se pisa; obstaculos: círculos { x, z, r }
 // filme: { estado(), receber(f), olhado(p), passando, vendo } do cinema do coreto (projetor.js)
-// aoFalar(id, n, texto): alguém falou: n = número da frase pronta, ou texto livre (já conferido pela moderação) quando n é null
+// aoFalar(id, n, texto, privado): alguém falou: n = número da frase pronta, ou texto livre (já conferido pela moderação) quando n é null
 export function passeio(cena, { chao, obstaculos, bloqueio }, perfilInicial, aoMudar, aoFalar, filme) {
   OBSTACULOS = obstaculos; BLOQUEIO = bloqueio || BLOQUEIO; grade = null;
   const visitante = p => { const b = boneco(cena, chao, p); b.filme = filme; return b; };
@@ -520,7 +520,7 @@ export function passeio(cena, { chao, obstaculos, bloqueio }, perfilInicial, aoM
     // quem está na sala: [{ id, nome }]
     pessoas: () => [...gente].map(([id, p]) => ({ id, nome: p.perfil.nome })),
     perto: (alcance = ALCANCE) => [...gente.values()].some(p => p.posicao.distanceTo(eu.posicao) < alcance),
-    id: rede.id, dizer: rede.dizer,
+    id: rede.id, dizer: rede.dizer, segredo: rede.segredo,
     falando(id, ms) { const p = id === null ? eu : gente.get(id); if (p) { p.falaDe = performance.now(); p.falaAte = p.falaDe + ms; } }, // o balão dele apareceu, e fica ms: os outros olham para ele
     gesto: (id, n) => (id === null ? eu : gente.get(id))?.gesto(n), // id null: o meu
     passarFilme: rede.passarFilme,

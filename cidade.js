@@ -517,11 +517,11 @@ export async function criarCidade(area, avancar = async () => {}) {
   for (const q of pontos) q.botao.addEventListener('click', () => abrirPonto(q));
   largo.obstaculos.push(...expo.obstaculos, ...regua.obstaculos);
   clicaveis.push(cine.grupo, expo.grupo, regua.grupo);
-  const eu = passeio(cena, { chao: piso, obstaculos: largo.obstaculos, bloqueio: largo.barra }, guardado() || sortear(), () => ui.listar(),
-    (id, n, texto) => { if (n >= GESTO) { if (!ui.mudo(id)) eu.gesto(id, n - GESTO); return; } if (!ui.mudo(id) && (texto || FRASES[n])) papo.falou(id, n, texto); }, cine);
-  const papo = conversa(area, nomes, { topo: eu.topo, dizer: eu.dizer, falando: eu.falando, nome: id => (id === null ? eu.perfil.nome : eu.pessoas().find(p => p.id === id)?.nome), doca: casca, sozinho: () => ui.chamar() });
+  const eu = passeio(cena, { chao: piso, obstaculos: largo.obstaculos, bloqueio: largo.barra }, guardado() || sortear(), () => { ui.listar(); papo.listar(); },
+    (id, n, texto, privado) => { if (n >= GESTO) { if (!ui.mudo(id)) eu.gesto(id, n - GESTO); return; } if (!ui.mudo(id) && (texto || FRASES[n])) papo.falou(id, n, texto, privado); }, cine);
+  const papo = conversa(area, nomes, { topo: eu.topo, dizer: eu.dizer, falando: eu.falando, nome: id => (id === null ? eu.perfil.nome : eu.pessoas().find(p => p.id === id)?.nome), doca: casca, sozinho: () => ui.chamar(), pessoas: eu.pessoas, segredo: eu.segredo });
   let editando = false;
-  const ui = painel(area, nomes, eu, { editando: sim => editar(sim), entrou: () => eu.entrar(), doca: casca }); casca.opcao('info', 'Dados do mapa', 'De onde vieram as ruas e as casas', mostrarCreditos); if (GRAVAR) painelDeMelhorias(casca);
+  const ui = painel(area, nomes, eu, { editando: sim => editar(sim), entrou: () => eu.entrar(), doca: casca, privado: id => papo.com(id) }); casca.opcao('info', 'Dados do mapa', 'De onde vieram as ruas e as casas', mostrarCreditos); if (GRAVAR) painelDeMelhorias(casca);
   eu.mostrar(true);
   const morros = fundo({ renderer, cena, centro: new THREE.Vector3(CENTRO.x, PLANO, CENTRO.z), longe, ceu: ceu.astros, luzes: [hemisferio, sol] });
   let animais = { outros: [], quadro() {} }, bichada = null, gigantes = null, horaDaFita = 5; // os bichos, a pipoqueira e os bonecões entram depois; no filme, o relógio dos bonecões é o da gravação

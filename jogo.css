@@ -162,7 +162,7 @@ button.linha:hover { background: var(--nevoa); }
 .foto-revelando > div { padding: 14px 20px; border-radius: 20px; background: #fff; color: #14233f; box-shadow: var(--alta); text-align: center; } .foto-revelando p { margin: 0; font-weight: 700; } .foto-revelando .chip { margin-top: 12px; }
 
 /* conversa */
-.vista-frases { gap: 8px; }
+.vista-frases { position: relative; gap: 8px; }
 .vista-livre { display: flex; gap: 8px; width: 100%; }
 .vista-campo { flex: 1; min-width: 0; font: inherit; font-size: 16px; min-height: 46px; padding: 8px 14px; border-radius: 12px; border: 1.5px solid var(--linha); background: #fff; color: inherit; }
 .vista-campo::placeholder, .perfil-apelido::placeholder { color: var(--suave); }
@@ -174,10 +174,29 @@ button.linha:hover { background: var(--nevoa); }
 .vista-balao::after { content: ''; position: absolute; left: 50%; top: 100%; margin-left: -6px; border: 6px solid transparent; border-top-color: #fff; border-bottom: 0; }
 .vista-etiqueta { position: absolute; left: 0; top: 0; pointer-events: none; padding: 2px 9px; border-radius: 8px; background: rgba(16,28,50,.75); color: #fff; font-weight: 700; font-size: .74rem; line-height: 1.4; white-space: nowrap; }
 .vista-aviso-igreja { position: absolute; left: 50%; top: 66px; transform: translateX(-50%); z-index: 4; padding: 7px 14px; border-radius: 12px; background: rgba(16,28,50,.78); color: #fff; font-size: .84rem; font-weight: 600; pointer-events: none; white-space: nowrap; }
-.vista-papo { position: absolute; left: 10px; bottom: 110px; z-index: 2; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; pointer-events: none; }
-.vista-papo .vista-balao { position: static; text-align: left; max-width: min(260px, 60vw); }
-.vista-papo .vista-balao::before { content: attr(data-nome); display: block; font-size: .74rem; color: var(--suave); }
-.vista-papo .vista-balao::after { display: none; }
+/* as falas subindo no canto, como numa live (conversa.js) */
+.base > .papo-live { order: -5; flex: 0 1 auto; min-height: 0; align-self: flex-start; display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-end; gap: 6px; max-width: min(340px, 82%); overflow: hidden; pointer-events: none; }
+.papo-live:empty { display: none !important; }
+.papo-fala { flex: none; max-width: 100%; margin: 0; padding: 6px 12px; border-radius: 14px; background: rgba(16,28,50,.66); color: #fff; font-size: .88rem; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; transition: opacity .6s; }
+.papo-fala b { margin-right: 3px; font-weight: 800; } .papo-fala.vai { opacity: 0; }
+.papo-fala:nth-last-child(n+4) { opacity: .72; } .papo-fala.vai:nth-child(n) { opacity: 0; }
+.base:has(> .folha:not([hidden], .projetor-barra)) > .papo-live, .camera-solta .papo-live { display: none; }
+/* no celular e assistindo, só as três últimas, para não tapar o boneco nem o filme */
+@media (max-width: 560px), (max-height: 520px) { .base > .papo-live { max-width: min(300px, 72%); } .papo-fala { padding: 5px 10px; font-size: .82rem; } .papo-fala:nth-last-child(n+4) { display: none; } }
+.assistindo .base > .papo-live { max-width: min(260px, 72%); } .assistindo .papo-fala { font-size: .8rem; } .assistindo .papo-fala:nth-last-child(n+4) { display: none; }
+@media (max-height: 520px) { .vista-frases { padding: 20px 12px 8px; gap: 6px; } .papo-cab h2 { display: none; } .papo-cab { position: absolute; right: 12px; top: 20px; } .papo-para { padding-right: 104px; } .papo-historico:not([hidden]) ~ .frases-prontas { display: none; } .papo-historico { max-height: none; } }
+@media (min-width: 1100px) { :not(.assistindo) > .base > .papo-live { position: absolute; left: var(--beira); bottom: 48px; width: max-content; max-width: min(340px, calc(50% - 260px)); } }
+/* conversa privada: roxo e cadeado, no canto, no histórico e na janela */
+.papo-fala.privada { background: rgba(84,44,140,.86); } .papo-fala .icone, .papo-historico b .icone { width: 13px; height: 13px; margin-right: 4px; vertical-align: -2px; }
+.papo-para { display: flex; align-items: center; gap: 10px; padding-left: 6px; font-size: .88rem; font-weight: 700; } .papo-para select { flex: 1; min-width: 0; min-height: 44px; padding: 6px 12px; border: 1.5px solid var(--linha); border-radius: 12px; background: #fff; color: inherit; font: inherit; font-size: 16px; }
+.privada .papo-para select, .privada .vista-campo { border-color: #6b3fb0; background: #f6f1fd; } .privada .vista-enviar { background: #6b3fb0; }
+.papo-historico .privada { background: #ebe1fa; } .vista-falar.tem-privada::after { content: ''; position: absolute; left: calc(50% + 8px); top: 5px; width: 13px; height: 13px; border-radius: 50%; border: 2px solid #fff; background: #7a3fd0; }
+/* o histórico, na janela do Falar */
+.papo-cab { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-left: 6px; } .papo-cab .chip { min-height: 40px; padding: 6px 12px; }
+.papo-historico { flex: 0 1 auto; min-height: 60px; max-height: 38vh; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 2px 4px; } .papo-historico[hidden], .papo-vazio[hidden], .vista-livre[hidden], .frases-prontas[hidden] { display: none; }
+.papo-historico p { flex: none; max-width: 88%; margin: 0; padding: 7px 12px; border-radius: 14px; background: var(--nevoa); font-size: .9rem; line-height: 1.35; overflow-wrap: anywhere; } .papo-historico .minha { align-self: flex-end; background: #dcebfb; }
+.papo-historico b { display: block; font-size: .76rem; } .papo-historico time { margin-left: 6px; font-weight: 500; color: var(--suave); }
+.papo-vazio { margin: 0; padding: 4px 6px; font-size: .88rem; color: var(--suave); }
 
 /* quem está na praça */
 .vista-lista { position: absolute; left: var(--beira); top: calc(var(--alto) + 54px); z-index: 6; width: min(320px, calc(100% - 20px)); max-height: calc(100% - 180px); overflow-y: auto; }

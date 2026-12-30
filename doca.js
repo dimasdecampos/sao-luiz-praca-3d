@@ -39,10 +39,10 @@ export function doca(area) {
   const toque = matchMedia('(pointer: coarse)').matches, ajuda = folha('ajuda', 'Como jogar', null, 'folha-ajuda');
   for (const [d, t, s] of toque ? [
     ['andar', 'Andar', 'Toque no chão, e o boneco vai até lá.'], ['mover', 'Olhar em volta', 'Arraste com um dedo. Com dois, a vista vai para os lados.'], ['aproximar', 'Aproximar', 'Junte ou separe dois dedos. Bem de longe, você vê a praça do alto.'],
-    ['sentar', 'Sentar', 'Toque num banco.'], ['fala', 'Conversar', 'Chegue perto de alguém e toque em Falar.'], ['lugar', 'Ir direto a um lugar', 'Toque em Lugares e escolha a foto.'],
+    ['sentar', 'Sentar', 'Toque num banco.'], ['fala', 'Conversar', 'Toque em Falar. O que já foi dito também fica ali.'], ['lugar', 'Ir direto a um lugar', 'Toque em Lugares e escolha a foto.'],
   ] : [
     ['andar', 'Andar', 'Clique no chão, ou use W A S D e as setas. Com Shift, corre.'], ['mover', 'Olhar em volta', 'Arraste com o mouse. Com Shift, a vista vai para os lados.'], ['aproximar', 'Aproximar', 'Use a roda do mouse. Bem de longe, você vê a praça do alto.'],
-    ['sentar', 'Sentar', 'Clique num banco.'], ['fala', 'Conversar', 'Chegue perto de alguém e clique em Falar.'], ['lugar', 'Ir direto a um lugar', 'Clique em Lugares e escolha a foto.'],
+    ['sentar', 'Sentar', 'Clique num banco.'], ['fala', 'Conversar', 'Clique em Falar. O que já foi dito também fica ali.'], ['lugar', 'Ir direto a um lugar', 'Clique em Lugares e escolha a foto.'],
   ]) { const l = novo('div', 'linha', ajuda.corpo); l.innerHTML = icone(d); const x = novo('span', '', l); novo('b', '', x, t); novo('small', '', x, s); }
   opcao('ajuda', 'Como jogar', 'Andar, olhar, sentar e conversar', () => ajuda.mostrar(true));
 
