@@ -7,7 +7,8 @@ import * as THREE from 'three';
 import { rotular, icone } from './icones.js';
 import { janela } from './doca.js';
 import { conferir, MAX_FALA } from './moderacao.js';
-import { meuCastigo, avisoDoCastigo, aoMudar, escreverAoAdmin } from './castigo.js';
+import { meuCastigo, avisoDoCastigo, aoMudar, escreverAoAdmin, ehXerife } from './castigo.js';
+import { souXerife } from './xerife.js';
 
 export const FRASES = ['Oi! 👋', 'Tchau! 👋', 'Vamos ver um vídeo no coreto? 🎬']; // só o básico: o resto a pessoa escreve no campo de texto
 const DURA = 5000, INTERVALO = 1500; // ms: quanto o balão fica, e o mínimo entre duas falas
@@ -74,8 +75,13 @@ export function conversa(area, camada, { topo, dizer, nome, doca, sozinho, falan
   // ---------- as falas subindo no canto da tela ----------
   const live = novo('div', 'papo-live', doca.base), calmo = matchMedia('(prefers-reduced-motion: reduce)'); live.setAttribute('role', 'log'); live.setAttribute('aria-label', 'Conversa da praça');
   const corDe = id => CORES[[...String(id)].reduce((s, l) => (s * 31 + l.charCodeAt(0)) >>> 0, 7) % CORES.length];
+  // a estrela dourada antes do nome do xerife, em cada fala dele. Quem diz que é ele é o banco; as estrelas no apelido dos outros saem, para ninguém imitar
+  const nomear = (el, id, quem) => {
+    const lei = id === null ? souXerife() : ehXerife(id), b = novo('b', '', el, lei ? quem : quem.replace(/[\u2605\u2606\u2721\u2729-\u2730\u2B50\u{1F31F}\u{1F52F}]\uFE0F?/gu, '').trim() || 'Visitante');
+    if (lei) b.insertAdjacentHTML('afterbegin', `<i class="papo-xerife" role="img" aria-label="Xerife" title="Xerife">${icone('xerife')}</i>`); return b;
+  };
   function subir(id, quem, t, privado) {
-    const antes = [...live.children].map(el => [el, el.offsetTop]), el = novo('p', `papo-fala${privado ? ' privada' : ''}`, live), b = novo('b', '', el, quem); if (privado) b.insertAdjacentHTML('afterbegin', icone('cadeado')); el.append(` ${t}`); b.style.color = id === null ? '#fff' : corDe(id);
+    const antes = [...live.children].map(el => [el, el.offsetTop]), el = novo('p', `papo-fala${privado ? ' privada' : ''}`, live), b = nomear(el, id, quem); if (privado) b.insertAdjacentHTML('afterbegin', icone('cadeado')); el.append(` ${t}`); b.style.color = id === null ? '#fff' : corDe(id);
     while (live.childElementCount > NA_TELA) live.firstChild.remove();
     if (!calmo.matches && el.animate) { // as de cima sobem para dar lugar
       for (const [o, y] of antes) if (o.isConnected) o.animate([{ transform: `translateY(${el.offsetHeight + 6}px)` }, { transform: 'none' }], { duration: 260, easing: 'ease-out' });
@@ -84,7 +90,7 @@ export function conversa(area, camada, { topo, dizer, nome, doca, sozinho, falan
     setTimeout(() => { el.classList.add('vai'); setTimeout(() => el.remove(), 600); }, SOBE + Math.min(6000, t.length * 60));
   }
   function guardar(id, quem, t, com) { // com: a outra pessoa, se foi privada
-    const noFim = historico.scrollHeight - historico.scrollTop - historico.clientHeight < 30, el = novo('p', `${id === null ? 'minha' : ''}${com ? ' privada' : ''}`, historico), b = novo('b', '', el, quem); if (com) { el.dataset.com = com; b.insertAdjacentHTML('afterbegin', icone('cadeado')); } novo('time', '', b, new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })); novo('span', '', el, t);
+    const noFim = historico.scrollHeight - historico.scrollTop - historico.clientHeight < 30, el = novo('p', `${id === null ? 'minha' : ''}${com ? ' privada' : ''}`, historico), b = nomear(el, id, quem); if (com) { el.dataset.com = com; b.insertAdjacentHTML('afterbegin', icone('cadeado')); } novo('time', '', b, new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })); novo('span', '', el, t);
     if (id !== null) { el.dataset.de = id; const d = rotular(novo('button', 'papo-bandeira', el), 'denunciar'); d.title = 'Denunciar'; d.setAttribute('aria-label', `Denunciar ${nome(id) || 'Visitante'}`); d.addEventListener('click', () => abrirDenuncia(id, nome(id) || 'Visitante')); }
     while (historico.childElementCount > HISTORICO) historico.firstChild.remove();
     if (!menu.hidden) { arrumarMenu(); if (noFim || id === null) historico.scrollTop = historico.scrollHeight; } // quem está lendo lá em cima não perde o lugar

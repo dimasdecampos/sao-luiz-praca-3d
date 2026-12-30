@@ -192,6 +192,8 @@ button.linha:hover { background: var(--nevoa); }
 .papo-para { display: flex; align-items: center; gap: 10px; padding-left: 6px; font-size: .88rem; font-weight: 700; } .papo-para select { flex: 1; min-width: 0; min-height: 44px; padding: 6px 12px; border: 1.5px solid var(--linha); border-radius: 12px; background: #fff; color: inherit; font: inherit; font-size: 16px; }
 .privada .papo-para select, .privada .vista-campo { border-color: #6b3fb0; background: #f6f1fd; } .privada .vista-enviar { background: #6b3fb0; }
 .papo-historico .privada { background: #ebe1fa; } .vista-falar.tem-privada::after { content: ''; position: absolute; left: calc(50% + 8px); top: 5px; width: 13px; height: 13px; border-radius: 50%; border: 2px solid #fff; background: #7a3fd0; }
+/* a estrela do xerife, antes do nome dele em cada fala */
+.papo-fala .papo-xerife .icone, .papo-historico .papo-xerife .icone { width: 17px; height: 17px; margin-right: 4px; vertical-align: -3px; fill: #ffc928; stroke: #8a5a00; stroke-width: 1.6; }
 /* o histórico, na janela do Falar */
 .papo-cab { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-left: 6px; } .papo-cab .chip { min-height: 40px; padding: 6px 12px; }
 .papo-historico { flex: 0 1 auto; min-height: 60px; max-height: 38vh; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 2px 4px; } .papo-historico[hidden], .papo-vazio[hidden], .vista-livre[hidden], .frases-prontas[hidden] { display: none; }
