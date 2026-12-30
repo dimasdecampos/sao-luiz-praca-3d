@@ -108,8 +108,8 @@ sai.save('img/mapa-gente.png', optimize=True); sai.resize((sai.width * 3, sai.he
 # as fotos da janela Lugares do 2D: recortes do próprio desenho, com os personagens
 import os
 dia = Image.open('img/mapa-dia.webp').convert('RGBA'); os.makedirs('img/mapa-lugares', exist_ok=True)
-for nome, x, y, quem in [('praca', 335, 760, []), ('coreto', 373, 625, []), ('matriz', 373, 195, []), ('pipoqueira', 532, 540, [(6, 532, 565)]), ('saci', 285, 700, [(7, 285, 720)]), ('bonecoes', 300, 560, [(0, 278, 590), (3, 322, 590)])]:
+for nome, x, y, quem in [('praca', 335, 760, []), ('coreto', 373, 625, []), ('matriz', 373, 195, []), ('saci', 285, 700, [(7, 285, 720)]), ('bonecoes', 300, 560, [(0, 278, 590), (3, 322, 590)])]:
     c = dia.copy()
     for n, a, b in quem: q = sai.crop((n * LADO, 0, (n + 1) * LADO, LADO)); c.paste(q, (a - LADO // 2, b - LADO), q)
     c.crop((x - 80, y - 50, x + 80, y + 50)).resize((320, 200), Image.NEAREST).convert('RGB').save(f'img/mapa-lugares/{nome}.webp', quality=82)
-# aviao.webp e carro.webp são fotos da tela do jogo, porque os dois são pintados pelo próprio mapa-brinquedos.js
+# aviao.webp, carro.webp e pipoqueira.webp são fotos da tela do jogo: os dois primeiros são pintados pelo próprio mapa-brinquedos.js e, na pipoqueira, a árvore da frente fica transparente

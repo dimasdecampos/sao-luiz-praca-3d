@@ -448,6 +448,12 @@ button.linha:hover { background: var(--nevoa); }
 .mapa-ficha input { min-height: 46px; padding: 8px 12px; border: 2px solid #3a2036; background: #fff; color: inherit; font: inherit; font-weight: 700; text-align: center; }
 .mapa-ficha .chip { min-height: 50px; font-size: 1.05rem; } .mapa-erro { margin: 0; color: #a63322; font-weight: 700; } .mapa-erro:empty { display: none; }
 .mapa-espelho { display: flex; align-items: center; justify-content: space-between; } .vista.mapa .mapa-espelho canvas { width: 96px; height: 138px; cursor: default; }
+.mapa-legenda { margin: -6px 0 0; font-size: .9rem; font-weight: 700; } .mapa-espelho .redondo:disabled { opacity: .35; }
+.vista.mapa canvas.crianca { transform: scale(.76); transform-origin: 50% 100%; }
+/* o editor do personagem (editor.js) na praça em pixels */
+.vista.mapa .vista-perfil { border-radius: 4px; background: #fff3d8; color: #3a2036; box-shadow: var(--borda); } .vista.mapa.na-capa .vista-perfil { z-index: 31; }
+.vista.mapa .perfil-nome { display: grid; grid-template-columns: 64px 1fr; align-items: end; gap: 0 12px; } .vista.mapa .perfil-nome > :not(canvas) { grid-column: 2; }
+.vista.mapa .mapa-provador { grid-row: 1 / span 3; position: static; width: 64px; height: 92px; cursor: default; image-rendering: pixelated; }
 /* as brincadeiras da praça em 2D (festa.js) */
 .vista.mapa :is(.jogo-placar, .gigante-tempo) { border-radius: 4px; background: #3a2036; color: #ffe9b8; box-shadow: 0 0 0 2px #1d0f22; }
 .caderno-linha i { flex: none; width: 24px; height: 24px; display: grid; place-items: center; background: #fff; border: 2px solid #3a2036; font-style: normal; font-weight: 800; color: #2f7d3a; } .caderno-linha.feita b { opacity: .65; text-decoration: line-through; }

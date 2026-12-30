@@ -3,7 +3,8 @@
 // para o boneco passar por trás das árvores e das casas), onde dá para pisar e onde dá para sentar (data/mapa.json).
 // É a mesma sala do 3D: quem está aqui anda, senta, conversa e faz gestos com quem está lá.
 import * as THREE from 'three';
-import { doca } from './doca.js';
+import { doca, janela } from './doca.js';
+import { editor, acompanhar } from './editor.js';
 import { conversa } from './conversa.js';
 import { sala } from './sala.js';
 import { programa, horaCerta } from './programa.js';
@@ -13,7 +14,7 @@ import { guardado, guardar, sortear, limparPerfil, conferirNome, MAX_NOME } from
 import { pessoa, cachorro, LARGO, ALTO } from './pixel.js';
 import { clima, sons } from './clima.js';
 import { lembrar } from './carga.js';
-import { festa, CARRINHO } from './festa.js';
+import { festa, CARRINHO, clareira } from './festa.js';
 
 const VERSAO = new URL(import.meta.url).search, PASSO = 3.2, CORRIDA = 7; // metros por segundo, os do 3D
 const novo = (tag, classe, pai, texto = '') => { const el = document.createElement(tag); el.className = classe; el.textContent = texto; if (tag === 'button') el.type = 'button'; pai?.append(el); return el; };
@@ -76,7 +77,7 @@ export async function abrirMapa(area) {
   const COMECO = [2.2, 13.37];
   let guardadoOnde = null; try { guardadoOnde = JSON.parse(sessionStorage.getItem('jogo3d-onde')); } catch { /* sem armazenamento */ }
   const inicio = Array.isArray(guardadoOnde) && par(guardadoOnde.slice(0, 2)) && andar.livre(guardadoOnde.slice(0, 2)) ? guardadoOnde.slice(0, 2) : COMECO;
-  const eu = boneco(guardado() || sortear(), inicio.slice()); guardar(eu.perfil);
+  const jaTinha = !!guardado(), eu = boneco(guardado() || sortear(), inicio.slice()); guardar(eu.perfil); // o mesmo personagem da praça em 3D
   addEventListener('pagehide', () => { try { sessionStorage.setItem('jogo3d-onde', JSON.stringify([...eu.p, 0])); } catch { /* idem */ } });
   const gente = new Map();
   const irPara = (b, para, correr) => {
@@ -200,13 +201,13 @@ export async function abrirMapa(area) {
   const QUER = new URLSearchParams(location.search).get('hora'); // ?hora=21: para ver a praça em outra hora
   const noite = () => { const h = QUER !== null && Number.isFinite(+QUER) ? +QUER : ((horaCerta() / 36e5 - 3) % 24 + 24) % 24; return Math.max(0, Math.min(1, h >= 12 ? (h - 18) / 1.3 : (6.2 - h) / 1.2)); };
   const nomes = [], recorte = document.createElement('canvas'), rc = recorte.getContext('2d', { willReadFrequently: true }); recorte.width = recorte.height = 72;
-  // põe um desenho em pé no chão em p: some atrás do que está mais perto da câmera; ali fica só a silhueta (cor), se houver
-  function emPe(d, p, h, { vira, pulo = 0, escala = 1, cor, n, alto = 1.75 }) {
+  // põe um desenho em pé no chão em p: some atrás do que está mais perto da câmera; ali fica só a silhueta (cor) ou o próprio desenho meio transparente (vulto, de 0 a 255), se houver
+  function emPe(d, p, h, { vira, pulo = 0, escala = 1, cor, vulto = 0, n, alto = 1.75 }) {
     const [x, y] = no(p, h), L = Math.round(d.width * escala), T = Math.round(d.height * escala), X = Math.round(x - L / 2), Y = Math.round(y) - T + 2 - Math.round(pulo);
     rc.clearRect(0, 0, 72, 72); rc.imageSmoothingEnabled = false; rc.save(); if (vira) { rc.translate(L, 0); rc.scale(-1, 1); } rc.drawImage(d, 0, 0, L, T); rc.restore();
     if (n) { rc.globalCompositeOperation = 'source-atop'; rc.fillStyle = `rgba(38,34,110,${n * .34})`; rc.fillRect(0, 0, L, T); rc.globalCompositeOperation = 'source-over'; }
     const im = rc.getImageData(0, 0, L, T), q = im.data, pe = distanciaDe(p, h); let some = 0, tem = 0;
-    for (let j = 0; j < T; j++) { const meu = pe - (T - 1 - j + pulo) / T * alto * sen / (MAIOR - MENOR) * 255 - 1.6; for (let i = 0; i < L; i++) { const o = (j * L + i) * 4; if (!q[o + 3]) continue; tem++; const X1 = X + i, Y1 = Y + j; if (X1 < 0 || Y1 < 0 || X1 >= LM || Y1 >= AM || longe[Y1 * LM + X1] >= meu) continue; some++; if (cor) { q[o] = cor[0]; q[o + 1] = cor[1]; q[o + 2] = cor[2]; q[o + 3] = cor[3]; } else q[o + 3] = 0; } }
+    for (let j = 0; j < T; j++) { const meu = pe - (T - 1 - j + pulo) / T * alto * sen / (MAIOR - MENOR) * 255 - 1.6; for (let i = 0; i < L; i++) { const o = (j * L + i) * 4; if (!q[o + 3]) continue; tem++; const X1 = X + i, Y1 = Y + j; if (X1 < 0 || Y1 < 0 || X1 >= LM || Y1 >= AM || longe[Y1 * LM + X1] >= meu) continue; some++; if (cor) { q[o] = cor[0]; q[o + 1] = cor[1]; q[o + 2] = cor[2]; q[o + 3] = cor[3]; } else q[o + 3] = vulto; } }
     rc.putImageData(im, 0, 0); f.drawImage(recorte, 0, 0, L, T, X - canto[0], Y - canto[1], L, T); return { x: x - canto[0], y: Y - canto[1], some: some / Math.max(1, tem) };
   }
   const sombra = (p, h, r) => { const [x, y] = no(p, h), X = Math.round(x), Y = Math.round(y); if (longe[Math.max(0, Math.min(AM - 1, Y)) * LM + Math.max(0, Math.min(LM - 1, X))] < distanciaDe(p, h) - 1.6) return; f.fillStyle = 'rgba(42,22,70,.38)'; f.fillRect(X - canto[0] - r, Y - canto[1] - 1, r * 2, 3); f.fillRect(X - canto[0] - r + 2, Y - canto[1] - 2, r * 2 - 4, 5); };
@@ -214,7 +215,7 @@ export async function abrirMapa(area) {
     const t = agora / 1000, gesto = b.gesto, passo = b.andando ? Math.floor(b.passo) % 4 : gesto === 1 ? Math.floor(t * 6) % 4 : 0, bracos = gesto === 0 ? 1 : gesto === 1 ? 1 + Math.floor(t * 3) % 2 : gesto === 2 ? (Math.floor(t * 6) % 2 ? 2 : 0) : 0, meu = b === eu, e = b.perfil.crianca ? .76 : 1;
     const pulo = (b.voo ? Math.sin(b.voo.t * Math.PI) * 36 : 0) + (gesto === 1 ? Math.abs(Math.sin(t * 9)) * 2 : 0), lado = b.andando ? b.lado : gesto === 1 ? [0, 2, 1, 2][Math.floor(t * 2) % 4] : b.sentado ? 0 : b.lado;
     sombra(b.p, b.h, 5);
-    const r = emPe(pessoa(b.perfil, lado, passo, b.sentado && !b.andando, bracos === 1 && gesto === 0 && Math.floor(t * 5) % 2 ? 0 : bracos, b.pisca < 0), b.p, b.h, { vira: lado === 2 && b.vira, pulo, escala: e, n, cor: meu ? [255, 214, 90, 150] : [255, 255, 255, 80] });
+    const r = emPe(pessoa(b.perfil, lado, passo, b.sentado && !b.andando, bracos === 1 && gesto === 0 && Math.floor(t * 5) % 2 ? 0 : bracos, b.pisca < 0), b.p, b.h, { vira: lado === 2 && b.vira, pulo, escala: e, n, vulto: 205, cor: clareira(b.p) ? null : meu ? [255, 214, 90, 150] : [255, 255, 255, 80] });
     nomes.push([meu ? '' : b.perfil.nome, r.x, r.y, gesto, meu]);
   }
   let antes = performance.now(), W = 0, H = 0, ratio = 1, iris = 1, vaiPara = null; // iris: o círculo que fecha e abre na troca de lugar
@@ -234,7 +235,7 @@ export async function abrirMapa(area) {
     f.imageSmoothingEnabled = false; f.fillStyle = '#241a30'; f.fillRect(0, 0, vw, vh); if (n < 1) f.drawImage(dia, -canto[0], -canto[1]); if (n) { f.globalAlpha = n; f.drawImage(escura, -canto[0], -canto[1]); f.globalAlpha = 1; }
     const [kx, ky] = no([cx, cz], 1.2), toca = daSala?.v && (performance.now() - daSala.inicio) / 1000 < (prog.videos?.find(v => v.youtube === daSala.v)?.dura ?? 0) || prog.agora()?.video; if (toca && Math.random() < dt * 1.6) ar.nota(kx, ky - 42);
     if (marca.p && agora < marca.ate) { const [x, y] = no(marca.p), X = Math.round(x - canto[0]), Y = Math.round(y - canto[1]), r = 7 - Math.floor((marca.ate - agora) / 150) % 3; f.fillStyle = '#fff6c8'; for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { f.fillRect(X + a * r - (a > 0 ? 2 : 0), Y + b * Math.round(r * .6), 3, 1); f.fillRect(X + a * r, Y + b * Math.round(r * .6) - (b > 0 ? 1 : 0), 1, 2); } }
-    jogos.chao(f, canto, t, n, (x, y, p) => longe[Math.max(0, Math.min(AM - 1, Math.round(y))) * LM + Math.max(0, Math.min(LM - 1, Math.round(x)))] < distanciaDe(p, altura(p) || 0) - 1.6);
+    jogos.chao(f, canto, t, n, (x, y, p) => !clareira(p) && longe[Math.max(0, Math.min(AM - 1, Math.round(y))) * LM + Math.max(0, Math.min(LM - 1, Math.round(x)))] < distanciaDe(p, altura(p) || 0) - 1.6);
     nomes.length = 0;
     const chao = p => no(p, 0)[1], todos = [[cao.p, () => { const hc = altura(cao.p) || 0, para = !cao.rota.length; sombra(cao.p, hc, 4); const r = emPe(cachorro(para ? (cao.feliz > 0 ? Math.floor(t * 10) : Math.floor(t * 1.5)) : Math.floor(cao.passo), para), cao.p, hc, { vira: cao.vira, n, alto: .9, pulo: cao.feliz > 0 ? Math.abs(Math.sin(t * 8)) * 3 : 0 }); if (cao.feliz > 0) { f.fillStyle = '#ff5d7a'; const X = Math.round(r.x), Y = Math.round(r.y - 5 - (2.5 - cao.feliz) * 4); f.fillRect(X - 2, Y, 2, 2); f.fillRect(X + 1, Y, 2, 2); f.fillRect(X - 1, Y + 1, 3, 2); f.fillRect(X, Y + 3, 1, 1); } }], ...(naCapa ? [...gente.values()] : [eu, ...gente.values()]).filter(b => !jogos.escondido(b)).map(b => [b.p, () => figura(b, agora, n)]), ...jogos.lista(f, canto, t, n, nomes)];
     for (const [, pintar] of todos.sort((a, b) => chao(a[0]) + (a[2] || 0) - chao(b[0]) - (b[2] || 0))) pintar();
@@ -288,12 +289,17 @@ export async function abrirMapa(area) {
   new MutationObserver(() => { if (video.el.hidden) video.corpo.textContent = ''; }).observe(video.el, { attributes: true, attributeFilter: ['hidden'] }); // fechou a janela: o vídeo para
 
   // ---------- Mais: nome, visual e a volta ao 3D ----------
-  const nome = casca.folha('nome', 'Meu boneco', null, 'folha-ajuda'), form = novo('form', 'mapa-nome', nome.corpo), campo = novo('input', '', form), erro = novo('p', '', nome.corpo);
-  campo.maxLength = MAX_NOME; campo.value = eu.perfil.nome; campo.placeholder = 'Seu nome'; campo.setAttribute('aria-label', 'Nome'); novo('button', 'chip principal', form, 'Guardar').type = 'submit';
-  const vestir = p => { eu.perfil = limparPerfil(p); guardar(eu.perfil); rede.avisar(); };
-  form.addEventListener('submit', ev => { ev.preventDefault(); const r = conferirNome(campo.value); if (r.erro) { erro.textContent = r.erro; return; } erro.textContent = ''; vestir({ ...eu.perfil, nome: r.texto }); nome.mostrar(false); });
-  novo('button', 'chip', nome.corpo, '🎲 Sortear outro visual').addEventListener('click', () => vestir({ ...sortear(), nome: eu.perfil.nome, crianca: eu.perfil.crianca }));
-  casca.opcao('pessoa', 'Meu boneco', 'Nome e visual', () => nome.mostrar(true));
+  const vestir = p => { eu.perfil = limparPerfil(p); if (!naCapa) rede.avisar(); }, meu = { get perfil() { return eu.perfil; }, vestir };
+  // o retrato em pixels, virando devagar: na abertura e no editor
+  const retratar = tela => { tela.width = LARGO; tela.height = ALTO; let pose = 0; const c = tela.getContext('2d'), posar = () => { if (!tela.isConnected) { clearInterval(gira); return; } if (!tela.offsetParent) return; pose++; c.clearRect(0, 0, LARGO, ALTO); tela.classList.toggle('crianca', eu.perfil.crianca === 1); c.drawImage(pessoa(eu.perfil, [0, 0, 0, 2, 1, 2][Math.floor(pose / 8) % 6], pose % 4, false, 0, false), 0, 0); }, gira = setInterval(posar, 160); return () => { pose = 0; posar(); }; };
+  const caixa = novo('section', 'vista-perfil', area); caixa.hidden = true; caixa.setAttribute('role', 'dialog'); caixa.setAttribute('aria-label', 'Seu personagem');
+  novo('h2', '', caixa, 'Seu personagem'); novo('p', 'perfil-dica', caixa, 'É o mesmo na praça em pixels e na praça em 3D.');
+  const abrirPerfil = sim => { if (sim) { avisarPerfil(); ed.abrir('Pronto'); } caixa.hidden = !sim; area.classList.toggle('no-perfil', sim); };
+  let mudouPerfil = () => {}; const ed = editor(caixa, meu, { listar: () => mudouPerfil(), fechar: () => abrirPerfil(false) }), avisarPerfil = janela(area, 'perfil', porFora => { if (!porFora && !caixa.hidden) ed.pronto.click(); });
+  addEventListener('keydown', ev => { if (ev.key === 'Escape' && !caixa.hidden) ed.pronto.click(); });
+  const provador = novo('canvas', 'mapa-provador'); ed.bloco.prepend(provador); retratar(provador);
+  acompanhar(meu, () => caixa.hidden, () => mudouPerfil());
+  casca.opcao('pessoa', 'Meu personagem', 'Homem ou mulher, roupa, cabelo e nome', () => abrirPerfil(true));
   casca.opcao('lugar', 'Voltar à praça em 3D', 'Pode engasgar em aparelho fraco', () => { lembrar('jogo3d-2d', false); location.href = `${location.pathname}?2d=0`; });
   const opSom = casca.opcao('som', 'Sons da praça', som.mudo ? 'Desligados' : 'Ligados', () => { som.mudo = !som.mudo; opSom.querySelector('small').textContent = som.mudo ? 'Desligados' : 'Ligados'; som.acordar(); som.entrar(); });
   novo('div', 'mapa-moldura', area); // o escurinho nas beiradas
@@ -305,8 +311,10 @@ export async function abrirMapa(area) {
   area.classList.add('na-capa');
   const capa = novo('section', 'mapa-capa', area), marca2 = novo('h1', '', capa); novo('small', '', marca2, 'São Luiz do'); novo('span', '', marca2, 'Paraitinga'); novo('p', '', capa, 'A praça, em pixels');
   const ficha = novo('form', 'mapa-ficha', capa), espelho = novo('div', 'mapa-espelho', ficha), menos = novo('button', 'redondo', espelho, '‹'), retrato = novo('canvas', '', espelho), mais = novo('button', 'redondo', espelho, '›'), apelido = novo('input', '', ficha), nota = novo('p', 'mapa-erro', ficha);
-  menos.setAttribute('aria-label', 'Visual anterior'); mais.setAttribute('aria-label', 'Outro visual'); retrato.width = LARGO; retrato.height = ALTO; apelido.maxLength = MAX_NOME; apelido.placeholder = 'Seu nome'; apelido.value = eu.perfil.nome; apelido.autocomplete = 'off'; apelido.setAttribute('aria-label', 'Seu nome'); novo('button', 'chip principal', ficha, 'Entrar na praça').type = 'submit';
-  const visuais = [eu.perfil]; let qual = 0, pose = 0; const posar = () => { const c = retrato.getContext('2d'); c.clearRect(0, 0, LARGO, ALTO); c.drawImage(pessoa(visuais[qual], [0, 0, 0, 2, 1, 2][Math.floor(pose / 8) % 6], pose % 4, false, 0, false), 0, 0); }, gira = setInterval(() => { pose++; posar(); }, 160); posar();
-  menos.addEventListener('click', () => { qual = Math.max(0, qual - 1); pose = 0; posar(); }); mais.addEventListener('click', () => { if (++qual === visuais.length) visuais.push(sortear()); pose = 0; posar(); });
-  ficha.addEventListener('submit', ev => { ev.preventDefault(); const r = conferirNome(apelido.value); if (r.erro) { nota.textContent = r.erro; return; } clearInterval(gira); eu.perfil = limparPerfil({ ...visuais[qual], nome: r.texto }); guardar(eu.perfil); campo.value = r.texto; som.acordar(); setTimeout(som.entrar, 60); capa.remove(); comecar(); });
+  menos.setAttribute('aria-label', 'Visual anterior'); mais.setAttribute('aria-label', 'Outro visual'); apelido.maxLength = MAX_NOME; apelido.placeholder = 'Seu nome'; apelido.value = eu.perfil.nome; apelido.autocomplete = 'off'; apelido.setAttribute('aria-label', 'Seu nome'); novo('button', 'chip principal', ficha, 'Entrar na praça').type = 'submit';
+  const legenda = novo('p', 'mapa-legenda'), editar = novo('button', 'chip', null, 'Mudar visual'); espelho.after(legenda, editar); editar.addEventListener('click', () => abrirPerfil(true));
+  const visuais = [eu.perfil], posar = retratar(retrato); let qual = 0; const mostrar = () => { legenda.textContent = qual ? 'Outro visual' : jaTinha ? 'Seu personagem da praça' : 'Seu personagem'; menos.disabled = !qual; posar(); }, trocar = () => { eu.perfil = visuais[qual]; mostrar(); }; mostrar();
+  mudouPerfil = () => { visuais[qual] = eu.perfil; apelido.value = eu.perfil.nome; mostrar(); };
+  menos.addEventListener('click', () => { qual = Math.max(0, qual - 1); trocar(); }); mais.addEventListener('click', () => { if (++qual === visuais.length) visuais.push(limparPerfil({ ...sortear(), crianca: eu.perfil.crianca })); trocar(); });
+  ficha.addEventListener('submit', ev => { ev.preventDefault(); const r = conferirNome(apelido.value); if (r.erro) { nota.textContent = r.erro; return; } if (!caixa.hidden) abrirPerfil(false); eu.perfil = limparPerfil({ ...eu.perfil, nome: r.texto }); guardar(eu.perfil); mudouPerfil = () => {}; som.acordar(); setTimeout(som.entrar, 60); capa.remove(); comecar(); });
 }

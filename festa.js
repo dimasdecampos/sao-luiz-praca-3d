@@ -10,7 +10,8 @@ import { GESTO } from './gestos.js';
 import { brinquedos2d } from './mapa-brinquedos.js';
 
 const FAIXA = { maria: 0, joao: 3, carrinho: 6, saci: 7 }, LADO = 56; // cada desenho ocupa um quadrado de LADO pontos, com o pé no meio da base; frente, lado (para a esquerda) e costas
-export const CARRINHO = [6.36, 23.78]; // no 2D a pipoqueira fica num ponto aberto da praça: no lugar dela no 3D uma árvore taparia o carrinho e os pombos
+export const CARRINHO = [21.975, 25.152]; // o mesmo lugar do 3D (data/mapa.json, vida.carrinho); a copa da árvore da frente fica transparente ali (vulto)
+export const clareira = p => Math.hypot(p[0] - CARRINHO[0], p[1] - CARRINHO[1]) < 6; // em volta da pipoqueira, a pessoa, os pombos e a pipoca também se veem através da copa
 const VOO_MAX = 9, PEGAR = 3; // metros do voo de quem leva a mãozada; vezes que se pega o Saci numa caçada só para virar bonecão
 const ler = (c, senao) => { try { return JSON.parse(localStorage.getItem(c)) ?? senao; } catch { return senao; } };
 const gravar = (c, v) => { try { localStorage.setItem(c, JSON.stringify(v)); } catch { /* vale só nesta visita */ } };
@@ -74,7 +75,7 @@ export function festa({ m, folha: desenhos, andar, altura, no, eu, gente, rede, 
   const aves = {
     ativa: false, medo: 2, comeu: 0, dormem: () => noite() >= .6, sobra: () => graos.length > 0, limpar() { graos.length = 0; for (const o of pombos) o.grao = null; },
     jogar({ x, z }, giro) { // um punhado na frente do boneco; se ali não dá, para o lado mais perto
-      for (const a of [0, .6, -.6, 1.2, -1.2, 2, -2, 3.1]) { const c = [x + Math.sin(giro + a) * 2.2, z + Math.cos(giro + a) * 2.2]; if (!andar.livre(c)) continue; for (let i = 0; i < 5; i++) { const p = [c[0] + Math.random() * 1.6 - .8, c[1] + Math.random() * 1.6 - .8]; if (andar.livre(p)) graos.push({ p, de: [x, z], t: 0 }); } som.graos(); return true; }
+      for (const a of [0, .6, -.6, 1.2, -1.2, 2, -2, 3.1, 0, .6, -.6, 1.2, -1.2, 2, -2, 3.1].map((a, i) => [a, i > 7])) { const c = [x + Math.sin(giro + a[0]) * 2.2, z + Math.cos(giro + a[0]) * 2.2]; if (!andar.livre(c) || (!a[1] && !visto(c))) continue; for (let i = 0; i < 5; i++) { const p = [c[0] + Math.random() * 1.6 - .8, c[1] + Math.random() * 1.6 - .8]; if (andar.livre(p) && (a[1] || visto(p))) graos.push({ p, de: [x, z], t: 0 }); } som.graos(); return true; }
       return false;
     },
   };
@@ -123,7 +124,9 @@ export function festa({ m, folha: desenhos, andar, altura, no, eu, gente, rede, 
   const op = casca.opcao('gesto', 'Caderninho', pronto(), () => caderno.mostrar(true));
   const brilhos = [];
 
-  function pertoDe([x, z]) { const frente = Math.atan2(-cv, -cu); for (let r = 2; r < 8; r += .5) for (let i = 0; i < 12; i++) { const a = frente + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * .52, p = [x + Math.cos(a) * r, z + Math.sin(a) * r]; /* de preferência na frente, para quem olha */ if (andar.livre(p) && dist(p, [x, z]) > 1.2) return p; } return [x, z]; }
+  // nada na frente, nos pés nem no corpo: a pessoa não some atrás de uma árvore
+  function visto(p) { if (clareira(p)) return true; const h = altura(p) || 0, [x, y] = no(p, h), W = m.vista.W, H = m.vista.H; for (const s of [0, 8, 16]) { const X = Math.round(x), Y = Math.round(y - s); if (X < 0 || Y < 0 || X >= W || Y >= H || longe[Y * W + X] < distanciaDe(p, h + s / 13) - 2) return false; } return true; }
+  function pertoDe([x, z]) { const frente = Math.atan2(-cv, -cu), [X0, Y0] = no([x, z]), atras = p => { const [X, Y] = no(p); return Y < Y0 + 1 && Y > Y0 - 50 && Math.abs(X - X0) < 28; }; /* tapado pelo próprio carrinho */ for (const alcance of [3.2, 8]) for (let r = 2; r < alcance; r += .5) for (let i = 0; i < 12; i++) { const a = frente + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * .52, p = [x + Math.cos(a) * r, z + Math.sin(a) * r]; /* de preferência na frente, para quem olha */ if (andar.livre(p) && dist(p, [x, z]) > 1.2 && (alcance > 4 || (visto(p) && !atras(p)))) return p; } return [x, z]; }
   casca.aqui.before(casca.aqui.querySelector('.mapa-aviso')); // o aviso numa linha só dele
   const aoLado = ([x, z]) => { for (const l of [-2.3, 2.3]) { const p = [x + lu * l, z + lv * l]; if (andar.livre(p)) return p; } return pertoDe([x, z]); }; // para não tapar o brinquedo
   let pegos = 0;
@@ -139,10 +142,10 @@ export function festa({ m, folha: desenhos, andar, altura, no, eu, gente, rede, 
     girar() { if (!eu.gigante) return false; ser.rodar(); return true; },
     // o toque no desenho: na pipoqueira ou no Saci, o boneco vai até perto
     tocar(ponto) {
-      for (const [p, alto] of [[vida.carrinho, 34], ...(saci.grupo.visible ? [[saci.p, 22]] : []), ...(toys ? [[vagas.aviao, 18], [vagas.carro, 16]] : [])]) { const [x, y] = no(p); if (Math.abs(ponto[0] - x) < 15 && ponto[1] < y + 4 && ponto[1] > y - alto) { irPara(eu, p === saci.p && jogoSaci.jogando ? p : p === vagas.aviao || p === vagas.carro ? aoLado(p) : pertoDe(p), jogoSaci.jogando); return true; } }
+      for (const [p, alto] of [[vida.carrinho, 34], ...(saci.grupo.visible ? [[saci.p, 22]] : []), ...(toys ? [[vagas.aviao, 18], [vagas.carro, 16]] : [])]) { const [x, y] = no(p); if (Math.abs(ponto[0] - x) < 15 && ponto[1] < y + 4 && ponto[1] > y - alto) { irPara(eu, p === saci.p && jogoSaci.jogando ? p : p === vagas.aviao || p === vagas.carro || p === vida.carrinho ? aoLado(p) : pertoDe(p), jogoSaci.jogando); return true; } }
       return false;
     },
-    lugares: [['Pipoqueira', 'pipoqueira', pertoDe(vida.carrinho)], ['Saci', 'saci', pertoDe(vida.saci)], ['Aviãozinho', 'aviao', aoLado(vagas.aviao)], ['Carrinho', 'carro', aoLado(vagas.carro)], ['Bonecões', 'bonecoes', () => { const o = bois.lugar('maria'); return o ? pertoDe([o.x, o.z]) : [2.2, 13.37]; }]],
+    lugares: [['Pipoqueira', 'pipoqueira', aoLado(vida.carrinho)], ['Saci', 'saci', pertoDe(vida.saci)], ['Aviãozinho', 'aviao', aoLado(vagas.aviao)], ['Carrinho', 'carro', aoLado(vagas.carro)], ['Bonecões', 'bonecoes', () => { const o = bois.lugar('maria'); return o ? pertoDe([o.x, o.z]) : [2.2, 13.37]; }]],
     quadro(dt) {
       treme = Math.max(0, treme - dt); bois.quadro(dt, Object.fromEntries(['joao', 'maria'].map(q => { const d = dentro(q); return [q, d && { id: d[0], posicao: xyz(d[1]), rumo: d[1].rumo }]; })));
       for (const g of graos) g.t = Math.min(1, g.t + dt * 2.6); for (const o of pombos) pombo(o, dt);
@@ -152,7 +155,7 @@ export function festa({ m, folha: desenhos, andar, altura, no, eu, gente, rede, 
     },
     // o que entra na fila do desenho, com os bonecos: [onde, pintar]
     lista(f, canto, t, n, rotulos) {
-      nomes = rotulos; const l = [[vida.carrinho, () => { sombra(vida.carrinho, chao(...vida.carrinho), 13); emPe(figuras[FAIXA.carrinho], vida.carrinho, chao(...vida.carrinho), { n, alto: 2.6 }); }]];
+      nomes = rotulos; const l = [[vida.carrinho, () => { sombra(vida.carrinho, chao(...vida.carrinho), 13); emPe(figuras[FAIXA.carrinho], vida.carrinho, chao(...vida.carrinho), { n, alto: 2.6, vulto: 205 }); }]];
       for (const q of ['maria', 'joao']) { const b = boi(q, n); if (b) l.push(b); }
       if (saci.grupo.visible) l.push([saci.p, () => { const h = chao(...saci.p), pulo = Math.abs(Math.sin(t * 5)) * 4; sombra(saci.p, h, 4); emPe(figuras[FAIXA.saci], saci.p, h, { n, pulo, vira: no(eu.p)[0] > no(saci.p)[0], alto: 1.5 }); }]);
       for (const c of colunas) if (c.visible) { const p = [c.position.x, c.position.z]; l.push([p, () => redemoinho(f, canto, p, c.scale.y, t)]); }
