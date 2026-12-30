@@ -8,7 +8,8 @@ const LISTA = [
   ['bonecos', 'Bonecos novos', 'Com dedos, roupas e movimentos; desligado, volta o boneco simples'],
   ['miolo', 'Casas de trás', 'As do miolo das quadras, que se veem do alto'],
   ['morros', 'Morros e mata', 'As casinhas e as árvores do fundo'],
-  ['bichos', 'Bichos e bonecões', 'Pombos, cachorros, a pipoqueira, João Paulino e Maria Angu'],
+  ['bichos', 'Bichos', 'Pombos, cachorros, a pipoqueira e o Saci'],
+  ['bonecoes', 'João Paulino e Maria Angu', 'Os bonecões que passeiam pela praça'],
   ['sombras', 'Sombras', 'Das casas e das árvores'],
   ['pessoas', 'Sombra das pessoas', 'De quem anda: gente, cachorros e bonecões'],
   ['relevo', 'Relevo das fachadas', 'Janelas e portas fundas, molduras saltadas'],
@@ -24,13 +25,13 @@ const LISTA = [
   ['vento', 'Vento', 'Folhas, jerivás e capim balançando'],
 ];
 // as etapas, na ordem de sair: [nitidez a que se desce antes, melhorias]. As da primeira quase não se notam na tela pequena; a sombra das casas, o piso, o céu e
-// o boneco novo só saem em último caso (combinado com o usuário, 29/12/2026)
+// o boneco novo só saem em último caso (combinado com o usuário, 29/12/2026); João Paulino e Maria Angu também (30/12/2026)
 const ETAPAS = [
   [1.25, ['copas', 'pessoas', 'rebatida', 'relevo', 'bancos']],
   [1, ['luminarias', 'flores', 'grama', 'vento']],
   [.85, ['miolo', 'morros']],
   [.85, ['bichos']],
-  [.7, ['bonecos', 'nuvens', 'sol', 'piso', 'sombras']],
+  [.7, ['bonecos', 'bonecoes', 'nuvens', 'sol', 'piso', 'sombras']],
 ];
 const MANUAL = 'jogo3d-melhorias', AUTO = 'jogo3d-auto-2', PESOS = 'jogo3d-pesos', SEMANA = 7 * 864e5; // auto-2: o que o automático antigo guardou (tudo desligado) não vale mais
 const nomes = LISTA.map(([nome]) => nome), filme = new URLSearchParams(location.search).has('filme');
@@ -48,7 +49,7 @@ export const deixar = lista => { for (const nome of nomes) melhoria[nome].value 
 // só para a foto ultrarrealista: liga o que é de desenho, mesmo num aparelho que desligou para o jogo correr (o que precisa baixar ou montar fica como está).
 // Devolve quem põe tudo como era; nada disso é guardado
 export function tudoNaFoto() {
-  const tinha = nomes.filter(n => melhoria[n].value), montar = ['bonecos', 'miolo', 'morros', 'bichos'];
+  const tinha = nomes.filter(n => melhoria[n].value), montar = ['bonecos', 'miolo', 'morros', 'bichos', 'bonecoes'];
   if (tinha.length === nomes.length) return () => {};
   deixar(nomes.filter(n => melhoria[n].value || !montar.includes(n))); return () => deixar(tinha);
 }

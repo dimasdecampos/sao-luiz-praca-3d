@@ -4,7 +4,6 @@ import * as THREE from 'three';
 import { fundir } from './leve.js';
 import { brilho } from './noite.js';
 import { caes } from './caes.js';
-import { bonecoes } from './bonecoes.js';
 
 // onde cada coisa fica: o ponto livre (sem canteiro, banco, poste ou árvore por perto) mais próximo do desejado
 export function lugares(largo, centro, eixo, { a, c, dentro: [ix, iz] }) {
@@ -30,9 +29,9 @@ const mat = cor => new THREE.MeshLambertMaterial({ color: cor });
 const peca = (pai, geo, cor, x, y, z) => { const o = new THREE.Mesh(geo, typeof cor === 'string' ? mat(cor) : cor); o.position.set(x, y, z); pai.add(o); return o; };
 const bola = (a, b, c) => new THREE.SphereGeometry(1, 10, 8).scale(a, b, c);
 
-// boneco: função que cria um (passeio.js); gente(): posições de quem está na praça; noite(): 0 a 1
-export function bichos(cena, largo, centro, { carrinho, cachorro, pousos }, { boneco, chao, gente, noite, tapa, filme }) {
-  const quadros = []; let comida = null, naFita = false; // no vídeo, os cachorros e os bonecões refazem o que foi filmado (video.js)
+// boneco: função que cria um (passeio.js); gente(): posições de quem está na praça; noite(): 0 a 1; gigantes(): onde estão os bonecões (bonecoes.js)
+export function bichos(cena, largo, centro, { carrinho, cachorro, pousos }, { boneco, chao, gente, noite, gigantes }) {
+  const quadros = []; let comida = null, naFita = false; // no vídeo, os cachorros refazem o que foi filmado (video.js)
 
   if (carrinho) {
     const g = new THREE.Group(), { x, z } = carrinho; g.position.set(x, chao(x, z), z); g.rotation.y = carrinho.giro;
@@ -58,8 +57,6 @@ export function bichos(cena, largo, centro, { carrinho, cachorro, pousos }, { bo
   }
 
   const latas = caes(cena, largo, centro, cachorro, { chao, gente }); quadros.push(dt => { if (!naFita) latas.quadro(dt); }); // os cachorros (caes.js)
-  let hora = 5; // no filme, o relógio é o da gravação
-  const gigantes = bonecoes(cena, centro, { chao, naPraca: largo.naPraca, gente, tapa, ...(filme && { relogio: () => hora }) }); quadros.push(dt => { hora += dt; if (!naFita) gigantes.quadro(dt); }); // João Paulino e Maria Angu (bonecoes.js)
 
   if (pousos.length > 1) {
     // pombo de 30 cm, olhando para +z; as asas abertas só aparecem voando
@@ -105,7 +102,7 @@ export function bichos(cena, largo, centro, { carrinho, cachorro, pousos }, { bo
     const o = new THREE.Object3D(), asa = new THREE.Object3D(); o.rotation.order = 'YXZ'; let t = 0;
     quadros.push(dt => {
       const visivel = noite() < .6; corpos.visible = asas.visible = milhos.visible = visivel; if (!visivel) return; // de noite dormem
-      t += dt; const pessoas = [...gente(), latas.solto, ...gigantes.onde]; // o cachorro que passeia e os bonecões também espantam os pombos
+      t += dt; const pessoas = [...gente(), latas.solto, ...gigantes()]; // o cachorro que passeia e os bonecões também espantam os pombos
       for (const b of bandos) {
         if (aves.some(a => a.bando === b && (a.voo || false))) continue;
         if (!aves.some(a => a.bando === b && pessoas.some((p, i) => Math.hypot(p.x - a.x, p.z - a.z) < (comida.ativa && !i ? comida.medo : 2.3) && Math.abs(p.y - a.y) < 1.5))) continue;
@@ -135,5 +132,5 @@ export function bichos(cena, largo, centro, { carrinho, cachorro, pousos }, { bo
       corpos.instanceMatrix.needsUpdate = asas.instanceMatrix.needsUpdate = true;
     });
   }
-  return { outros: [...latas.outros, ...gigantes.outros], pipoca: comida, quadro(dt, fita = false) { naFita = fita; for (const f of quadros) f(dt); } };
+  return { outros: latas.outros, pipoca: comida, quadro(dt, fita = false) { naFita = fita; for (const f of quadros) f(dt); } };
 }

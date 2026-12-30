@@ -238,6 +238,7 @@ export function boneco(cena, chao, perfil) {
   vestir();
 
   const altura = (x, z) => chao(x, z);
+  let vaiX = 0, vaiZ = 0, raspa = 0, ladoLivre = 1; // para onde vem andando, na média do último instante; raspa: por quanto tempo a média ainda vale; ladoLivre: para que lado escorregou por último
   let mirado = null, perto = 0, preso = 0; // preso: há quantos segundos anda sem chegar mais perto do destino
   let x = 0, z = 0, destino = null, fase = 0, mexe = 0, corre = 0, rapido = false, virar = 0, rota = [], fim = null, refez = true, toque = false;
   // banco: querSentar é o banco para onde está indo; assento, o banco em que está (modo: entrando, sentado ou saindo).
@@ -350,7 +351,7 @@ export function boneco(cena, chao, perfil) {
           let resta = PASSO * .7 * dt;
           while (resta > 0 && fila.length) {
             const [tx, tz] = fila[0], dx = tx - x, dz = tz - z, d = Math.hypot(dx, dz);
-            if (modo === 'entrando' && d <= .8) virar = assento.giro; // o último passo é de costas para o assento
+            if (modo === 'entrando' && fila.length === 1 && d <= .8) virar = assento.giro; // o último passo é de costas para o assento
             else if (d > .01) virar = Math.atan2(dx, dz);
             if (d <= resta) { x = tx; z = tz; resta -= d; fila.shift(); etapa++; } else { x += dx / d * resta; z += dz / d * resta; resta = 0; }
           }
@@ -361,6 +362,7 @@ export function boneco(cena, chao, perfil) {
         // o quadro pode ser longo (celular lento): anda em passos de no máximo 8 cm, para a colisão ser igual em qualquer aparelho
         const total = vel * dt, n = Math.max(1, Math.ceil(total / .08)), p = total / n;
         const proximo = () => { destino = rota.shift() || null; if (!destino) fim = null; };
+        const x0 = x, z0 = z; let raspou = false;
         for (let s = 0; s < n && destino; s++) {
           const dx = destino[0] - x, dz = destino[1] - z, d = Math.hypot(dx, dz);
           if (d <= p) { if (pode(...destino)) [x, z] = destino; proximo(); continue; }
@@ -372,12 +374,23 @@ export function boneco(cena, chao, perfil) {
           // no toque, raspando numa quina (banco, parede): escorrega de lado em vez de parar
           let [nx, nz] = aj(x + dx / d * p, z + dz / d * p);
           if (toque && (Math.hypot(nx - x, nz - z) < p * .3 || !pode(nx, nz))) { const q = passo(.5) || passo(-.5) || passo(1) || passo(-1); if (q) [nx, nz] = q; }
+          // na beira do canteiro ou da praça, o ajuste joga para trás ou longe demais, e ele ficava tremendo e andando torto: escorrega pela beirada ou para
+          else if (Math.hypot(nx - x, nz - z) > p * 1.5 || (nx - x) * dx + (nz - z) * dz < 0) {
+            const [ax, az] = aj(x, z);
+            if (Math.hypot(ax - x, az - z) < .02) { // quem já está dentro de alguma coisa (alguém chegou em cima dele) é que precisa do empurrão
+              let q = null; for (const g of [.4, .8, 1.2, 1.45]) { for (const l of [ladoLivre, -ladoLivre]) { const r = passo(g * l); if (r && Math.hypot(r[0] - x, r[1] - z) < p * 1.3) { q = r; ladoLivre = l; break; } } if (q) break; }
+              [nx, nz] = q || [x, z];
+            }
+          }
           // bateu em algo (obstáculo, canteiro, parede ou desnível): no toque refaz o caminho dali uma vez;
           // senão para onde está, em vez de ficar tentando e quicando
           if (Math.hypot(nx - x, nz - z) < p * .3 || !pode(nx, nz)) {
             if (!refez && fim) { refez = true; rota = caminho(altura, [x, z], fim) || []; proximo(); } else { destino = fim = null; rota = []; }
-          } else { virar = Math.atan2(nx - x, nz - z); x = nx; z = nz; }
+          } else { raspou ||= (nx - x) * dx + (nz - z) * dz < .97 * d * Math.hypot(nx - x, nz - z); x = nx; z = nz; }
         }
+        // olha para onde vai. Raspando em alguma coisa, cada passinho é empurrado para um lado: aí vale a média, senão ele anda de lado
+        const mx = x - x0, mz = z - z0, k = (raspa = raspou ? .4 : raspa - dt) > 0 ? Math.exp(-dt * 7) : 0; vaiX = vaiX * k + mx; vaiZ = vaiZ * k + mz;
+        if (Math.hypot(vaiX, vaiZ) > (k ? .02 : .002)) virar = Math.atan2(vaiX, vaiZ);
         // raspando num obstáculo sem sair do lugar: no toque tenta outro caminho uma vez; senão desiste e para
         if (destino) {
           const d = Math.hypot(destino[0] - x, destino[1] - z); if (destino !== mirado) { mirado = destino; perto = Infinity; preso = 0; }

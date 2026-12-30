@@ -30,6 +30,7 @@ import { planta } from './tempo.js';
 import { corDeFoto } from './cor.js';
 import { enfeitar } from './enfeites.js';
 import { bichos, lugares } from './bichos.js';
+import { bonecoes } from './bonecoes.js';
 import { pipoca } from './pipoca.js';
 import { brinquedos, dentro as noContorno } from './brinquedos.js';
 import { argolas } from './argolas.js';
@@ -523,18 +524,28 @@ export async function criarCidade(area, avancar = async () => {}) {
   const ui = painel(area, nomes, eu, { editando: sim => editar(sim), entrou: () => eu.entrar(), doca: casca }); casca.opcao('info', 'Dados do mapa', 'De onde vieram as ruas e as casas', mostrarCreditos); if (GRAVAR) painelDeMelhorias(casca);
   eu.mostrar(true);
   const morros = fundo({ renderer, cena, centro: new THREE.Vector3(CENTRO.x, PLANO, CENTRO.z), longe, ceu: ceu.astros, luzes: [hemisferio, sol] });
-  let animais = { outros: [], quadro() {} }, bichada = null; // os bichos, a pipoqueira e os bonecões entram depois
+  let animais = { outros: [], quadro() {} }, bichada = null, gigantes = null, horaDaFita = 5; // os bichos, a pipoqueira e os bonecões entram depois; no filme, o relógio dos bonecões é o da gravação
   const jogoPipoca = pipoca(casca, { carrinho, aves: () => (melhoria.bichos.value && animais.pipoca) || null, eu: { posicao: eu.posicao, giro: () => eu.grupo.rotation.y, jogar: () => eu.gesto(null, 0) } });
   const jogoSaci = caca(casca, { casa: vida.saci, centro: CENTRO, coreto: { x: elpidio.x, z: elpidio.y, raio: elpidio.raio }, livre: passa, chao: piso, eu: () => eu, pode: () => !!melhoria.bichos.value, ocupado: () => voo.dentro || jogoPipoca.jogando });
+  const naPraca = () => [eu.posicao, ...eu.pessoas().map(p => eu.onde(p.id)).filter(Boolean)];
   const osBichos = () => {
-    const antesDeles = new Set(cena.children); animais = bichos(cena, largo, CENTRO, vida, { boneco, chao: piso, noite: () => ceu.noite, filme: FILME, tapa: (vx, vz) => { if (!voo.dentro) eu.tapa(vx, vz); }, gente: () => [eu.posicao, ...eu.pessoas().map(p => eu.onde(p.id)).filter(Boolean)] });
-    jogoSaci.montar(cena, boneco); bichada = { tudo: cena.children.filter(o => !antesDeles.has(o)), dentro: true, moveis: [] }; for (const o of bichada.tudo) cena.remove(o); bichada.dentro = false; return bichada.tudo;
+    const antesDeles = new Set(cena.children); animais = bichos(cena, largo, CENTRO, vida, { boneco, chao: piso, noite: () => ceu.noite, gigantes: () => (gigantes?.dentro ? gigantes.onde : []), gente: naPraca });
+    jogoSaci.montar(cena, boneco); bichada = { tudo: cena.children.filter(o => !antesDeles.has(o)), dentro: true }; for (const o of bichada.tudo) cena.remove(o); bichada.dentro = false; return bichada.tudo;
   };
   const mostrarBichos = () => { // desligados, não aparecem, não se mexem e ninguém esbarra neles
     const sim = !!melhoria.bichos.value, ha = largo.obstaculos.includes(daVida[0]);
     if (daVida.length && sim !== ha) { for (const o of daVida) { if (sim) largo.obstaculos.push(o); else largo.obstaculos.splice(largo.obstaculos.indexOf(o), 1); mudouChao(o.x, o.z, 1); } }
     if (!bichada || bichada.dentro === sim) return; bichada.dentro = sim;
-    if (sim) { cena.add(...bichada.tudo); MOVEIS.push(...bichada.moveis); } else { for (const o of bichada.tudo) cena.remove(o); bichada.moveis = MOVEIS.splice(0); }
+    if (sim) cena.add(...bichada.tudo); else for (const o of bichada.tudo) cena.remove(o);
+  };
+  // João Paulino e Maria Angu, com a chave só deles: ficam mesmo quando os bichos saem para o aparelho dar conta
+  const osBonecoes = () => {
+    gigantes = bonecoes(cena, CENTRO, { chao: piso, naPraca: largo.naPraca, tapa: (vx, vz) => { if (!voo.dentro) eu.tapa(vx, vz); }, gente: naPraca, ...(FILME && { relogio: () => horaDaFita }) });
+    gigantes.moveis = MOVEIS.splice(0); gigantes.dentro = false; for (const { grupo } of gigantes.outros) cena.remove(grupo); return gigantes.outros.map(o => o.grupo);
+  };
+  const mostrarBonecoes = () => {
+    const sim = !!melhoria.bonecoes.value; if (!gigantes || gigantes.dentro === sim) return; gigantes.dentro = sim;
+    if (sim) { for (const { grupo } of gigantes.outros) cena.add(grupo); MOVEIS.push(...gigantes.moveis); } else { for (const { grupo } of gigantes.outros) cena.remove(grupo); MOVEIS.splice(0); }
   };
   // ---------- o que se monta com a praça já aberta, na ordem; chave: só se a melhoria estiver ligada; suja: muda o que se pinta no chão ----------
   const chaoPintado = { nome: 'chão', faz: () => chaoCidade.userData.pintar() };
@@ -543,6 +554,7 @@ export async function criarCidade(area, avancar = async () => {}) {
     { nome: 'brinquedos', *faz() { const antes = new Set(cena.children); voo.montar(cena); for (const o of cena.children) if (!antes.has(o)) { novas.push([o, o.visible]); o.visible = false; } } }, // sem chave: aparecem em qualquer aparelho, e logo
     { nome: 'casas vizinhas', suja: true, ate: 520, faz: vizinhas }, { nome: 'rio', faz: oRio },
     { nome: 'luz do chão', *faz() { largo.escurecer(outras.map(r => ({ p: planta(r.x, r.z, r.ux, r.uz, r.L, r.D), vai: 1.2, f: .5 }))); yield; yield* aLuz(); } },
+    { nome: 'bonecões', chave: 'bonecoes', *faz() { for (const o of osBonecoes()) novas.push([o, null]); } },
     { nome: 'bichos', chave: 'bichos', *faz() { for (const o of osBichos()) novas.push([o, null]); } }, // null: eles mesmos cuidam de aparecer
     { nome: 'bairro', chave: 'morros', suja: true, faz: oBairro }, { nome: 'miolo', chave: 'miolo', suja: true, faz: oMiolo }, chaoPintado, { nome: 'matas', chave: 'morros', faz: asMatas },
   ];
@@ -563,13 +575,13 @@ export async function criarCidade(area, avancar = async () => {}) {
         for (const [o, v] of novas.splice(0)) { if (!FILME) { await renderer.compileAsync(o, camera, cena).catch(() => {}); await respirar(); } if (v !== null) o.visible = v; }
       } catch (e) { t.meio = null; console.error(t.nome, e); novas.length = 0; } // uma parte que falhe não derruba a praça
       if (t.ate) veu.quer = Math.max(veu.quer, t.ate);
-      if (t.suja) feitas.delete(chaoPintado); if (t.chave === 'bichos') mostrarBichos(); morros.juntar(); ceu.refazer(); refazerSombras();
+      if (t.suja) feitas.delete(chaoPintado); if (t.chave === 'bichos') mostrarBichos(); if (t.chave === 'bonecoes') mostrarBonecoes(); morros.juntar(); ceu.refazer(); refazerSombras();
     }
     for (const [n, ms] of Object.entries(gastou)) if (!FILME) anotarPeso('montar', n, ms);
     trabalhando = false;
   }
   aoMudar(() => {
-    for (const n in grupos) if (grupos[n].visible !== !!melhoria[n].value) { grupos[n].visible = !!melhoria[n].value; morros.juntar(); refazerSombras(); } mostrarBichos();
+    for (const n in grupos) if (grupos[n].visible !== !!melhoria[n].value) { grupos[n].visible = !!melhoria[n].value; morros.juntar(); refazerSombras(); } mostrarBichos(); mostrarBonecoes();
     if (aberta_) { trabalhar(); if (melhoria.bonecos.value) pedirCorpos(); }
   });
 
@@ -861,7 +873,7 @@ export async function criarCidade(area, avancar = async () => {}) {
     }
     ceu.quadro(t, camera);
     dtTeclas = dt; if (teclas.size && !livreCam.solta && !voo.dentro) { cine.sair(); andarComTeclas(); }
-    if (!fita) eu.andar(dt); if (melhoria.bichos.value) animais.quadro(dt, !!fita); if (!fita) { jogoPipoca.quadro(dt); voo.quadro(dt, livreCam.solta); corrida.quadro(dt); jogoSaci.quadro(dt); } igrejaQuadro(dt); sombraDeGente(eu.posicao);
+    if (!fita) eu.andar(dt); if (melhoria.bichos.value) animais.quadro(dt, !!fita); if (gigantes?.dentro) { horaDaFita += dt; if (!fita) gigantes.quadro(dt); } if (!fita) { jogoPipoca.quadro(dt); voo.quadro(dt, livreCam.solta); corrida.quadro(dt); jogoSaci.quadro(dt); } igrejaQuadro(dt); sombraDeGente(eu.posicao);
     if (gravando && fita) { // o vídeo do que foi filmado ao vivo: a câmera e o boneco refazem o caminho anotado
       const longe = fita.por(segundo); eu.acompanhar(); cena.fog.far = longe; cena.fog.near = Math.max(longe * .4, longe - 310);
       antesDaLente(); copas(); morros.quadro(camera); renderer.render(cena, camera); especiais.quadro(camera); fita.circulo.desenhar(segundo, camera); return;
@@ -955,7 +967,7 @@ export async function criarCidade(area, avancar = async () => {}) {
     if (gravador?.podeFilmar()) {
       const vista = { p: new THREE.Vector3(), a: new THREE.Vector3(), solta: false };
       video = gravador.filmadora(area, {
-        camera, livreCam, cena, outros: () => [...eu.outros(), ...animais.outros], tela: renderer.domElement, corpo: () => eu.grupo, circulo: roda.fita, pintar: ceu.pintar,
+        camera, livreCam, cena, outros: () => [...eu.outros(), ...animais.outros, ...(gigantes?.outros || [])], tela: renderer.domElement, corpo: () => eu.grupo, circulo: roda.fita, pintar: ceu.pintar,
         telao: cine, pausar: sim => renderer.setAnimationLoop(sim ? null : rodar), // copiando o telão, a placa fica só para o vídeo
         preparar: async (material, fita) => { /* fita: a do telão, na filmagem */ cine.sair(); roda.fechar(); cine.dormir(true); cine.posar(material || await (fita || cine).cena()); },
         comecar(t, L, A) {
