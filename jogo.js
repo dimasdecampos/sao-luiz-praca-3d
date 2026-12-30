@@ -1,4 +1,4 @@
-import { chegou, velocidade, rede, abrindo } from './carga.js';
+import { chegou, velocidade, rede, abrindo, lembrar } from './carga.js';
 
 const area = document.querySelector('#vista'), nota = document.querySelector('#nota');
 // a tela de abertura: o que está acontecendo, a barra e, se demorar, por quê
@@ -11,11 +11,19 @@ const olhar = () => {
   if (!montando && s > 5) porque.textContent = navigator.onLine === false ? 'Você está sem internet.' : v && rede() !== 'rapida' ? `Internet lenta (${Math.round(v)} KB por segundo): abrindo só o essencial.` : 'A internet está demorando para responder.';
   else if (montando) porque.textContent = s > 25 ? 'Este aparelho é mais devagar para montar o 3D. Falta pouco.' : '';
 };
+// a versão em 2D (mapa.js): escolhida no menu Mais, no aviso de engasgo ou no de "não abriu"; ?2d=1 entra e ?2d=0 sai
+const pedido = new URLSearchParams(location.search).get('2d');
+if (pedido !== null) lembrar('jogo3d-2d', pedido !== '0');
+const em2d = !!lembrar('jogo3d-2d') && !new URLSearchParams(location.search).has('filme');
+const irPara2d = () => { lembrar('jogo3d-2d', true); location.href = `${location.pathname}?2d=1`; };
 const relogio = setInterval(olhar, 300); olhar();
 // chamado por cidade.js entre uma parte e outra; espera a tela mostrar antes de seguir
 const passo = (v, t) => { montando = true; passar(.6 + v * .4); texto.textContent = t; olhar(); return new Promise(ok => { requestAnimationFrame(() => setTimeout(ok)); setTimeout(ok, 120); }); };
 
-try {
+if (em2d) {
+  clearInterval(relogio); texto.textContent = 'Abrindo a praça em 2D…'; barra.remove();
+  try { const { abrirMapa } = await import('./mapa.js'); await abrirMapa(area); } catch (e) { console.error(e); nota.textContent = 'A internet falhou ao abrir a praça. Recarregue a página.'; }
+} else try {
   const teste = document.createElement('canvas'), gl = teste.getContext('webgl2') || teste.getContext('webgl'); // antes de baixar e montar tudo à toa
   if (!gl) throw new Error('WebGL indisponível'); gl.getExtension('WEBGL_lose_context')?.loseContext();
   abrindo(true); addEventListener('pagehide', () => abrindo(false));
@@ -48,6 +56,7 @@ async function falhou(e) {
     : velho ? 'O navegador deste aparelho é antigo demais para o 3D. Atualize-o ou abra em outro.' : 'Não foi possível montar a praça em 3D. Confira a internet e tente de novo.';
   const b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.textContent = 'Tentar de novo'; b.addEventListener('click', () => location.reload());
   const motivo = document.createElement('small'); motivo.textContent = `Motivo: ${texto.slice(0, 160)}`; nota.classList.add('falhou'); nota.append(b, motivo);
+  if (semPlaca || memoria) { const f = document.createElement('button'); f.type = 'button'; f.className = 'chip principal'; f.textContent = 'Abrir a praça em 2D'; f.addEventListener('click', irPara2d); nota.insertBefore(f, motivo); }
   if (semPlaca || memoria) return;
   // o erro do navegador nem sempre diz qual arquivo faltou: confere um por um
   const faltam = (await Promise.all([...document.querySelectorAll('link[rel=modulepreload], link[rel=preload]')].map(async l => {

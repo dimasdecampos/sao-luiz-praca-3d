@@ -22,12 +22,12 @@ const nomeDia = (t, agora) => ['Hoje', 'Amanhã'][Math.round((comeco(t) - comeco
 const diaTodo = e => (e.ini - BRASILIA) % DIA === 0 && (e.fim + 6e4 - BRASILIA) % DIA < 6e4;
 // quem começou na véspera e acaba de madrugada (até as 6h) fica só no dia em que começou
 const noDia = (e, d) => e.ini < d + DIA && e.fim > d && (e.ini >= d || e.fim - d > 6 * HORA);
-const quandoE = (e, agora) => {
+export const quandoE = (e, agora) => {
   if (e.fim - e.ini > DIA + HORA) return comeco(e.ini) <= agora ? `Até ${nomeDia(e.fim - 6e4, agora).toLowerCase()}` : `${data(e.ini, { day: '2-digit', month: '2-digit' })} a ${data(e.fim - 6e4, { day: '2-digit', month: '2-digit' })}`;
   return `${nomeDia(e.ini, agora)}${diaTodo(e) ? '' : `, ${hora(e.ini)}`}`;
 };
 
-async function buscar() {
+export async function buscar() {
   const agora = horaCerta(), r = await fetch(`${URL_BASE}/rest/v1/eventos_resumo?select=id,titulo,subtitulo,descricao,local,categoria,inicio,fim,imagem,programacao,confirmacoes,encerramentos,encerrado_em,oculto&fim=gte.${new Date(agora).toISOString()}&order=inicio&limit=40`, { headers: { apikey: CHAVE } });
   if (!r.ok) throw new Error(`HTTP ${r.status}`);
   const n = e => Number(e.encerramentos) || 0;

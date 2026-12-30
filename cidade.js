@@ -39,8 +39,8 @@ import { caca } from './saci.js';
 import { cameraLivre } from './camera-livre.js';
 import { gestos, GESTO } from './gestos.js';
 import { fazemSombra, sombrasDeGente } from './sombras.js';
-import { melhoria, aoMudar, quadroFeito, painelDeMelhorias, ritmo, LENTO, anotarPeso, tudoNaFoto } from './melhorias.js';
-import { rede, velocidade } from './carga.js';
+import { melhoria, aoMudar, quadroFeito, painelDeMelhorias, ritmo, LENTO, anotarPeso, tudoNaFoto, esgotado } from './melhorias.js';
+import { rede, velocidade, engasgo, lembrar as anotado } from './carga.js';
 import { podeCapturar, capturar } from './captura.js';
 
 const VERSAO = new URL(import.meta.url).search; // o ?v= do index.html vale também para os dados
@@ -860,9 +860,21 @@ export async function criarCidade(area, avancar = async () => {}) {
   const escolhida = new THREE.Vector3();
   // com a câmera já no lugar deste quadro: antes, depois de um corte no vídeo, as copas demoravam a encher
   const copas = () => largo.cuidar(eu.posicao, camera.position, gravando ? 0 : nivel / Math.max(1, ESCALAS.length - 1), horaCerta(), gravando || FILME);
+  // nem com tudo desligado: oferece a versão em fotos (mapa.js). "Agora não" vale por uma semana. ?engasgar=80 atrasa cada quadro, para testar
+  const RECUSOU = 'jogo3d-2d-nao', travando = engasgo(), ENGASGAR = +new URLSearchParams(location.search).get('engasgar') || 0; let oferta = null, desde = 0;
+  casca.opcao('lugar', 'Praça em 2D', 'Pixel art, leve para qualquer aparelho', () => { anotado('jogo3d-2d', true); location.href = `${location.pathname}?2d=1`; });
+  function oferecer() {
+    if (oferta || Date.now() - (anotado(RECUSOU) || 0) < 7 * 864e5) return;
+    oferta = novo('div', 'oferta-2d', area); oferta.setAttribute('role', 'alertdialog'); novo('p', '', oferta, 'A praça está engasgando neste aparelho. Quer a praça em 2D, mais leve? A conversa continua.');
+    novo('button', 'chip principal', oferta, 'Quero a praça em 2D').addEventListener('click', () => { anotado('jogo3d-2d', true); location.href = `${location.pathname}?2d=1`; });
+    novo('button', 'chip', oferta, 'Agora não').addEventListener('click', () => { anotado(RECUSOU, Date.now()); oferta.remove(); });
+  }
   const quadro = (t, fita, segundo) => { // fita e segundo: só no vídeo (video.js)
     if (!FILME && !gravando && t - antes < 10) return; // tela de 120 Hz ou mais: metade dos quadros basta e poupa a bateria
     quadroFeito(); const bruto = t - antes, dt = Math.min(.1, bruto / 1000); antes = t;
+    if (ENGASGAR) for (const fim = performance.now() + ENGASGAR; performance.now() < fim;);
+    // montando o resto, ou nos primeiros segundos, não conta
+    if (!FILME && !gravando) { if (document.hidden || trabalhando || montandoDentro || vindo || (desde ||= t) + 8000 > t) travando(NaN); else if (travando(bruto, esgotado())) oferecer(); }
     // a cada 45 quadros: lento (< 38 fps) baixa a resolução até o normal da tela (1); daí para baixo, só se não der nem 28 fps, e nunca enquanto monta o resto.
     // Folgado por uns 10 s, sobe de volta
     if (!FILME && !gravando && !document.hidden && bruto < 500) {
@@ -963,7 +975,7 @@ export async function criarCidade(area, avancar = async () => {}) {
   if (FILME) {
     document.body.classList.add('filme');
     let relogio = 0;
-    Object.assign(filme, { THREE, livreCam, cine, eu, camera, controles, papo, largo, piso, PORTA, girar, passo: dt => { relogio += dt * 1000; quadro(relogio); }, perfil: p => eu.vestir(p) });
+    Object.assign(filme, { THREE, vida, gigantes: () => gigantes, cena, renderer, livre: passa, AREA, CORETO: elpidio, PORTA_IGREJA: PORTA, livreCam, cine, eu, camera, controles, papo, largo, piso, PORTA, girar, passo: dt => { relogio += dt * 1000; quadro(relogio); }, perfil: p => eu.vestir(p) });
     await trabalhar(); await baixarCorpos(); window.__filme = filme;
   } else {
     await avancar(.85, 'Ligando a luz…');

@@ -94,6 +94,8 @@ export function ritmo(media, { nitidez, minima, pode, ocupado }) {
   voltando = e; trocar(apagadas(e, pode), 1, pode); return true;
 }
 
+export const esgotado = () => ETAPAS.every((_, i) => !ligadas(i).length);
+
 let feitos = 0; export const quadroFeito = () => { feitos++; };
 
 export function painelDeMelhorias(doca) {

@@ -19,14 +19,15 @@ function ler() {
 function gastar(ms) { conta = { resta: Math.max(0, ler().resta - ms), visto: Date.now() }; try { localStorage.setItem(CHAVE, JSON.stringify(conta)); } catch { /* idem */ } return conta.resta; }
 const espera = () => { const c = ler(); return c.resta > 0 ? 0 : DESCANSO - (Date.now() - c.visto); }; // ms até poder de novo
 
+// desafio: outro jeito de liberar, onde não há aviãozinho (festa.js): { feito(), texto, icone, botao, ir() }
 // eu(): o passeio; bonecoes(): os bonecões, se estiverem na praça; livre(): dá para entrar agora; entrou() e saiu(): para a câmera; girar(): avisa os outros
-export function gigante(area, casca, { eu, bonecoes, livre, entrou, saiu, girar, irAoAviao }) {
+export function gigante(area, casca, { eu, bonecoes, livre, entrou, saiu, girar, irAoAviao, desafio }) {
   const novo = (tag, classe, pai, texto = '') => { const el = document.createElement(tag); el.className = classe; el.textContent = texto; if (tag === 'button') el.type = 'button'; pai.append(el); return el; };
   const caixa = novo('div', 'vista-projetor gigante-caixa', casca.aqui), relogio = novo('span', 'gigante-tempo', caixa), bGirar = novo('button', 'chip principal', caixa), bSair = novo('button', 'chip', caixa), bEntrar = novo('button', 'chip', caixa); caixa.hidden = true; relogio.setAttribute('role', 'timer'); relogio.title = 'Tempo que resta como bonecão';
   rotular(bGirar, 'girar', 'Girar'); rotular(bSair, 'pessoa', 'Voltar a ser você');
   const recado = novo('p', 'jogo-placar', casca.base); casca.aqui.before(recado); recado.setAttribute('role', 'status'); recado.hidden = true; let some = 0;
   const dizer = t => { recado.textContent = t; recado.hidden = false; clearTimeout(some); some = setTimeout(() => { recado.hidden = true; }, 6000); };
-  const liberado = () => completou() || !irAoAviao;
+  const liberado = () => (desafio ? desafio.feito() : completou() || !irAoAviao);
   let mexeu = 0, contado = 0, perto = null, escrito = ''; const aqui = { x: 0, z: 0 };
 
   function entrar(qual) {
@@ -50,8 +51,8 @@ export function gigante(area, casca, { eu, bonecoes, livre, entrou, saiu, girar,
   function listar() {
     folha.corpo.replaceChildren();
     if (!liberado()) {
-      novo('p', 'desafio-texto', folha.corpo, 'Para virar bonecão, complete o desafio das argolas: suba no aviãozinho, toque em Argolas e passe por todas. Não precisa ser rápido, só chegar até a última.');
-      const b = rotular(novo('button', 'chip principal', folha.corpo), 'ir', 'Ir para o aviãozinho'); b.addEventListener('click', () => { folha.mostrar(false); if (livre()) irAoAviao(); else dizer('Primeiro levante ou desça de onde você está.'); }); return;
+      novo('p', 'desafio-texto', folha.corpo, desafio?.texto || 'Para virar bonecão, complete o desafio das argolas: suba no aviãozinho, toque em Argolas e passe por todas. Não precisa ser rápido, só chegar até a última.');
+      const b = rotular(novo('button', 'chip principal', folha.corpo), desafio?.icone || 'ir', desafio?.botao || 'Ir para o aviãozinho'); b.addEventListener('click', () => { folha.mostrar(false); if (livre()) (desafio?.ir || irAoAviao)(); else dizer('Primeiro levante ou desça de onde você está.'); }); return;
     }
     const falta = espera(); novo('p', 'desafio-texto', folha.corpo, 'Você fica dois minutos como bonecão e depois descansa cinco.');
     for (const qual in QUEM) {

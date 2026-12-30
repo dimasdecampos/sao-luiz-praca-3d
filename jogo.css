@@ -419,3 +419,35 @@ button.linha:hover { background: var(--nevoa); }
   .camera-solta .doca { position: absolute; right: 10px; top: 66px; }
   .aqui .chip { min-height: 44px; }
 }
+
+/* a praça em 2D (mapa.js) e o aviso que a oferece */
+.oferta-2d { position: absolute; z-index: 20; left: 50%; top: 72px; transform: translateX(-50%); width: min(420px, calc(100% - 24px)); display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; padding: 14px; border-radius: 16px; background: #fff; color: var(--tinta); box-shadow: var(--alta); text-align: center; font-weight: 700; }
+.oferta-2d p { flex: 1 0 100%; margin: 0; }
+.vista.mapa { background: #241a30; }
+.vista.mapa canvas { width: 100%; height: 100%; image-rendering: pixelated; }
+.mapa-gente, .mapa-aviso { margin: 0; padding: 6px 12px; border-radius: 12px; background: rgba(16,24,42,.75); color: #fff; font-size: 14px; font-weight: 700; }
+.folha-video iframe { width: 100%; aspect-ratio: 16 / 9; border: 0; border-radius: 12px; background: #000; }
+.folha-ajuda a.chip { text-decoration: none; }
+.mapa-escolha, .mapa-nome input { width: 100%; min-width: 0; min-height: 44px; padding: 8px 12px; border: 1px solid var(--linha); border-radius: 12px; font: inherit; }
+.mapa-nome { display: flex; gap: 8px; }
+
+/* a cara de jogo antigo: papel creme, contorno escuro e cantos quase retos; sem vidro, que pesa em aparelho fraco */
+.vista.mapa { --vidro: #fff3d8; --vidro-cheio: #fff3d8; --fosco: none; --desfoque: none; --letra: #3a2036; --tinta: #3a2036; --suave: #7d5a68; --linha: #e4c99a; --nevoa: #fbe3b4; --azul: #c8432f; --azul-escuro: #a63322; --borda: 0 0 0 3px #3a2036, inset 0 -3px 0 #e9c98f, 0 6px 0 rgba(38,20,44,.35); --sombra: 0 0 0 2px #3a2036; --alta: var(--borda); }
+.vista.mapa :is(.doca, .folha, .chip, .redondo, .doca-item, .linha, .cartao, .vista-balao, .papo-fala, input, select) { border-radius: 4px; }
+.vista.mapa :is(.doca, .folha) { background: #fff3d8; backdrop-filter: none; box-shadow: var(--borda); }
+.vista.mapa .chip, .vista.mapa .redondo { box-shadow: 0 0 0 2px #3a2036, inset 0 -3px 0 rgba(58,32,54,.18); }
+.vista.mapa .chip:active, .vista.mapa .redondo:active { transform: translateY(2px); }
+.mapa-gente, .mapa-aviso { border-radius: 4px; background: #3a2036; color: #ffe9b8; box-shadow: 0 0 0 2px #1d0f22; }
+.mapa-moldura { position: absolute; inset: 0; pointer-events: none; z-index: 2; background: radial-gradient(ellipse at center, transparent 58%, rgba(28,12,40,.42)); }
+.na-capa > :is(.base, .vista-topo, .vista-nomes) { visibility: hidden; }
+.mapa-capa { position: absolute; inset: 0; z-index: 30; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 20px; overflow: auto; background: linear-gradient(rgba(40,16,54,.5), rgba(40,16,54,.12) 45%, rgba(40,16,54,.55)); text-align: center; }
+.mapa-capa h1 { margin: 0; display: grid; line-height: .95; color: #fff3d8; font-weight: 800; letter-spacing: -.01em; text-shadow: 0 3px 0 #3a2036, 3px 0 0 #3a2036, -3px 0 0 #3a2036, 0 -3px 0 #3a2036, 3px 3px 0 #3a2036, -3px 3px 0 #3a2036, 0 8px 0 #3a2036; }
+.mapa-capa h1 small { font-size: clamp(20px, 5vw, 34px); } .mapa-capa h1 span { font-size: clamp(46px, 12vw, 104px); color: #ffd23c; }
+.mapa-capa > p { margin: 0; padding: 4px 12px; background: #c8432f; color: #fff; font-weight: 800; box-shadow: 0 0 0 3px #3a2036; }
+.mapa-ficha { width: min(300px, 100%); display: grid; gap: 12px; padding: 16px; background: #fff3d8; color: #3a2036; border-radius: 4px; box-shadow: var(--borda); }
+.mapa-ficha input { min-height: 46px; padding: 8px 12px; border: 2px solid #3a2036; background: #fff; color: inherit; font: inherit; font-weight: 700; text-align: center; }
+.mapa-ficha .chip { min-height: 50px; font-size: 1.05rem; } .mapa-erro { margin: 0; color: #a63322; font-weight: 700; } .mapa-erro:empty { display: none; }
+.mapa-espelho { display: flex; align-items: center; justify-content: space-between; } .vista.mapa .mapa-espelho canvas { width: 96px; height: 138px; cursor: default; }
+/* as brincadeiras da praça em 2D (festa.js) */
+.vista.mapa :is(.jogo-placar, .gigante-tempo) { border-radius: 4px; background: #3a2036; color: #ffe9b8; box-shadow: 0 0 0 2px #1d0f22; }
+.caderno-linha i { flex: none; width: 24px; height: 24px; display: grid; place-items: center; background: #fff; border: 2px solid #3a2036; font-style: normal; font-weight: 800; color: #2f7d3a; } .caderno-linha.feita b { opacity: .65; text-decoration: line-through; }

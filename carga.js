@@ -22,6 +22,18 @@ export function rede() {
   if (c?.saveData || /2g/.test(c?.effectiveType || '') || (v && KB_BONECOS / v > 40)) return 'minima';
   return v && KB_BONECOS / v > 6 ? 'lenta' : 'rapida';
 }
+// O aparelho não dá conta mesmo? Junta 10 s de quadros: média abaixo de 20 por segundo, ou muitas travadas. Só vale com tudo o que
+// podia ser desligado já desligado (esgotado), a não ser que esteja abaixo de 10 por segundo
+export function engasgo() {
+  let soma = 0, n = 0, travadas = 0;
+  return (ms, esgotado) => {
+    if (!(ms < 3000)) { soma = n = travadas = 0; return false; } // a aba ficou escondida: começa de novo
+    soma += ms; n++; if (ms > 200) travadas++;
+    if (soma < 10000) return false;
+    const media = soma / n, ruim = media > 100 || (esgotado && (media > 50 || travadas >= 8));
+    soma = n = travadas = 0; return ruim;
+  };
+}
 // quantos dos arquivos da abertura já chegaram (0 a 1)
 export function chegou() {
   const quer = [...document.querySelectorAll('link[rel=modulepreload], link[rel=preload]')].map(l => l.href), tem = new Set(performance.getEntriesByType('resource').filter(e => e.responseEnd).map(e => e.name));

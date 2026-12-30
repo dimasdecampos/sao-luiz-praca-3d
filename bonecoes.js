@@ -195,7 +195,8 @@ function joaoPaulino() {
 // por onde os bonecões cabem: grade de meio metro na praça, com folga para a roda do pano, só o que se alcança a partir do anel
 const CEL = .5, FOLGA = .75, METADE = 34;
 // (montado aos poucos, um pedaço por quadro, para não travar a abertura no celular)
-function* terreno(centro, chao, naPraca, [ix, iz]) {
+// pronta: a grade já feita (cabemEm), para quem não tem a praça montada (mapa.js)
+function* terreno(centro, chao, naPraca, [ix, iz], pronta) {
   const n = METADE * 2 / CEL + 1, x0 = centro.x - METADE, z0 = centro.z - METADE, ok = new Uint8Array(n * n), cabe = [];
   const xz = c => [x0 + (c % n) * CEL, z0 + ((c / n) | 0) * CEL], cel = (x, z) => { const i = Math.round((x - x0) / CEL), k = Math.round((z - z0) / CEL); return i < 1 || k < 1 || i > n - 2 || k > n - 2 ? 0 : k * n + i; };
   const serve = (x, z) => {
@@ -204,7 +205,8 @@ function* terreno(centro, chao, naPraca, [ix, iz]) {
     for (let a = 0; a < 8; a++) { const px = x + Math.cos(a * Math.PI / 4) * FOLGA, pz = z + Math.sin(a * Math.PI / 4) * FOLGA; if (!livre(px, pz) || !(Math.abs(chao(px, pz) - h) < .3)) return false; }
     return true;
   };
-  for (let c = 0; c < n * n; c++) { if (serve(...xz(c))) ok[c] = 1; if (c % 6 === 5) yield null; }
+  if (pronta) for (let c = 0; c < n * n; c++) ok[c] = +pronta[c]; else for (let c = 0; c < n * n; c++) { if (serve(...xz(c))) ok[c] = 1; if (c % 6 === 5) yield null; }
+  if (pronta === '') return ok; // só a grade
   const VIZ = [1, -1, n, -n, n + 1, n - 1, -n + 1, -n - 1];
   const perto = (x, z) => { let m = 0, dm = Infinity; for (const c of cabe) { const [a, b] = xz(c), d = (a - x) ** 2 + (b - z) ** 2; if (d < dm) { dm = d; m = c; } } return m; };
   // de onde cada célula foi alcançada, saindo de c
@@ -228,6 +230,8 @@ function* terreno(centro, chao, naPraca, [ix, iz]) {
     },
   };
 }
+
+export function cabemEm(centro, chao, naPraca) { const g = terreno(centro, chao, naPraca, [0, 0], ''); let r; do r = g.next(); while (!r.done); return r.value.join(''); }
 
 // ---------- o passeio combinado: todos os aparelhos fazem a mesma conta com a hora do servidor, então veem os dois no mesmo lugar sem trocar
 // mensagens. O tempo é dividido em voltas de VOLTA segundos; o sorteio de cada uma sai do número dela. Em toda volta: juntos (o João Paulino
@@ -273,7 +277,7 @@ function onde(idas, t) {
 
 // centro: o meio do coreto; chao(x, z); naPraca(x, z); gente(): onde estão as pessoas, a primeira é o jogador; tapa(vx, vz): o jogador sai voando
 // relogio(): a hora de todos, em segundos
-export function bonecoes(cena, centro, { chao, naPraca, gente, tapa, relogio = () => horaCerta() / 1000 }) {
+export function bonecoes(cena, centro, { chao, naPraca, gente, tapa, relogio = () => horaCerta() / 1000, grade }) {
   const RODA = 2.2, VOLTAS = 2, ALCANCE = 2.5; // segundos e voltas de uma rodada; até onde a mão chega
   const volta = a => Math.atan2(Math.sin(a), Math.cos(a));
   const par = [{ ...mariaAngu(), fase: 0 }, { ...joaoPaulino(), fase: 1.7 }], [maria, joao] = par;
@@ -287,7 +291,7 @@ export function bonecoes(cena, centro, { chao, naPraca, gente, tapa, relogio = (
   const planos = new Map(); let mapa = null, posto = false, obra = null, fazendo = -1, T = NaN, vez = '', lado = 0, trilha = [];
   function trabalhar() {
     if (!obra) {
-      if (!mapa) obra = terreno(centro, chao, naPraca, [centro.x + Math.cos(2.2) * ANEL, centro.z + Math.sin(2.2) * ANEL]);
+      if (!mapa) obra = terreno(centro, chao, naPraca, [centro.x + Math.cos(2.2) * ANEL, centro.z + Math.sin(2.2) * ANEL], grade);
       else {
         const n = Math.floor(T / VOLTA), falta = !planos.has(n) ? n : T - n * VOLTA > VOLTA - 60 && !planos.has(n + 1) ? n + 1 : null; if (falta === null) return;
         obra = planejar(mapa, falta); fazendo = falta;
@@ -395,7 +399,8 @@ export function bonecoes(cena, centro, { chao, naPraca, gente, tapa, relogio = (
     }
   };
   const acha = qual => (qual === 'maria' ? maria : joao), pronta = b => !b.roda && b.calma <= 0 && b.muda >= MUDA;
-  return { quadro, altos: { joao: 4.2, maria: 3.95 }, lugar: qual => (acha(qual).raiz.visible ? acha(qual).visto : null), pronto: qual => pronta(acha(qual)),
+  return { quadro, pose: qual => { const b = acha(qual); return { rumo: b.raiz.rotation.y, abre: b.abre, fase: b.fase, tam: b.raiz.scale.x }; }, // para quem desenha de outro jeito (mapa.js)
+    altos: { joao: 4.2, maria: 3.95 }, lugar: qual => (acha(qual).raiz.visible ? acha(qual).visto : null), pronto: qual => pronta(acha(qual)),
     // a pessoa que está dentro mandou girar; pelaRede: o aviso de outra pessoa, que já esperou o respiro lá
     girar(qual, pelaRede) { const b = acha(qual); if (!b.dono || (pelaRede ? b.roda > 0 : !pronta(b))) return false; rodar(b); b.calma = RODA + .7; return true; },
     outros: par.map(b => ({ grupo: b.raiz, depois: () => b.pos.copy(b.raiz.position) })), onde: par.map(b => b.visto), get vez() { return vez; } };
