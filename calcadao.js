@@ -21,7 +21,7 @@ const vao = larg => ({ larg });
 // ---------- do lado do Encanto Bar, da Domingues de Castro para a praça ----------
 const LADO_A = [
   vao(1.6), // o portão branco
-  terrea(6.3, '#e4f0d8', '#f6f4ea', '#c2b394', 'OPJ', { H: 4.2, barra: 1.1, tijolinhos: '#a2937a', portas: '#f1e2ae', madeira: '#fbfaf4', cunhal: '#ef7a4a', faixas: ['#ef7a4a', '#e4f0d8', '#ef7a4a'], frontao: { h: .95, cor: '#e4f0d8', capa: '#ef7a4a' }, toldos: [[0, 0, '#b9b4a6', 'DOCERIA DOCE RECANTO', '#2c2a28']], corpo: 17, telha: { tipo: 'palha', borda: '#efece2', caiada: .34 } }),
+  terrea(6.3, '#e4f0d8', '#f6f4ea', '#c2b394', 'OPJ', { H: 4.2, barra: 1.1, tijolinhos: '#b3a79c', portas: '#f4f1e8', madeira: '#fbfaf4', cunhal: '#e4f0d8', faixas: ['#e4f0d8', '#e4f0d8', '#d6e6c6'], frontao: { h: 1.15, cor: '#e4f0d8', capa: '#ef7a4a' }, toldos: [[0, 0, '#b9b4a6', 'DOCERIA DOCE RECANTO', '#2c2a28']], corpo: 17, telha: { tipo: 'palha', borda: '#efece2', caiada: .34 } }),
   terrea(9, '#eef0dd', '#f7f6f0', '#c6b58e', 'PJPJ', { H: 4.3, barra: 1.25, tijolinhos: '#a49472', portas: '#fbfaf6', filete: '#d8d8d0', madeira: '#6f9a78', cunhal: '#eef0dd', faixas: ['#cfd8b4', '#eef0dd', '#dfe3c8'], corpo: 9.5, telha: { tipo: 'palha' }, puxados: [{ x: -1.6, L: 5.6, z: 9.5, D: 7.5, H: 3.6, telha: 'barro' }, { x: 2.7, L: 3.4, z: 9.5, D: 6.5, H: 3.4, telha: 'laranja', fundos: true }] }),
   terrea(4.8, '#f4f4f1', '#e6e6e1', '#dedfda', 'P', { H: 5.6, plano: true, vaoAlto: 2.9, portas: '#8d9092', filete: '#c9cccd', cunhal: '#f4f4f1', faixas: ['#e6e6e1', '#f4f4f1', '#e6e6e1'], frontao: { h: .3, cor: '#f4f4f1', capa: '#e2e2dc' }, corpo: 17, laje: '#dcdad2' }), // a parte baixa do prédio do Banco do Brasil
   terrea(10.6, '#f4f4f1', '#e6e6e1', '#dedfda', 'OOO', { H: 5.6, vaoAlto: 2.9, portas: '#4a4e50', cunhal: '#e9e9e4', faixas: ['#e6e6e1', '#f4f4f1', '#e6e6e1'], corpo: 20, telha: { tipo: 'escura', fundos: true, borda: '#efeee8' } }),
@@ -54,7 +54,7 @@ const EMBAIXO = [
   terrea(5.4, '#f3d03c', '#6a3a24', '#d9b22e', 'OP', { H: 4, portas: '#4a2a1c', cunhal: '#f3d03c', faixas: ['#6a3a24', '#f3d03c', '#dcb82e'], corpo: 9, telha: { tipo: 'velha' } }),
   terrea(4.6, '#c23a38', '#8a2422', '#8a2422', 'O.', { H: 3.8, portas: '#5a1c1a', cunhal: '#c23a38', faixas: ['#f4efe6', '#c23a38', '#a8302e'], toldos: [[0, 1, '#a81f26', 'SR. PASTEL', '#ffd94a']], corpo: 9, telha: { tipo: 'palha' } }),
 ];
-vistasDoAlto(FUNDOS, 'bvC.b');
+vistasDoAlto(FUNDOS, 'bvC.b', 0); // os fundos, em quintais.js
 
 const JERIVAS = [[24.6, 8.2], [40.5, 7.4], [56.4, 8], [73.4, 7.6], [90.4, 8.4]]; // os do meio da rua, cada um com os bancos em volta: [s, altura do tronco]
 const ARVORES = [[21.6, 9, 2.3, 5, 'densa'], [21.8, 14.6, 2.1, 4.6, 'rala'], [22.4, 19, 2, 4.4, 'rala'], [43.6, 8.2, 2.2, 4.8, 'densa'], [44, 13, 2.5, 5.2, 'densa'], [43.4, 18, 2.3, 4.8, 'densa']]; // na pracinha: s, metros a partir do meio da rua, copa, altura
@@ -85,7 +85,7 @@ export function* calcadao({ onde, rua, aniso, celular, sol, rumoSol }) {
   // ---------- o chão: um piso só, de fachada a fachada, com o desenho amarelo da pracinha ----------
   const { s0, s1, w0, w1 } = FOLHA_M, e = celular ? 8 : 14, tela = document.createElement('canvas'); tela.width = Math.round((s1 - s0) * e); tela.height = Math.round((w1 - w0) * e);
   const g = tela.getContext('2d'), r = sorteio(311), ret = (a, b, c, d, q) => { g.fillStyle = q; g.fillRect(a, c, b - a, d - c); }; g.setTransform(e, 0, 0, e, -s0 * e, -w0 * e); // x é s; y, metros a partir do meio da rua
-  ret(s0, s1, w0, w1, '#94a06c'); const P0 = NORTE_P - .2, P1 = SUL_P + .2, PW = 22.6;
+  ret(s0, s1, w0, w1, '#9a9387'); const P0 = NORTE_P - .2, P1 = SUL_P + .2, PW = 22.6;
   ret(s0, s1, -4.9, 4.9, '#9c968c'); ret(P0, P1, 0, PW, '#9c968c');
   { // o que se vê do alto: só um filete em volta da pracinha, sem guia; dentro, o losango amarelo do coretinho e as faixas que saem dele
     const cs = CORETINHO.s, cw = CORETINHO.t - eixoM(cs); g.strokeStyle = '#c4bdae'; g.lineWidth = .22; g.strokeRect(NORTE_P + 1.4, 4.7, SUL_P - NORTE_P - 2.8, 15.6);
@@ -115,6 +115,12 @@ export function* calcadao({ onde, rua, aniso, celular, sol, rumoSol }) {
   // ---------- o que cada fachada tem de seu ----------
   const deA = i => { const k = LADO_A.slice(0, i).reduce((q, c) => q + c.larg, 0); return A0 - k - LADO_A[i].larg / 2; }, texto = (t, fundo, tinta, fonte) => (k, w, h) => { if (fundo) { k.fillStyle = fundo; k.fillRect(0, 0, w, h); } k.fillStyle = tinta; k.textAlign = 'center'; k.textBaseline = 'middle'; k.font = fonte.replace('{}', h * .66); k.fillText(t, w / 2, h * .54, w - .16); };
   { // o portão branco, entre a Casa Santo Antônio e a doceria
+    { // a doceria (foto do usuário, 31/12/2026): a parede do lado verde, com a beirada laranja que desce em curva, e o painel laranja no alto da frente
+      const c = LADO_A[1], sL = A0 - 1.6 + .04, tF = ladoA(sL), y = chao(...emBarao(sL, tF)), f = new THREE.Shape(), alto = 5.45, baixo = 4.25; f.moveTo(0, 0); f.lineTo(0, alto); f.lineTo(.55, alto); f.quadraticCurveTo(.75, baixo + .1, 2, baixo); f.lineTo(9, baixo); f.lineTo(9, 0);
+      const lado = por(new THREE.ExtrudeGeometry(f, { depth: .1, bevelEnabled: false, curveSegments: 10 }), '#9ccb45', sL, tF, y); lado.rotation.y = giro + Math.PI; caixa(.14, .95, 9, '#3f6b4a', sL + .02, tF - 4.5);
+      const borda = [[0, alto], [.55, alto], [.62, alto - .45], [.85, baixo + .4], [1.3, baixo + .12], [2, baixo], [9, baixo]]; for (let i = 1; i < borda.length; i++) { const [a, b] = borda[i - 1], [q, r3] = borda[i], l = Math.hypot(q - a, r3 - b), o = por(new THREE.BoxGeometry(l + .06, .13, .26), '#ef7a4a', sL + .02, tF - (a + q) / 2, y + (b + r3) / 2 + .03); o.rotation.set(0, giro + Math.PI, 0); o.rotateZ(Math.atan2(r3 - b, q - a)); }
+      const sF = deA(1), tP = ladoA(sF) + .08; for (const [ds, h, w, y0] of [[0, .16, c.larg - .9, 4.42], [0, .16, c.larg - .9, 5.02], [-(c.larg - 1.06) / 2, .76, .16, 4.42], [(c.larg - 1.06) / 2, .76, .16, 4.42]]) caixa(w, h, .1, '#ef7a4a', sF + ds, tP, y0);
+    }
     const s = deA(0), t = ladoA(s); for (let i = 0; i <= 10; i++) caixa(.035, 2.3, .035, '#f4f3ec', s - .7 + i * .14, t - .1, .05); for (const y of [.15, 1.2, 2.3]) caixa(1.5, .05, .05, '#f4f3ec', s, t - .1, y); caixa(1.6, 3.2, .2, '#8fbf3f', s, t - 7);
   }
   { // o Banco do Brasil: o frontão curvo em degraus, as janelinhas gradeadas no alto, as pilastras, o totem e a placa
@@ -126,7 +132,7 @@ export function* calcadao({ onde, rua, aniso, celular, sol, rumoSol }) {
     quadro(s + 4.35, t + .22, 1.3, 2.2, .3, Math.PI / 2, texto('Autoatendimento', null, '#2a2a2a', '700 {}px Arial, sans-serif')).rotation.set(0, giro + Math.PI / 2, Math.PI / 2, 'YXZ');
   }
   { // o toldo do lado da Casa Santo Antônio (a casa está em domingues.js)
-    const s = 92.2, t = 61.42; const o = caixa(3, .06, 1.2, '#e9e6da', s, t + .6, 2.95); o.rotation.z = -.3; caixa(3, .34, .05, '#e9e6da', s, t + 1.18, 2.5); quadro(s, t + 1.22, 2.67, 2.9, .3, Math.PI / 2, texto('CASA SANTO ANTÔNIO', '#e9e6da', '#4a4a48', '700 {}px Arial, sans-serif'));
+    const s = 91.1, t = 61.42; const o = caixa(3, .06, 1.2, '#e9e6da', s, t + .6, 2.95); o.rotation.z = -.3; caixa(3, .34, .05, '#e9e6da', s, t + 1.18, 2.5); quadro(s, t + 1.22, 2.67, 2.9, .3, Math.PI / 2, texto('CASA SANTO ANTÔNIO', '#e9e6da', '#4a4a48', '700 {}px Arial, sans-serif'));
   }
   { // a casa azul: a platibanda em dois degraus com as listras, o cobogó, a grade e o zigue-zague amarelo e preto embaixo
     const s = NORTE_P + .3 + (6.6 + 3.6 + 5 + 3.1) * (SUL_P - NORTE_P - .5) / larg(FUNDOS), t = FUNDO; for (const [ds, w, h] of [[-1.55, 3.1, 1.5], [1.55, 3.1, 2.3]]) { caixa(w, h, .3, '#93c7e8', s + ds, t + .1, 3.6); for (let k = .25; k < h; k += .42) caixa(w + .02, .16, .36, '#2f6f9c', s + ds, t + .1, 3.6 + k); }

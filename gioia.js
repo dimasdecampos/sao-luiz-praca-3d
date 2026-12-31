@@ -93,7 +93,7 @@ export function* gioia({ onde, rua, aniso, celular }) {
 
   // ---------- o chão da rua ----------
   const { s0, s1, w: W } = FOLHA_G, [tela, g] = desenho(FOLHA_G), M = MEIA_G;
-  ret(g, s0, s1, -W, W, '#94a06c'); for (let i = 0; i < 900; i++) { g.fillStyle = ['rgba(110,134,70,.35)', 'rgba(160,150,104,.3)', 'rgba(126,146,80,.35)'][i % 3]; g.beginPath(); g.ellipse(s0 + r() * (s1 - s0), (r() * 2 - 1) * W, .6 + r() * 2.4, .5 + r() * 1.4, r() * 3, 0, 7); g.fill(); }
+  ret(g, s0, s1, -W, W, '#94a06c'); for (let i = 0; i < 900; i++) { g.fillStyle = ['rgba(110,134,70,.35)', 'rgba(160,150,104,.3)', 'rgba(126,146,80,.35)'][i % 3]; g.beginPath(); g.ellipse(s0 + r() * (s1 - s0), (r() * 2 - 1) * W, .6 + r() * 2.4, .5 + r() * 1.4, r() * 3, 0, 7); g.fill(); } ret(g, 4, s1, -W, 0, '#9c9488'); // o miolo do lado da pracinha, cimento (quintais.js)
   const CALCADAS = [[s0, s1, -LADO - .9, LADO + .9], [TRAVESSA[0] - 8, TRAVESSA[1] + 1.6, -W, 0], [FLORESTA[0] - 1, FLORESTA[1] + 1, 0, W]];
   for (const [a, b, c, d] of CALCADAS) ret(g, a, b, c, d, '#b8b2a6'); for (const c of CALCADAS) sujar(g, c);
   for (const [f, q] of [[.1, '#77736d'], [-.25, '#8f8b84']]) { ret(g, TRAVESSA[0] - f, TRAVESSA[1] + f, -W, 0, q); ret(g, FLORESTA[0] - f, FLORESTA[1] + f, 0, W, f > 0 ? q : '#8b8377'); ret(g, s0, s1, -M - f, M + f, q); }

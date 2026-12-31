@@ -12,7 +12,7 @@ import { assentar, planta, sorteio } from './tempo.js';
 import { emBarao, O, U, R, CRUZA, MEIA_C, GIOIA, MEIA_G, FOLHA_D, SUL, NORTE, eixoM } from './barao.js';
 
 const vao = larg => ({ larg });
-const VERDE = '#8cc63f', LARANJA = '#f0803a';
+const VERDE = '#93bd4e', LARANJA = '#f0803a';
 // ---------- o lado de lá (sul), de quem olha as fachadas de frente: dos quatro cantos para o rio ----------
 const DE_SUL = [
   terrea(7.9, '#f8f5ee', '#1f4596', '#c98f1e', 'JJJ', { H: 6.3, arco: true, barra: 1.75, peitoril: 2.4, vaoAlto: 4.7, madeira: '#fbfaf6', realce: '#e6a92e', cunhal: '#f8f5ee', faixas: ['#1f3f8c', '#1f3f8c', '#e6a92e'], beiral: '#1f3f8c', lateral: 'JJJJ', gasto: .4, corpo: 13, telha: { tipo: 'clara', esq: true } }),
@@ -52,7 +52,7 @@ const DE_NORTE = [
   terrea(1.9, '#4a90dc', '#3a78c4', '#a8694c', 'P', { H: 3.1, vaoAlto: 2.5, tijolinhos: '#8a5038', portas: '#26364e', cunhal: '#4a90dc', faixas: ['#4a90dc', '#4a90dc', '#3a78c4'], frontao: { h: .1, topo: 'telhas', capa: '#8a9a94' }, corpo: 7, telha: { tipo: 'laranja' } }),
   terrea(4.4, '#4a90dc', '#8a9a94', '#a8694c', '.J.', { H: 3.7, tijolinhos: '#8a5038', barra: 1.1, madeira: '#fbfcfd', cunhal: '#8a9a94', faixas: ['#8a9a94', '#4a90dc', '#4a90dc'], frontao: { h: 1.25, topo: 'telhas', capa: '#8a9a94' }, corpo: 12, telha: { tipo: 'laranja' } }), // 57
   terrea(3.9, VERDE, VERDE, '#2f7d3e', 'O', { H: 3.7, plano: true, cunhal: VERDE, faixas: [VERDE, VERDE, '#7fb838'], toldos: [[0, 0, '#1f9560', 'JORNAIS E REVISTAS', '#ffffff']], corpo: 10 }),
-  sobrado(20.7, VERDE, LARANJA, '#2f7d3e', 'JJPPJ..', 'VVVVVVV', { alto: .82, gasto: .4, folha: '#f3f2ec', portas: '#f6f5f0', ripas: '#c9c8c0', madeira: '#f3f2ec', cunhal: LARANJA, faixas: [LARANJA, LARANJA, VERDE], beiral: LARANJA, cano: '#f1f0ea', toldos: [[2, 2, '#f1efe8']], lateralDireita: 'OV', aoLado: { cima: 'VV' }, corpo: 8, telha: { tipo: 'laranja', dir: true } }), // Moça Bonita e Casa Santo Antônio
+  sobrado(20.7, VERDE, LARANJA, '#2f7d3e', 'JJPPJ..', 'VVVVVVV', { alto: .82, gasto: .4, folha: '#f3f2ec', portas: '#f6f5f0', ripas: '#c9c8c0', madeira: '#f3f2ec', cunhal: LARANJA, faixas: [LARANJA, LARANJA, VERDE], beiral: LARANJA, cano: '#f1f0ea', toldos: [[2, 2, '#f1efe8']], lateralDireita: 'O', aoLado: { emCima: 'VV', barrado: '#3f6b4a', vaoAlto: 2.75, larguraVao: 2.5, toldos: null }, corpo: 8, telha: { tipo: 'laranja', dir: true } }), // Moça Bonita e Casa Santo Antônio
   vao(7), // o calçadão
   terrea(5.6, '#2f5f96', '#7a4a34', '#bf7a52', 'UA', { H: 4.3, barra: 1.35, tijolinhos: '#e0b08c', folha: '#5f2f26', portas: '#5f2f26', filete: '#74402f', cunhal: '#bf7a52', faixas: ['#23483c', '#8a4a30', '#2f5f96'], beiral: '#23483c', lateral: 'PVPVPV', corpo: 16, telha: { tipo: 'escura', esq: true } }), // Calçadaluzense
   sobrado(10.2, '#ccd0dc', '#e8e4da', '#ece6da', '..P.', 'VVVV', { alto: .86, barra: 3, folha: '#e4e6ea', ripas: '#aab0ba', portas: '#33302e', cunhal: '#ccd0dc', faixas: ['#6a7488', '#ccd0dc', '#bcc2d0'], corpo: 14, telha: { tipo: 'velha' } }), // Cantinho dos Amigos
@@ -68,7 +68,7 @@ const DE_NORTE = [
 const PADARIA = [terrea(11, '#f7f1e4', '#2f8f4a', '#c23f86', 'POOP', { H: 4.8, portas: '#6fc08c', filete: '#58ab78', barra: 1.35, cunhal: '#f7f1e4', faixas: ['#7cc08c', '#7cc08c', '#f7f1e4'], beiral: '#6fb880', lateral: '.JPJAPP', arco: true, gasto: .4, corpo: 20.9, telha: { tipo: 'velha', esq: true } }), terrea(8, '#f1ece2', '#a8453c', '#a8453c', 'JPJ', { corpo: 12, telha: { tipo: 'laranja' } })];
 const DEPOSITO = [terrea(7, '#2f78c8', '#f1f1ec', '#2a68b0', 'PJP', { portas: '#f1f1ec', corpo: 12, telha: { tipo: 'velha' } }), terrea(12, '#f6f3ec', '#eab044', '#b9ab94', 'PPPO', { H: 4.8, barra: 1.2, portas: '#f0c878', filete: '#f8e0ac', cunhal: '#f6f3ec', faixas: ['#eab044', '#f6f3ec', '#e6dfd0'], beiral: '#eab044', lateralDireita: 'OPPJP', corpo: 14, telha: { tipo: 'laranja', dir: true } })];
 
-vistasDoAlto(DE_SUL, 'vvLvvCCMBBBbCeCBcLCBbbbCCCC'); vistasDoAlto(DE_NORTE.slice(0, 7), 'vbb.s', 9); vistasDoAlto(DE_NORTE.slice(7), 'epLvLL.BB', 0); vistasDoAlto(PADARIA, 'sB', 0); vistasDoAlto(DEPOSITO, 'Cv', 9);
+vistasDoAlto(DE_SUL, 'vvLvvCCMBBBbCeCBcLCBbbbCCCC'); vistasDoAlto(DE_NORTE.slice(0, 7), 'epp.s', 0) /* os fundos, em quintais.js; atrás do sobrado verde vinha um puxado em cima da doceria do calçadão */; vistasDoAlto(DE_NORTE.slice(7), 'epLvLL.BB', 0); vistasDoAlto(PADARIA, 'sB', 0); vistasDoAlto(DEPOSITO, 'Cv', 9);
 const A_GIOIA = [GIOIA - MEIA_G - 1.6, GIOIA + MEIA_G + 1.6]; // as esquinas: 133 e 142,8
 const LUZES = [[-1, 14.3], [1, 25.2], [-1, 27.2], [1, 37.4], [-1, 36], [-1, 48.1], [1, 50.4], [-1, 54.4], [1, 60.8], [-1, 69], [1, 74.6], [-1, 80.1], [1, 84.8], [-1, 90], [1, 95.6], [-1, 99.3], [1, 108.3], [-1, 109], [-1, 114.2], [1, 122.8], [-1, 125.1], [1, 132.5], [-1, 143.6], [1, 143.4]]; // lanternas nas fachadas: [lado (1: norte), t]
 export function luzesDaDomingues({ chao }) {
@@ -90,7 +90,7 @@ export function* domingues({ onde, rua, aniso, celular }) {
   // ---------- o chão ----------
   const { s0, s1, t0, t1 } = FOLHA_D, S = s1 - s0, T = t1 - t0, e = celular ? 8 : 14, tela = document.createElement('canvas'); tela.width = Math.round(S * e); tela.height = Math.round(T * e);
   const g = tela.getContext('2d'), r = sorteio(141), ret = (a, b, c, d, q) => { g.fillStyle = q; g.fillRect(a, c, b - a, d - c); }; g.setTransform(e, 0, 0, e, -s0 * e, -t0 * e);
-  ret(s0, s1, t0, t1, '#94a06c'); for (let i = 0; i < 900; i++) { g.fillStyle = ['rgba(110,134,70,.35)', 'rgba(160,150,104,.3)', 'rgba(126,146,80,.35)'][i % 3]; g.beginPath(); g.ellipse(s0 + r() * S, t0 + r() * T, .6 + r() * 2.4, .5 + r() * 1.4, r() * 3, 0, 7); g.fill(); }
+  ret(s0, s1, t0, t1, '#94a06c'); for (let i = 0; i < 900; i++) { g.fillStyle = ['rgba(110,134,70,.35)', 'rgba(160,150,104,.3)', 'rgba(126,146,80,.35)'][i % 3]; g.beginPath(); g.ellipse(s0 + r() * S, t0 + r() * T, .6 + r() * 2.4, .5 + r() * 1.4, r() * 3, 0, 7); g.fill(); } ret(s0, NORTE, 8, 130, '#9a9387'); /* o miolo dos quarteirões, cimento (quintais.js) */
   const [ga, gb] = A_GIOIA, LEITO = [[CRUZA - MEIA_C, CRUZA + MEIA_C, t0, t1], [s0, s1, GIOIA - MEIA_G, GIOIA + MEIA_G]];
   const CALCADAS = [[NORTE - 1.4, SUL + 1.5, t0, t1], [s0, s1, ga - 1, gb + 1], [s0, NORTE, 61, 70]];
   for (const [a, b, c, d] of CALCADAS) ret(a, b, c, d, '#b8b2a6');
@@ -168,7 +168,6 @@ export function* domingues({ onde, rua, aniso, celular }) {
   }
   // o sobrado verde e o que há perto do calçadão
   quadro(1, 45.9, 3.52, 2.1, .62, (k, W, H) => { k.scale(W / 2.6, H / .8); ((k, w, h) => { k.fillStyle = '#fbfbf6'; k.beginPath(); k.arc(.42, h / 2, .34, 0, 7); k.fill(); k.fillStyle = '#7fb838'; k.font = '700 .3px Arial'; k.textAlign = 'center'; k.textBaseline = 'middle'; k.fillText('mb', .42, h / 2); k.fillStyle = '#fbfbf6'; k.font = '400 .42px "Trebuchet MS", sans-serif'; k.textAlign = 'left'; k.fillText('moça', .9, .2); k.fillText('bonita', 1.1, .58); })(k, 2.6, .8); }, .08);
-  { const s = NORTE - 2.2, t = 62 + .06; placa(1, t, 3.5, 3.4, .42, 'CASA SANTO ANTÔNIO', '#eef0ea', '#3a5a3a', '700 {}px Georgia, serif', null, .2, Math.PI / 2, s); caixa(3.6, .1, .8, '#eceee6', s, 62.4, 3.72); }
   placa(1, 71.6, 3.5, 1.5, .5, ['RESTAURANTE', 'CALÇADALUZENSE'], '#5a3a2c', '#f1ead8'); placa(1, 80.2, 3.35, 1.7, .6, ['CANTINHO DOS', 'AMIGOS'], '#6b2f26', '#f4ead8'); caixa(1.1, .22, 5.6, '#e6e4dc', NORTE + .5, 81.8, 3.75); caixa(1.14, .1, 5.7, '#7a8498', NORTE + .5, 81.8, 3.95);
   placa(1, 94.6, 3.6, 1.3, .55, ['CONVENIÊNCIA'], '#23423a', '#e8b04a'); placa(1, 99, 4.02, .8, .34, '1938', null, '#f8f6ee', '700 {}px Georgia, serif', (k, W, H) => { k.fillStyle = '#a5a9c4'; k.fillRect(0, 0, W, H); }, .06); placa(1, 100.3, 3.4, .7, .8, ['EMPÓRIO', 'CAFÉ'], '#5a3a26', '#f1dca8');
   { // a loja cor de tijolo: a varanda de cobogó em cima da calçada e o andar recuado

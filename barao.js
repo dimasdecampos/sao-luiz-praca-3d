@@ -85,7 +85,7 @@ const DE_OESTE = [ // da Domingues de Castro para a praça
   vao(1.5), // a grade
   vao(8), // a obra parada, com o tapume de zinco
 ];
-vistasDoAlto(DE_LESTE, 'BeBBCLLBcCVV'); vistasDoAlto(DE_OESTE, 'LLCCECBEBBLL', 11);
+vistasDoAlto(DE_LESTE, 'BeBBCLLBcCVV', 0); /* os fundos deste lado estão em quintais.js */ vistasDoAlto(DE_OESTE, 'LLCCECBEBBLL', 11);
 const NA_PAREDE = [[34, 1], [45, 1], [58, 1], [72, 1], [88, 1], [30, -1], [56, -1], [66, -1], [84, -1]]; // lanternas nas fachadas: [s, lado]
 export function luzesDaBarao({ chao }) {
   const lampioes = [], pontos = [], por = ([x, z], alto, r, f, tam) => { lampioes.push({ x, z, r, f }); pontos.push({ x, y: chao(x, z) + alto, z, tam }); };
@@ -106,7 +106,7 @@ export function* barao({ onde, rua, aniso, celular, sol, rumoSol }) {
   const { s0, s1, t0, t1 } = FOLHA, S = s1 - s0, T = t1 - t0, e = celular ? 8 : 14, tela = document.createElement('canvas'); tela.width = Math.round(S * e); tela.height = Math.round(T * e);
   const g = tela.getContext('2d'), r = sorteio(77), ret = (a, b, c, d, q) => { g.fillStyle = q; g.fillRect(a, c, b - a, d - c); }; g.setTransform(e, 0, 0, e, -s0 * e, -t0 * e); // em metros: x é s, y é t
   ret(s0, s1, t0, t1, '#94a06c'); // os quintais
-  for (let i = 0; i < 700; i++) { g.fillStyle = ['rgba(110,134,70,.35)', 'rgba(160,150,104,.3)', 'rgba(126,146,80,.35)'][i % 3]; g.beginPath(); g.ellipse(s0 + r() * S, t0 + r() * T, .6 + r() * 2.4, .5 + r() * 1.4, r() * 3, 0, 7); g.fill(); }
+  for (let i = 0; i < 700; i++) { g.fillStyle = ['rgba(110,134,70,.35)', 'rgba(160,150,104,.3)', 'rgba(126,146,80,.35)'][i % 3]; g.beginPath(); g.ellipse(s0 + r() * S, t0 + r() * T, .6 + r() * 2.4, .5 + r() * 1.4, r() * 3, 0, 7); g.fill(); } ret(s0, 97, 7, t1, '#9a9387'); // do lado do calçadão, cimento (quintais.js)
   ret(s0, 97, -7, 8, '#b8b2a6'); ret(93, SUL + 1.5, t0, t1, '#b8b2a6'); // as calçadas
   for (const [a, b, c, d] of [[s0, 97, -7, -MEIA], [s0, 97, MEIA, 8], [93, 96, t0, t1], [102.8, SUL + 1, t0, t1]]) for (let i = 0; i < (b - a) * (d - c) * 1.2; i++) { g.fillStyle = r() < .5 ? 'rgba(80,74,64,.1)' : 'rgba(235,228,212,.12)'; g.beginPath(); g.arc(a + r() * (b - a), c + r() * (d - c), .15 + r() * .35, 0, 7); g.fill(); }
   const leito = (f, q) => { ret(s0, CRUZA, -MEIA - f, MEIA + f, q); ret(CRUZA - MEIA_C - f, CRUZA + MEIA_C + f, t0, t1, q); }; leito(.1, '#77736d'); leito(-.25, '#8f8b84');

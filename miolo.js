@@ -6,6 +6,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { telhado } from './casario.js';
 import { materialDeTelha } from './telhados.js';
 import { retangulo, dentro } from './entorno.js';
+import { telhadosDoAlto, arvoresDoAlto, naQuadraDoAlto, chaoDosQuintais } from './quintais.js';
 
 const RAIO = 178, CELA = .5; // até onde vai (metros do coreto); lado do quadradinho do mapa do que já está ocupado
 const CORES = ['#f4f0e6', '#f4f0e6', '#ece5d6', '#e9dcc0', '#efe3c4', '#dfe5dc', '#e6d2c2', '#d9d6cd'];
@@ -30,7 +31,8 @@ function copa() {
 // quintal(x, z): se ali pode haver quintal (2: mesmo longe das casas daqui); perto(x, z): aquém do fundo embaçado. O que fica além vai para `longe` (fundo.js).
 // Devolve { casas: [{ x, z, r }], quintais: [{ x, z, r }] }
 // Vai aos poucos: cada yield é um ponto onde dá para parar e desenhar um quadro (cidade.js)
-export function* miolo({ cena, casas, sup, centro, prontas, livre, quintal, perto, longe }) {
+export function* miolo({ cena, casas, sup, centro, prontas, livre: livreFora, quintal, perto: pertoFora, longe }) {
+  const livre = (x, z) => !naQuadraDoAlto(x, z) && livreFora(x, z), perto = (x, z) => naQuadraDoAlto(x, z) || pertoFora(x, z); // nos quarteirões lidos do alto (quintais.js) entra só o que está lá
   let s = 1931; const sorte = () => (s = (s * 16807) % 2147483647) / 2147483647;
   const N = Math.ceil((RAIO + 15) * 2 / CELA), x0 = centro.x - RAIO - 15, z0 = centro.z - RAIO - 15, mapa = new Uint8Array(N * N);
   const cela = (x, z) => { const i = Math.floor((x - x0) / CELA), k = Math.floor((z - z0) / CELA); return i < 0 || k < 0 || i >= N || k >= N ? -1 : k * N + i; };
@@ -52,7 +54,7 @@ export function* miolo({ cena, casas, sup, centro, prontas, livre, quintal, pert
   const vago = (x, z) => { const c = cela(x, z); return c >= 0 && !mapa[c]; };
   // os pontos de um retângulo, de metro em metro
   const pontos = (r, f) => { const l = [], nu = Math.max(2, Math.round(r.L)), nv = Math.max(2, Math.round(r.D)); for (let i = 0; i <= nu; i++) for (let k = 0; k <= nv; k++) { const a = (i / nu - .5) * (r.L + f), b = (k / nv - .5) * (r.D + f); l.push([r.x + r.ux * a - r.uz * b, r.z + r.uz * a + r.ux * b]); } return l; };
-  const postas = [], arvores = [], quintais = [];
+  const postas = telhadosDoAlto(), arvores = arvoresDoAlto(), quintais = [];
   const plantas = casas.map(p => ({ p, r: retangulo(p) })).filter(({ r }) => r && Math.hypot(r.x - centro.x, r.z - centro.z) < RAIO + 25);
   plantas.sort((a, b) => Math.hypot(a.r.x - centro.x, a.r.z - centro.z) - Math.hypot(b.r.x - centro.x, b.r.z - centro.z));
   // duas passadas: primeiro as casas de tamanho comum; depois os puxados e as edículas, nos vãos que sobraram
@@ -90,6 +92,9 @@ export function* miolo({ cena, casas, sup, centro, prontas, livre, quintal, pert
       yield;
       const cantos = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => [c.x + c.ux * a * c.L / 2 - c.uz * b * c.D / 2, c.z + c.uz * a * c.L / 2 + c.ux * b * c.D / 2]), chao = cantos.map(q => sup(...q)), pe = Math.min(...chao) - .3, cume = Math.max(...chao) + c.alto; cor.set(c.cor);
       cantos.forEach(([ax, az], i) => { const [bx, bz] = cantos[(i + 1) % 4], n = Math.max(1, Math.round((i % 2 ? c.D : c.L) / 5)); for (const [x, y, z, u, w] of [[ax, pe, az, 0, 0], [bx, cume, bz, n, 1], [bx, pe, bz, n, 0], [ax, pe, az, 0, 0], [ax, cume, az, 0, 1], [bx, cume, bz, n, 1]]) { pos.push(x, y, z); uv.push(u, w); col.push(cor.r, cor.g, cor.b); } });
+      if (c.telha[0] === '#') { // laje ou cobertura lisa: um tampo por dentro da mureta
+        cor.set(c.telha); for (const i of [0, 3, 2, 0, 2, 1]) { pos.push(cantos[i][0], cume - .12, cantos[i][1]); uv.push(.06, .45); col.push(cor.r, cor.g, cor.b); } continue;
+      }
       const deita = c.L >= c.D, t = telhado((deita ? c.L : c.D) + .6, (deita ? c.D : c.L) + .6, Math.min(c.L, c.D) * .27); // a cumeeira vai no lado comprido
       t.rotateY(Math.atan2(-c.uz, c.ux) + (deita ? 0 : Math.PI / 2)); t.translate(c.x, cume - .02, c.z); (tetos[c.telha] ||= []).push(t);
     }
@@ -102,5 +107,6 @@ export function* miolo({ cena, casas, sup, centro, prontas, livre, quintal, pert
     if (pes.length) malhas.push(copas);
     for (const m of malhas) { m.name = 'miolo'; m.receiveShadow = !fora; m.castShadow = !fora; cena.add(m); if (fora) longe.push(m); }
   }
+  { const chao = chaoDosQuintais(sup); chao.name = 'miolo'; chao.receiveShadow = true; cena.add(chao); }
   return { casas: postas, quintais };
 }
