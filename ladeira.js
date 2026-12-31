@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { casario } from './casario.js';
 import { pisoDePerto } from './praca.js';
+import { sinais } from './sinais.js';
 import { bosque } from './arvores.js';
 import { jerivas } from './jerivas.js';
 import { brilho, iluminar } from './noite.js';
@@ -234,6 +235,7 @@ export function* ladeira({ onde, morro, passeio, aniso, celular, sol, rumoSol })
   for (const rua of RUAS) for (let i = 1; i < rua.p.length; i++) { const [ax, az] = rua.p[i - 1], [bx, bz] = rua.p[i], l = Math.hypot(bx - ax, bz - az);
     for (let k = 0; k < l / 2; k++) { const f = r(), lado = (r() < .5 ? -1 : 1) * rua.w * (.12 + r() * .26), x = ax + (bx - ax) * f - (bz - az) / l * lado, z = az + (bz - az) * f + (bx - ax) / l * lado; g.fillStyle = r() < .6 ? `rgba(48,44,40,${(.06 + r() * .12).toFixed(3)})` : `rgba(214,204,186,${(.05 + r() * .1).toFixed(3)})`; g.beginPath(); g.ellipse(x, z, .4 + r() * 1.6, .25 + r() * .7, Math.atan2(bz - az, bx - ax) + (r() - .5) * .5, 0, 7); g.fill(); }
     if (rua === RUAS[2]) for (let k = 0; k < l * 9; k++) { const f = r(), lado = (r() - .5) * (rua.w - .5), x = ax + (bx - ax) * f - (bz - az) / l * lado, z = az + (bz - az) * f + (bx - ax) / l * lado, v = 96 + Math.floor(r() * 74); g.fillStyle = `rgba(${v},${v - 6},${v - 16},.6)`; g.beginPath(); g.ellipse(x, z, .16 + r() * .2, .12 + r() * .12, r() * 3, 0, 7); g.fill(); } }
+  g.save(); metros(); sinais(g); g.restore(); // as vagas ao lado da Matriz, que passam para esta folha
   const mapa = new THREE.CanvasTexture(tela); mapa.colorSpace = THREE.SRGBColorSpace; mapa.anisotropy = aniso;
   const debaixo = (p, q) => p > ESCADA.p - .2 && p < MURO.fim - .8 && q > BALAUSTRE.q + .3 && q < 6.5 && (p < BALAUSTRE.p1 - .4 || q > MURO.q0 + .3); // sob o largo o chão some
   const alturaDaFolha = (x, z, [p, q] = doLargo(x, z)) => (debaixo(p, q) ? Math.min(chao(x, z), pe + PRACA - 1.2) : chao(x, z));

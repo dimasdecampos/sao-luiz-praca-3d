@@ -40,7 +40,7 @@ import { caca } from './saci.js';
 import { morroDoRosario, doLargo, noLargo, em, cobre, daLadeira, noCarvalho } from './ladeira-relevo.js';
 import { ladeira, andarNoRosario, reservadoNoRosario, luzesDoRosario, naIgrejaDoRosario, AREAS_DO_ROSARIO } from './ladeira.js';
 import { igrejaDoRosario } from './rosario.js';
-import { barao, ruaPlana, luzesDaBarao, reservadoNaBarao, emBarao, daBarao, AREAS_DA_BARAO } from './barao.js';
+import { barao, ruaPlana, luzesDaBarao, reservadoNaBarao, emBarao, daBarao, AREAS_DA_BARAO, CRUZA } from './barao.js';
 import { domingues, luzesDaDomingues, AREAS_DA_DOMINGUES } from './domingues.js';
 import { acertarNiveis } from './niveis.js';
 import { gioia, luzesDaGioia, AREAS_DA_GIOIA } from './gioia.js';
@@ -487,8 +487,8 @@ export async function criarCidade(area, avancar = async () => {}) {
   const lanternas = Array.from({ length: 8 }, (_, k) => noCanto(k, RC * .91 + FORA)), igr = subir.igreja;
   const vida = lugares(largo, CENTRO, EIXO, FRENTE_IGREJA), { carrinho } = vida; // pombos, cachorro e pipoqueira (bichos.js)
   const daVida = [[carrinho, .85], [vida.cachorro, .55]].filter(([p]) => p).map(([p, r]) => ({ x: p.x, z: p.z, r }));
-  const ESPINHA = [[CENTRO.x, CENTRO.z], em(-6, 0), em(60, 0), em(105, 0), noLargo(26, 0)]; // o corredor do aviãozinho, da praça à igreja do Rosário
-  const voo = brinquedos(area, casca, { vagas: vida, livre: passa, cabe: (x, z) => !largo.barra(x, z) && largo.obstaculos.every(o => { const dx = x - o.x, dz = z - o.z, r = Math.max(.12, o.r - .2); return dx * dx + dz * dz > r * r; }) /* o carrinho é mais estreito que uma pessoa */, derrubar, fechado: (x, z) => naIgreja({ x, z }) && (PORTA[0] - x) * FRENTE_IGREJA.dentro[0] + (PORTA[1] - z) * FRENTE_IGREJA.dentro[1] > 1 /* da porta da Matriz para dentro */, estrada: ondeSeAnda /* o carrinho vai por todas as ruas montadas, até a igreja do Rosário */, espinha: ESPINHA, alem: () => LADEIRA.foi && !!melhoria.rosario.value, naPraca: largo.naPraca, centro: CENTRO, limites: AREA, altura: (x, z) => piso(x, z), coreto: { x: elpidio.x, z: elpidio.y, raio: elpidio.raio, piso: CORETO, eixo: EIXO }, terreno: (x, z) => (LADEIRA.foi && cobre(x, z) > .5 ? noRosario.nivel(x, z) ?? morroR.fino(x, z) : BARAO.foi && ruaB.cobre(x, z) > .5 ? ruaB.fino(x, z) : sup(x, z)), predios: () => [...solidos.map(o => [o, o === LADEIRA.igreja ? 'na igreja do Rosário' : 'no casarão']), [fachada, 'na igreja'], ...vizinhos.map(o => [o, 'na casa'])], coisas: () => ({ ...largo, telao: largo.obstaculos.includes(cine.obstaculos[1]) ? cine.obstaculos.slice(1) : [] }), olhos: () => OLHOS, eu: () => eu, teclas: { has: q => teclas.has(q) }, ligado: () => true,
+  const CORREDORES = [{ pontos: [[CENTRO.x, CENTRO.z], em(-6, 0), em(60, 0), em(105, 0), noLargo(26, 0)], aberto: () => LADEIRA.foi && !!melhoria.rosario.value }, { pontos: [[CENTRO.x, CENTRO.z], emBarao(0, 0), emBarao(CRUZA, 0), emBarao(CRUZA, 160)], aberto: () => BARAO.foi && !!melhoria.centro.value }, { pontos: [emBarao(CRUZA, 137), emBarao(26, 136), emBarao(-30, 133.5), em(0, 0)], aberto: () => BARAO.foi && !!melhoria.centro.value }]; // por onde o avião e o helicóptero saem da praça: até a igreja do Rosário, e pela R. Barão e a Cel. Domingues de Castro até os quatro cantos. Rua nova: um corredor a mais
+  const voo = brinquedos(area, casca, { vagas: vida, livre: passa, cabe: (x, z) => !largo.barra(x, z) && largo.obstaculos.every(o => { const dx = x - o.x, dz = z - o.z, r = Math.max(.12, o.r - .2); return dx * dx + dz * dz > r * r; }) /* o carrinho é mais estreito que uma pessoa */, derrubar, fechado: (x, z) => naIgreja({ x, z }) && (PORTA[0] - x) * FRENTE_IGREJA.dentro[0] + (PORTA[1] - z) * FRENTE_IGREJA.dentro[1] > 1 /* da porta da Matriz para dentro */, estrada: ondeSeAnda /* o carrinho vai por todas as ruas montadas, até a igreja do Rosário */, caminhos: CORREDORES, naPraca: largo.naPraca, centro: CENTRO, limites: AREA, altura: (x, z) => piso(x, z), coreto: { x: elpidio.x, z: elpidio.y, raio: elpidio.raio, piso: CORETO, eixo: EIXO }, terreno: (x, z) => (LADEIRA.foi && cobre(x, z) > .5 ? noRosario.nivel(x, z) ?? morroR.fino(x, z) : BARAO.foi && ruaB.cobre(x, z) > .5 ? ruaB.fino(x, z) : sup(x, z)), predios: () => [...solidos.map(o => [o, o === LADEIRA.igreja ? 'na igreja do Rosário' : 'no casarão']), [fachada, 'na igreja'], ...vizinhos.map(o => [o, 'na casa'])], coisas: () => ({ ...largo, telao: largo.obstaculos.includes(cine.obstaculos[1]) ? cine.obstaculos.slice(1) : [] }), olhos: () => OLHOS, eu: () => eu, teclas: { has: q => teclas.has(q) }, ligado: () => true,
     aproximar: d => { const era = camera.position.distanceTo(controles.target); abertura = null; desvio.set(0, 0, 0); passo.subVectors(camera.position, controles.target).setLength(d); camera.position.copy(controles.target).add(passo); return era; } });
   const corrida = argolas(cena, casca, { voo, centro: CENTRO, limites: AREA, chao: CORETO });
   largo.obstaculos.push(...voo.obstaculos, ...daVida);
@@ -962,7 +962,7 @@ export async function criarCidade(area, avancar = async () => {}) {
     }
     // andando, a câmera vai sozinha para trás do boneco, olhando para onde ele vai (menos andando de ré)
     else if (livreCam.solta) livreCam.quadro(dt, teclas);
-    else if (voo.dentro) { if (!arrastando && t - soltou > 1500) atrasDoBrinquedo(dt); }
+    else if (voo.dentro) { if (!voo.cameraSolta && !arrastando && t - soltou > 1500) atrasDoBrinquedo(dt); }
     else if (eu.movendo && !teclas.has('t') && !arrastando && t - soltou > 1500) {
       const az = Math.atan2(camera.position.x - controles.target.x, camera.position.z - controles.target.z), quer = eu.rumo + Math.PI;
       girar(Math.atan2(Math.sin(quer - az), Math.cos(quer - az)) * Math.min(1, dt * 2.2));

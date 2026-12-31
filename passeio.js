@@ -18,7 +18,7 @@ const usaNovo = () => temNovo && !!melhoria.bonecos.value;
 
 // onde se pode andar (x, z em metros): o miolo da praça e as ruas em volta, até a frente dos casarões (casario.js)
 // e o largo da Matriz com a pracinha à esquerda dela (a igreja e o coreto barram pela altura: escadas.js)
-export const AREA = [[-22, -24], [-4, -29], [32, -13], [37, -8], [60, 3], [66, 11], [56, 30], [40, 42], [22, 36], [16, 40], [6, 40], [-31, 22], [-34, 3]];
+export const AREA = [[-22, -24], [-4, -29], [32, -13], [37, -8], [60, 3], [66, 11], [56, 30], [40, 42], [22, 36], [16, 40], [6, 40], [-31, 22], [-40, 17.5], [-34, 3]];
 // o que o boneco contorna (coreto, troncos, postes, bancos, busto): { x, z, r }, vem de praca.js
 let OBSTACULOS = [], BLOQUEIO = () => false;
 export const MOVEIS = []; // obstáculos que andam (os bonecões, bonecoes.js): { x, z, r }, mudados a cada quadro; fora da grade do caminho
