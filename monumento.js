@@ -80,9 +80,12 @@ export function monumento() {
   por(pedra(), new THREE.MeshLambertMaterial({ map: graos(), vertexColors: true }));
   por(busto().scale(1.18, 1.18, 1.18).translate(0, TOPO + .3, 0), new THREE.MeshLambertMaterial({ color: '#45463f', vertexColors: true }));
   const inclina = Math.atan((PE - ALTO) / (TOPO - D2)), y = 1.82, d = PE + (ALTO - PE) * (y - D2) / (TOPO - D2) - FUNDO + .022;
+  const bordas = [], lisa = new THREE.MeshLambertMaterial({ color: '#4c4a3b' });
   for (const [lado, nome, l, h] of [[0, true, .66, .9], [1, false, .52, .84], [3, false, .52, .84]]) { // na frente, a do nome; e uma de cada lado
-    const lisa = new THREE.MeshLambertMaterial({ color: '#4c4a3b' }), t = new THREE.MeshLambertMaterial({ map: placa(nome) });
-    por(new THREE.BoxGeometry(l, h, .04).rotateX(-inclina).translate(0, y, d).rotateY(lado * Math.PI / 2), [lisa, lisa, lisa, lisa, t, lisa]).castShadow = false;
+    const t = new THREE.MeshLambertMaterial({ map: placa(nome) });
+    const caixa = new THREE.BoxGeometry(l, h, .04).rotateX(-inclina).translate(0, y, d).rotateY(lado * Math.PI / 2), lados = Array.from(caixa.index.array), cara = lados.splice(24, 6), so = i => { const g = caixa.clone(); g.clearGroups(); g.setIndex(i); return g; }; // a cara (o quinto lado da caixa) tem o letreiro; os outros lados das três placas vão num desenho só
+    por(so(cara), t).castShadow = false; bordas.push(so(lados));
   }
+  por(mergeGeometries(bordas), lisa).castShadow = false;
   return m;
 }

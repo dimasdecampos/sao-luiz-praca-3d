@@ -178,6 +178,44 @@ function policia(y) {
   return fundir(g);
 }
 
+// Onde o chão é liso, um quadrado inteiro da grade (de 32 até 2 casas de lado) vira um leque a partir do meio. Na beira ficam só os pontos que algum vizinho também usa:
+// os dois lados têm sempre os mesmos, e por isso não abre fresta. Só vale se nenhum ponto que sai dali estava a mais de 1,5 mm do leque, nem recebia a luz de outro jeito.
+// Perto das guias fica tudo como era
+function alisar(geo, idx, nx, nz, emCima) {
+  const y = geo.attributes.position.array, nor = geo.attributes.normal.array, cor = geo.attributes.color.array, L = nx + 1, total = L * (nz + 1), feito = new Uint8Array(nx * nz), usado = new Uint8Array(y.length / 3), quadrados = [], novo = [], N = (i, j) => j * L + i;
+  // junto da guia nada muda: ali o piso e a costa dela disputam quem fica na frente, e outros triângulos dariam outro resultado
+  const GUIA = 1, naGuia = new Uint8Array(total); for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) { const n = N(i, j); if ((i < nx && emCima[n] !== emCima[n + 1]) || (j < nz && emCima[n] !== emCima[n + L]) || (i < nx && j < nz && emCima[n + 1] !== emCima[n + L])) for (let b = Math.max(0, j - GUIA); b <= Math.min(nz, j + 1 + GUIA); b++) naGuia.fill(1, N(Math.max(0, i - GUIA), b), N(Math.min(nx, i + 1 + GUIA), b) + 1); }
+  const cabe = (i0, j0, B) => {
+    const H = B / 2, meio = N(i0 + H, j0 + H), alto = emCima[meio]; let ve = false;
+    for (let j = 0; j <= B; j++) for (let i = 0; i <= B; i++) { const n = N(i0 + i, j0 + j); if (naGuia[n] || emCima[n] !== alto) return false; ve ||= cor[n * 4 + 3] > 0; }
+    if (!ve) return true; // já sumiu: nem é desenhado
+    for (let j = 0; j <= B; j++) for (let i = 0; i <= B; i++) {
+      const di = i - H, dj = j - H, m = Math.max(Math.abs(di), Math.abs(dj)); if (!m) continue;
+      const deitado = Math.abs(di) >= Math.abs(dj), lado = (deitado ? di : dj) > 0 ? B : 0, f = ((deitado ? dj : di) * H / m + H) / B, k = m / H, n = N(i0 + i, j0 + j); // na direção do ponto: entre que dois cantos do quadrado, e a que altura do caminho
+      const a = deitado ? N(i0 + lado, j0) : N(i0, j0 + lado), b = deitado ? N(i0 + lado, j0 + B) : N(i0 + B, j0 + lado), erro = (l, q, de = 3) => Math.abs(l[meio * de + q] * (1 - k) + (l[a * de + q] * (1 - f) + l[b * de + q] * f) * k - l[n * de + q]);
+      if (erro(y, 1) > .0015 || erro(nor, 0) > .012 || erro(nor, 2) > .012 || erro(cor, 3, 4) > .008) return false;
+    }
+    return true;
+  };
+  for (const B of [32, 16, 8, 4, 2]) for (let j0 = 0; j0 + B <= nz; j0 += B) for (let i0 = 0; i0 + B <= nx; i0 += B) {
+    if (feito[j0 * nx + i0] || !cabe(i0, j0, B)) continue;
+    quadrados.push([i0, j0, B]); for (const n of [N(i0, j0), N(i0 + B, j0), N(i0, j0 + B), N(i0 + B, j0 + B)]) usado[n] = 1;
+    for (let j = 0; j < B; j++) feito.fill(1, (j0 + j) * nx + i0, (j0 + j) * nx + i0 + B);
+  }
+  const por = (a, b, c) => { if (cor[a * 4 + 3] || cor[b * 4 + 3] || cor[c * 4 + 3]) novo.push(a, b, c); }; // o que já sumiu na beira do recorte não é desenhado
+  // o que não entrou em nenhum quadrado: os triângulos de antes (os cortados na guia têm pontos fora da grade)
+  for (let t = 0; t < idx.length; t += 3) {
+    let i = nx, j = nz, solto = false; for (let k = 0; k < 3; k++) { const n = idx[t + k]; if (n >= total) solto = true; else { i = Math.min(i, n % L); j = Math.min(j, Math.floor(n / L)); } }
+    if (solto || !feito[j * nx + i]) { por(idx[t], idx[t + 1], idx[t + 2]); for (let k = 0; k < 3; k++) usado[idx[t + k]] = 1; }
+  }
+  for (const [i0, j0, B] of quadrados) {
+    const meio = N(i0 + B / 2, j0 + B / 2), volta = [], ver = n => { if (usado[n]) volta.push(n); };
+    for (let k = 0; k < B; k++) ver(N(i0, j0 + k)); for (let k = 0; k < B; k++) ver(N(i0 + k, j0 + B)); for (let k = B; k > 0; k--) ver(N(i0 + B, j0 + k)); for (let k = B; k > 0; k--) ver(N(i0 + k, j0));
+    volta.forEach((a, k) => por(meio, a, volta[(k + 1) % volta.length]));
+  }
+  return novo;
+}
+
 // o material do chão visto de perto: a pintura (mapa, de larg x fundo metros) com as juntas dos bloquetes, as manchas e o limo por cima. Usado também na ladeira do Rosário (ladeira.js)
 let det = null;
 export function pisoDePerto(mapa, larg, fundo) {
@@ -347,21 +385,24 @@ export function praca(cena, sup, d, { sol, rumoSol, celular, aniso, cede = () =>
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   geo.setAttribute('color', new THREE.Float32BufferAttribute(cor, 4)); geo.setIndex(idx); geo.computeVertexNormals();
+  geo.setIndex(alisar(geo, idx, nx, nz, emCima)); // as contas de luz são as da malha inteira; só depois ela é aliviada
   material.depthWrite = false; // as folhas das outras ruas são desenhadas por cima, na emenda
   const chao = new THREE.Mesh(geo, material); chao.receiveShadow = true; chao.renderOrder = 1; cena.add(chao);
 
   const FRENTE = { polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -8 }; // o piso é puxado para a frente (-4): as guias, mais ainda, senão ele as cobre (as das ruas: guias.js)
   // canteiros da pracinha: cada faixa é uma caixa de concreto com a grama plana dentro, um degrau acima da outra
   const topo = (x, z) => pisoDoRecanto(x, z) + noDegrau(x, z).h;
+  const daPracinha_ = new THREE.Group(); // as faixas todas num desenho só
   for (const [i, f] of FAIXAS_DE_GRAMA.entries()) {
     const quina = i % 3 === 2, contorno = d => { const a = f.t0 + d, b = f.t1 - d, p = f.w0 + d, q = f.w1 - d; return (quina ? [[a, -17 + d], [b - 1, -17 + d], [b, p], [b, q], [a, q]] : [[a, p], [b, p], [b, q], [a, q]]).map(c => naPracinha(...c)); };
     const chapa = (p, fundo, h, cor) => {
       const geo = new THREE.ExtrudeGeometry(new THREE.Shape(p.map(([x, z]) => new THREE.Vector2(x, -z))), { depth: fundo, bevelEnabled: false }).rotateX(-Math.PI / 2), q = geo.attributes.position;
       for (let k = 0; k < q.count; k++) q.setY(k, pisoDoRecanto(q.getX(k), q.getZ(k)) + f.h + h - fundo + q.getY(k));
-      geo.computeVertexNormals(); const o = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: cor })); o.castShadow = o.receiveShadow = true; cena.add(o);
+      geo.computeVertexNormals(); const o = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: cor })); o.castShadow = o.receiveShadow = true; daPracinha_.add(o);
     };
     chapa(contorno(0), 2.2, .06, '#a8a398'); chapa(contorno(.13), .3, .08, '#6d8a45');
   }
+  cena.add(fundir(daPracinha_));
   { // o piso do recanto (com o mesmo bloquete pintado), a beira branca do degrau e o muro do fundo, com o guarda-corpo
     const { t0, t1, w0, w1 } = RECANTO, concreto = new THREE.MeshLambertMaterial({ color: '#a8a398' }), grupo = new THREE.Group();
     const prisma = (cantos, alto, fundo, mat) => { // alto: acima do piso do recanto
