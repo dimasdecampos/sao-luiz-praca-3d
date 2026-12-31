@@ -10,7 +10,7 @@ import { ventar } from './vento.js';
 import { melhoria, aoMudar } from './melhorias.js';
 
 const LAT = -23.222, LON = -45.311, GRAU = Math.PI / 180;
-const MAPA = { x0: -150, z0: -140, x1: 196, z1: 170, nx: 562, nz: 504, base: -10, faixa: 50 }; // faixa: alturas de base a base + faixa, em metros
+const MAPA = { x0: -150, z0: -140, x1: 196, z1: 205, nx: 562, nz: 560, base: -10, faixa: 50 }; // faixa: alturas de base a base + faixa, em metros
 const vazia = () => ({ value: new THREE.DataTexture(new Uint8Array(4), 1, 1) });
 // os pontos de luz: a altura da imagem, em pontos, e se é a foto ultrarrealista (ultra.js), que soma a luz antes de passar pela cor de foto
 export const halos = { alto: { value: 1 }, naFoto: { value: 0 } };

@@ -41,6 +41,7 @@ import { morroDoRosario, doLargo, noLargo, em, cobre, daLadeira, noCarvalho } fr
 import { ladeira, andarNoRosario, reservadoNoRosario, luzesDoRosario, naIgrejaDoRosario, AREAS_DO_ROSARIO } from './ladeira.js';
 import { igrejaDoRosario } from './rosario.js';
 import { barao, ruaPlana, luzesDaBarao, reservadoNaBarao, emBarao, daBarao, AREAS_DA_BARAO } from './barao.js';
+import { domingues, luzesDaDomingues, AREAS_DA_DOMINGUES } from './domingues.js';
 import { cameraLivre } from './camera-livre.js';
 import { gestos, GESTO } from './gestos.js';
 import { fazemSombra, sombrasDeGente } from './sombras.js';
@@ -169,7 +170,7 @@ export async function criarCidade(area, avancar = async () => {}) {
   const celularSombra = area.clientWidth < 700;
   sol.shadow.mapSize.setScalar(celularSombra ? 1536 : 2048); sol.shadow.bias = -.0004; sol.shadow.normalBias = .06; cena.add(sol, sol.target);
   // rumo: para onde está o sol. A caixa da sombra fica justa em volta da praça; vista do sol baixo, a praça é achatada, e a caixa também
-  const SOMBRA = 92, rumoSol = new THREE.Vector3(), MEIOS = [[10, 5, 24], [134, -42, 40], [-62, 60, 24]]; let largo = null, meio = 0; // MEIOS: o meio da caixa da sombra na praça, na ladeira do Rosário e na R. Barão, e a altura que ela cobre; meio: qual vale agora
+  const SOMBRA = 92, rumoSol = new THREE.Vector3(), MEIOS = [[10, 5, 24], [134, -42, 40], [-62, 60, 24], [2, 128, 24]]; let largo = null, meio = 0; // MEIOS: o meio da caixa da sombra na praça, na ladeira do Rosário e na R. Barão, e a altura que ela cobre; meio: qual vale agora
   const sombraDeGente = sombrasDeGente(renderer, cena, rumoSol);
   const refazerSombras = () => { largo?.copasInteiras(); LADEIRA.obra?.mata.inteiras(); BARAO.obra?.mata.inteiras(); renderer.shadowMap.needsUpdate = true; };
   const moverSol = rumo => {
@@ -489,15 +490,15 @@ export async function criarCidade(area, avancar = async () => {}) {
   const corrida = argolas(cena, casca, { voo, centro: CENTRO, limites: AREA, chao: CORETO });
   largo.obstaculos.push(...voo.obstaculos, ...daVida);
   await avancar(.75, 'Acendendo os lampiões…');
-  const luzesR = luzesDoRosario(noRosario, morroR.pe), luzesB = luzesDaBarao(ruaB);
+  const luzesR = luzesDoRosario(noRosario, morroR.pe), luzesB = luzesDaBarao(ruaB), luzesD = luzesDaDomingues(ruaB);
   const ceu = noite({
     cena, area, renderer, ceu: { hemisferio, sol }, moverSol, filme: FILME, chao: (x, z) => noRosario.nivel(x, z) ?? ruaB.altura(x, z) ?? sup(x, z),
     minimo: (x, z) => x > 88 && cobre(x, z) ? .13 * cobre(x, z) ** 2 : Math.max(.14 * ruaB.cobre(x, z) * (1 - rampa(3, 14, ruaB.ateGuia(...daBarao(x, z)))), .2 * (1 - rampa(4, 24, atePasseio(x, z)))), // onde se anda nunca fica um breu: a luz espalhada de todos os lampiões e das casas
-    lampioes: [...luzesR.lampioes, ...luzesB.lampioes, ...(carrinho ? [{ x: carrinho.x, z: carrinho.z, r: 5, f: .7 }] : []), ...largo.postes.map(([x, , z]) => ({ x, z, r: 7.5, f: .62 })), ...largo.altos.map(([x, , z]) => ({ x, z, r: 12, f: .6 })), { ...largo.monumento, r: 6, f: .5 }, { x: elpidio.x, z: elpidio.y, r: 7.5, f: 1 }, ...lanternas.map(l => ({ ...l, r: 6, f: .6 })), // o coreto: a luz do forro e as oito lanternas
+    lampioes: [...luzesR.lampioes, ...luzesB.lampioes, ...luzesD.lampioes, ...(carrinho ? [{ x: carrinho.x, z: carrinho.z, r: 5, f: .7 }] : []), ...largo.postes.map(([x, , z]) => ({ x, z, r: 7.5, f: .62 })), ...largo.altos.map(([x, , z]) => ({ x, z, r: 12, f: .6 })), { ...largo.monumento, r: 6, f: .5 }, { x: elpidio.x, z: elpidio.y, r: 7.5, f: 1 }, ...lanternas.map(l => ({ ...l, r: 6, f: .6 })), // o coreto: a luz do forro e as oito lanternas
       ...[-9, -3, 3, 9].flatMap(l => [2, 8].map(k => { const [x, z] = igr.fora(igr.F + k, l); return { x, z, r: 9, f: .5 }; })), // a escadaria da Matriz
       ...casaroes.plantas.map(p => ({ x: p.x + p.fx * (p.D / 2 + 2), z: p.z + p.fz * (p.D / 2 + 2), r: Math.max(8, p.L * .7), f: .5 })),
       ...[...Array(5)].map((_, k) => { const [x, z] = igr.fora(igr.F + 14, k * 7 - 14); return { x, z, r: 11, f: .45 }; })], // o largo na frente da escadaria // a luz da rua na frente das casas
-    pontos: [...luzesR.pontos, ...luzesB.pontos, ...(carrinho ? [{ x: carrinho.x, y: piso(carrinho.x, carrinho.z) + 1.75, z: carrinho.z, tam: 1.7 }] : []), ...largo.postes.flatMap(([x, y, z, g]) => [-LANTERNA.lado, LANTERNA.lado].map(k => ({ x: x + Math.cos(g) * k, y: y + LANTERNA.y, z: z - Math.sin(g) * k, tam: 2.2 }))),
+    pontos: [...luzesR.pontos, ...luzesB.pontos, ...luzesD.pontos, ...(carrinho ? [{ x: carrinho.x, y: piso(carrinho.x, carrinho.z) + 1.75, z: carrinho.z, tam: 1.7 }] : []), ...largo.postes.flatMap(([x, y, z, g]) => [-LANTERNA.lado, LANTERNA.lado].map(k => ({ x: x + Math.cos(g) * k, y: y + LANTERNA.y, z: z - Math.sin(g) * k, tam: 2.2 }))),
       ...largo.altos.flatMap(([x, y, z, g]) => [-.6, .6].map(k => ({ x: x + Math.cos(g) * k, y: y + 6.6, z: z - Math.sin(g) * k, tam: 3 }))),
       ...lanternas.map(l => ({ ...l, y: CORETO + 3.24, tam: 3 })), { x: elpidio.x, y: CORETO + 3.8, z: elpidio.y, tam: 3 }],
     // a luz só sobe até o alto na fachada e nas torres; na nave ela para no meio da parede, e o telhado fica no escuro
@@ -572,9 +573,11 @@ export async function criarCidade(area, avancar = async () => {}) {
   const rosarioPronto = new Promise(ok => { LADEIRA.pronta = () => { if (LADEIRA.foi || !LADEIRA.obra) return; LADEIRA.foi = true; for (const p of AREAS_DO_ROSARIO) ampliar(p); ok(); }; });
   function* aBarao() {
     const feita = yield* barao({ onde: obra(grupos.centro), rua: ruaB, aniso: renderer.capabilities.getMaxAnisotropy(), celular, sol, rumoSol });
+    const outra = yield* domingues({ onde: obra(grupos.centro), rua: ruaB, aniso: renderer.capabilities.getMaxAnisotropy(), celular }), daBaraoSo = feita.longe; // a R. Cel. Domingues de Castro, até os quatro cantos
+    for (const q of ['alvos', 'solidos', 'obstaculos', 'plantas']) feita[q].push(...outra[q]); feita.longe = c => { daBaraoSo(c); outra.longe(c); };
     clicaveis.push(...feita.alvos); solidos.push(...feita.solidos); largo.obstaculos.push(...feita.obstaculos); BARAO.obra = feita; for (const c of feita.plantas) montadas.push({ x: c.x, z: c.z, r: Math.hypot(c.L, c.D) / 2 });
   }
-  const baraoPronta = new Promise(ok => { BARAO.pronta = () => { if (BARAO.foi || !BARAO.obra) return; BARAO.foi = true; for (const p of AREAS_DA_BARAO) ampliar(p); ok(); }; });
+  const baraoPronta = new Promise(ok => { BARAO.pronta = () => { if (BARAO.foi || !BARAO.obra) return; BARAO.foi = true; for (const p of [...AREAS_DA_BARAO, ...AREAS_DA_DOMINGUES]) ampliar(p); ok(); }; });
   const chaoPintado = { nome: 'chão', faz: () => chaoCidade.userData.pintar() };
   const TAREFAS = [
     ...(devagar ? [{ nome: 'chão de longe', faz: () => chaoCidade.userData.pintar(512) }, { nome: 'casarões', ate: 110, faz: osCasaroes }] : []), // ate: até onde a névoa recua quando fica pronta
@@ -776,7 +779,10 @@ export async function criarCidade(area, avancar = async () => {}) {
   { // a ladeira e a igreja são montadas depois de abrir: quem chega antes espera um instante
     const la = (nome, detalhe, foto, onde_, para) => paradas.splice(-2, 0, { nome, detalhe, foto, por: async () => { if (!LADEIRA.foi) { if (!melhoria.rosario.value) return; await avisar(.6, 'Calçando a ladeira…'); await rosarioPronto; aviso.hidden = true; } return pular(onde_, Math.atan2(para[0] - onde_[0], para[1] - onde_[1])); } });
     la('Ladeira', 'A rua que sobe da praça', 'ladeira', em(1, 0), em(60, 0)); la('R. do Carvalho', 'A rua de baixo, ao lado', 'carvalho', noCarvalho(10, .5), noCarvalho(60, 0)); la('Rosário', 'A igreja no alto da ladeira', 'rosario', noLargo(-12.2, 1.2), noLargo(0, 0));
-    paradas.splice(-2, 0, { nome: 'R. Barão do Paraitinga', detalhe: 'As casas coloridas que saem da praça', foto: 'barao', por: async () => { if (!BARAO.foi) { if (!melhoria.centro.value) return; await avisar(.6, 'Calçando a rua…'); await baraoPronta; aviso.hidden = true; } return pular(emBarao(22, 0), Math.atan2(emBarao(60, 0)[0] - emBarao(22, 0)[0], emBarao(60, 0)[1] - emBarao(22, 0)[1])); } });
+    const noCentro = (nome, detalhe, foto, de, para) => paradas.splice(-2, 0, { nome, detalhe, foto, por: async () => { if (!BARAO.foi) { if (!melhoria.centro.value) return; await avisar(.6, 'Calçando a rua…'); await baraoPronta; aviso.hidden = true; } const [x, z] = emBarao(...de), [a, b] = emBarao(...para); return pular([x, z], Math.atan2(a - x, b - z)); } });
+    noCentro('R. Barão do Paraitinga', 'As casas coloridas que saem da praça', 'barao', [22, 0], [60, 0]);
+    noCentro('R. Domingues de Castro', 'A casinha de 1941 e os casarões', 'domingues', [98, 20], [101, 8]);
+    noCentro('Quatro Cantos', 'A Padaria São Luiz, desde 1927', 'cantos', [100, 126], [92.5, 146]);
   }
   // pela janela Lugares: o boneco aparece lá, com a câmera atrás dele; um clarão curto cobre a troca
   const troca = novo('div', 'troca', area); troca.hidden = true; troca.addEventListener('animationend', () => { troca.hidden = true; });
@@ -890,7 +896,7 @@ export async function criarCidade(area, avancar = async () => {}) {
   // com a câmera já no lugar deste quadro: antes, depois de um corte no vídeo, as copas demoravam a encher
   const copas = () => { for (const mata of [largo, LADEIRA.obra?.mata, BARAO.obra?.mata]) mata?.cuidar(eu.posicao, camera.position, gravando ? 0 : nivel / Math.max(1, ESCALAS.length - 1), horaCerta(), gravando || FILME); LADEIRA.obra?.longe(camera); BARAO.obra?.longe(camera); verLadeira(); };
   // na ladeira, a caixa das sombras vai para lá; de volta à praça, volta. Com folga, para não ficar trocando
-  const verLadeira = () => { const q = livreCam.solta || FILME ? camera.position : eu.posicao, d = q.x * .8 - q.z * .6, abaixo = daBarao(q.x, q.z)[0], agora = LADEIRA.foi && d > (meio === 1 ? 56 : 64) ? 1 : BARAO.foi && abaixo > (meio === 2 ? 26 : 34) ? 2 : 0; if (agora === meio) return; meio = agora; apontar(rumoSol.clone()); refazerSombras(); };
+  const verLadeira = () => { const q = livreCam.solta || FILME ? camera.position : eu.posicao, d = q.x * .8 - q.z * .6, [abaixo, adiante] = daBarao(q.x, q.z), agora = LADEIRA.foi && d > (meio === 1 ? 56 : 64) ? 1 : BARAO.foi && abaixo > 60 && adiante > (meio === 3 ? 42 : 52) ? 3 : BARAO.foi && abaixo > (meio === 2 ? 26 : 34) ? 2 : 0; if (agora === meio) return; meio = agora; apontar(rumoSol.clone()); refazerSombras(); };
   // nem com tudo desligado: oferece a versão em fotos (mapa.js). "Agora não" vale por uma semana. ?engasgar=80 atrasa cada quadro, para testar
   const RECUSOU = 'jogo3d-2d-nao', travando = engasgo(), ENGASGAR = +new URLSearchParams(location.search).get('engasgar') || 0; let oferta = null, desde = 0;
   casca.recolher();
@@ -962,7 +968,7 @@ export async function criarCidade(area, avancar = async () => {}) {
     if (livreCam.solta || abertura || editando) desvio.set(0, 0, 0);
     else {
       if (eu.movendo && !arrastando) desvio.multiplyScalar(Math.exp(-dt * 3)); // andou: a câmera volta para ele
-      passo.copy(eu.posicao).add(desvio).sub(v.set(CENTRO.x, 0, CENTRO.z)).setY(0).clampLength(0, LADEIRA.foi ? 205 : BARAO.foi ? 150 : 92).add(v); // não sai da praça nem da ladeira
+      passo.copy(eu.posicao).add(desvio).sub(v.set(CENTRO.x, 0, CENTRO.z)).setY(0).clampLength(0, LADEIRA.foi || BARAO.foi ? 205 : 92).add(v); // não sai da praça nem da ladeira
       desvio.subVectors(passo, eu.posicao).setY(0); const h = piso(passo.x, passo.z), solo = Number.isFinite(h) ? h : largo.altura(passo.x, passo.z);
       passo.setY(desvio.lengthSq() > .01 ? Math.max(eu.posicao.y + OLHOS, solo + .5) : eu.posicao.y + OLHOS).sub(controles.target);
       if (voo.dentro) { const k = 1 - Math.exp(-dt * 16); passo.set(passo.x * k, passo.y * (1 - Math.exp(-dt * 7)), passo.z * k); } else passo.multiplyScalar(Math.min(1, dt * 6)); // no brinquedo ela não fica para trás, e o degrau da guia não dá tranco

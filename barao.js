@@ -1,38 +1,39 @@
 // A R. Barão do Paraitinga: sai do canto da praça (entre a Prefeitura e o restaurante) e desce, plana e reta, até a R. Cel. Domingues de Castro.
 // Casas na ordem, na largura e na cor do Street View (ago. 2026), dos dois lados, e as que fecham o fim da rua. Quem monta é cidade.js, em segundo plano.
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { casario } from './casario.js';
 import { terrea, sobrado } from './carvalho.js';
 import { pisoDePerto } from './praca.js';
 import { bosque } from './arvores.js';
-import { brilho } from './noite.js';
 import { fundir } from './leve.js';
 import { juntarFachadas } from './relevo.js';
 import { assentar, planta, sorteio } from './tempo.js';
 
 // s: metros rua abaixo, do canto da praça; t: metros para a esquerda de quem desce (o lado do restaurante)
-const O = [-39, 17], U = [-.4594, .8882], R = [.8882, .4594];
+export const O = [-39, 17], U = [-.4594, .8882], R = [.8882, .4594];
 export const emBarao = (s, t) => [O[0] + U[0] * s + R[0] * t, O[1] + U[1] * s + R[1] * t];
 export const daBarao = (x, z) => [(x - O[0]) * U[0] + (z - O[1]) * U[1], (x - O[0]) * R[0] + (z - O[1]) * R[1]];
 const suave = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
-const GUIA = .15, MEIA = 3.5, CRUZA = 99.4, MEIA_C = 3.2; // altura da calçada; meia largura da rua; onde passa a Domingues de Castro e a meia largura dela
+export const CRUZA = 99.4, MEIA_C = 3.2, GIOIA = 137.9, MEIA_G = 3.3, SUL = 104.6, NORTE = 94.6; // a Domingues de Castro (o meio, a meia largura e as linhas das fachadas) e a R. Mons. Ignácio Gioia, nos quatro cantos (domingues.js)
+const GUIA = .15, MEIA = 3.5; // altura da calçada; meia largura da rua; onde passa a Domingues de Castro e a meia largura dela
 const FOLHA = { s0: 15, s1: 124, t0: -34, t1: 34 }, AFUNDA = .6;
-const LESTE = { a: [28.7, 6.75], b: [94.6, 5.7] }, OESTE = { a: [94.6, -5.4], b: [13.9, -4.7] }, SUL = 104.6; // as linhas das fachadas
+export const FOLHA_D = { s0: 78, s1: 124, t0: 34, t1: 166 };
+const LESTE = { a: [28.7, 6.75], b: [94.6, 5.7] }, OESTE = { a: [94.6, -5.4], b: [13.9, -4.7] }; // as linhas das fachadas
 
 // o chão do mapa ali é torto; a rua de verdade é plana (o usuário, 31/12/2026). antes(x, z): o terreno do mapa. Devolve { alt: o do terreno, com o rebaixo; fino: o da rua }
 export function ruaPlana(antes) {
   const alto = antes(...emBarao(12, 0)), nivel = s => alto - .3 * suave(12, 100, s);
-  const fino = (x, z) => { const [s, t] = daBarao(x, z), k = suave(12, 24, s) * (1 - suave(124, 150, s)) * (1 - suave(20, 38, Math.abs(t))); return k ? antes(x, z) * (1 - k) + nivel(s) * k : antes(x, z); };
-  const beira = (x, z) => { const [s, t] = daBarao(x, z); if (s < 31 && Math.abs(t) > 8) return 0; /* entre os casarões, só a rua e as calçadas */ return Math.min(s - FOLHA.s0, FOLHA.s1 - s, t - FOLHA.t0, FOLHA.t1 - t); };
+  const fino = (x, z) => { const [s, t] = daBarao(x, z), p = suave(12, 24, s) * (1 - suave(124, 150, s)) * (1 - suave(20, 38, Math.abs(t))), q = t > 0 ? suave(64, 77, s) * (1 - suave(124, 150, s)) * (1 - suave(166, 190, t)) : 0, k = Math.max(p, q); return k ? antes(x, z) * (1 - k) + nivel(s) * k : antes(x, z); };
+  const beira = (x, z) => { const [s, t] = daBarao(x, z), nela = t > 0 ? Math.min(s - FOLHA_D.s0, FOLHA_D.s1 - s, FOLHA_D.t1 - t) : -1; return Math.max(nela, naBarao(s, t)); };
+  const naBarao = (s, t) => { if (s < 31 && Math.abs(t) > 8) return 0; /* entre os casarões, só a rua e as calçadas */ return Math.min(s - FOLHA.s0, FOLHA.s1 - s, t - FOLHA.t0, FOLHA.t1 - t); };
   const alt = (x, z) => fino(x, z) - AFUNDA * suave(3, 7, beira(x, z));
-  const ateGuia = (s, t) => Math.min(s < CRUZA ? Math.abs(t) - MEIA : Infinity, Math.abs(s - CRUZA) - MEIA_C); // menor que zero: no leito
+  const ateGuia = (s, t) => Math.min(s < CRUZA ? Math.abs(t) - MEIA : Infinity, Math.abs(s - CRUZA) - MEIA_C, s > FOLHA_D.s0 ? Math.abs(t - GIOIA) - MEIA_G : Infinity); // menor que zero: no leito
   const chao = (x, z) => fino(x, z) + (ateGuia(...daBarao(x, z)) > 0 ? GUIA : 0);
   const cobre = (x, z) => suave(1, 4, beira(x, z)); // quanto o chão da rua cobre ali (0 a 1)
   return { alt, fino, chao, ateGuia, cobre, altura: (x, z) => (cobre(x, z) < .5 ? null : chao(x, z)) };
 }
 // onde só entram as casas daqui
-export const reservadoNaBarao = (x, z) => { const [s, t] = daBarao(x, z); return s > 13 && s < 118 && t > -19 && t < 21; };
+export const reservadoNaBarao = (x, z) => { const [s, t] = daBarao(x, z); return (s > 13 && s < 118 && t > -19 && t < 21) || (s > 78 && s < 121 && t > 0 && t < 165); };
 export const AREAS_DA_BARAO = [[emBarao(-3, 5.4), emBarao(28.7, 6.1), emBarao(94.4, 5.1), emBarao(95, 16.5), emBarao(103.9, 16.5), emBarao(103.9, -16.5), emBarao(95, -16.5), emBarao(94.4, -4.8), emBarao(14, -4.1), emBarao(-6, -3.2)]];
 
 // ---------- as casas ----------
@@ -71,23 +72,11 @@ const DE_OESTE = [ // da Domingues de Castro para a praça
   vao(1.5), // a grade
   vao(8), // a obra parada, com o tapume de zinco
 ];
-const DO_SUL = [ // do outro lado da Domingues de Castro, de frente para a rua: do lado do calçadão para o do rio
-  terrea(5.2, '#c9453d', '#2f7fd0', '#a8352f', 'PP', { portas: '#7fc0e8', corpo: 11, telha: { tipo: 'palha' } }),
-  terrea(4.6, '#f6f7fa', '#2456b0', '#e6e9f0', 'VP', { folha: '#2456b0', portas: '#2f63c0', cunhal: '#2456b0', H: 4.1, corpo: 11, telha: { tipo: 'velha' } }),
-  terrea(5.6, '#fbfbf9', '#2f8f45', '#8d8c88', 'AA', { portas: '#cf2f2a', listras: '#f4f1e8', cunhal: '#fbfbf9', faixas: ['#cf2f2a', '#cf2f2a', '#b52620'], barra: 1.3, beiral: '#2f8f45', corpo: 11, telha: { tipo: 'palha' } }),
-  terrea(5.8, '#3f9fc6', '#f2bf35', '#c9559a', 'JJ', { H: 4.6, arco: true, madeira: '#f8f8f4', tijolinhos: '#f0c4dc', barra: 1.3, cunhal: '#7a62bd', faixas: ['#3f9fc6', '#f2bf35', '#3f9fc6'], frontao: { h: .6, topo: 'pilares', capa: '#7a62bd' }, corpo: 12, telha: { tipo: 'velha' } }), // a de 1941: a parte azul
-  terrea(3.4, '#d873ab', '#e2559a', '#7a62bd', 'P', { H: 4.6, tijolinhos: '#f0c4dc', portas: '#fbfaf6', filete: '#e2ddea', cunhal: '#7a62bd', faixas: ['#3f9fc6', '#f2bf35', '#3f9fc6'], frontao: { h: .6, capa: '#7a62bd', cor: '#3f9fc6' }, corpo: 12, telha: { tipo: 'velha' } }), // e a parte rosa
-  terrea(6.4, '#fafafb', '#23489c', '#c3913f', 'JJP', { portas: '#23489c', listras: '#e9edf6', madeira: '#fbfbfb', barra: 1.35, cunhal: '#d9a23f', faixas: ['#23489c', '#d9a23f', '#fafafb'], beiral: '#23489c', corpo: 11, telha: { tipo: 'palha' } }),
-  terrea(7.6, '#f5e6c6', '#7a2a2c', '#b9594f', 'PV', { portas: '#7a2a2c', folha: '#5a3024', H: 3.9, cunhal: '#b9594f', faixas: ['#7a2a2c', '#f5e6c6', '#e6d4b0'], corpo: 11, telha: { tipo: 'palha' } }),
-  terrea(7, '#efb5a2', '#3f8a4a', '#d99a86', 'PP', { portas: '#f3f1ea', H: 3.9, cunhal: '#efb5a2', corpo: 11, telha: { tipo: 'laranja' } }),
-];
-const POSTES = [[21, -4.4], [47, -4.4], [71, -4.4], [93, 4.7]]; // de concreto: [s, t]
 const NA_PAREDE = [[34, 1], [45, 1], [58, 1], [72, 1], [88, 1], [30, -1], [56, -1], [66, -1], [84, -1]]; // lanternas nas fachadas: [s, lado]
 export function luzesDaBarao({ chao }) {
   const lampioes = [], pontos = [], por = ([x, z], alto, r, f, tam) => { lampioes.push({ x, z, r, f }); pontos.push({ x, y: chao(x, z) + alto, z, tam }); };
-  for (const [s, t] of POSTES) por(emBarao(s, t * .7), 6.6, 12, .55, 2.4);
   for (const [s, l] of NA_PAREDE) por(emBarao(s, l * (l > 0 ? 5.7 : 4.7)), 3.05, 8, .55, 1.6);
-  for (const s of [36, 52, 66, 80, 95]) { const [x, z] = emBarao(s, 0); lampioes.push({ x, z, r: 9, f: .32 }); }
+  for (const s of [22, 36, 50, 64, 78, 92]) { const [x, z] = emBarao(s, 0); lampioes.push({ x, z, r: 10.5, f: .42 }); } // sem postes (o usuário, 31/12/2026): a luz das casas
   for (const t of [-13, 0, 13]) { const [x, z] = emBarao(CRUZA, t); lampioes.push({ x, z, r: 10, f: .4 }); }
   return { lampioes, pontos };
 }
@@ -129,8 +118,7 @@ export function* barao({ onde, rua, aniso, celular, sol, rumoSol }) {
 
   // ---------- as casas ----------
   const px = celular ? 34 : 50, linha = (a, b, casas) => ({ a, b, casas, rua: chao, recuo: 0, de: 0, ate: Math.hypot(b[0] - a[0], b[1] - a[1]), semVista: true, px });
-  const larguraSul = DO_SUL.reduce((q, c) => q + c.larg, 0), canto = 5.2 + 4.6 + 5.6 + 5.8 + 3.4 - 3; // o meio da rua cai na casa branca de barrado ocre
-  const quadras = [linha(emBarao(...LESTE.a), emBarao(...LESTE.b), DE_LESTE), linha(emBarao(...OESTE.a), emBarao(...OESTE.b), DE_OESTE), linha(emBarao(SUL, canto), emBarao(SUL, canto - larguraSul), DO_SUL)];
+  const quadras = [linha(emBarao(...LESTE.a), emBarao(...LESTE.b), DE_LESTE), linha(emBarao(...OESTE.a), emBarao(...OESTE.b), DE_OESTE)];
   const casas = yield* casario(fino, false, quadras), sombrear = o => { o.traverse(x => { if (x.isMesh) { x.receiveShadow = true; x.castShadow = !x.userData.soRecebe; } }); onde.add(o); return o; }; yield;
   const solidos = [sombrear(fundir(casas.lisos))]; yield; solidos.push(sombrear(fundir(casas.pintados))); yield; sombrear(juntarFachadas(casas.relevos)); yield;
 
@@ -163,15 +151,7 @@ export function* barao({ onde, rua, aniso, celular, sol, rumoSol }) {
     for (let i = 0; i < 5; i++) caixa(.03, .9, .03, '#7a4a34', s - L / 2 + .8 + i * 1.5, t - 1.1, 4.5);
   }
   yield;
-  // ---------- os postes, as lanternas e as árvores do terreno ----------
-  const postes = POSTES.map(([s, t]) => { const [x, z] = emBarao(s, t); obstaculos.push({ x, z, r: .4 }); return { s, t, y: chao(x, z), l: t > 0 ? 1 : -1 }; });
-  for (const { s, t, y, l } of postes) {
-    por(mergeGeometries([new THREE.CylinderGeometry(.1, .16, 7.6, 8).translate(0, 3.8, 0), new THREE.BoxGeometry(1.5, .07, .07).translate(-l * .7, 6.85, 0), new THREE.BoxGeometry(.1, .1, 1.6).translate(0, 7.3, 0)]), '#a9a69e', s, t, y);
-    por(new THREE.BoxGeometry(.5, .1, .2).translate(-l * 1.35, 6.8, 0), brilho(new THREE.MeshLambertMaterial({ color: '#d9d9d2', emissive: '#ffe2ae' }), .05, 1), s, t, y);
-  }
-  for (let i = 1; i < postes.length - 1; i++) for (const k of [-.7, 0, .7]) { // os fios, com a barriga
-    const a = postes[i - 1], b = postes[i], [ax, az] = emBarao(a.s + k * 0, a.t + .12), [bx, bz] = emBarao(b.s, b.t + .12), m = new THREE.CatmullRomCurve3([0, .25, .5, .75, 1].map(q => new THREE.Vector3(ax + (bx - ax) * q, (a.y + (b.y - a.y) * q) + 7.35 + k * .35 - Math.sin(q * Math.PI) * .5, az + (bz - az) * q))), o = new THREE.Mesh(new THREE.TubeGeometry(m, 10, .014, 3), cor('#2b2b2c')); soltas.add(o);
-  }
+  // ---------- as árvores do terreno ----------
   const mata = bosque(onde, { sol, rumoSol }); [[terreno.s + 1.5, terreno.t - 7, 2.6, 5.2, 'densa'], [terreno.s - 2.2, terreno.t - 9, 2, 4, 'rala'], [terreno.s + 3, terreno.t - 11.5, 2.2, 4.6, 'densa']].forEach(([s, t, Rc, H, jeito], i) => { const [x, z] = emBarao(s, t); mata.plantar({ x, y: chao(x, z), z, R: Rc, H, jeito, semente: 2300 + i * 19, chao }); });
   mata.pronto(); yield;
   fundir(soltas); onde.add(soltas); solidos.push(soltas); yield;
