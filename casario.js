@@ -47,7 +47,7 @@ const LADOS = [
   ] },
   { a: [6.4, 43.7], b: [-34.0, 24.4], recuo: 0, de: -4, ate: 46.5, casas: [
     // Street View jul. 2025, da esquina para o Restaurante. Encanto Bar: três vãos, portas abertas embaixo
-    casa(11, 2, '#eef2e5', '#68ab38', '#68ab38', 'OOO', { sacada: '#5f7a58', alto: .92, letreiro: { texto: 'Encanto Bar', fundo: '#eef2e5', cor: '#4f8a3a', solto: true }, corpo: 15, telha: { tipo: 'palha', esq: true, junto: 'S' } }),
+    casa(11, 2, '#eef2e5', '#68ab38', '#68ab38', 'OOO', { sacada: '#5f7a58', alto: .92, letreiro: { texto: 'Encanto Bar', fundo: '#eef2e5', cor: '#4f8a3a', solto: true }, lateral: 'OPOOPOO', naLateral: { cima: 'JJJJJJJ', portasEmCima: false, sacada: null, madeira: '#eef4ea' }, corpo: 15, telha: { tipo: 'palha', esq: true, junto: 'S' } }),
     // São Luiz Country: molduras marrom-claras, sacadas de ferro trabalhado; duas portas abertas e uma fechada
     casa(11, 2, '#f6f5f0', '#b88a60', '#a39e92', 'OOP', { sacada: '#a07a5e', alto: .95, faixas: ['#94673d', '#d8c9a8', '#94673d'], letreiro: { texto: 'São Luiz Country', fundo: '#6b4a2e', cor: '#f1e3c8', oval: true }, corpo: 15, telha: { tipo: 'palha', junto: 'S' } }),
     casa(16, 2, '#fcfbf7', '#da222b', '#aab4b5', 'GGAGG', { gasto: .45, sacada: '#da222b', letreiro: { texto: 'Santander', fundo: '#fcfbf7', cor: '#da222b' }, corpo: 15, telha: { tipo: 'clara' } }),
@@ -359,7 +359,7 @@ export function* casario(alt, soPlantas = false, quadras = LADOS) {
 
       if (c.lateral) { // casa de esquina: a lateral esquerda também é fachada
         const ruaAo = q => { const fz2 = q - F, lx = -L / 2 - .5; return Math.max(.06, (alt(x + fz * lx + fx * fz2, z - fx * lx + fz * fz2) - y) / (ALTURA * (c.alto || 1)) + .12); }; // q: metros a partir dos fundos
-        por(pele({ ...c, terreo: c.lateral, letreiro: null, paredeCima: null, desce: null, segue: c.segue && (q => ruaAo(q) - .12), ...(c.lateralLisa && { lisa: ruaAo, moldura: '#cfcabd', cunhal: c.moldura, barrado: '#d8d3c7', portas: '#4b2f27', ogiva: false, faixas: ['#e2ddd1', c.parede, '#e2ddd1'] }) }, F * 2, H), -L / 2 - .03, 0, -Math.PI / 2);
+        por(pele({ ...c, terreo: c.lateral, letreiro: null, paredeCima: null, desce: null, segue: c.segue && (q => ruaAo(q) - .12), ...(c.lateralLisa && { lisa: ruaAo, moldura: '#cfcabd', cunhal: c.moldura, barrado: '#d8d3c7', portas: '#4b2f27', ogiva: false, faixas: ['#e2ddd1', c.parede, '#e2ddd1'] }), ...c.naLateral }, F * 2, H), -L / 2 - .03, 0, -Math.PI / 2);
       }
       if (c.lateralDireita) { // a outra esquina: da frente para os fundos
         const ruaD = q => { const lx = L / 2 + .5, fz2 = F - q; return Math.max(.06, (alt(x + fz * lx + fx * fz2, z - fx * lx + fz * fz2) - y) / k); };

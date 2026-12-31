@@ -21,8 +21,11 @@ const FOLHA = { s0: 15, s1: 124, t0: -34, t1: 34 }, AFUNDA = .6;
 export const FOLHA_D = { s0: 78, s1: 124, t0: 34, t1: 166 };
 // a R. Mons. Ignácio Gioia, dos quatro cantos à ladeira do Rosário (gioia.js): plana no começo e depois subindo. w: metros para a direita de quem sobe, a partir do meio dela
 export const FOLHA_G = { s0: -44, s1: 78, w: 17 }, FIM_G = -51.4, eixoG = s => (s >= 78 ? GIOIA : s >= -30 ? GIOIA - 4.4 * (78 - s) / 108 : 133.5 - 2.5 * Math.min(1, (-30 - s) / 21.4));
-// o calçadão (R. 31 de Março), da praça à R. Domingues de Castro
-export const FOLHA_M = { s0: 12, s1: 78, w: 8 }, eixoM = s => 61 + 4.4 * (s - 4.8) / 92.3;
+// o calçadão (R. 31 de Março), da praça à R. Domingues de Castro, com a pracinha do coretinho, num nível só (calcadao.js). w: metros para +t, a partir do meio dele
+export const FOLHA_M = { s0: 12, s1: 78, w0: -8, w1: 27 }, eixoM = s => 61 + 4.4 * (s - 4.8) / 92.3;
+// o coretinho: A, do meio a cada lado; H, a altura do piso; a0, para onde olha a escada (o calçadão); os degraus em meia-lua: [raio, altura]
+export const CORETINHO = { s: 32, t: eixoM(32) + 12.6, A: 1.9, H: .74, a0: -Math.PI / 2, degraus: [[1.5, .18], [1.12, .37], [.74, .56]] };
+const noCoretinho = (s, t) => { const { A, H, a0, degraus } = CORETINHO, x = s - CORETINHO.s, y = t - CORETINHO.t; if (Math.hypot(x, y) > 4) return 0; let m = 0; for (let k = 0; k < 6; k++) m = Math.max(m, x * Math.cos(a0 + k * Math.PI / 3) + y * Math.sin(a0 + k * Math.PI / 3)); if (m < A) return H; const fora = x * Math.cos(a0) + y * Math.sin(a0) - A, lado = y * Math.cos(a0) - x * Math.sin(a0), r = Math.hypot(fora, lado); return fora < 0 ? 0 : degraus.reduce((h, [q, alto]) => (r < q ? Math.max(h, alto) : h), 0); };
 export const naGioia = (s, w) => emBarao(s, eixoG(s) + w);
 const subidaG = s => (s >= 26 ? 0 : s >= 14 ? (26 - s) ** 2 / 24 : 20 - Math.max(s, FIM_G)) / 71.4; // de 0 (plano) a 1 (o pé da ladeira)
 const LESTE = { a: [28.7, 6.75], b: [94.6, 5.7] }, OESTE = { a: [94.6, -5.4], b: [13.9, -4.7] }; // as linhas das fachadas
@@ -31,18 +34,18 @@ const LESTE = { a: [28.7, 6.75], b: [94.6, 5.7] }, OESTE = { a: [94.6, -5.4], b:
 export function ruaPlana(antes) {
   const alto = antes(...emBarao(12, 0)), nivel = s => alto - .3 * suave(12, 100, s);
   const sobeG = antes(101, 31.5) - nivel(78), dentroG = (s, t) => (s > 84 || t < 95 ? 0 : suave(-42, -35, s) * (1 - suave(13, 30, Math.abs(t - eixoG(s)))));
-  const fino = (x, z) => { const [s, t] = daBarao(x, z); let h = semGioia(x, z, s, t); if (s > 10 && s < 84 && t > 40 && t < 88) { const m = suave(12, 24, s) * (1 - suave(9, 20, Math.abs(t - eixoM(s)))); h += (nivel(s) - h) * m; } if (s > 78 || s < -52 || t < 95 || t > 175) return h; const g = suave(-52, -44, s) * (1 - suave(13, 30, Math.abs(t - eixoG(s)))); return h + (nivel(78) + sobeG * subidaG(s) - h) * g; };
+  const fino = (x, z) => { const [s, t] = daBarao(x, z); let h = semGioia(x, z, s, t); if (s > 10 && s < 84 && t > 40 && t < 108) { const w = t - eixoM(s), m = suave(12, 24, s) * (w < 0 ? 1 - suave(9, 20, -w) : 1 - suave(28, 42, w)); h += (nivel(s) - h) * m; } if (s > 78 || s < -52 || t < 95 || t > 175) return h; const g = suave(-52, -44, s) * (1 - suave(13, 30, Math.abs(t - eixoG(s)))); return h + (nivel(78) + sobeG * subidaG(s) - h) * g; };
   const semGioia = (x, z, s, t) => { const p = suave(12, 24, s) * (1 - suave(124, 150, s)) * (1 - suave(20, 38, Math.abs(t))), q = t > 0 ? suave(64, 77, s) * (1 - suave(124, 150, s)) * (1 - suave(166, 190, t)) : 0, k = Math.max(p, q); return k ? antes(x, z) * (1 - k) + nivel(s) * k : antes(x, z); };
-  const beira = (x, z) => { const [s, t] = daBarao(x, z), nela = t > 0 ? Math.min(s - FOLHA_D.s0, FOLHA_D.s1 - s, FOLHA_D.t1 - t) : -1; const g = t < 95 ? -1 : Math.min(s - FOLHA_G.s0, FOLHA_G.s1 + 9 - s, FOLHA_G.w - Math.abs(t - eixoG(s))); const m = Math.min(s - FOLHA_M.s0, FOLHA_M.s1 + 9 - s, FOLHA_M.w - Math.abs(t - eixoM(s))); return Math.max(nela, naBarao(s, t), g, m); };
+  const beira = (x, z) => { const [s, t] = daBarao(x, z), nela = t > 0 ? Math.min(s - FOLHA_D.s0, FOLHA_D.s1 - s, FOLHA_D.t1 - t) : -1; const g = t < 95 ? -1 : Math.min(s - FOLHA_G.s0, FOLHA_G.s1 + 9 - s, FOLHA_G.w - Math.abs(t - eixoG(s))); const m = Math.min(s - FOLHA_M.s0, FOLHA_M.s1 + 9 - s, t - eixoM(s) - FOLHA_M.w0, FOLHA_M.w1 - t + eixoM(s)); return Math.max(nela, naBarao(s, t), g, m); };
   const naBarao = (s, t) => { if (s < 31 && Math.abs(t) > 8) return 0; /* entre os casarões, só a rua e as calçadas */ return Math.min(s - FOLHA.s0, FOLHA.s1 - s, t - FOLHA.t0, FOLHA.t1 - t); };
-  const alt = (x, z) => fino(x, z) - AFUNDA * suave(3, 7, beira(x, z));
+  const alt = (x, z) => { const [s, t] = daBarao(x, z); return fino(x, z) - AFUNDA * suave(3, 7, beira(x, z)) * (t > 45 && t < 92 ? suave(18, 25, s) : 1); }; // na boca do calçadão o terreno só afunda mais para dentro: a malha dele é larga e puxava o chão da praça para baixo
   const ateGuia = (s, t) => Math.min(s < CRUZA ? Math.abs(t) - MEIA : Infinity, Math.abs(s - CRUZA) - MEIA_C, t > 95 ? Math.abs(t - eixoG(s)) - MEIA_G : Infinity, t > 95 && s < 0 ? (t > eixoG(s) ? Math.abs(s + 40.6) - 2.6 : Math.abs(s + 16.1) - 3) : Infinity); // a R. Floresta e a rua do lado da Matriz // menor que zero: no leito
   const chao = (x, z) => fino(x, z) + (ateGuia(...daBarao(x, z)) > 0 ? GUIA : 0);
   const cobre = (x, z) => suave(1, 4, beira(x, z)); // quanto o chão da rua cobre ali (0 a 1)
-  return { alt, fino, chao, ateGuia, cobre, naGioia: (x, z) => dentroG(...daBarao(x, z)), altura: (x, z) => (cobre(x, z) < .5 ? null : chao(x, z)) };
+  return { alt, fino, chao, ateGuia, cobre, naGioia: (x, z) => dentroG(...daBarao(x, z)), altura: (x, z) => (cobre(x, z) < .5 ? null : chao(x, z) + noCoretinho(...daBarao(x, z))) };
 }
 // onde só entram as casas daqui
-export const reservadoNaBarao = (x, z) => { const [s, t] = daBarao(x, z); return (s > 13 && s < 118 && t > -19 && t < 21) || (s > 78 && s < 121 && t > 0 && t < 165) || (s > -46 && s < 80 && t > 95 && Math.abs(t - eixoG(s)) < 19) || (s > 12 && s < 80 && Math.abs(t - eixoM(s)) < 5.4); };
+export const reservadoNaBarao = (x, z) => { const [s, t] = daBarao(x, z); return (s > 13 && s < 118 && t > -19 && t < 21) || (s > 78 && s < 121 && t > 0 && t < 165) || (s > -46 && s < 80 && t > 95 && Math.abs(t - eixoG(s)) < 19) || (s > 9 && s < 95 && t > eixoM(s) - 20 && t < eixoM(s) + 38); };
 export const AREAS_DA_BARAO = [[emBarao(-3, 5.4), emBarao(28.7, 6.1), emBarao(94.4, 5.1), emBarao(95, 16.5), emBarao(103.9, 16.5), emBarao(103.9, -16.5), emBarao(95, -16.5), emBarao(94.4, -4.8), emBarao(14, -4.1), emBarao(-6, -3.2)]];
 
 // ---------- as casas ----------

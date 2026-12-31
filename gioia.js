@@ -1,5 +1,5 @@
 // A R. Monsenhor Ignácio Gioia, dos quatro cantos à esquina da ladeira do Rosário, atrás da Matriz: plana até a biblioteca e dali subindo, com as casas dos dois lados na ordem, na cor e
-// no lugar do Street View (ago. 2026), medidas em 14 pontos da rua. E o piso do calçadão (R. 31 de Março), que emenda a praça na R. Domingues de Castro. Usa os metros da R. Barão (barao.js).
+// no lugar do Street View (ago. 2026), medidas em 14 pontos da rua. Usa os metros da R. Barão (barao.js).
 import * as THREE from 'three';
 import { casario } from './casario.js';
 import { terrea, sobrado } from './carvalho.js';
@@ -9,7 +9,7 @@ import { fundir } from './leve.js';
 import { juntarFachadas } from './relevo.js';
 import { brilho } from './noite.js';
 import { assentar, planta, sorteio } from './tempo.js';
-import { emBarao, O, U, R, GIOIA, MEIA_G, FOLHA_G, FOLHA_M, eixoG, eixoM, naGioia } from './barao.js';
+import { emBarao, O, U, R, GIOIA, MEIA_G, FOLHA_G, eixoG, naGioia } from './barao.js';
 
 const LADO = 4.95, INCLINA = 4.4 / 108, TRAVESSA = [-19.1, -13.1], FLORESTA = [-43.2, -38]; // do meio da rua às fachadas; quanto a rua foge do rumo da R. Barão; as bocas das duas travessas
 const reto = (s, w) => emBarao(s, GIOIA - INCLINA * (78 - s) + w); // o mesmo que naGioia, sem a curva do fim
@@ -64,14 +64,12 @@ export function luzesDaGioia({ chao }) {
   for (const [l, s] of LUZES) { const [x, z] = reto(s, l * (LADO - .5)); lampioes.push({ x, z, r: 8.5, f: .55 }); pontos.push({ x, y: chao(x, z) + 3.1, z, tam: 1.5 }); }
   for (let s = 76; s > -48; s -= 12) { const [x, z] = naGioia(s, 0); lampioes.push({ x, z, r: 9.5, f: .36 }); }
   for (const t of [76, 88, 100, 112, 122]) { const [x, z] = emBarao(-15.8, t); lampioes.push({ x, z, r: 9, f: .36 }); }
-  for (let s = 20; s < 95; s += 12) { const [x, z] = emBarao(s, eixoM(s)); lampioes.push({ x, z, r: 9.5, f: .36 }); }
   return { lampioes, pontos };
 }
 export const AREAS_DA_GIOIA = [
   [naGioia(86, -4.3), naGioia(86, 4.3), naGioia(-30, 4.3), naGioia(-52, 3.4), naGioia(-52, -3.4), naGioia(-30, -3.9)],
   [[-17.3, 57], [-11.6, 57], [-12.4, 80], [-12.6, 136], [-19.3, 136], [-19.3, 110], [-18, 80]].map(c => emBarao(...c)), // a R. Cônego Costa Bueno, da praça para cá
   [[-42.8, 131], [-38.4, 131], [-38.4, 146], [-42.8, 146]].map(c => emBarao(...c)), // o começo da R. Floresta
-  [emBarao(-4, 57), emBarao(-4, 64), emBarao(96, eixoM(96) + 3.3), emBarao(96, eixoM(96) - 3.3)], // o calçadão
 ];
 
 export function* gioia({ onde, rua, aniso, celular }) {
@@ -106,9 +104,6 @@ export function* gioia({ onde, rua, aniso, celular }) {
   for (let s = 14; s < 74; s += 2.6) ret(g, s, s + 1.3, -M + 1.95, -M + 2.07, 'rgba(236,234,226,.6)'); // a linha das vagas, do lado de lá
   yield;
   const [chaoG, mapaG] = folha('gioia', FOLHA_G, eixoG, tela, corta(s0, s1, 2, [...TRAVESSA, ...FLORESTA]), corta(-W, W, 2.4, [-M, M])); yield;
-  // ---------- o calçadão: tudo num nível só, com a faixa do meio de bloquete entre duas guias rentes ----------
-  const [telaM, h] = desenho(FOLHA_M), Q = FOLHA_M; ret(h, Q.s0, Q.s1, -Q.w, Q.w, '#94a06c'); ret(h, Q.s0, Q.s1, -4.9, 4.9, '#b8b2a6'); sujar(h, [Q.s0, Q.s1, -4.9, 4.9]); ret(h, Q.s0, Q.s1, -2.6, 2.6, '#dcd7ca'); ret(h, Q.s0, Q.s1, -2.4, 2.4, '#9c968c'); gastar(h, [Q.s0, Q.s1, -2.4, 2.4], 160);
-  const [chaoM] = folha('calcadao', FOLHA_M, eixoM, telaM, corta(Q.s0, Q.s1, 2.4, []), corta(-Q.w, Q.w, 2.4, [])); yield;
   { // as guias, contínuas: um filete só de cada lado, com a pintura caiada ou amarela
     const guia = (a, b, w, q, onde_ = (s, k) => naGioia(s, w + k)) => { const n = Math.max(1, Math.ceil((b - a) / 1.2)), pos = [], y = s => fino(...onde_(s, 0)) + .175, p = (s, k, d) => { const [x, z] = onde_(s, k * .1); return [x, y(s) - d, z]; };
       for (let i = 0; i < n; i++) { const u = a + (b - a) * i / n, v = a + (b - a) * (i + 1) / n; for (const f of [[p(u, -1, 0), p(v, -1, 0), p(v, 1, 0), p(u, 1, 0)], [p(u, 1, 0), p(v, 1, 0), p(v, 1, .28), p(u, 1, .28)], [p(v, -1, 0), p(u, -1, 0), p(u, -1, .28), p(v, -1, .28)]]) pos.push(...f[0], ...f[1], ...f[2], ...f[0], ...f[2], ...f[3]); }
@@ -189,5 +184,5 @@ export function* gioia({ onde, rua, aniso, celular }) {
   const miudos = []; casas.relevos.children.forEach(o => o.traverse(x => { if (!x.isMesh) return; x.updateWorldMatrix(true, false); const b = x.boundingSphere || (x.geometry.computeBoundingSphere(), x.geometry.boundingSphere); miudos.push({ o: x, meio: b.center.clone().applyMatrix4(x.matrixWorld), ate: b.radius + (x.userData.afastar ? 45 : 130) }); }));
   for (const o of pinturas.children) miudos.push({ o, meio: o.position, ate: 60 });
   const longe = camera => { for (const m of miudos) { const perto = camera.position.distanceTo(m.meio) < m.ate; if (m.o.userData.afastar) m.o.userData.afastar(!perto); else m.o.visible = perto; } };
-  return { longe, alvos: [chaoG, chaoM, soltas], solidos, obstaculos: [], plantas: casas.plantas };
+  return { longe, alvos: [chaoG, soltas], solidos, obstaculos: [], plantas: casas.plantas };
 }
