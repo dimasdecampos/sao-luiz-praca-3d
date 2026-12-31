@@ -462,7 +462,7 @@ export function passeio(cena, { chao, obstaculos, bloqueio }, perfilInicial, aoM
   const chegar = (p, de, novo) => { const d = daqui(p, de); p.preso = d > 1.2 && !p.movendo && p.ia && daqui(p, p.ia) > 1.2 ? p.preso + 1 : 0; if (novo || d > LONGE || p.preso > 1) { p.colocar(...de); p.preso = 0; } };
   const mesmoBanco = (a, b) => !!a && a.trilho.at(-1).every((n, i) => Math.abs(n - b.trilho.at(-1)[i]) < .05);
   let espera = null; // montando um vídeo: id → último aviso (null: saiu), para ninguém pular no meio da cena
-  const recebe = {
+  let aoCorrer = null; const recebe = {
     estado: () => ({ de: eu.origem, para: eu.destino, perfil, banco: eu.banco, sentado: eu.sentado, filme: filme.estado(), ...(eu.gigante && { gigante: eu.gigante }) }),
     filme: f => filme.receber(f),
     chegou(id, e) {
@@ -485,7 +485,7 @@ export function passeio(cena, { chao, obstaculos, bloqueio }, perfilInicial, aoM
       if (mudou) aoMudar();
     },
     voou(id, de, ate) { if (!espera && Math.hypot(ate[0] - de[0], ate[1] - de[1]) < VOO_MAX && dentro(...de) && dentro(...ate)) gente.get(id)?.voar(de, ate); },
-    falou: aoFalar,
+    falou: aoFalar, correu: (id, p) => { if (!espera) aoCorrer?.(id, p); },
     saiu(id) { if (espera) { espera.set(id, null); return; } const p = gente.get(id); if (!p) return; p.remover(); gente.delete(id); aoMudar(); },
   };
   const rede = sala(recebe);
@@ -536,7 +536,7 @@ export function passeio(cena, { chao, obstaculos, bloqueio }, perfilInicial, aoM
     id: rede.id, dizer: rede.dizer, segredo: rede.segredo, denunciar: rede.denunciar, async xerife() { this.vestir(perfil); if (!await rede.xerife()) this.vestir(perfil); },
     falando(id, ms) { const p = id === null ? eu : gente.get(id); if (p) { p.falaDe = performance.now(); p.falaAte = p.falaDe + ms; } }, // o balão dele apareceu, e fica ms: os outros olham para ele
     gesto: (id, n) => (id === null ? eu : gente.get(id))?.gesto(n), // id null: o meu
-    passarFilme: rede.passarFilme,
+    passarFilme: rede.passarFilme, correr: rede.correr, set aoCorrer(f) { aoCorrer = f; }, boneco: id => gente.get(id), // a corrida (corrida.js)
     get perfil() { return perfil; },
     // muda o meu visual (e avisa os outros, se já estiver na sala)
     vestir(novo) {

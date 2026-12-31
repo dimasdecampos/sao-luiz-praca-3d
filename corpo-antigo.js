@@ -81,7 +81,7 @@ const suave = (t, a, b) => { const k = Math.min(1, Math.max(0, (t - a) / (b - a)
 export function corpoAntigo(perfil) {
   if (perfil.xerife) perfil = trajeDeXerife(perfil);
   const p = { ...perfil, estilo: ESTILO[perfil.estilo] ?? 0, chapeu: perfil.chapeu > 5 ? 0 : perfil.chapeu, tema: perfil.tema > 4 ? 0 : perfil.tema, calca: perfil.roupa > 3 ? perfil.camisa : perfil.calca }, crianca = p.crianca === 1, mulher = p.sexo === 1 && !crianca;
-  const g = new THREE.Group(); g.scale.setScalar(crianca ? .74 : mulher ? 1.07 : 1.12); // um tico maior, como os casarões
+  const g = new THREE.Group(); const ESC = crianca ? .74 : mulher ? 1.07 : 1.12; g.scale.setScalar(ESC); // um tico maior, como os casarões; ao volante o grupo encolhe, e as contas do assento usam sempre o ESC
   const corpo = new THREE.Group(), juntas = []; g.add(corpo);
   const pele = PELES[p.pele], cabelo = CABELOS[p.cabelo], camisa = p.camisa, calca = p.calca, tema = p.tema;
   const blusa = tema === 1 ? tintaXadrez(camisa) : camisa; // caipira: xadrez
@@ -180,12 +180,12 @@ export function corpoAntigo(perfil) {
       if (saci) corpo.position.y = (Math.max(0, Math.sin(fase)) * (.2 + .1 * corre) - .03) * mexe;
       // sentado: coxas para a frente, canelas para baixo, mãos nas coxas e o quadril na altura do assento
       if (sente > 0) {
-        const e = sente * sente * (3 - 2 * sente), quadril = eu.assento / g.scale.y + .075 - .93;
+        const e = sente * sente * (3 - 2 * sente), quadril = eu.assento / ESC + .075 - .93;
         const ir = (o, alvo) => { o.rotation.x += (alvo - o.rotation.x) * e; };
         // noChao: sentado no chão (o cinema do coreto), joelhos dobrados para cima e as mãos neles
         pernas.forEach(({ quadril: q, joelho }) => { ir(q, noChao ? -2.2 : -Math.PI / 2); ir(joelho, noChao ? 1.5 : Math.PI / 2); });
         bracos.forEach(({ ombro, cotovelo }) => { ir(ombro, noChao ? -1 : -.45); ir(cotovelo, noChao ? -.35 : -.75); });
-        corpo.position.y += (quadril - corpo.position.y) * e; if (crianca && !noChao) corpo.position.z = BEIRA / g.scale.y * e;
+        corpo.position.y += (quadril - corpo.position.y) * e; if (crianca && !noChao) corpo.position.z = BEIRA / ESC * e;
       }
       if (gesto !== null) {
         const t = tg, f = Math.max(0, Math.min(1, t * 4, (DURA[gesto] - t) * 4)); // entra e sai aos poucos

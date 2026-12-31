@@ -37,6 +37,7 @@ import { gigante, GIRO } from './gigante.js';
 import { pipoca } from './pipoca.js';
 import { brinquedos, dentro as noContorno } from './brinquedos.js';
 import { argolas } from './argolas.js';
+import { corridaDeRua } from './corrida.js';
 import { caca } from './saci.js';
 import { morroDoRosario, doLargo, noLargo, em, cobre, daLadeira, noCarvalho } from './ladeira-relevo.js';
 import { ladeira, andarNoRosario, reservadoNoRosario, luzesDoRosario, naIgrejaDoRosario, AREAS_DO_ROSARIO } from './ladeira.js';
@@ -546,6 +547,7 @@ export async function criarCidade(area, avancar = async () => {}) {
   const eu = passeio(cena, { chao: piso, obstaculos: largo.obstaculos, bloqueio: largo.barra }, guardado() || sortear(), () => { ui.listar(); papo.listar(); },
     (id, n, texto, privado) => { if (n === GESTO + GIRO) { const g = gigantes?.dentro && ['joao', 'maria'].find(q => eu.donoDe(q) === id); if (g) gigantes.girar(g, true); return; } if (n >= GESTO) { if (!ui.mudo(id)) eu.gesto(id, n - GESTO); return; } if (!ui.mudo(id) && (texto || FRASES[n])) papo.falou(id, n, texto, privado); }, cine);
   const papo = conversa(area, nomes, { topo: eu.topo, dizer: eu.dizer, falando: eu.falando, nome: id => (id === null ? eu.perfil.nome : eu.pessoas().find(p => p.id === id)?.nome), doca: casca, sozinho: () => ui.chamar(), pessoas: eu.pessoas, segredo: eu.segredo, denunciar: eu.denunciar });
+  const naRua = corridaDeRua(cena, casca, { voo, eu, altura: (x, z) => piso(x, z), ruas: () => (BARAO.foi ? Promise.resolve() : melhoria.centro.value ? baraoPronta : null), chegarPerto: () => { livreCam.soltar(false); cine.sair(); return paradas.find(q => q.foto === 'carro').por(); } }); eu.aoCorrer = naRua.receber;
   let editando = false;
   const ui = painel(area, nomes, eu, { editando: sim => editar(sim), entrou: () => eu.entrar(), doca: casca, privado: id => papo.com(id), denunciar: id => papo.denunciar(id) }); opcaoXerife(casca, () => eu.xerife()); casca.opcao('info', 'Dados do mapa', 'De onde vieram as ruas e as casas', mostrarCreditos); if (GRAVAR) painelDeMelhorias(casca);
   eu.mostrar(true);
@@ -784,7 +786,7 @@ export async function criarCidade(area, avancar = async () => {}) {
     { nome: 'Coreto', detalhe: 'Telão e agenda da cidade', foto: 'coreto', por: () => { const m = cine.palco.de.meio; return pular(cine.diante, Math.atan2(m.x - cine.diante[0], m.z - cine.diante[1])); } },
     { nome: 'Exposição', detalhe: 'Fotos de São Luiz', foto: 'exposicao', por: () => pular(expo.diante, Math.PI / 2) },
     { nome: 'Rio', detalhe: 'O nível da água agora', foto: 'rio', por: () => pular(regua.diante, Math.atan2(.907, .421)) },
-    ...[['aviao', 'Aviãozinho', 'Voar e correr nas argolas', 1], ['carro', 'Carrinho', 'Rampas, saltos e turbo', -1], ['heli', 'Helicóptero', 'Pairar e carregar coisas com o ímã', 1]].filter(([k]) => vida[k]).map(([k, nome, detalhe, lado]) => /* chega pela rua, ao lado do brinquedo: do lado da praça, as árvores tapariam a câmera */ ({ nome, detalhe, foto: k, por: () => { if (k === 'carro') voo.vagaDe(k); const f = k !== 'carro' && voo.ficouDe(k); if (f) return pular([f.x, f.z], f.rumo); const { x, z } = vida[k], d = Math.hypot(CENTRO.x - x, CENTRO.z - z), s = (CENTRO.z - z) / d * lado, c = (x - CENTRO.x) / d * lado; return pular([x + s * 1.6, z + c * 1.6], Math.atan2(-s, -c)); } })),
+    ...[['aviao', 'Aviãozinho', 'Voar e correr nas argolas', 1], ['carro', 'Carrinho', 'Corrida, rampas e turbo', -1], ['heli', 'Helicóptero', 'Pairar e carregar coisas com o ímã', 1]].filter(([k]) => vida[k]).map(([k, nome, detalhe, lado]) => /* chega pela rua, ao lado do brinquedo: do lado da praça, as árvores tapariam a câmera */ ({ nome, detalhe, foto: k, por: () => { if (k === 'carro') voo.vagaDe(k); const f = k !== 'carro' && voo.ficouDe(k); if (f) return pular([f.x, f.z], f.rumo); const { x, z } = vida[k], d = Math.hypot(CENTRO.x - x, CENTRO.z - z), s = (CENTRO.z - z) / d * lado, c = (x - CENTRO.x) / d * lado; return pular([x + s * 1.6, z + c * 1.6], Math.atan2(-s, -c)); } })),
     { nome: 'Matriz', detalhe: 'Na porta da igreja', foto: 'matriz', por: () => pular(PORTA, paraAltar) },
     { nome: 'Dentro da Matriz', detalhe: 'A nave e o altar', foto: 'altar', por: async () => { if (!dentro) await (baixando || baixar()); if (dentro) return pular(ig.fora(ig.F - 12, 0), paraAltar); } },
   ];
@@ -926,7 +928,7 @@ export async function criarCidade(area, avancar = async () => {}) {
     quadroFeito(); const bruto = t - antes, dt = Math.min(.1, bruto / 1000); antes = t;
     if (ENGASGAR) for (const fim = performance.now() + ENGASGAR; performance.now() < fim;);
     // montando o resto, ou nos primeiros segundos, não conta
-    if (!FILME && !gravando) { if (document.hidden || trabalhando || montandoDentro || vindo || (desde ||= t) + 8000 > t) travando(NaN); else if (travando(bruto, esgotado())) oferecer(); }
+    if (!FILME && !gravando) { if (document.hidden || trabalhando || montandoDentro || vindo || naRua.prova /* não aparece no meio da corrida */ || (desde ||= t) + 8000 > t) travando(NaN); else if (travando(bruto, esgotado())) oferecer(); }
     // a cada 45 quadros: lento (< 38 fps) baixa a resolução até o normal da tela (1); daí para baixo, só se não der nem 28 fps, e nunca enquanto monta o resto.
     // Folgado por uns 10 s, sobe de volta
     if (!FILME && !gravando && !document.hidden && bruto < 500) {
@@ -943,7 +945,7 @@ export async function criarCidade(area, avancar = async () => {}) {
     }
     ceu.quadro(t, camera);
     dtTeclas = dt; if (teclas.size && !livreCam.solta && !voo.dentro) { cine.sair(); andarComTeclas(); }
-    if (!fita) eu.andar(dt); if (melhoria.bichos.value) animais.quadro(dt, !!fita); if (!fita) { serGigante.quadro(); OLHOS += ((eu.gigante ? 2.6 : eu.perfil.crianca ? 1.1 : 1.5) - OLHOS) * Math.min(1, dt * 4); } if (gigantes?.dentro) { horaDaFita += dt; if (!fita) gigantes.quadro(dt, eu.donos(gigantes.altos)); } else if (!fita) eu.donos(null); if (!fita) { jogoPipoca.quadro(dt); voo.quadro(dt, livreCam.solta); corrida.quadro(dt); jogoSaci.quadro(dt); } igrejaQuadro(dt); sombraDeGente(eu.posicao);
+    if (!fita) eu.andar(dt); if (melhoria.bichos.value) animais.quadro(dt, !!fita); if (!fita) { serGigante.quadro(); OLHOS += ((eu.gigante ? 2.6 : eu.perfil.crianca ? 1.1 : 1.5) - OLHOS) * Math.min(1, dt * 4); } if (gigantes?.dentro) { horaDaFita += dt; if (!fita) gigantes.quadro(dt, eu.donos(gigantes.altos)); } else if (!fita) eu.donos(null); if (!fita) { jogoPipoca.quadro(dt); voo.quadro(dt, livreCam.solta); corrida.quadro(dt); naRua.quadro(dt); jogoSaci.quadro(dt); } igrejaQuadro(dt); sombraDeGente(eu.posicao);
     if (gravando && fita) { // o vídeo do que foi filmado ao vivo: a câmera e o boneco refazem o caminho anotado
       const longe = fita.por(segundo); eu.acompanhar(); cena.fog.far = longe; cena.fog.near = Math.max(longe * .4, longe - 310);
       antesDaLente(); copas(); morros.quadro(camera, voo.dentro); renderer.render(cena, camera); especiais.quadro(camera); fita.circulo.desenhar(segundo, camera); return;

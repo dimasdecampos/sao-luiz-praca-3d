@@ -523,3 +523,10 @@ button.linha:hover { background: var(--nevoa); }
 .caderno-linha i { flex: none; width: 24px; height: 24px; display: grid; place-items: center; background: #fff; border: 2px solid #3a2036; font-style: normal; font-weight: 800; color: #2f7d3a; } .caderno-linha.feita b { opacity: .65; text-decoration: line-through; }
 .vista.mapa .mapa-manche { align-items: flex-end; flex-wrap: nowrap; } .vista.mapa .mapa-manche .chip { border-radius: 4px; min-width: 92px; background: #fff3d8; } .vista.mapa .mapa-manche .joystick { background: rgba(58,32,54,.45); border: 3px solid #fff3d8; margin-right: auto; } .vista.mapa .mapa-manche .turbo { background: linear-gradient(90deg, #ffb02e var(--carga, 100%), #fff3d8 var(--carga, 100%)); } .vista.mapa .mapa-manche .turbo.aceso { background: linear-gradient(90deg, #6fc4ff var(--carga, 100%), #fff3d8 var(--carga, 100%)); }
 .vista.mapa.voando :is(.doca, .menu-bola, .menu-chamada) { display: none; }
+/* a corrida de carrinho (corrida.js) */
+.corrida-conta { position: absolute; z-index: 5; top: 26%; left: 0; right: 0; margin: 0; text-align: center; pointer-events: none; font-size: clamp(3.4rem, 17vw, 8rem); font-weight: 800; line-height: 1; color: #ffc21a; -webkit-text-stroke: 3px #1a1f33; paint-order: stroke fill; text-shadow: 0 6px 22px rgba(10,14,30,.45); }
+.corrida-conta[hidden] { display: none; }
+.corrida-recado { max-width: min(92vw, 520px); white-space: normal !important; }
+.aqui .corrida-botao.largar { background: linear-gradient(168deg, #35b34a, #1a7f35); color: #fff; }
+@media (max-width: 560px) { .aqui .corrida-convite:not([hidden]) { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; max-width: calc(100vw - 100px); } }
+@media (orientation: portrait), (min-height: 521px) { .voando .jogo-placar:is(.corrida-placar, .corrida-recado):not([hidden]) { position: fixed; z-index: 4; top: calc(14px + env(safe-area-inset-top)); left: 14px; right: 74px; width: fit-content; max-width: calc(100vw - 88px); margin: 0 auto; } .voando .jogo-placar.corrida-recado:not([hidden]) { top: calc(64px + env(safe-area-inset-top)); } } /* no alto: embaixo, cada recado empurrava a alavanca */

@@ -17,7 +17,8 @@ const ponto = p => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite
 // estado(): { de, para, perfil, filme } do meu boneco; chegou(id, estado), saiu(id) e falou(id, frase, texto, privado): os dos outros
 // voou(id, de, ate): alguém levou a mãozada dos bonecões (bonecoes.js)
 // filme(f): alguém ligou, trocou ou desligou o filme do coreto (projetor.js); quem chega depois o recebe junto do estado dos outros
-export function sala({ estado, chegou, saiu, falou, filme, voou }) {
+// correu(id, p): os recados da corrida de carrinho (corrida.js)
+export function sala({ estado, chegou, saiu, falou, filme, voou, correu }) {
   const id = Math.random().toString(36).slice(2, 12); // um por aba, sorteado
   let canal = null, banco = null, vez = 0, presentes = new Set(), ultimo = 0, marcado = null;
   const conhecidos = new Set(), ausentes = new Map(); // ausentes: id → o relógio que o tira da praça
@@ -98,6 +99,7 @@ export function sala({ estado, chegou, saiu, falou, filme, voou }) {
       })
       .on('broadcast', { event: 'filme' }, ({ payload: p }) => { if (c === canal && conhecidos.has(p?.id)) filme(p.f); })
       .on('broadcast', { event: 'voo' }, ({ payload: p }) => { if (c === canal && conhecidos.has(p?.id) && ponto(p.de) && ponto(p.ate)) voou(p.id, p.de, p.ate); })
+      .on('broadcast', { event: 'corrida' }, ({ payload: p }) => { if (c === canal && conhecidos.has(p?.id) && p.id !== id && punido(p.id) !== 'bloqueado') correu?.(p.id, p); })
       .on('broadcast', { event: 'fala' }, ({ payload: p }) => {
         if (c !== canal || !conhecidos.has(p?.id) || (punido(p.id) && !(p.n >= GESTO))) return; // silenciado: só os gestos
         if (Number.isInteger(p.n)) falou(p.id, p.n);
@@ -124,6 +126,7 @@ export function sala({ estado, chegou, saiu, falou, filme, voou }) {
     sair() { quero = false; vez++; fechar(); },
     avisar: () => avisar(),
     passarFilme: f => { canal?.send({ type: 'broadcast', event: 'filme', payload: { id, f } }); },
+    correr: p => { canal?.send({ type: 'broadcast', event: 'corrida', payload: { ...p, id } }); },
     voar: (de, ate) => { canal?.send({ type: 'broadcast', event: 'voo', payload: { id, de, ate } }); },
     // só para uma pessoa; devolve se foi (a versão antiga do jogo não tem chave e não recebe)
     async segredo(para, t) {

@@ -5,8 +5,8 @@ import { fundir } from './leve.js';
 import { CORES, esmalte, tintas, tela, flor, chave as fazChave, peca } from './lata.js';
 
 // a pintura: de lado a lado na largura (0 embaixo, .25 a direita, .5 em cima, .75 a esquerda), da traseira à frente na altura
-const pintura = () => tela(1024, 512, (g, w, h) => {
-  g.fillStyle = CORES.carro; g.fillRect(0, 0, w, h);
+const pintura = cor => tela(1024, 512, (g, w, h) => {
+  g.fillStyle = cor; g.fillRect(0, 0, w, h);
   for (const [a, b, c] of [[.15, .225, CORES.creme], [.143, .152, CORES.ipe], [.223, .232, CORES.ipe]]) for (const l of [a, 1 - b]) { g.fillStyle = c; g.fillRect(l * w, 0, (b - a) * w, h); } // a faixa creme, dos dois lados
   for (const [a, b, c] of [[.458, .478, '#fff3d6'], [.484, .516, '#f7c21a'], [.522, .542, '#fff3d6']]) { g.fillStyle = c; g.fillRect(a * w, 0, (b - a) * w, h); }
   for (const lado of [.3, .7]) for (const [y, r, s] of [[.3, 24, 0], [.42, 34, .02], [.55, 26, -.015], [.66, 17, .015], [.75, 11, -.01]]) flor(g, (lado + s) * w, y * h, r, y * 20); // o ramo de flores, dos dois lados, diminuindo para a frente
@@ -23,9 +23,10 @@ function casco() {
 export const RODAS = [1, -1].flatMap(z => [-1, 1].map(l => ({ x: l * .33, z: z > 0 ? .38 : -.36, raio: z > 0 ? .125 : .165, larga: z > 0 ? .08 : .115, frente: z > 0, l })));
 
 // mola: função que faz a mola de 1 de altura (brinquedos.js)
-export function carrinho(mola) {
+// cor: a da lataria (os carros dos outros, na corrida)
+export function carrinho(mola, cor = CORES.carro) {
   const g = new THREE.Group(), corpo = new THREE.Group(), fixo = new THREE.Group(), { CROMO, LATAO, IPE, CREME, AGUA, PRETO, PNEU, VIDRO } = tintas(), caixa = (a, b, c) => new THREE.BoxGeometry(a, b, c), tubo = (pts, r) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(...p))), 18, r, 7);
-  const LATA = esmalte('#ffffff', .09, { map: pintura(), side: THREE.DoubleSide }), COR = esmalte(CORES.carro, .09, { side: THREE.DoubleSide });
+  const LATA = esmalte('#ffffff', .09, { map: pintura(cor), side: THREE.DoubleSide }), COR = esmalte(cor, .09, { side: THREE.DoubleSide });
   peca(fixo, casco(), LATA);
   peca(fixo, new THREE.CylinderGeometry(1, 1, .012, 24).scale(.165, 1, .17), PRETO, 0, .402, -.1); peca(fixo, new THREE.TorusGeometry(1, .07, 6, 28).rotateX(Math.PI / 2).scale(.168, .2, .175), CREME, 0, .404, -.1); // a boca do posto, forrada
   for (const r of RODAS) { const R = r.raio + .035; peca(fixo, new THREE.CylinderGeometry(R, R, r.larga + .05, 18, 1, true, Math.PI * .06, Math.PI * .88).rotateZ(Math.PI / 2), COR, r.x - r.l * .015, r.raio + .025, r.z); }

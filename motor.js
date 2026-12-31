@@ -44,6 +44,7 @@ export function motor(caixa) {
       if (!ctx || mudo) return; const t = ctx.currentTime, nota = (tipo, em, de, ate, forca, dura) => { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = tipo; o.frequency.setValueAtTime(de, em); o.frequency.exponentialRampToValueAtTime(ate, em + dura); g.gain.setValueAtTime(forca, em); g.gain.exponentialRampToValueAtTime(.001, em + dura); o.connect(g).connect(geral); o.start(em); o.stop(em + dura); return o; };
       if (nome === 'corda') for (let i = 0; i < 6; i++) { const e = t + i * .11 + (i > 2 ? .1 : 0); nota('square', e, 1500 + i * 90, 500, .35, .035); nota('triangle', e + .02, 420, 220, .4, .05); }
       else if (nome === 'boing') { const o = nota('triangle', t, 170, 420, .9, .6), l = ctx.createOscillator(), f = ctx.createGain(); l.frequency.setValueAtTime(22, t); l.frequency.exponentialRampToValueAtTime(9, t + .6); f.gain.setValueAtTime(90, t); f.gain.exponentialRampToValueAtTime(8, t + .6); l.connect(f).connect(o.frequency); l.start(t); l.stop(t + .6); }
+      else if (nome === 'bipe') nota('triangle', t, 660, 655, .7, .22); else if (nome === 'largou') { nota('triangle', t, 1320, 1310, .8, .6); nota('sine', t, 990, 985, .5, .6); } // a corrida
       else for (const [f, q] of [[1870, .5], [2930, .35], [4410, .2]]) nota('sine', t, f, f * .985, q, .35);
     },
     turbo() { // o sopro do turbo
