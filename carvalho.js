@@ -43,11 +43,11 @@ export const FILEIRAS = [
   { a: [68.1, 4.3], b: [57.8, 4.3], casas: [
     sobrado(10.3, '#fbfbf9', '#2467c9', '#2467c9', 'JJAJ', 'JJJJ', { tri: true, portas: '#3f8ae0', lateral: '......', segue: true, corpo: 12.8, telha: { tipo: 'mista', fundos: true, esq: true, dir: true } }), // a da corporação musical: desce a travessa inteira, com seis janelas em cima; a ponta de lá é a casa da esquina do largo (ladeira.js)
   ] },
-  { a: [39.8, 4.3], b: [13.4, 4.3], casas: [
+  { a: [41, 4.3], b: [14.6, 4.3], casas: [ // 1,2 m rua acima: a da esquina entrava na R. Cel. Domingos de Castro
     sobrado(6.5, '#dff2df', '#8fcfb0', '#9ed2b6', 'PO', 'JJ', { portas: '#f2f4ee', letreiro: { texto: 'MERCEARIA DO ZEZINHO', fundo: '#2f8a63', cor: '#ffffff' }, telha: { tipo: 'velha' } }), // 64
     terrea(5.2, '#fafaf8', '#2a63c4', '#5f9ae0', 'PJ', { plano: true, H: 4, portas: '#9db9d8', cunhal: '#2a63c4', faixas: ['#fafaf8', '#e6e6e2', '#fafaf8'], corpo: 9 }),
     sobrado(6.2, '#f7f7f5', '#dcdcd8', '#a3a6a3', 'PP', 'JJ', { portas: '#f4f3ee', barra: 2.6, telha: { tipo: 'laranja' } }), // 62: a garagem de chapisco
-    terrea(8.5, '#f6c6a8', '#8fbf80', '#b5dca0', 'JPPJ', { portas: '#a9cba0', madeira: '#dfe9d5', cunhal: '#f6efe6', barra: 1.3, lateralDireita: 'JJ', telha: { tipo: 'mista', dir: true } }), // a da esquina
+    terrea(8.5, '#f6c6a8', '#8fbf80', '#b5dca0', 'JPPJ', { portas: '#a9cba0', madeira: '#dfe9d5', cunhal: '#f6efe6', barra: 1.3, lateralDireita: 'JJ', puxados: [] /* na rua não cabe */, telha: { tipo: 'mista', dir: true } }), // a da esquina
   ] },
   { a: [5.2, 4.1], b: [-14, 4.1], casas: [
     terrea(19.2, '#7cc6c8', '#e9efe9', '#f1f0ea', 'JJJJJJ', { madeira: '#a08a5c', cunhal: '#6db4b8', faixas: ['#5a4a3c', '#7cc6c8', '#69b2b5'], H: 5, barra: 2.1, vaoAlto: 4, peitoril: 2.5, corpo: 12, lateral: 'JJJ', telha: { tipo: 'mista', esq: true, dir: true } }), // o galpão azul da capoeira
@@ -57,7 +57,7 @@ export const FILEIRAS = [
 export const comPuxado = casas => { casas.forEach((c, i) => { if (!c.parede || c.plano || c.puxados || c.larg < 3.5) return; const D = 3.6 + (i * 7 % 4) * 1.3; c.puxados = [{ x: (i % 2 ? 1 : -1) * c.larg * .16, L: c.larg * .62, z: c.corpo, D, H: 3.1, telha: ['laranja', 'velha', 'mista', 'palha'][i * 3 % 4], fundos: i % 3 !== 0 }]; }); return casas; };
 comPuxado(FILEIRAS[0].casas); comPuxado(FILEIRAS[1].casas); comPuxado(FILEIRAS[3].casas.slice(2));
 export const CLARIDADE_C = [[-9, -3.4], [11.3, -3.4], [27.4, 3.4], [57, 3.4], [88, -4.2], [112, -4.3]]; // postes de concreto: [s, t]
-export const LANTERNAS_C = [[21.8, -1], [47.7, -1], [66.2, -1], [82.7, -1], [120, -1], [39.6, 1], [58, 1]];
+export const LANTERNAS_C = [[21.8, -1], [47.7, -1], [66.2, -1], [82.7, -1], [120, -1], [40.8, 1], [58, 1]];
 
 const tijolos = (g, T) => { g.fillStyle = '#a8927c'; g.fillRect(0, 0, T, T); const n = 16, h = T / n; for (let k = 0; k < n; k++) for (let i = -1; i < 5; i++) { const v = (k * 7 + i * 13) % 5; g.fillStyle = ['#b9704e', '#c07c58', '#ab6344', '#c98a66', '#b4694a'][Math.abs(v)]; g.fillRect((i + (k % 2) / 2) * T / 4 + 1.5, k * h + 1.5, T / 4 - 3, h - 3); } };
 
@@ -88,7 +88,7 @@ export function* carvalho({ por, murar, soltas, instancias, textura, pedra, chao
   }
   { // o muro branco e azul com o portão, entre a mercearia e o sobrado da esquina
     const azul = '#2467c9', branco = '#fafaf8', M = (s0, s1, h, esp = .3) => { reto(s0, s1, 4.45, esp, h, branco); inclinado(s0, s1, 4.42, esp + .06, -.4, .95, azul); const m = Math.max(y(s0, 4.45), y(s1, 4.45)); murar(C(s0, 4.45), C(s1, 4.45), esp + .16, m + h + .16, m + h + .16, m + h, m + h, azul); };
-    M(39.9, 42.9, 2.5); M(42.9, 45.7, 2.4); M(50, 53.9, 2.5); M(53.9, 57.7, 2.4);
+    M(41.1, 42.9, 2.5); M(42.9, 45.7, 2.4); M(50, 53.9, 2.5); M(53.9, 57.7, 2.4);
     const m = reto(45.7, 50, 4.45, .36, 3.5, branco); caixa(3, 2.75, .12, '#2b79d8', 47.85, 4.24, .02); for (let k = -1.4; k <= 1.41; k += .28) caixa(.03, 2.65, .04, '#1d5cae', 47.85 + k, 4.17, .06);
     for (const s of [45.95, 49.75]) { const [x, z] = C(s, 4.42); por(soltas, new THREE.BoxGeometry(.44, 5, .5), azul, x, m + 1.75, z).rotation.y = giro; } murar(C(45.9, 4.42), C(49.8, 4.42), .46, m + 3.06, m + 3.06, m + 2.86, m + 2.86, azul); murar(C(45.8, 4.45), C(49.9, 4.45), .5, m + 3.68, m + 3.68, m + 3.5, m + 3.5, '#a5613f');
   }
@@ -96,7 +96,7 @@ export function* carvalho({ por, murar, soltas, instancias, textura, pedra, chao
   { // os toldos: laranja na casa da esquina, verde na mercearia
     const perfil = new THREE.Shape([[0, 0], [0, .95], [.35, .86], [.72, .55], [.85, .18], [.85, 0], [.8, 0], [.8, .16], [0, .16]].map(c => new THREE.Vector2(...c)));
     const toldo = (s, w, cor, sobre, lado = 0) => { const [x, z] = lado ? [0, 0] : C(s, 4.27), g = new THREE.ExtrudeGeometry(perfil, { depth: w, bevelEnabled: false }).translate(0, 0, -w / 2), o = por(soltas, g, cor, x, y(s, 3.9) + sobre, z); o.rotation.y = giro + Math.PI; };
-    for (const s of [14.6, 16.6, 18.6, 20.7]) toldo(s, 1.6, '#dd6a35', 2.35); toldo(35, 3.2, '#2f8a63', 2.75);
+    for (const s of [15.8, 17.8, 19.8, 21.9]) toldo(s, 1.6, '#dd6a35', 2.35); toldo(36.2, 3.2, '#2f8a63', 2.75);
   }
   { // o muro do largo desce para a rua em degraus de pedra; adiante da balaustrada, a arquibancada de quatro
     const L = (p0, p1, q, esp, h, baixo = 2) => { const n = Math.max(1, Math.round((p1 - p0) / 2.6)); for (let i = 0; i < n; i++) { const a = noLargo(p0 + (p1 - p0) * i / n, q), b = noLargo(p0 + (p1 - p0) * (i + 1) / n, q), ya = h(a, p0 + (p1 - p0) * i / n), yb = h(b, p0 + (p1 - p0) * (i + 1) / n); murar(a, b, esp, ya, yb, ya - baixo, yb - baixo, pedra); } };

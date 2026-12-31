@@ -79,7 +79,7 @@ export function* paisagem({ por, perto: Q, sup, alt, centro, RIO, mato, MATO, nu
     const x = centro.x + (r() * 2 - 1) * 1500, z = centro.z + (r() * 2 - 1) * 1500; if (fora(x, z) < 40 || aoRio(x, z) < 45 || inclina(x, z, 25) > .16 || mato(x, z) > MATO) continue; n++;
     const L = 40 + r() * 70, D = 30 + r() * 50, q = Math.floor(r() * 4); g.save(); g.translate(x, z); g.rotate(r() * 3); g.fillStyle = ['#a07a52', '#6f9440', '#b3a45c', '#7c5a3c'][q]; g.fillRect(-L / 2, -D / 2, L, D); g.fillStyle = ['rgba(80,120,50,.6)', 'rgba(50,86,36,.6)', 'rgba(140,122,60,.6)', 'rgba(72,104,46,.8)'][q]; for (let y = -D / 2; y < D / 2; y += 8) g.fillRect(-L / 2, y, L, 4); g.restore();
   }
-  for (const q of d.ruas) risco(q.p, Math.max(6, q.w + 2), q.w >= 7 ? '#a59d90' : '#c2a276');
+  for (const q of d.ruas) if (!q.fora) risco(q.p, Math.max(6, q.w + 2), q.w >= 7 ? '#a59d90' : '#c2a276');
   const mapa = new THREE.CanvasTexture(tela); mapa.colorSpace = THREE.SRGBColorSpace; mapa.anisotropy = anisotropia; yield;
   const serra = new THREE.Mesh(terra, new THREE.MeshLambertMaterial({ map: mapa })); serra.name = 'serra'; por(serra); yield;
 
@@ -115,7 +115,7 @@ export function* paisagem({ por, perto: Q, sup, alt, centro, RIO, mato, MATO, nu
   povoar(copaCheia(), tufos, 'mata de longe'); yield;
 
   // as cercas, dos dois lados das estradas de fora da cidade: mourões e três fios
-  const paus = [], fios = []; for (const q of d.ruas) if (q.w >= 4 && q.p.reduce((s, [x, z], i) => s + (i ? Math.hypot(x - q.p[i - 1][0], z - q.p[i - 1][1]) : 0), 0) > 130 && Math.hypot(q.p[0][0] - q.p.at(-1)[0], q.p[0][1] - q.p.at(-1)[1]) > 60) for (const lado of [-1, 1]) { let antes = null; for (let i = 1; i < q.p.length; i++) { const [ax, az] = q.p[i - 1], [bx, bz] = q.p[i], l = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.round(l / 3.6)); if (Math.min(ate(ax, az), ate(bx, bz)) > 520) { antes = null; continue; }
+  const paus = [], fios = []; for (const q of d.ruas) if (!q.fora && q.w >= 4 && q.p.reduce((s, [x, z], i) => s + (i ? Math.hypot(x - q.p[i - 1][0], z - q.p[i - 1][1]) : 0), 0) > 130 && Math.hypot(q.p[0][0] - q.p.at(-1)[0], q.p[0][1] - q.p.at(-1)[1]) > 60) for (const lado of [-1, 1]) { let antes = null; for (let i = 1; i < q.p.length; i++) { const [ax, az] = q.p[i - 1], [bx, bz] = q.p[i], l = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.round(l / 3.6)); if (Math.min(ate(ax, az), ate(bx, bz)) > 520) { antes = null; continue; }
     for (let k = 0; k < n; k++) { const x = ax + (bx - ax) * k / n - (bz - az) / l * lado * (q.w / 2 + 2.6), z = az + (bz - az) * k / n + (bx - ax) / l * lado * (q.w / 2 + 2.6); if (ate(x, z) < 118 || ate(x, z) > 480 || cidade(x, z) > .05 || aoRio(x, z) < 6 || daEstrada(x, z) < 1.6 || bairro.some(c => Math.abs(c.x - x) < 8 && Math.abs(c.z - z) < 8)) { antes = null; continue; } const y = chao(x, z); paus.push([x, z, 1, k, '#fff']); if (antes) for (const h of [.45, .8, 1.15]) fios.push(antes[0], antes[1] + h, antes[2], x, y + h, z); antes = [x, y, z]; } } yield; }
   povoar(FORMAS.mourao(), paus, 'cercas'); if (fios.length) { const f = new THREE.BufferGeometry(); f.setAttribute('position', new THREE.Float32BufferAttribute(fios, 3)); f.setAttribute('normal', new THREE.Float32BufferAttribute(fios.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3)); const m = new THREE.LineSegments(f, new THREE.MeshLambertMaterial({ color: '#8d8a80' })); /* com luz, senão brilha à noite */ m.name = 'arames'; por(m); } yield;
 

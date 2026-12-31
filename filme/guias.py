@@ -6,11 +6,11 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 RAIZ = Path(__file__).parent.parent; PORTA = sys.argv[1] if len(sys.argv) > 1 else '8123'
 JS = r"""async () => {
-  const V = window.__v, L = await import('./ladeira.js'), RL = await import('./ladeira-relevo.js'), B = await import('./barao.js'), M = await import('./praca.js'), { largo, ruaB, noRosario, PLANO } = V;
+  const V = window.__v, L = await import('./ladeira.js'), RL = await import('./ladeira-relevo.js'), B = await import('./barao.js'), M = await import('./praca.js'), CV = await import('./curvas.js'), { largo, ruaB, noRosario, PLANO } = V;
   const lim = (v, a, b) => Math.min(b, Math.max(a, v)), mistura = (a, b, k) => a + (b - a) * k;
   const cL = (x, z) => RL.cobre(x, z), cB = (x, z) => ruaB.cobre(x, z), cP = (x, z) => largo.sumir(x, z);
   // a beira da rua: a de cada folha de chão, passando de uma para a outra aos poucos, como as próprias folhas
-  const d = (x, z) => { const b = cB(x, z), l = b < 1 ? cL(x, z) : 0; let v = b < 1 && l < 1 ? lim(largo.ateRua(x, z), -2, 2) : 0; if (l) v = mistura(v, lim(L.ateGuia(x, z), -2, 2), l); if (b) v = mistura(v, lim(ruaB.ateGuia(...B.daBarao(x, z)), -2, 2), b); return v; };
+  const d = (x, z) => { const b = cB(x, z), l = b < 1 ? cL(x, z) : 0; let v = b < 1 && l < 1 ? lim(largo.ateRua(x, z), -2, 2) : 0; if (l) v = mistura(v, lim(L.ateGuia(x, z), -2, 2), cP(x, z) > 0 ? l : 1); /* onde a folha acaba no mato, a guia segue reta até o fim */ if (b && !l && cP(x, z) <= 0) return lim(ruaB.ateGuia(...B.daBarao(x, z)), -2, 2); if (b) v = mistura(v, lim(ruaB.ateGuia(...B.daBarao(x, z)), -2, 2), b); return v; };
   const dono = (x, z) => (cB(x, z) > .5 ? 2 : cL(x, z) > .5 ? 1 : 0), vale = (x, z) => { const [p, q] = RL.doLargo(x, z); return Math.max(cP(x, z), cL(x, z), cB(x, z)) > .5 && !(p > -17.5 - 1.1 * (1 - ((q - 1.5) / 5.5) ** 2) && p < -14.4 && q > -4 && q < 6.7); }; // no pé da escadaria do Rosário não há guia, só o degrau
   // o contorno, em quadradinhos de 10 cm, só perto dele
   const G = 1, N = 10, X0 = -130, X1 = 215, Z0 = -140, Z1 = 195, liga = new Map(), por = (a, p, b) => liga.set(a, [p, b]);
@@ -29,7 +29,11 @@ JS = r"""async () => {
   // as cores (Street View): 0 branca, 1 de pedra, 2 amarela
   const aoTrecho = (P, x, z) => Math.min(...P.map(([ax, az], i) => { const [bx, bz] = P[(i + 1) % P.length], dx = bx - ax, dz = bz - az, k = lim(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz), 0, 1); return Math.hypot(x - ax - dx * k, z - az - dz * k); }));
   const corDe = (x, z, g) => {
+    const esquina = CV.ateCurva(x, z) < .06;
     const [s, t] = B.daBarao(x, z), w = t - B.eixoG(s), D = B.CRUZA, perto = (v, a, m) => Math.abs(Math.abs(v - a) - m) < .35;
+    if (g < 2 && x > 60.5 && x < 73.5 && z > -6 && z < 3.5) return 2; // a curva ao lado da Farma Conde
+    if (esquina) return -1; // na esquina arredondada, a cor vem da guia de cada lado
+    const avanca = g === 1 ? null : CV.corDaCalcada(x, z); if (avanca !== null) return avanca;
     if (g === 0) return (s > -3 && s < 3 && t > 56 && t < 63.6) || aoTrecho(M.PRACINHA, x, z) < 1.2 ? 2 : 0;
     if (g === 1) return 1;
     if (t > 100 && perto(t, B.eixoG(s), B.MEIA_G)) return s > 80 ? 2 : w > 0 ? (s > 72 || s < -35 ? 2 : 0) : s > 60 || (s < 14 && s > -36) ? 2 : 0; // R. Gioia
@@ -64,6 +68,14 @@ def arrumar(l):
     q = l['q']; n = len(q)
     if l['lado'] < 0: q.reverse()  # a rua sempre à esquerda de quem segue a linha (z para baixo)
     seg = [k['c'] for k in q]
+    i = 0
+    while i < n:  # metade da esquina com a cor de quem chega, metade com a de quem sai
+        if seg[i] >= 0: i += 1; continue
+        j = i
+        while j < n and seg[j] < 0: j += 1
+        a = seg[i - 1] if i else (seg[j] if j < n else 0); b = seg[j] if j < n else a
+        for k in range(i, j): seg[k] = a if k < (i + j) // 2 else b
+        i = j
     for c in ('rua', 'cal'):  # um degrau isolado na leitura da altura não vira dente na guia
         v = [k[c] for k in q]
         for i in range(1, n - 1):

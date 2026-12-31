@@ -13,6 +13,7 @@ import { fundir } from './leve.js';
 import { juntarFachadas } from './relevo.js';
 import { assentar, planta, sorteio } from './tempo.js';
 import { carvalho, terrea, sobrado, comPuxado, FILEIRAS, CLARIDADE_C, LANTERNAS_C } from './carvalho.js';
+import { comCurvas, pintarCurvas, pintarCalcadas } from './curvas.js';
 import { noCarvalho, doCarvalho, CR, em, naRua, noLargo, doLargo, FOLHA, RUAS, PRACA, ADRO, U, R, Q, F0, O, cobre, suave } from './ladeira-relevo.js';
 
 const GUIA = .15, FACHADA = 4.2; // a altura da calçada; do meio da rua até as fachadas
@@ -21,8 +22,10 @@ const GUIA = .15, FACHADA = 4.2; // a altura da calçada; do meio da rua até as
 // a: [s, t] da ponta esquerda de quem olha as fachadas de frente; b: a da direita (ladeira-relevo.js)
 // a esquina do largo: a ponta de cima do sobrado da R. do Carvalho, na mesma altura dele (H é acertada ao montar), com uma janelinha de cada lado
 const ESQUINA = terrea(4.7, '#fbfbf9', '#2467c9', '#2467c9', 'j', { lateralDireita: 'j', segue: true, corpo: 6.6, telha: { tipo: 'mista', fundos: true, esq: true } });
+const recuo = s => Math.max(0, 41.5 - s) * .0431; // as da esquina de baixo recuam: a guia vem reta desde a R. Gioia (curvas.js)
+const naParede = (s, lado, fora) => em(s, lado * (FACHADA - fora) + (lado > 0 ? recuo(s) : 0));
 const LISTRA = [ // da direita de quem sobe: a esquerda delas é o lado de cima
-  { a: [41.5, FACHADA], b: [-8, FACHADA], casas: [
+  { a: [41.5, FACHADA], b: [-8, FACHADA + recuo(-8)], casas: [
     sobrado(3, '#e3b84f', '#c0504a', '#c0504a', 'PP', 'JJ', { portas: '#a83f38', faixas: ['#b9473f', '#e3b84f', '#b9473f'], vaoAlto: 2.9, lateral: 'JJJ', telha: { tipo: 'mista', esq: true } }), // nº 63
     sobrado(7.05, '#f3e3c8', '#5f7f8c', '#b7ad97', 'PPPJ', 'JJJJ', { portas: '#6d7a55', madeira: '#5f8296', cunhal: '#eadcc0', telha: { tipo: 'mista' } }), // 67
     terrea(5.75, '#f0cfc8', '#2f8a3c', '#3f8f56', 'JP', { portas: '#b23a34', madeira: '#2f8a3c', cunhal: '#f3dcd6', telha: { tipo: 'velha' } }), // 77
@@ -90,7 +93,7 @@ export function ateGuia(x, z, menos = null) {
     const [ax, az] = r.p[i - 1], dx = r.p[i][0] - ax, dz = r.p[i][1] - az, k = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)));
     m = Math.min(m, Math.hypot(x - ax - dx * k, z - az - dz * k) - r.w / 2);
   }
-  return m;
+  return menos ? m : comCurvas(m, x, z);
 }
 
 // morro: de morroDoRosario. { altura(x, z): onde se pisa (null: não é daqui; Infinity: parede), nivel(x, z): o mesmo, sem as paredes }
@@ -152,7 +155,7 @@ export function luzesDoRosario({ nivel, chao }, pe) {
   const lampioes = [], pontos = [], por = ([x, z], y, r, f, tam) => { lampioes.push({ x, z, r, f }); pontos.push({ x, y, z, tam }); };
   for (const [p, q] of GLOBOS) por(noLargo(p, q), pe + pisoDoLargo(p) + 3.3, 8, .6, 2.6); for (const [p, q] of PILARES) por(noLargo(p, q), pe + ADRO + 1.95, 4.5, .4, 1.5);
   for (const [s, t] of VERMELHOS) { const c = em(s, t); por(c, nivel(...c) + 2.55, 6, .5, 1.8); }
-  for (const [s, l] of NA_PAREDE) { const c = em(s, l * (FACHADA - .45)); por(c, nivel(...c) + 3.05, 8, .62, 1.8); }
+  for (const [s, l] of NA_PAREDE) { const c = naParede(s, l, .45); por(c, nivel(...c) + 3.05, 8, .62, 1.8); }
   for (const [p, q] of CLARIDADE) { const [x, z] = noLargo(p, q); lampioes.push({ x, z, r: 12, f: .5 }); }
   for (const s of [8, 24, 44, 56, 73, 84, 95]) { const [x, z] = em(s, 0); lampioes.push({ x, z, r: 9, f: .32 }); } // a claridade no meio da rua
   for (const [s, t] of CLARIDADE_C) { const [x, z] = noCarvalho(s, t * .7); lampioes.push({ x, z, r: 12, f: .5 }); }
@@ -230,13 +233,13 @@ export function* ladeira({ onde, morro, passeio, aniso, celular, sol, rumoSol })
   for (let i = 0; i < 900; i++) { const [x, z] = em(s0 + r() * S, t0 + r() * T); g.fillStyle = ['rgba(110,134,70,.35)', 'rgba(160,150,104,.3)', 'rgba(126,146,80,.35)'][i % 3]; g.beginPath(); g.ellipse(x, z, .6 + r() * 2.4, .5 + r() * 1.4, r() * 3, 0, 7); g.fill(); }
   RUAS.forEach(rua => linha(rua.p, rua.w + 3.4, '#b8b2a6')); area([em(3.4, -4), em(20.4, -4), em(20.4, -13), em(3.4, -13)], '#b9b0a0'); area([[-26, -20], [-26, 10], [-10, 10], [-10, -20]].map(c => noLargo(...c)), '#b8b2a6'); area([em(81.5, 4), em(101, 4), em(101, 9), em(81.5, 9)], '#b3a898');
   area(DO_OUTRO_LADO, '#b8b2a6'); // a calçada até a parede da Matriz
-  for (const rua of RUAS) linha(rua.p, rua.w + .4, '#77736d'); RUAS.forEach((rua, i) => linha(rua.p, rua.w - .3, i === 2 ? '#8b8377' : '#8f8b84'));
+  for (const rua of RUAS) linha(rua.p, rua.w + .4, '#77736d'); RUAS.forEach((rua, i) => linha(rua.p, rua.w - .3, i === 2 ? '#8b8377' : '#8f8b84')); pintarCurvas(g);
   yield;
   // o encardido do leito: manchas no trilho das rodas, remendos e, na travessa, as pedras brutas
   for (const rua of RUAS) for (let i = 1; i < rua.p.length; i++) { const [ax, az] = rua.p[i - 1], [bx, bz] = rua.p[i], l = Math.hypot(bx - ax, bz - az);
     for (let k = 0; k < l / 2; k++) { const f = r(), lado = (r() < .5 ? -1 : 1) * rua.w * (.12 + r() * .26), x = ax + (bx - ax) * f - (bz - az) / l * lado, z = az + (bz - az) * f + (bx - ax) / l * lado; g.fillStyle = r() < .6 ? `rgba(48,44,40,${(.06 + r() * .12).toFixed(3)})` : `rgba(214,204,186,${(.05 + r() * .1).toFixed(3)})`; g.beginPath(); g.ellipse(x, z, .4 + r() * 1.6, .25 + r() * .7, Math.atan2(bz - az, bx - ax) + (r() - .5) * .5, 0, 7); g.fill(); }
     if (rua === RUAS[2]) for (let k = 0; k < l * 9; k++) { const f = r(), lado = (r() - .5) * (rua.w - .5), x = ax + (bx - ax) * f - (bz - az) / l * lado, z = az + (bz - az) * f + (bx - ax) / l * lado, v = 96 + Math.floor(r() * 74); g.fillStyle = `rgba(${v},${v - 6},${v - 16},.6)`; g.beginPath(); g.ellipse(x, z, .16 + r() * .2, .12 + r() * .12, r() * 3, 0, 7); g.fill(); } }
-  g.save(); metros(); sinais(g); g.restore(); // as vagas ao lado da Matriz, que passam para esta folha
+  g.save(); metros(); sinais(g); pintarCalcadas(g); g.restore(); // as vagas ao lado da Matriz, que passam para esta folha
   const mapa = new THREE.CanvasTexture(tela); mapa.colorSpace = THREE.SRGBColorSpace; mapa.anisotropy = aniso;
   const debaixo = (p, q) => p > ESCADA.p - .2 && p < MURO.fim - .8 && q > BALAUSTRE.q + .3 && q < 6.5 && (p < BALAUSTRE.p1 - .4 || q > MURO.q0 + .3); // sob o largo o chão some
   const alturaDaFolha = (x, z, [p, q] = doLargo(x, z)) => (debaixo(p, q) ? Math.min(chao(x, z), pe + PRACA - 1.2) : chao(x, z));
@@ -310,7 +313,7 @@ export function* ladeira({ onde, morro, passeio, aniso, celular, sol, rumoSol })
   }
   yield;
   { // lanternas nas fachadas
-    const l = [...NA_PAREDE.map(([s, lado]) => { const [x, z] = em(s, lado * (FACHADA - .02)); return [x, nivel(...em(s, lado * 3.7)), z, Math.atan2(-R[0] * lado, -R[1] * lado)]; }), ...LANTERNAS_C.map(([s, lado]) => { const t = lado * (s > 66 ? 4.4 + (s - 66) * .0139 : 4.33), [x, z] = noCarvalho(s, t); return [x, nivel(...noCarvalho(s, lado * 3.8)), z, Math.atan2(-CR[0] * lado, -CR[1] * lado)]; })];
+    const l = [...NA_PAREDE.map(([s, lado]) => { const [x, z] = naParede(s, lado, .02); return [x, nivel(...naParede(s, lado, .47)), z, Math.atan2(-R[0] * lado, -R[1] * lado)]; }), ...LANTERNAS_C.map(([s, lado]) => { const t = lado * (s > 66 ? 4.4 + (s - 66) * .0139 : 4.33), [x, z] = noCarvalho(s, t); return [x, nivel(...noCarvalho(s, lado * 3.8)), z, Math.atan2(-CR[0] * lado, -CR[1] * lado)]; })];
     instancias(mergeGeometries([new THREE.BoxGeometry(.05, .05, .5).translate(0, 3.36, .24), new THREE.BoxGeometry(.12, .3, .04).translate(0, 3.25, .02), new THREE.CylinderGeometry(.03, .17, .14, 6).translate(0, 3.27, .43)]), '#26302c', l); instancias(new THREE.CylinderGeometry(.13, .08, .28, 6).translate(0, 3.06, .43), brilho(new THREE.MeshLambertMaterial({ color: '#efe9da', emissive: '#ffdca0' }), .1, 1), l, false);
   }
 

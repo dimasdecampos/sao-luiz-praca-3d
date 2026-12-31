@@ -9,7 +9,8 @@ import { fundir } from './leve.js';
 import { juntarFachadas } from './relevo.js';
 import { brilho } from './noite.js';
 import { assentar, planta, sorteio } from './tempo.js';
-import { emBarao, O, U, R, GIOIA, MEIA_G, FOLHA_G, eixoG, naGioia } from './barao.js';
+import { emBarao, daBarao, O, U, R, GIOIA, MEIA_G, FOLHA_G, eixoG, naGioia } from './barao.js';
+import { pintarCurvas, pintarCalcadas, LINHAS_DA_ESQUINA } from './curvas.js';
 
 const LADO = 4.95, INCLINA = 4.4 / 108, TRAVESSA = [-19.1, -13.1], FLORESTA = [-43.2, -38]; // do meio da rua às fachadas; quanto a rua foge do rumo da R. Barão; as bocas das duas travessas
 const reto = (s, w) => emBarao(s, GIOIA - INCLINA * (78 - s) + w); // o mesmo que naGioia, sem a curva do fim
@@ -96,14 +97,14 @@ export function* gioia({ onde, rua, aniso, celular }) {
   ret(g, s0, s1, -W, W, '#94a06c'); for (let i = 0; i < 900; i++) { g.fillStyle = ['rgba(110,134,70,.35)', 'rgba(160,150,104,.3)', 'rgba(126,146,80,.35)'][i % 3]; g.beginPath(); g.ellipse(s0 + r() * (s1 - s0), (r() * 2 - 1) * W, .6 + r() * 2.4, .5 + r() * 1.4, r() * 3, 0, 7); g.fill(); } ret(g, 4, s1, -W, 0, '#9c9488'); // o miolo do lado da pracinha, cimento (quintais.js)
   const CALCADAS = [[s0, s1, -LADO - .9, LADO + .9], [TRAVESSA[0] - 8, TRAVESSA[1] + 1.6, -W, 0], [FLORESTA[0] - 1, FLORESTA[1] + 1, 0, W]];
   for (const [a, b, c, d] of CALCADAS) ret(g, a, b, c, d, '#b8b2a6'); for (const c of CALCADAS) sujar(g, c);
-  for (const [f, q] of [[.1, '#77736d'], [-.25, '#8f8b84']]) { ret(g, TRAVESSA[0] - f, TRAVESSA[1] + f, -W, 0, q); ret(g, FLORESTA[0] - f, FLORESTA[1] + f, 0, W, f > 0 ? q : '#8b8377'); ret(g, s0, s1, -M - f, M + f, q); }
+  for (const [f, q] of [[.1, '#77736d'], [-.25, '#8f8b84']]) { ret(g, TRAVESSA[0] - f, TRAVESSA[1] + f, -W, 0, q); ret(g, FLORESTA[0] - f, FLORESTA[1] + f, 0, W, f > 0 ? q : '#8b8377'); ret(g, s0, s1, -M - f, M + f, q); } pintarCurvas(g, (x, z) => { const [s, t] = daBarao(x, z); return [s, t - eixoG(s)]; });
   gastar(g, [s0, s1, -M, M], 420); gastar(g, [...TRAVESSA, -W, -M], 40);
   for (let i = 0; i < 1300; i++) { const v = 104 + Math.floor(r() * 70); g.fillStyle = `rgba(${v},${v - 6},${v - 16},.6)`; g.beginPath(); g.ellipse(FLORESTA[0] + .3 + r() * 4.6, M + .3 + r() * (W - M), .16 + r() * .22, .12 + r() * .14, r() * 3, 0, 7); g.fill(); } // as pedras brutas da R. Floresta
   const branca = 'rgba(236,234,226,.85)', faixa = s => { for (let w = -M + .4; w < M - .3; w += .95) ret(g, s, s + 2.3, w, w + .5, branca); }; // as faixas de pedestres
-  faixa(TRAVESSA[1] + 1); faixa(FLORESTA[1] + 1.2); for (let s = TRAVESSA[0] + .4; s < TRAVESSA[1] - .3; s += .95) ret(g, s, s + .5, -M - 3.4, -M - 1.1, branca);
+  faixa(TRAVESSA[1] + 1); faixa(FLORESTA[1] + 1.2); pintarCalcadas(g, (x, z) => { const [s, t] = daBarao(x, z); return [s, t - eixoG(s)]; }); for (let s = TRAVESSA[0] + .4; s < TRAVESSA[1] - .3; s += .95) ret(g, s, s + .5, -M - 3.4, -M - 1.1, branca);
   for (let s = 14; s < 74; s += 2.6) ret(g, s, s + 1.3, -M + 1.95, -M + 2.07, 'rgba(236,234,226,.6)'); // a linha das vagas, do lado de lá
   yield;
-  const [chaoG, mapaG] = folha('gioia', FOLHA_G, eixoG, tela, corta(s0, s1, 2, [...TRAVESSA, ...FLORESTA]), corta(-W, W, 2.4, [-M, M])); yield;
+  const [chaoG, mapaG] = folha('gioia', FOLHA_G, eixoG, tela, corta(s0, s1, 2, [...TRAVESSA, ...FLORESTA]).concat([TRAVESSA, FLORESTA].flatMap(([a, b]) => LINHAS_DA_ESQUINA.flatMap(v => [a - v, b + v]))).sort((a, b) => a - b), corta(-W, W, 2.4, [-M, M]).concat(LINHAS_DA_ESQUINA.flatMap(v => [-M - v, M + v, ...(v < 1.5 ? [v - M, M - v] : [])]) /* e para dentro da rua, onde a calçada avança */).sort((a, b) => a - b)); yield;
   yield;
 
   // ---------- as casas ----------

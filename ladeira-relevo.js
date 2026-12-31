@@ -1,5 +1,6 @@
 // O morro da R. Monsenhor Ignácio Gioia, atrás da Matriz, e do Largo do Rosário: as alturas da rua, medidas foto a foto no Street View (jul. 2025).
 // Só as contas do chão, que o terreno (cidade.js) precisa saber já ao abrir; o que se vê é montado depois (ladeira.js e rosario.js).
+import { arredondar } from './curvas.js';
 export const O = [101, 31.5], U = [.4476, -.8942], R = [.8942, .4476]; // o pé da ladeira, o rumo de quem sobe e a direita dele
 export const em = (s, t) => [O[0] + U[0] * s + R[0] * t, O[1] + U[1] * s + R[1] * t]; // s: metros ladeira acima; t: metros para a direita do meio da rua
 export const naRua = (x, z) => [(x - O[0]) * U[0] + (z - O[1]) * U[1], (x - O[0]) * R[0] + (z - O[1]) * R[1]];
@@ -19,7 +20,7 @@ export const PRACA = 14, ADRO = 15.2; // o piso do largo e o do adro, acima do p
 
 // [x, z, altura acima do pé da ladeira]; w: largura, de guia a guia
 const sobe = l => l.map(([s, h]) => [...em(s, 0), h]);
-export const RUAS = [
+const TRACADO = [
   { w: 5.2, p: sobe([[0, 0], [10, .9], [21, 2], [31, 3], [41, 4], [51, 5], [61, 6.2], [71, 7.6], [81, 9.1], [92, 10.7], [101, 12], [105, 12.2]]) }, // a ladeira
   { w: 7, p: [[95.5, 46, null], [101, 31.5, 0], [97.4, 29.9, -.05], [92.2, 28, null], [84.4, 24.9, null], [71.8, 16.5, null], [66.6, 9.2, null]] }, // null: a altura que já estava
   { w: 6, p: [[89.5, -24, 1.35], [95.5, -20.2, 1.8], [108.5, -14.4, 3.2], [121.1, -8.8, 4.4], [128, -5.3, 5.4], [136, -1.3, 6.6], [147, 4.2, 7.7], [166, 13.8, 9]] }, // R. Cel. Domingos de Castro
@@ -29,6 +30,7 @@ export const RUAS = [
   { w: 5.2, p: [[97.1, 41.7, null], [102.5, 44.5, -.3], [112.2, 49.5, 1.2], [127.3, 57.3, 3.2]] }, // R. Floresta, de pedra, para o morro
   { w: 6, p: [[154.4, -60.5, 13], [155, -48.7, 13.3], [156.5, -43.4, 13.5], [159.6, -37.5, 14], [165, -30, 14.5], [176, -20, 15]] }, // R. Pe. Rodolfo Komorek
 ];
+export const RUAS = TRACADO.map(r => ({ w: r.w, p: arredondar(r.p) })); // as dobras do mapa viram curvas
 export const suave = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 const PRACA_VELHA = [1.5, 5], PERTO = 88, DAQUI = 104; // dos 88 aos 104 m do coreto o chão passa do que era para o medido
 const AFUNDA = .8; // o terreno grosso fica embaixo do chão detalhado

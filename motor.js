@@ -39,6 +39,11 @@ export function motor(caixa) {
     const arranque = ganho(0, saida), nhe = onda('sawtooth', 150, filtro('bandpass', 700, 1.4, arranque), 1); for (let i = 0; i < 5; i++) { const t = T + .06 + i * .12; arranque.gain.setValueAtTime(.05, t); arranque.gain.linearRampToValueAtTime(.8, t + .05); arranque.gain.linearRampToValueAtTime(.05, t + .115); nhe.frequency.setValueAtTime(125, t); nhe.frequency.linearRampToValueAtTime(175 + i * 6, t + .06); } arranque.gain.linearRampToValueAtTime(0, T + .7); nhe.stop(T + .8); // a partida
     return { fusca: true, saida, src, cano, ventoinha, zumbe, sopro, passa, pneu, fontes: [src, zumbe, ar, risca], giro: .35, marcha: 0, troca: 0, pe: false };
   }
+  // o pneu: o cantar de quem derrapa (duas notas quase iguais, tremidas) e o rolar no calçamento, que cresce com a velocidade
+  function borracha(saida) {
+    const canta = ctx.createGain(), rola = ctx.createGain(), chia = ctx.createBufferSource(); canta.gain.value = rola.gain.value = 0; canta.connect(saida); rola.connect(saida); const passa = filtro('bandpass', 980, 2.2, canta), chao = filtro('lowpass', 240, .8, rola), risca = filtro('bandpass', 1700, .7, canta);
+    chia.buffer = chiado; chia.loop = true; chia.connect(chao); const areia = ctx.createGain(); areia.gain.value = .7; chia.connect(areia).connect(risca); chia.start(); const a = onda('sawtooth', 760, passa, .5), b = onda('sawtooth', 787, passa, .4), treme = onda('sine', 17, a.frequency, 26); return { canta, rola, a, b, passa, fontes: [chia, a, b, treme] };
+  }
   function girar(s, dt, v, acelera, vira) {
     if (s.marcha < 3 && v > MARCHAS[s.marcha]) { s.marcha++; s.troca = .2; } else if (s.marcha && v < MARCHAS[s.marcha - 1] - .6) s.marcha--;
     s.troca = Math.max(0, s.troca - dt); const parado = v < .25 && !acelera, alvo = parado ? 0 : s.troca ? .3 : (.22 + .78 * v / MARCHAS[s.marcha]) * (acelera ? 1 : .82); s.giro += (alvo - s.giro) * Math.min(1, dt * (s.troca ? 9 : 5)); const g = s.giro;
@@ -48,11 +53,11 @@ export function motor(caixa) {
   return {
     botao,
     ligar(voa, heli = false, qual = '') {
-      if (!abrir()) return; this.desligar(); const saida = ctx.createGain(); saida.gain.value = 0; saida.connect(geral); vai(saida.gain, calado ? 0 : 1, .12); if (qual === 'fusca') { som = fusca(saida); botao.hidden = calado; return; }
+      if (!abrir()) return; this.desligar(); const saida = ctx.createGain(); saida.gain.value = 0; saida.connect(geral); vai(saida.gain, calado ? 0 : 1, .12); if (qual === 'fusca') { som = fusca(saida); som.pneus = borracha(saida); som.fontes.push(...som.pneus.fontes); botao.hidden = calado; return; }
       const pulso = ctx.createGain(); pulso.gain.value = .55; const abafa = filtro('lowpass', 500, 1.2, pulso); pulso.connect(saida); // o pulso é cada explosão do motor, ou cada pá da hélice
       const base = heli ? 58 : voa ? 88 : qual === 'jipe' ? 36 : 46, tons = voa ? [onda('sawtooth', base, abafa, .5), onda('sawtooth', base * 1.012, abafa, .4), onda('square', base / 2, abafa, .22)] : [onda('sawtooth', base, abafa, .5), onda('square', base * 1.5, abafa, .22), onda('triangle', base / 2, abafa, .6)];
       const bate = onda('sine', voa ? 24 : 13, pulso.gain, heli ? .45 : voa ? .28 : .36), ar = ctx.createBufferSource(), vento = ctx.createGain(); ar.buffer = chiado; ar.loop = true; vento.gain.value = 0; vento.connect(saida); const sopro = filtro('bandpass', voa ? 700 : 1600, .6, vento); ar.connect(sopro); ar.start();
-      som = { voa, heli, base, tons, razao: tons.map(o => o.frequency.value / base), bate, abafa, saida, sopro, vento, fontes: [...tons, bate, ar], giro: 0 }; botao.hidden = calado;
+      som = { voa, heli, base, tons, razao: tons.map(o => o.frequency.value / base), bate, abafa, saida, sopro, vento, fontes: [...tons, bate, ar], giro: 0 }; if (!voa) { som.pneus = borracha(saida); som.fontes.push(...som.pneus.fontes); } botao.hidden = calado;
     },
     calar(sim) { calado = sim; botao.hidden = sim || !som; if (som) vai(som.saida.gain, sim ? 0 : 1, .12); }, // com o rádio tocando, o motor fica quieto (batidas e molas continuam)
     // vel em m/s; acelera: o pé no fundo; vira: de -1 a 1; dt em segundos
@@ -62,6 +67,9 @@ export function motor(caixa) {
       som.tons.forEach((o, i) => vai(o.frequency, f * som.razao[i], .05)); vai(som.bate.frequency, som.heli ? 7 + g * 7 : som.voa ? 14 + g * 20 : 10 + g * 26, .05); vai(som.abafa.frequency, (som.voa ? 380 : 260) + g * 900);
       vai(som.vento.gain, som.voa ? .1 + v / 10 * .35 : Math.max(0, Math.abs(vira) * v / 6.5 - .35) * .5); if (som.voa) vai(som.sopro.frequency, 420 + v * 70); // no carrinho, o sopro é o pneu escorregando na curva
     },
+    // desliza: de 0 (agarrado) a 1 (de lado); v: m/s; no ar, 0 e 0
+    pneu(desliza, v) { const p = som?.pneus; if (!p) return; vai(p.canta.gain, desliza * .34, desliza ? .03 : .07); vai(p.rola.gain, Math.min(.5, v * .05), .06); const f = 640 + v * 26 + desliza * 90; vai(p.a.frequency, f); vai(p.b.frequency, f * 1.035); vai(p.passa.frequency, f * 1.4); },
+    guia(forca) { baque(120, Math.min(1.3, .25 + forca * .2), .14); if (ctx && !mudo) { const t = ctx.currentTime, s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = chiado; g.gain.setValueAtTime(Math.min(.6, forca * .12), t); g.gain.exponentialRampToValueAtTime(.001, t + .09); s.connect(filtro('bandpass', 2400, 1.2, g)); g.connect(geral); s.start(t, Math.random()); s.stop(t + .1); } }, // a pancada seca do pneu no concreto
     tocar(nome) { // os sons do helicóptero: a corda sendo dada, a mola e o ímã que gruda
       if (!ctx || mudo) return; const t = ctx.currentTime, nota = (tipo, em, de, ate, forca, dura) => { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = tipo; o.frequency.setValueAtTime(de, em); o.frequency.exponentialRampToValueAtTime(ate, em + dura); g.gain.setValueAtTime(forca, em); g.gain.exponentialRampToValueAtTime(.001, em + dura); o.connect(g).connect(geral); o.start(em); o.stop(em + dura); return o; };
       if (nome === 'corda') for (let i = 0; i < 6; i++) { const e = t + i * .11 + (i > 2 ? .1 : 0); nota('square', e, 1500 + i * 90, 500, .35, .035); nota('triangle', e + .02, 420, 220, .4, .05); }

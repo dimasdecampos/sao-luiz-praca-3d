@@ -62,7 +62,7 @@ function escolher(p) {
   if (!mulher && p.barba) t.push(BARBAS[p.barba] + (p.barba === 1 && p.estilo === 2 ? 'Careca' : '')); if (chapeu) t.push('Ch_' + CH[chapeu]);
   t.push(...[[], ['Oculos'], ['OculosEscuros'], ['Mochila'], orelha ? ['Brincos'] : []][p.acessorio || 0]);
   t.push(...[[], ['Lenco'], ['Mascara', 'Colar'], ['Capa', 'FitaDivino'], p.crianca ? [] : ['Cachimbo'], ['FitasCruzadas', 'Paias']][p.tema || 0]);
-  return { nomes: t, vestido, porFora: mulher && !justa, bota: calcado === 1 };
+  return { nomes: t, vestido, porFora: mulher && !justa, cosAlto: p.crianca === 1 && mulher && justa, bota: calcado === 1 };
 }
 
 // ---------- o xerife do velho oeste: chapéu de aba virada, estrela no peito e no chapéu, cinto com fivela e coldre. Medidas do corpo parado, em metros ----------
@@ -91,7 +91,7 @@ function aparamentar(O, abs, crianca) {
 // p: perfil (perfil.js), com os campos novos: roupa, baixo, estampa, estampaBaixo, calcado, acessorio e barba (índices das listas acima)
 export function corpoNovo(p) {
   const xerife = p.xerife === 1; if (xerife) p = { ...trajeDeXerife(p), chapeu: 7 }; // 7: o chapéu dele é feito aqui, em aparamentar
-  const crianca = p.crianca === 1, f = formas[p.sexo === 1 && !crianca ? 'mulher' : 'homem'], j = crianca ? juntasDeCrianca(f.juntas) : f.juntas, tamCabeca = crianca ? CRIANCA.cabeca : CABECA, g = new THREE.Group(), O = {}, saci = p.tema === 4, { nomes, vestido, porFora, bota } = escolher(p), curta = nomes.includes('Saia');
+  const crianca = p.crianca === 1, f = formas[p.sexo === 1 && !crianca ? 'mulher' : 'homem'], j = crianca ? juntasDeCrianca(f.juntas) : f.juntas, tamCabeca = crianca ? CRIANCA.cabeca : CABECA, g = new THREE.Group(), O = {}, saci = p.tema === 4, { nomes, vestido, porFora, cosAlto, bota } = escolher(p), curta = nomes.includes('Saia');
   const C = c => new THREE.Color(c), pele = C(PELES[p.pele]), escuro = p.pele > 3, mistura = (a, b, k) => C(a).lerp(C(b), k), camisa = C(p.camisa), calca = vestido ? camisa : C(p.calca);
   const cor = { pele, boca: crianca ? mistura(pele, '#a8433c', .5) : mistura(pele, p.sexo ? '#b01f35' : '#7a1f1c', p.sexo ? .62 : .55), cabelo: C(CABELOS[p.cabelo]), camisa, detalhe: mistura(camisa, '#000', .22), calca, cos: mistura(p.calca, '#000', .4), sapato: C(p.sapato || (p.sexo ? '#8a3b2e' : '#6b4428')), sola: C('#efe9dc'), branco: C('#fbf8f2'),
     iris: C(escuro ? '#3a2012' : '#5e3a1c'), traco: C('#170e0b'), brilho: C('#fff'), palha: C('#e2c27a'), couro: C('#7a4a2a'), preto: C('#26201c'), vermelho: C('#c1121f'), amarelo: C('#ffc21a'), verde: C('#22a45d'), azul: C('#1d6fd1'), rosa: C('#ff5d8f'), roxo: C('#7b2cbf'), dourado: C('#e0a92a'), mochila: C('#2f6b4f') };
@@ -100,7 +100,7 @@ export function corpoNovo(p) {
   function montar(leve) {
   const partes = nomes.map(n => [n, f.partes.get(leve ? n + '~' : n)]).filter(([, q]) => q);
   const n = partes.reduce((s, [, q]) => s + q[1], 0), ni = partes.reduce((s, [, q]) => s + q[3], 0), pos = new Float32Array(n * 3), nor = new Int8Array(n * 3), cores = new Float32Array(n * 3), oss = new Uint8Array(n * 4), pes = new Uint8Array(n * 4), pano = new Float32Array(n * 2), idx = new Uint16Array(ni);
-  let a = 0, b0 = 0;
+  const some = nomes.includes('Bermuda') ? .475 : nomes.includes('Saia') ? .56 : .30; let a = 0, b0 = 0; // some: daí para cima a perna está coberta
   for (const [nome, [v0, nv, i0, qi]] of partes) {
     nor.set(f.nor.subarray(v0 * 3, (v0 + nv) * 3), a * 3); oss.set(f.osso.subarray(v0 * 4, (v0 + nv) * 4), a * 4); pes.set(f.peso.subarray(v0 * 4, (v0 + nv) * 4), a * 4);
     const cabelo = p.chapeu && nome.startsWith('Cab_'), bone = nome === 'Ch_Bone', deBaixo = ['Calca', 'Bermuda', 'Saia', 'SaiaLonga'].includes(nome);
@@ -111,6 +111,8 @@ export function corpoNovo(p) {
       }
       if (leve && nome === 'Cab_Raspado') { x *= 1.03; y = 1.5 + (y - 1.5) * 1.03; z = -.012 + (z + .012) * 1.03; } // de longe há menos pontos: afasta da pele, senão ela aparece em manchas
       if (deBaixo && porFora && y > .80) { const k = mix(1, .86, suave(y, .80, .88)); x *= k; z *= k; } // camisa por fora: o cós fica escondido
+      if (cosAlto && y > .85 && (nome === 'Calca' || nome === 'Bermuda')) { const k = (y - .85) / .05; y = .85 + k * .105; x *= 1 + .1 * k; z *= 1 + .14 * k; } // a menina usa a forma reta, de cós baixo, com a blusa curta: o cós sobe até ela, senão a barriga fica vazada
+      if (nome === 'Pernas' && y > some) { const k = mix(1, .74, suave(y, some, some + .07)), m = Math.sign(x) * .097; x = m + (x - m) * k; z *= k; } // a coxa por baixo do pano é mais fina: ao sentar, a pele furava a bermuda e a saia
       if (nome === 'Calca' && bota && y < .33) { const k = mix(.72, 1, suave(y, .25, .33)), m = Math.sign(x) * .097; x = m + (x - m) * k; z = -.008 + (z + .008) * k; } // calça dentro da bota
       if (crianca) y = encurta(y);
       if (y > alto) alto = y;
@@ -210,7 +212,7 @@ export function corpoNovo(p) {
         pernas.forEach(({ quadril, joelho, pe }, i) => { const l = i ? 1 : -1; quadril.rotation.x = mix(quadril.rotation.x, coxa, e); quadril.rotation.z = l * (p.sexo ? (chao && !estica ? .02 : -.03) : .07) * e; joelho.rotation.x = mix(joelho.rotation.x, canela, e); pe.rotation.x = estica ? mix(pe.rotation.x, .25, e) : -(quadril.rotation.x + joelho.rotation.x) * mix(1, .9, e); });
         const by = QY - j.peito[1], perna = j.quadril[1] - j.joelho[1], jy = by - Math.cos(coxa) * perna, jz = -Math.sin(coxa) * perna + .0; // o joelho, visto do peito
         bracos.forEach((_, i) => {
-          const l = i ? 1 : -1; if (chao && !estica) levar(i, [l * .125, jy + .115, jz - .085], [l, -.5, -.4], e, [-l * .25, -1, -.2], [-l * .15, -.35, 1]); else levar(i, [l * (p.sexo ? .100 : .135), jy + .118, jz - .175], [l, -.2, -.8], e, [-l * .12, -1, 0], [-l * .12, -.10, 1]);
+          const l = i ? 1 : -1; if (chao && !estica) levar(i, [l * .125, jy + .115, jz - .085], [l, -.5, -.4], e, [-l * .25, -1, -.2], [-l * .15, -.35, 1]); else levar(i, [l * (p.sexo ? .100 : .135), jy + (crianca ? .15 : .118), jz - .175], [l, -.2, -.8], e, [-l * .12, -1, 0], [-l * .12, -.10, 1]);
           fechar(i, .62, e);
         });
       }

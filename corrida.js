@@ -141,7 +141,7 @@ export function corridaDeRua(cena, casca, { voo, eu, altura, ruas, chegarPerto }
   }
 
   return {
-    receber, percurso, get prova() { return prova; }, get chamado() { return chamado; }, carros, chamar, entrar, largar,
+    receber, percurso, get foco() { return ocupado || !!prova && prova.fase !== 'fim'; } /* o aparelho trabalha só para a pista */, get prova() { return prova; }, get chamado() { return chamado; }, carros, chamar, entrar, largar,
     quadro(dt) {
       t += dt; const g = agora(), dirige = voo.dirige; if (!recado.hidden && (some -= dt) < 0) recado.hidden = true;
       if (chamado && g - chamado.quando > 12000) { chamado = null; }

@@ -20,7 +20,9 @@ import { monumento, LADO } from './monumento.js';
 import { BRISA, vento } from './vento.js';
 import { ruido } from './nuvens.js';
 import { PLANTA as MEDIDA } from './praca-planta.js';
-import { encolher, noQuadro, sinais, doQuadro } from './sinais.js'; // canteiros, árvores, bancos, postes, lixeiras e piso do miolo da praça: mudar em planta/planta.py
+import { encolher, noQuadro, sinais, doQuadro } from './sinais.js';
+import { arredondar, ateCurva, ateCalcada, comCurvas, pintarCurvas, pintarCalcadas } from './curvas.js';
+import { fator } from './rebaixos.js'; // canteiros, árvores, bancos, postes, lixeiras e piso do miolo da praça: mudar em planta/planta.py
 
 // recorte detalhado (metros): a praça, os quarteirões em volta e a frente da Matriz
 const X0 = -78, X1 = 92, Z0 = -72, Z1 = 72, BORDA = 12; // na borda o desenho some aos poucos no chão da cidade
@@ -32,7 +34,8 @@ const VERMELHO = '#b07465', CALCAMENTO = '#c2b9a5'; // o bloquete da praça e a 
 const CALCADA = 2.1, DEGRAU = .15; // largura e altura das calçadas
 const ESQUINA = [[-8, 5], [-1, 5], [-1, 11], [-8, 11]].map(p => doQuadro(...p)); // em frente à Loja Salles as duas ruas não se cobriam, e sobrava um triângulo de calçada no meio
 // a boca do calçadão (calcadao.js), do canto do Encanto Bar à frente da Smidi: dali para dentro é tudo no nível da calçada, sem rua; a guia amarela fica só na beira da praça
-const daQuadra = (s, t) => [-39 - .4594 * s + .8882 * t, 17 + .8882 * s + .4594 * t], GUIA_DA_BOCA = [[1.75, 56.4], [1.45, 58.6], [1.05, 60.4], [.5, 61.9], [-.6, 63], [-2.2, 63.45]].map(p => daQuadra(...p)), BOCA = [...GUIA_DA_BOCA, daQuadra(-2.2, 66), daQuadra(20, 67), daQuadra(20, 56)];
+const macio = p => p.flatMap((b, i) => { const c = p[i + 1]; if (!c) return [b]; const a = p[i - 1] || b, d = p[i + 2] || c; return [0, .2, .4, .6, .8].map(t => [0, 1].map(j => .5 * (2 * b[j] + (c[j] - a[j]) * t + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * t * t + (3 * b[j] - a[j] - 3 * c[j] + d[j]) * t ** 3))); }); // passa por todos os pontos, sem quina
+const daQuadra = (s, t) => [-39 - .4594 * s + .8882 * t, 17 + .8882 * s + .4594 * t], GUIA_DA_BOCA = macio([[1.75, 56.4], [1.45, 58.6], [1.05, 60.4], [.5, 61.9], [-.6, 63], [-2.2, 63.45]]).map(p => daQuadra(...p)), BOCA = [...GUIA_DA_BOCA, daQuadra(-2.2, 66), daQuadra(20, 67), daQuadra(20, 56)];
 const AO_LADO = [[45, 43.8], [86.3, 63.7], [89.6, 56.9], [48.3, 37.1]]; // a calçada da R. Cônego Costa Bueno vai até a parede da Matriz
 export const DO_OUTRO_LADO = [[58, 18.6], [90, 31.7], [92.2, 28], [84.4, 24.9], [71.8, 16.5], [66.6, 9.2], [62.5, 11]]; // e do lado da pracinha também (drone de 2024): era um triângulo de terreno verde
 const ATE_O_SOBRADO = [[2, 3], [20, 3], [20, 7], [2, 7]].map(p => daQuadra(...p)); // no começo da R. Barão, até a parede do sobrado vermelho
@@ -204,7 +207,7 @@ export function pisoDePerto(mapa, larg, fundo) {
 // cena, sup(x, z): altura da malha do terreno; d: data/vista.json
 export function praca(cena, sup, d, { sol, rumoSol, celular, aniso, cede = () => 0 }) {
   const parque = PLANTA.calcada; // a praça inteira, até a guia
-  const ruas = d.ruas.filter(r => r.w > 2 && r.p.some(([x, z]) => x > X0 - 30 && x < X1 + 30 && z > Z0 - 30 && z < Z1 + 30));
+  const ruas = d.ruas.filter(r => r.w > 2 && r.p.some(([x, z]) => x > X0 - 30 && x < X1 + 30 && z > Z0 - 30 && z < Z1 + 30)).map(r => ({ ...r, p: arredondar(r.p) })); // as dobras do mapa viram curvas
   // trechos de rua numa grade de 8 m, para achar depressa a rua mais perto de um ponto
   const CEL = 8, grade = new Map(), chave = (i, j) => i * 10007 + j;
   for (const r of ruas) for (let i = 1; i < r.p.length; i++) {
@@ -215,7 +218,7 @@ export function praca(cena, sup, d, { sol, rumoSol, celular, aniso, cede = () =>
       }
   }
   // quanto o ponto está fora da rua mais perto (negativo: dentro dela)
-  const beiraRua = (x, z) => dentro(ESQUINA, x, z) ? -1 : dentro(BOCA, x, z) ? 1 : (grade.get(chave(Math.floor(x / CEL), Math.floor(z / CEL))) || []).reduce((m, t) => Math.min(m, aLinha(t.p, x, z)[0] - t.w / 2), Infinity);
+  const beiraRua = (x, z) => ateCalcada(x, z) < 0 ? 1 : dentro(ESQUINA, x, z) || ateCurva(x, z) < 0 ? -1 : dentro(BOCA, x, z) ? 1 : (grade.get(chave(Math.floor(x / CEL), Math.floor(z / CEL))) || []).reduce((m, t) => Math.min(m, aLinha(t.p, x, z)[0] - t.w / 2), Infinity);
   // a praça tem a forma da planta: por dentro nada é rua, e uma faixa em volta dela é sempre rua, até a rua do mapa: 4,5 m, ou 3 m no lado norte, onde a
   // calçada das casas é mais perto
   const emVolta = (x, z) => { // na esquina da Prefeitura, 7,5 m: a rua do mapa passa mais longe
@@ -224,18 +227,19 @@ export function praca(cena, sup, d, { sol, rumoSol, celular, aniso, cede = () =>
   // metros até a rua (menor que zero: nela), certo dos dois lados da beira: é daqui que filme/guias.py tira as guias
   const ateRua = (x, z) => {
     const ate = p => aPoligono(p, x, z) * (dentro(p, x, z) ? -1 : 1), q = ate(parque), linhas = (grade.get(chave(Math.floor(x / CEL), Math.floor(z / CEL))) || []).reduce((m, t) => Math.min(m, aLinha(t.p, x, z)[0] - t.w / 2), Infinity);
-    return Math.max(Math.min(linhas, ate(ESQUINA), Math.hypot(x - CENTRO.x, z - CENTRO.z) < 45 ? q - emVolta(x, z) : Infinity), -ate(BOCA), -q);
+    return Math.max(Math.min(comCurvas(linhas, x, z), ate(ESQUINA), Math.hypot(x - CENTRO.x, z - CENTRO.z) < 45 ? q - emVolta(x, z) : Infinity), -ate(BOCA), -q);
   };
   const ATE_PARQUE = Math.max(...parque.map(([x, z]) => Math.hypot(x - CENTRO.x, z - CENTRO.z))); // a ponta mais longe da praça
   // altura a mais do piso: praça e calçadas sobem um degrau; some na borda do recorte
   const sumir = (x, z) => Math.min(1, Math.max(0, Math.min(x - X0, X1 - x, z - Z0, Z1 - z) / BORDA)) * Math.min(1, 4 * (1 - cede(x, z))); // cede: onde o chão é de outra rua (barao.js); este só some depois que o outro já cobriu tudo, senão o terreno aparece na emenda
-  const degrau = (x, z) => {
+  const degrauCheio = (x, z) => {
     if (x < X0 || x > X1 || z < Z0 || z > Z1) return 0;
     if (dentro(parque, x, z)) return DEGRAU * sumir(x, z);
     const b = beiraRua(x, z); if (b < 0) return 0; // na rua
     const c = Math.hypot(x - CENTRO.x, z - CENTRO.z), a = c > ATE_PARQUE + 7 ? Infinity : aPoligono(parque, x, z); if (c < 45 && a < emVolta(x, z)) return 0;
     return a < 7 || b < CALCADA + .6 || dentro(PRACINHA, x, z) || dentro(LARGO, x, z) || dentro(AO_LADO, x, z) || dentro(DO_OUTRO_LADO, x, z) || dentro(ATE_O_SOBRADO, x, z) ? DEGRAU * sumir(x, z) : 0;
   };
+  const degrau = (x, z) => { const h = degrauCheio(x, z); return h && h * fator(x, z); }; // nas guias rebaixadas a calçada desce até a rua
   const alturaDoPiso = (x, z) => sup(x, z) + degrau(x, z);
   // o recanto dos bancos: quase nivelado (a rua desce para o lado da escadaria), rente à calçada na ponta de cima e um degrau acima dela na de baixo
   const nivel = alturaDoPiso(...naPracinha(RECANTO.t1, RECANTO.w0)) + .015, pisoDoRecanto = (x, z) => nivel - .04 * (daPracinha(x, z)[1] - RECANTO.w0);
@@ -261,7 +265,7 @@ export function praca(cena, sup, d, { sol, rumoSol, celular, aniso, cede = () =>
   traco(g, parque, true); g.lineWidth = 14; g.strokeStyle = CALCAMENTO; g.stroke(); // a calçada da praça vai até a guia da rua
   for (const r of ruas) linha(g, r.p, r.w + .5, '#77736d');
   for (const r of ruas) linha(g, r.p, r.w - .3, '#8f8b84');
-  traco(g, ESQUINA, true); g.fillStyle = '#8f8b84'; g.fill();
+  traco(g, ESQUINA, true); g.fillStyle = '#8f8b84'; g.fill(); pintarCurvas(g); pintarCalcadas(g);
   traco(g, BOCA, true); g.fillStyle = '#9c968c'; g.fill();
   g.lineJoin = 'round'; g.strokeStyle = '#8f8b84'; traco(g, parque, true); g.lineWidth = 6; g.stroke();
   for (const [larg, ...area] of [[9, -60, -20, 120, 80], [15, -60, 8, 38, 21]]) { g.save(); g.translate(CENTRO.x, CENTRO.z); g.rotate(EIXO); g.beginPath(); g.rect(...area); g.clip(); metros(g); traco(g, parque, true); g.lineWidth = larg; g.stroke(); g.restore(); }
@@ -330,7 +334,7 @@ export function praca(cena, sup, d, { sol, rumoSol, celular, aniso, cede = () =>
     const k = a * total + b; let v = cortes.get(k); if (v) return v;
     let p = 0, q = 1; const em = t => [pos[a * 3] + (pos[b * 3] - pos[a * 3]) * t, pos[a * 3 + 2] + (pos[b * 3 + 2] - pos[a * 3 + 2]) * t];
     for (let n = 0; n < 7; n++) { const m = (p + q) / 2; if (degrau(...em(m)) > .02) p = m; else q = m; }
-    const [x, z] = em((p + q) / 2), y = sup(x, z); v = [ponto(x, y + DEGRAU * sumir(x, z), z), ponto(x, y, z), ponto(x, y + DEGRAU * sumir(x, z), z), ponto(x, y, z)]; cortes.set(k, v); return v;
+    const [x, z] = em((p + q) / 2), y = sup(x, z), h = degrau(...em(p)); v = [ponto(x, y + h, z), ponto(x, y, z), ponto(x, y + h, z), ponto(x, y, z)]; cortes.set(k, v); return v;
   };
   const triangulo = (a, b, c) => {
     const n = emCima[a] + emCima[b] + emCima[c]; if (!n || n === 3) { idx.push(a, b, c); return; }

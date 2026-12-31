@@ -6,7 +6,7 @@ import { fundir } from './leve.js';
 import { CORES, esmalte, tintas, tela, flor, chave as fazChave, peca } from './lata.js';
 
 const K = .37, EIXO = 1.2, RR = .325, R = RR * K, LARGA = .155 * K, RODAS = [1, -1].flatMap(z => [-1, 1].map(l => ({ x: l * .648 * K, z: z * EIXO * K, raio: R, larga: LARGA, frente: z > 0, l, topo: .2 })));
-const JEITO = { corre: 6, voa: 10.2, degrau: .24, pulo: 3.8, mola: 210, freio: 7.5, curso: .07, tomba: .2 }; // macio, que balança
+const JEITO = { corre: 6, voa: 10.2, degrau: .24, pulo: 3.8, mola: 210, freio: 7.5, curso: .07, tomba: .2, agarra: .88 }; // macio, que balança
 // a carroceria sem os para-lamas, da frente para trás: [z, altura no meio, meia largura, altura da cintura, embaixo]
 const CORPO = [[1.86, .45, .3, .4, .33], [1.83, .52, .37, .42, .31], [1.76, .61, .41, .46, .29], [1.6, .75, .45, .54, .28], [1.35, .875, .475, .62, .28], [1.05, .955, .54, .7, .28], [.8, 1, .6, .77, .28], [.7, 1.025, .615, .79, .28], [.62, 1.12, .625, .8, .28], [.5, 1.27, .635, .81, .28], [.38, 1.385, .64, .82, .28], [.25, 1.45, .643, .83, .28], [0, 1.495, .645, .83, .28], [-.2, 1.5, .645, .83, .28], [-.5, 1.465, .645, .83, .28], [-.8, 1.365, .635, .82, .28], [-1.1, 1.205, .6, .79, .28], [-1.4, .985, .535, .72, .28], [-1.6, .8, .46, .62, .29], [-1.78, .61, .42, .5, .3], [-1.86, .48, .37, .41, .31], [-1.9, .41, .3, .38, .33]];
 const lim = THREE.MathUtils.clamp;

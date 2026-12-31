@@ -9,7 +9,9 @@ import { fundir } from './leve.js';
 import { juntarFachadas } from './relevo.js';
 import { brilho } from './noite.js';
 import { assentar, planta, sorteio } from './tempo.js';
-import { emBarao, O, U, R, CRUZA, MEIA_C, GIOIA, MEIA_G, FOLHA_D, SUL, NORTE, eixoM } from './barao.js';
+import { emBarao, daBarao, O, U, R, CRUZA, MEIA_C, GIOIA, MEIA_G, FOLHA_D, SUL, NORTE, eixoM } from './barao.js';
+import { pintarCurvas, LINHAS_DA_ESQUINA } from './curvas.js';
+import { LINHAS_DA_RAMPA } from './rebaixos.js';
 
 const vao = larg => ({ larg });
 const VERDE = '#93bd4e', LARANJA = '#f0803a';
@@ -95,7 +97,7 @@ export function* domingues({ onde, rua, aniso, celular }) {
   const CALCADAS = [[NORTE - 1.4, SUL + 1.5, t0, t1], [s0, s1, ga - 1, gb + 1], [s0, NORTE, 61, 70]];
   for (const [a, b, c, d] of CALCADAS) ret(a, b, c, d, '#b8b2a6');
   for (const [a, b, c, d] of CALCADAS) for (let i = 0; i < (b - a) * (d - c) * .9; i++) { g.fillStyle = r() < .5 ? 'rgba(80,74,64,.1)' : 'rgba(235,228,212,.12)'; g.beginPath(); g.arc(a + r() * (b - a), c + r() * (d - c), .15 + r() * .35, 0, 7); g.fill(); }
-  for (const [f, q] of [[.1, '#77736d'], [-.25, '#8f8b84']]) { ret(CRUZA - MEIA_C - f, CRUZA + MEIA_C + f, t0, t1, q); ret(s0, s1, GIOIA - MEIA_G - f, GIOIA + MEIA_G + f, q); }
+  for (const [f, q] of [[.1, '#77736d'], [-.25, '#8f8b84']]) { ret(CRUZA - MEIA_C - f, CRUZA + MEIA_C + f, t0, t1, q); ret(s0, s1, GIOIA - MEIA_G - f, GIOIA + MEIA_G + f, q); } pintarCurvas(g, daBarao);
   g.fillStyle = '#9c968c'; g.beginPath(); for (const [s, k] of [[s0, -4.9], [NORTE + .2, -4.4], [NORTE + 1.4, -4.4], [NORTE + 1.4, 4.3], [NORTE + .2, 4.3], [s0, 4.9]]) g.lineTo(s, eixoM(s) + k); g.fill(); // a boca do calçadão: o mesmo bloquete, de fachada a fachada, até a guia
   for (let i = 0; i < 380; i++) { const [a, b, c, d] = LEITO[r() < .75 ? 0 : 1], s = a + r() * (b - a), t = c + r() * (d - c); g.fillStyle = r() < .6 ? `rgba(48,44,40,${(.05 + r() * .1).toFixed(3)})` : `rgba(214,204,186,${(.05 + r() * .08).toFixed(3)})`; g.beginPath(); g.ellipse(s, t, .2 + r() * .6, .3 + r() * 1.5, 0, 0, 7); g.fill(); }
   const branca = 'rgba(236,234,226,.85)'; // as faixas de pedestres dos quatro cantos e a do calçadão
@@ -105,7 +107,7 @@ export function* domingues({ onde, rua, aniso, celular }) {
   const mapa = new THREE.CanvasTexture(tela); mapa.colorSpace = THREE.SRGBColorSpace; mapa.anisotropy = aniso; let folha;
   {
     const corta = (a, b, passo, quinas) => { const l = [a, b, ...quinas.flatMap(q => [q - .03, q + .03])]; for (let v = a + passo; v < b - .01; v += passo) if (quinas.every(q => Math.abs(q - v) > .3)) l.push(v); return l.sort((p, q) => p - q); };
-    const ls = corta(s0, s1, 2, [CRUZA - MEIA_C, CRUZA + MEIA_C]), lt = corta(t0, t1, 2.4, [GIOIA - MEIA_G, GIOIA + MEIA_G]), pos = [], uv = [], tom = [], idx = [], n = lt.length;
+    const ls = corta(s0, s1, 2, [CRUZA - MEIA_C, CRUZA + MEIA_C]).concat(LINHAS_DA_RAMPA.v.map(v => CRUZA - MEIA_C - v), LINHAS_DA_ESQUINA.flatMap(v => [CRUZA - MEIA_C - v, CRUZA + MEIA_C + v])).sort((a, b) => a - b) /* mais fina na guia rebaixada da boca do calçadão */, lt = corta(t0, t1, 2.4, [GIOIA - MEIA_G, GIOIA + MEIA_G]).concat(LINHAS_DA_RAMPA.u.map(u => 65.55 + u), LINHAS_DA_ESQUINA.flatMap(v => [GIOIA - MEIA_G - v, GIOIA + MEIA_G + v])).sort((a, b) => a - b), pos = [], uv = [], tom = [], idx = [], n = lt.length;
     for (const s of ls) for (const t of lt) { const [x, z] = emBarao(s, t); pos.push(x, chao(x, z), z); uv.push((s - s0) / S, 1 - (t - t0) / T); tom.push(1, 1, 1, cobre(x, z)); }
     for (let i = 0; i < ls.length - 1; i++) for (let j = 0; j < n - 1; j++) { const a = i * n + j, b = a + n; idx.push(a, b, a + 1, b, b + 1, a + 1); }
     const geo = new THREE.BufferGeometry(); for (const [nome, l, k] of [['position', pos, 3], ['uv', uv, 2], ['color', tom, 4]]) geo.setAttribute(nome, new THREE.Float32BufferAttribute(l, k)); geo.setIndex(idx); geo.computeVertexNormals();

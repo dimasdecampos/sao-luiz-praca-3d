@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { GUIAS } from './guias-dados.js';
 import { sorteio } from './tempo.js';
+import { comRebaixos, mergulho } from './rebaixos.js';
 
 const CORES = ['#ebe8df', '#d2cdc2', '#dfae3d'].map(c => new THREE.Color(c)), MEIA = .1, QUINA = .025, PEDRA = 1; // branca, de pedra e amarela; meia largura, a quina gasta e o comprimento de cada peça
 let material = null;
@@ -19,12 +20,12 @@ function pintura(aniso) {
 // quem: o grupo; plano: a altura da praça
 export function guias(quem, plano, aniso = 4) {
   const pos = [], nor = [], uv = [], cor = [];
-  for (const [volta, ...v] of GUIAS) {
+  for (const [volta, ...crua] of GUIAS) { const v = comRebaixos(crua);
     const n = v.length / 5, P = i => ({ x: v[i * 5] / 100, z: v[i * 5 + 1] / 100, rua: plano + v[i * 5 + 2] / 100, cal: plano + v[i * 5 + 3] / 100, marca: v[i * 5 + 4] }), p = Array.from({ length: n }, (_, i) => P(i));
     const lado = p.slice(1).map((b, i) => { const a = p[i], l = Math.hypot(b.x - a.x, b.z - a.z) || 1; return [-(b.z - a.z) / l, (b.x - a.x) / l, l]; }); // o rumo da rua em cada trecho
     p.forEach((q, i) => { // nas quinas, a esquadria: os dois trechos acabam na mesma linha
       const a = lado[i - 1] || (volta ? lado[n - 2] : lado[0]), b = lado[i] || (volta ? lado[0] : lado[n - 2]), mx = a[0] + b[0], mz = a[1] + b[1], k = Math.min(2.2, 2 / Math.max(.01, mx * mx + mz * mz)); q.mx = mx * k; q.mz = mz * k;
-      q.topo = Math.max(q.rua + .15, q.cal + .03); });
+      q.topo = Math.max(q.rua + .15, q.cal + .03); q.topo = q.rua + .02 + (q.topo - q.rua - .02) * mergulho(q.x, q.z); }); // na guia rebaixada, rente à rua
     if (volta) p[n - 1].topo = p[0].topo = Math.max(p[0].topo, p[n - 1].topo);
     let andou = 0;
     for (let i = 0; i < n - 1; i++) {

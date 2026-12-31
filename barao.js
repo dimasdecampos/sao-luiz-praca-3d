@@ -9,6 +9,8 @@ import { bosque } from './arvores.js';
 import { fundir } from './leve.js';
 import { juntarFachadas } from './relevo.js';
 import { assentar, planta, sorteio } from './tempo.js';
+import { fator } from './rebaixos.js';
+import { comCurvas, pintarCurvas, pintarCalcadas, LINHAS_DA_ESQUINA } from './curvas.js';
 
 // s: metros rua abaixo, do canto da praça; t: metros para a esquerda de quem desce (o lado do restaurante)
 export const O = [-39, 17], U = [-.4594, .8882], R = [.8882, .4594];
@@ -39,8 +41,8 @@ export function ruaPlana(antes, aoRio = () => 99) {
   const beira = (x, z) => { const [s, t] = daBarao(x, z), nela = t > 0 ? Math.min(s - FOLHA_D.s0, FOLHA_D.s1 - s, FOLHA_D.t1 - t) : -1; const g = t < 95 ? -1 : Math.min(s - FOLHA_G.s0, FOLHA_G.s1 + 9 - s, FOLHA_G.w - Math.abs(t - eixoG(s))); const m = Math.min(s - FOLHA_M.s0, FOLHA_M.s1 + 9 - s, t - eixoM(s) - FOLHA_M.w0, FOLHA_M.w1 - t + eixoM(s)); return Math.max(nela, naBarao(s, t), g, m); };
   const naBarao = (s, t) => { if (s < 31 && Math.abs(t) > 8) return 0; /* entre os casarões, só a rua e as calçadas */ return Math.min(s - FOLHA.s0, FOLHA.s1 - s, t - FOLHA.t0, FOLHA.t1 - t); };
   const alt = (x, z) => { const [s, t] = daBarao(x, z); return fino(x, z) - AFUNDA * suave(3, 7, beira(x, z)) * (t > 45 && t < 92 ? suave(18, 25, s) : 1); }; // na boca do calçadão o terreno só afunda mais para dentro: a malha dele é larga e puxava o chão da praça para baixo
-  const ateGuia = (s, t) => Math.min(s < CRUZA ? Math.abs(t) - MEIA : Infinity, Math.abs(s - CRUZA) - MEIA_C, t > 95 ? Math.abs(t - eixoG(s)) - MEIA_G : Infinity, t > 95 && s < 0 ? (t > eixoG(s) ? Math.abs(s + 40.6) - 2.6 : Math.abs(s + 16.1) - 3) : Infinity); // a R. Floresta e a rua do lado da Matriz // menor que zero: no leito
-  const chao = (x, z) => fino(x, z) + (ateGuia(...daBarao(x, z)) > 0 ? GUIA : 0);
+  const ateGuia = (s, t) => comCurvas(Math.min(s < CRUZA ? Math.abs(t) - MEIA : Infinity, Math.abs(s - CRUZA) - MEIA_C, t > 95 ? Math.abs(t - eixoG(s)) - MEIA_G : Infinity, t > 95 && s < 0 ? (t > eixoG(s) ? Math.abs(s + 40.6) - 2.6 : Math.abs(s + 16.1) - 3) : Infinity), ...emBarao(s, t)); // a R. Floresta e a rua do lado da Matriz // menor que zero: no leito
+  const chao = (x, z) => fino(x, z) + (ateGuia(...daBarao(x, z)) > 0 ? GUIA * fator(x, z) : 0);
   const cobre = (x, z) => suave(1, 4, beira(x, z)); // quanto o chão da rua cobre ali (0 a 1)
   return { alt, fino, chao, ateGuia, cobre, naGioia: (x, z) => dentroG(...daBarao(x, z)), altura: (x, z) => (cobre(x, z) < .5 ? null : chao(x, z) + noCoretinho(...daBarao(x, z))) };
 }
@@ -109,14 +111,15 @@ export function* barao({ onde, rua, aniso, celular, sol, rumoSol }) {
   for (let i = 0; i < 700; i++) { g.fillStyle = ['rgba(110,134,70,.35)', 'rgba(160,150,104,.3)', 'rgba(126,146,80,.35)'][i % 3]; g.beginPath(); g.ellipse(s0 + r() * S, t0 + r() * T, .6 + r() * 2.4, .5 + r() * 1.4, r() * 3, 0, 7); g.fill(); } ret(s0, 97, 7, t1, '#9a9387'); // do lado do calçadão, cimento (quintais.js)
   ret(s0, 97, -7, 8, '#b8b2a6'); ret(93, SUL + 1.5, t0, t1, '#b8b2a6'); // as calçadas
   for (const [a, b, c, d] of [[s0, 97, -7, -MEIA], [s0, 97, MEIA, 8], [93, 96, t0, t1], [102.8, SUL + 1, t0, t1]]) for (let i = 0; i < (b - a) * (d - c) * 1.2; i++) { g.fillStyle = r() < .5 ? 'rgba(80,74,64,.1)' : 'rgba(235,228,212,.12)'; g.beginPath(); g.arc(a + r() * (b - a), c + r() * (d - c), .15 + r() * .35, 0, 7); g.fill(); }
-  const leito = (f, q) => { ret(s0, CRUZA, -MEIA - f, MEIA + f, q); ret(CRUZA - MEIA_C - f, CRUZA + MEIA_C + f, t0, t1, q); }; leito(.1, '#77736d'); leito(-.25, '#8f8b84');
+  const leito = (f, q) => { ret(s0, CRUZA, -MEIA - f, MEIA + f, q); ret(CRUZA - MEIA_C - f, CRUZA + MEIA_C + f, t0, t1, q); }; leito(.1, '#77736d'); leito(-.25, '#8f8b84'); pintarCurvas(g, daBarao);
   for (let i = 0; i < 260; i++) { const cruz = r() < .3, s = cruz ? CRUZA + (r() - .5) * 5 : s0 + r() * 82, t = cruz ? t0 + r() * T : (r() < .5 ? -1 : 1) * (.7 + r() * 2.2); g.fillStyle = r() < .6 ? `rgba(48,44,40,${(.05 + r() * .1).toFixed(3)})` : `rgba(214,204,186,${(.05 + r() * .08).toFixed(3)})`; g.beginPath(); g.ellipse(s, t, .3 + r() * 1.5, .15 + r() * .5, cruz ? 1.57 : 0, 0, 7); g.fill(); }
   for (let t = -MEIA + .45; t < MEIA - .3; t += .95) ret(93.2, 95.4, t, t + .5, 'rgba(236,234,226,.85)'); // a faixa de pedestres da esquina
+  pintarCalcadas(g, daBarao);
   yield;
   const mapa = new THREE.CanvasTexture(tela); mapa.colorSpace = THREE.SRGBColorSpace; mapa.anisotropy = aniso;
   { // a malha: larga longe das guias e certinha nelas, para o degrau ficar reto
     const corta = (a, b, passo, quinas) => { const l = [a, b, ...quinas.flatMap(q => [q - .03, q + .03])]; for (let v = a + passo; v < b - .01; v += passo) if (quinas.every(q => Math.abs(q - v) > .3)) l.push(v); return l.sort((p, q) => p - q); };
-    const ls = [.5, 1, 1.5, 2.5, 3, 3.5, 4.5].map(d => s0 + d).concat(corta(s0, s1, 2, [CRUZA - MEIA_C, CRUZA + MEIA_C])).sort((a, b) => a - b), /* fina no começo, onde emenda na da praça */ lt = corta(t0, t1, 1.7, [-MEIA, MEIA]), pos = [], uv = [], tom = [], idx = [], n = lt.length;
+    const ls = [.5, 1, 1.5, 2.5, 3, 3.5, 4.5].map(d => s0 + d).concat(corta(s0, s1, 2, [CRUZA - MEIA_C, CRUZA + MEIA_C]), LINHAS_DA_ESQUINA.map(v => CRUZA - MEIA_C - v)).sort((a, b) => a - b), /* fina no começo, onde emenda na da praça */ lt = corta(t0, t1, 1.7, [-MEIA, MEIA]).concat(LINHAS_DA_ESQUINA.flatMap(v => [-MEIA - v, MEIA + v, ...(v < 1.7 ? [MEIA - v] : [])]) /* e para dentro da rua, onde a calçada avança */).sort((a, b) => a - b), pos = [], uv = [], tom = [], idx = [], n = lt.length;
     for (const s of ls) for (const t of lt) { const [x, z] = emBarao(s, t); pos.push(x, chao(x, z), z); uv.push((s - s0) / S, 1 - (t - t0) / T); tom.push(1, 1, 1, cobre(x, z)); }
     for (let i = 0; i < ls.length - 1; i++) for (let j = 0; j < n - 1; j++) { const a = i * n + j, b = a + n; if ([a, a + 1, b, b + 1].some(k => tom[k * 4 + 3] > 0)) idx.push(a, b, a + 1, b, b + 1, a + 1); }
     const geo = new THREE.BufferGeometry(); for (const [nome, l, k] of [['position', pos, 3], ['uv', uv, 2], ['color', tom, 4]]) geo.setAttribute(nome, new THREE.Float32BufferAttribute(l, k)); geo.setIndex(idx); geo.computeVertexNormals();
