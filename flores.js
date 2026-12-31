@@ -1,6 +1,7 @@
 // As touceiras de flores dos canteiros: margaridas brancas, marias-sem-vergonha de cinco pétalas e cravos-de-defunto dobrados, cada flor com o seu
 // cabinho, por cima de um tufo de folhas. São quatro desenhos por quadro: um por tipo de flor e um para as folhas. Balançam com a brisa.
 import * as THREE from 'three';
+import { soOsVistos } from './vistos.js';
 import { iluminar } from './noite.js';
 import { BRISA, vento } from './vento.js';
 import { melhoria, aoMudar } from './melhorias.js';
@@ -79,6 +80,6 @@ export function porFlores(touceiras, cores, instancias, celular) {
   };
   const petalas = material(true), malhas = [[instancias(folhagem(true), material(false), folhas, false), folhagem]];
   for (const [tipo, l] of Object.entries(listas)) if (l.length) malhas.push([instancias(TIPOS[tipo](true), petalas, l, false), TIPOS[tipo]]);
-  for (const m of malhas) { m[0].name = 'flores'; m.push([m[1](false), m[0].geometry]); }
+  for (const m of malhas) { m[0].name = 'flores'; m.push([m[1](false), m[0].geometry]); soOsVistos(m[0], m[2][0], 45); }
   aoMudar(() => { for (const [m, , jogo] of malhas) m.geometry = jogo[melhoria.flores.value]; });
 }

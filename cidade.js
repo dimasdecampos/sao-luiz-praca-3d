@@ -24,6 +24,7 @@ import { agenda } from './agenda.js';
 import { rio } from './rio.js';
 import { horaCerta } from './programa.js';
 import { fundir } from './leve.js';
+import { verVistos, todosVistos, semMiudos } from './vistos.js';
 import { lentesEspeciais, reforco, endireitar } from './lentes.js';
 import { LANTERNA } from './luminarias.js';
 import { FORA } from './coreto-ferro.js';
@@ -187,7 +188,7 @@ export async function criarCidade(area, avancar = async () => {}) {
   // rumo: para onde está o sol. A caixa da sombra fica justa em volta da praça; vista do sol baixo, a praça é achatada, e a caixa também
   const SOMBRA = 92, rumoSol = new THREE.Vector3(), MEIOS = [[10, 5, 24], [134, -42, 40], [-62, 60, 24], [2, 128, 24], [62, 96, 26]]; let largo = null, meio = 0; // MEIOS: o meio da caixa da sombra na praça, na ladeira do Rosário e na R. Barão, e a altura que ela cobre (a última, a R. Mons. Ignácio Gioia); meio: qual vale agora
   const sombraDeGente = sombrasDeGente(renderer, cena, rumoSol);
-  const refazerSombras = () => { largo?.copasInteiras(); LADEIRA.obra?.mata.inteiras(); BARAO.obra?.mata.inteiras(); BARAO.obra?.outraMata.inteiras(); renderer.shadowMap.needsUpdate = true; };
+  const refazerSombras = () => { largo?.copasInteiras(); LADEIRA.obra?.mata.inteiras(); BARAO.obra?.mata.inteiras(); BARAO.obra?.outraMata.inteiras(); todosVistos(); renderer.shadowMap.needsUpdate = true; };
   const moverSol = rumo => {
     if (rumoSol.lengthSq() && rumoSol.angleTo(rumo) < .02) return; // pouco mais de um grau: uns cinco minutos
     apontar(rumo); refazerSombras();
@@ -675,7 +676,7 @@ export async function criarCidade(area, avancar = async () => {}) {
     const imagem = await cine.cena(); let c = null, comoEra = () => {};
     try {
       cine.posar(imagem); eu.marcas(false); const olho = await new Promise(ok => { pronta = ok; }); // daqui em diante, nenhum quadro do jogo
-      renderer.setAnimationLoop(null); posando = true; teclas.clear(); comoEra = tudoNaFoto();
+      renderer.setAnimationLoop(null); posando = true; teclas.clear(); comoEra = tudoNaFoto(); todosVistos();
       const r = area.getBoundingClientRect();
       c = await modulo.revelar({
         renderer, cena, camera: olho, sol, hemisferio, apontar, rumoSol, gente: () => sombraDeGente(eu.posicao), ceu: { astros: ceu.astros, pintar: ceu.pintar }, mata: largo.mata, pessoas: cena.children.filter(o => o.isGroup && fazemSombra(o)),
@@ -929,7 +930,7 @@ export async function criarCidade(area, avancar = async () => {}) {
   let antes = 0, distancia = 9;
   const escolhida = new THREE.Vector3();
   // com a câmera já no lugar deste quadro: antes, depois de um corte no vídeo, as copas demoravam a encher
-  const copas = () => { for (const mata of [largo, LADEIRA.obra?.mata, BARAO.obra?.mata, BARAO.obra?.outraMata]) mata?.cuidar(eu.posicao, camera.position, gravando ? 0 : nivel / Math.max(1, ESCALAS.length - 1), horaCerta(), gravando || FILME); LADEIRA.obra?.longe(camera); BARAO.obra?.longe(camera); verLadeira(); };
+  const copas = () => { for (const mata of [largo, LADEIRA.obra?.mata, BARAO.obra?.mata, BARAO.obra?.outraMata]) mata?.cuidar(eu.posicao, camera.position, gravando ? 0 : nivel / Math.max(1, ESCALAS.length - 1), horaCerta(), gravando || FILME); LADEIRA.obra?.longe(camera); BARAO.obra?.longe(camera); verLadeira(); verVistos(camera); for (const q of voo.brinquedos) if (q.m) semMiudos(q.m.g, camera, renderer.domElement.height, q === voo.em); };
   // na ladeira, a caixa das sombras vai para lá; de volta à praça, volta. Com folga, para não ficar trocando
   const verLadeira = () => { const q = livreCam.solta || FILME ? camera.position : eu.posicao, d = q.x * .8 - q.z * .6, [abaixo, adiante] = daBarao(q.x, q.z), agora = BARAO.foi && adiante > (meio === 4 ? 96 : 106) && abaixo < (meio === 4 ? 84 : 74) && abaixo > (meio === 4 ? -36 : -28) ? 4 : LADEIRA.foi && d > (meio === 1 ? 56 : 64) ? 1 : BARAO.foi && abaixo > 60 && adiante > (meio === 3 ? 42 : 52) ? 3 : BARAO.foi && abaixo > (meio === 2 ? 26 : 34) ? 2 : 0; if (agora === meio) return; meio = agora; apontar(rumoSol.clone()); refazerSombras(); };
   // nem com tudo desligado: oferece a versão em fotos (mapa.js). "Agora não" vale por uma semana. ?engasgar=80 atrasa cada quadro, para testar

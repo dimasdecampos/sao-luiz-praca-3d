@@ -1,6 +1,7 @@
 // As luminárias da praça, pelo Street View (jul. 2025): duas lanternas coloniais de seis lados, largas em cima e finas embaixo, de vidro leitoso, com a
 // saia recortada em arco, o chapéu com pináculo e um pingente; o poste, verde quase preto, é mais grosso até uns 90 cm e fica numa base de concreto.
 import * as THREE from 'three';
+import { soOsVistos } from './vistos.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { brilho } from './noite.js';
 import { melhoria, aoMudar } from './melhorias.js';
@@ -66,5 +67,5 @@ export function porLuminarias(lista, instancias) {
   const ferro = instancias(ferragem(true), new THREE.MeshLambertMaterial({ vertexColors: true }), lista); ferro.name = 'luminárias';
   instancias(mergeGeometries([-1, 1].map(s => vidro.clone().translate(s * LANTERNA.lado, 0, 0))), brilho(new THREE.MeshLambertMaterial({ map: t, emissive: '#ffdca0', emissiveMap: t }), .09, 1.05), lista, false).name = 'vidros das luminárias';
   const jogos = [ferragem(false), ferro.geometry];
-  aoMudar(() => { ferro.geometry = jogos[melhoria.luminarias.value]; });
+  soOsVistos(ferro, jogos[0], 60); aoMudar(() => { ferro.geometry = jogos[melhoria.luminarias.value]; });
 }

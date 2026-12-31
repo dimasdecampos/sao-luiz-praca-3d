@@ -2,6 +2,7 @@
 // ferro preto um pouco para dentro das pontas, ligados por uma travessa baixa. A madeira é pintada, com veios, lascas e tinta gasta: um desenho
 // só para todos, que cada banco lê em outra ordem. No meio do assento a madeira fica a 48 cm do chão (praca.js conta com isso para sentar).
 import * as THREE from 'three';
+import { soOsVistos } from './vistos.js';
 import { iluminar } from './noite.js';
 import { melhoria, aoMudar } from './melhorias.js';
 
@@ -107,5 +108,5 @@ export function porBancos(lista, instancias) {
   const ripas = instancias(madeira(true), pau, lista.map((b, i) => [...b.slice(0, 4), 1, cores[i]])); ripas.name = 'ripas dos bancos';
   const pes = instancias(ferragem(true), new THREE.MeshLambertMaterial({ color: '#2b2c2d', vertexColors: true }), lista); pes.name = 'pés dos bancos';
   const jogos = [[madeira(false), ferragem(false)], [ripas.geometry, pes.geometry]];
-  aoMudar(() => { [ripas.geometry, pes.geometry] = jogos[melhoria.bancos.value]; });
+  soOsVistos(ripas, jogos[0][0], 45); soOsVistos(pes, jogos[0][1], 45); aoMudar(() => { [ripas.geometry, pes.geometry] = jogos[melhoria.bancos.value]; });
 }
