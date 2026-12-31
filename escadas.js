@@ -91,5 +91,15 @@ export function escadas(cena, sup, matriz, escala, coreto) {
   // o que encosta no chão, para a sombra de contato (praca.js)
   const cantos = (k0, k1, l) => [[k0, -l], [k1, -l], [k1, l], [k0, l]].map(([k, z]) => fora(k, z)), volta = (x, z, r, a0, m) => Array.from({ length: m }, (_, i) => [x + Math.cos(a0 + i / m * 2 * Math.PI) * r, z + Math.sin(a0 + i / m * 2 * Math.PI) * r]);
   const pes = [{ p: cantos(-F - ATRAS, F, Wc / 2 + .6), vai: 1.4, f: .5 }, { p: cantos(F, ate, Ws / 2), vai: .8, f: .4 }, { p: volta(ox, oz, R, Math.atan2(sg, cg) + Math.PI / 8, 8), vai: 1.2, f: .55 }, { p: volta(ox + cg * apoio, oz + sg * apoio, raioDegrau(0), 0, 24), vai: .7, f: .42 }];
-  return { pes, altura: (x, z) => noCoreto(x, z) ?? naMatriz(x, z), pecas, alturaIgreja: adro, naIgreja, igreja };
+  // a escadaria como barreira para o carrinho, junto com as guias (rebaixos.js): quem vem de fora encosta no primeiro degrau. Quem já está nela desce à vontade
+  const ateEscada = (x, z) => {
+    const [k, lz] = local(cx, cz, ux, uz, x, z), a = k - ate, b = Math.abs(lz) - Ws / 2, s = Math.sign(lz) || 1; if (a > 2 || b > 2 || k < F) return null;
+    const canto = a > 0 && b > 0, m = canto ? Math.hypot(a, b) : Math.max(a, b), [nk, nl] = canto ? [a / m, s * b / m] : a > b ? [1, 0] : [0, s], nx = ux * nk - uz * nl, nz = uz * nk + ux * nl;
+    return { d: m, nx, nz, px: x - nx * m, pz: z - nz * m, escada: true };
+  };
+  const comEscada = guias => ({ ...guias, barra(x, z, x2, z2, cabe) {
+    const g = guias.barra(x, z, x2, z2, cabe); if (g) return g; const q = ateEscada(x2, z2); if (!q) return null; const d0 = ateEscada(x, z)?.d ?? 9; if (d0 < 0) return null;
+    q.falta = cabe(q.nx, q.nz) - q.d; return q.falta <= 0 || q.d > d0 - 1e-6 ? null : q;
+  } });
+  return { pes, comEscada, altura: (x, z) => noCoreto(x, z) ?? naMatriz(x, z), pecas, alturaIgreja: adro, naIgreja, igreja };
 }
