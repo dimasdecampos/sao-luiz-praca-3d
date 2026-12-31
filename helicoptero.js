@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { fundir } from './leve.js';
 import { rotular } from './icones.js';
 import { CORES, esmalte, tintas, pintura, deLado, chave as fazChave, pa, peca } from './lata.js';
+import { apontar } from './manche.js';
 
 export const PATIM = .575; // do meio do corpo até embaixo dos patins, sem a escala
 const lim = THREE.MathUtils.clamp, UM = new THREE.Vector3(1, 1, 1);
@@ -157,22 +158,15 @@ export function vooDoHelicoptero(m) {
     }
   }
 
-  // como nos jogos: ele vai para onde a alavanca aponta na tela, e o nariz vira sozinho para lá. Puxando para si, vem de ré, sem dar meia-volta
-  function apontar(L) {
-    L.vira = L.frente = 0; e.manda = L.forca; if (!L.forca) { e.re = false; return; }
-    const a = Math.atan2(L.x, L.y); e.re = Math.abs(a) > (e.re ? 2.1 : 2.6); const f = m.olhar() - a + (e.re ? Math.PI : 0) - q.rumo, falta = Math.atan2(Math.sin(f), Math.cos(f));
-    L.vira = lim(falta * 2, -1, 1); L.frente = L.forca * Math.max(0, Math.cos(falta)) * (e.re ? -1 : 1);
-  }
-
   return {
     get ativo() { return !!q; }, get estado() { return e; }, ima, soltos, get entregas() { return entregas; }, comecar, mexerIma,
     montar(cena_) { cena = cena_; },
     entrar(quem, solo) { // de corda dada, ele sobe sozinho um pouco; de onde estava pousado, espera
-      q = quem; Object.assign(e, { vx: 0, vy: 0, vz: 0, gira: 0, a: 0, va: 0, b: 0, vb: 0, forca: solo ? .4 : 0, tonto: 0, batidas: 0, calmo: 0, sob: q.onde === 'palco', bom: null, foge: 0, recua: 0, folga: 0, fugas: 0, tregua: 0, roda: 0, sobeSo: solo ? 0 : 1.7 }); q.solo = true; q.onde ||= 'praca'; cena.add(q.m.fio, q.m.ima); e.re = false; e.manda = 0; m.dizer(m.toque ? 'Aponte a alavanca para onde quer ir. Subir e Descer mudam a altura.' : 'Setas: voar. Espaço: subir. Shift: descer. Solte tudo e ele para no ar.', 7);
+      q = quem; Object.assign(e, { vx: 0, vy: 0, vz: 0, gira: 0, a: 0, va: 0, b: 0, vb: 0, forca: solo ? .4 : 0, tonto: 0, batidas: 0, calmo: 0, sob: q.onde === 'palco', bom: null, foge: 0, recua: 0, folga: 0, fugas: 0, tregua: 0, roda: 0, sobeSo: solo ? 0 : 1.7 }); q.solo = true; q.onde ||= 'praca'; cena.add(q.m.fio, q.m.ima); e.re = false; e.lado = e.manda = 0; m.dizer(m.toque ? 'Aponte a alavanca para onde quer ir. Solte tudo e ele para no ar.' : 'Setas: voar. Espaço: subir. Shift: descer. Solte tudo e ele para no ar.', 7);
     },
     sair() { if (!q) return; largar(); parar(); ima.fora = false; ima.L = 0; q.m.fio.visible = q.m.ima.visible = false; bIma.hidden = bEntregas.hidden = true; q.pirueta = 0; q = null; },
     voar(dt, soTela) {
-      const L = m.guia.ler(soTela), { pos } = q, P = Math.min(dt, .05); apontar(L); e.calmo -= P; e.recua -= P; e.folga -= P; e.tregua = (e.tregua || 0) - P; e.tonto = Math.max(0, e.tonto - P); e.batidas = Math.max(0, e.batidas - P * .45); e.sobeSo = Math.max(0, e.sobeSo - P);
+      const L = m.guia.ler(soTela), { pos } = q, P = Math.min(dt, .05); apontar(L, q.rumo, m.olhar(), e); e.manda = L.forca; L.acelera = L.cima; L.desce = L.baixo; e.calmo -= P; e.recua -= P; e.folga -= P; e.tregua = (e.tregua || 0) - P; e.tonto = Math.max(0, e.tonto - P); e.batidas = Math.max(0, e.batidas - P * .45); e.sobeSo = Math.max(0, e.sobeSo - P);
       const pesa = ima.leva ? .8 : 1, sobe = L.acelera || (e.sobeSo > 0 && e.sobeSo < 1.1), desce = L.desce && !sobe, frente = e.recua > 0 ? Math.min(0, L.frente || 0) : L.frente || 0; e.forca += ((e.tonto ? .25 : q.solo && !sobe ? .45 : 1) - e.forca) * Math.min(1, P * (e.tonto ? 5 : 2.6));
       if (!m.vao(pos.x, pos.z, true)) e.sob = pos.y < m.coreto.piso + m.forro + .3;
       // o corpo é um pêndulo pendurado na hélice: a inclinação passa do ponto, volta, e é ela que o empurra

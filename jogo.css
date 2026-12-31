@@ -71,7 +71,6 @@ h2 { margin: 0; font-size: 1.15rem; line-height: 1.25; font-weight: 800; letter-
 @media (max-width: 560px) { .aqui .voo-som { padding: 8px 14px; } .voo-som span { display: none; } }
 .voo-manche { flex: none; display: flex; justify-content: center; gap: 8px; width: 100%; }
 .voo-manche .chip { min-width: 50px; padding: 8px; min-height: 56px; justify-content: center; border-radius: 18px; background: var(--vidro); color: var(--letra); -webkit-backdrop-filter: var(--fosco); backdrop-filter: var(--fosco); box-shadow: var(--borda); touch-action: none; user-select: none; -webkit-user-select: none; }
-.voo-manche .chip.acelera { min-width: 128px; padding: 8px 14px; background: var(--ipe); color: var(--tinta); }
 @media (max-width: 560px) { .voando .aqui { gap: 5px; } .aqui .voo-esporte span { display: none; } .voando .aqui .chip { padding-inline: 9px !important; flex: 0 1 auto !important; flex-direction: row !important; min-height: 48px !important; font-size: inherit !important; } }
 .joystick { flex: none; position: relative; width: 132px; height: 132px; border-radius: 50%; background: radial-gradient(circle, rgba(255,255,255,.2), rgba(20,30,50,.34)); border: 2px solid rgba(255,255,255,.6); box-shadow: 0 4px 16px rgba(0,0,0,.25); touch-action: none; user-select: none; -webkit-user-select: none; pointer-events: auto; order: -3; }
 .joystick[hidden] { display: none; }
@@ -79,29 +78,37 @@ h2 { margin: 0; font-size: 1.15rem; line-height: 1.25; font-weight: 800; letter-
 .joystick.preso i { transition: none; background: radial-gradient(circle at 38% 32%, #fff3c8, var(--ipe)); }
 .voo-manche .chip.turbo { min-width: 88px; padding: 8px 12px; background: linear-gradient(90deg, #ff7a2f var(--carga, 100%), rgba(255,255,255,.72) var(--carga, 100%)); color: var(--tinta); }
 .voo-manche .chip.turbo.aceso { background: linear-gradient(90deg, #4fb4ff var(--carga, 100%), rgba(255,255,255,.72) var(--carga, 100%)); }
-@media (max-width: 560px) { .voo-manche { flex-wrap: wrap; } .voo-manche .re span, .aqui .voo-deitar span { display: none; } .aqui .voo-deitar { padding: 8px 14px; } .voo-manche .chip.acelera { min-width: 112px; } }
+@media (max-width: 560px) { .voo-manche { flex-wrap: wrap; } .aqui .voo-deitar span { display: none; } .aqui .voo-deitar { padding: 8px 14px; } }
 @media (max-width: 400px) { .voando .aqui .voo-acao .chip { font-size: .78rem !important; padding-inline: 7px !important; } .voando .aqui .voo-acao .chip.principal .icone { display: none; } }
 @media (max-width: 560px) { .aqui .voo-entregas span { display: none; } }
-@media (max-width: 560px) { .voo-manche .truque span { display: none; } }
-.voo-manche .truque { background: linear-gradient(168deg, #ffe27a, #ff9d3c); color: var(--tinta); }
-.voo-manche .cai:not([hidden]) ~ .acelera { margin-left: 0 !important; }
 @media (max-width: 560px), (orientation: landscape) and (max-height: 520px) { .voando .voo-camera span { display: none; } }
-/* o helicóptero, como nos jogos: a alavanca na mão esquerda; na direita, Subir em cima de Descer, e a pirueta ao lado */
-.voando .voo-manche.paira:not([hidden]) { display: grid; grid-template: "joy truque acelera" auto "joy truque cai" auto / 1fr auto auto; gap: 8px; align-items: stretch; max-width: 560px; margin-inline: auto; }
-.voando .voo-manche.paira .joystick { grid-area: joy; justify-self: start; align-self: end; }
-.voando .voo-manche.paira .chip { margin: 0 !important; min-height: 64px; } .voando .voo-manche.paira :is(.acelera, .cai) { min-width: 118px; font-weight: 700; }
-.voando .voo-manche.paira .acelera { grid-area: acelera; } .voando .voo-manche.paira .cai { grid-area: cai; background: #cfe6ff; color: var(--tinta); }
-.voando .voo-manche.paira .truque { grid-area: truque; align-self: end; border-radius: 50%; width: 64px; min-width: 64px; } .voando .voo-manche.paira .truque span { display: none; }
-@media (orientation: landscape) and (max-height: 520px) { .voando .voo-manche.paira:not([hidden]) { max-width: none; } }
+.voando .vista-nota { display: none; }
+/* pilotar: a mesma mesa no carrinho, no avião e no helicóptero (manche.js). Alavanca à esquerda; à direita, os dois botões numa peça só e a bolinha do truque */
+.voando .voo-manche.comando:not([hidden]) { display: grid; grid-template: "joy truque cima" 70px "joy truque baixo" 70px / 1fr auto auto; gap: 4px 12px; align-items: stretch; max-width: 600px; margin-inline: auto; padding-inline: 6px; }
+.comando .joystick { --lado: 0deg; --forca: 0; grid-area: joy; justify-self: start; align-self: end; width: 144px; height: 144px; border: 0; background: radial-gradient(circle, rgba(12,20,38,.12) 38%, rgba(12,20,38,.46)); box-shadow: inset 0 0 0 2px rgba(255,255,255,.42), 0 6px 20px rgba(0,0,0,.24); -webkit-backdrop-filter: blur(5px); backdrop-filter: blur(5px); }
+.comando .joystick::after { content: ''; position: absolute; inset: -14px; border-radius: 50%; } /* o dedo não precisa acertar em cheio */
+.comando .joystick::before { content: ''; position: absolute; inset: 9px; border-radius: 50%; opacity: calc(.75 - var(--forca) * .5); background: conic-gradient(#fff, #fff) 50% 0 / 14px 3px no-repeat, conic-gradient(#fff, #fff) 50% 100% / 14px 3px no-repeat, conic-gradient(#fff, #fff) 0 50% / 3px 14px no-repeat, conic-gradient(#fff, #fff) 100% 50% / 3px 14px no-repeat; }
+.comando .joystick b { position: absolute; inset: -8px; border-radius: 50%; opacity: var(--forca); transform: rotate(var(--lado)); background: conic-gradient(from -100deg, transparent, var(--ipe) 60deg, var(--ipe) 140deg, transparent 200deg); -webkit-mask: radial-gradient(closest-side, transparent 88%, #000 89%); mask: radial-gradient(closest-side, transparent 88%, #000 89%); pointer-events: none; }
+.comando .joystick i { width: 62px; height: 62px; margin: -31px 0 0 -31px; background: radial-gradient(circle at 36% 28%, #fff, #e3e8f1 60%, #c3ccdb); box-shadow: 0 6px 16px rgba(0,0,0,.38), inset 0 -3px 6px rgba(20,30,60,.16); transition: transform .22s cubic-bezier(.3,1.7,.5,1); }
+.comando .joystick.preso i { transition: none; background: radial-gradient(circle at 36% 28%, #fff6d6, var(--ipe) 75%); }
+.voando .comando .chip { margin: 0; min-height: 0; padding: 6px; flex-direction: column; gap: 3px; font-size: .86rem; font-weight: 700; line-height: 1; color: var(--tinta); transition: transform .12s ease-out, filter .12s, box-shadow .12s; }
+.voando .comando .chip .icone { width: 26px; height: 26px; margin: 0; }
+.voando .comando .chip.apertado { transform: scale(.93); filter: brightness(1.12); box-shadow: 0 0 0 4px rgba(255,255,255,.5); }
+.voando .comando .cima { grid-area: cima; width: 104px; border-radius: 34px 34px 12px 12px; background: linear-gradient(180deg, #ffdb5c, var(--ipe)); }
+.voando .comando .baixo { grid-area: baixo; width: 104px; border-radius: 12px 12px 34px 34px; background: linear-gradient(180deg, rgba(255,255,255,.94), rgba(214,228,248,.94)); }
+.voando .comando .truque { grid-area: truque; align-self: end; width: 68px; min-width: 68px; height: 68px; border-radius: 50%; background: linear-gradient(168deg, #ff9d5c, #ee5230); color: #fff; font-size: .7rem; }
+.voando .comando .truque .icone { width: 22px; height: 22px; }
+.voando .comando[data-tipo="carro"] .cima { background: linear-gradient(0deg, var(--ipe) var(--carga, 100%), rgba(255,255,255,.7) var(--carga, 100%)); }
+.voando .comando[data-tipo="carro"] .cima.aceso { background: linear-gradient(0deg, #4fb4ff var(--carga, 100%), rgba(255,255,255,.7) var(--carga, 100%)); }
+@media (orientation: landscape) and (max-height: 520px) { .voando .voo-manche.comando:not([hidden]) { max-width: none; grid-template-rows: 64px 64px; } .comando .joystick { width: 132px; height: 132px; } }
+@media (prefers-reduced-motion: reduce) { .comando .joystick i, .voando .comando .chip { transition: none; } }
 .aqui .voo-camera[aria-pressed="true"], .aqui .voo-ima[aria-pressed="true"] { background: linear-gradient(168deg, #ff8a3c, #e0402a); color: #fff; }
 .aqui .voo-esporte[aria-pressed="true"] { background: linear-gradient(168deg, #ff8a3c, #e0402a); color: #fff; }
 /* celular deitado, pilotando: direção num canto, pedais no outro, o resto em cima, e o meio livre para ver o caminho */
 @media (orientation: landscape) and (max-height: 520px) {
   .voando :is(.doca, .vista-nota, .vista-topo, .vista-passear) { display: none; } .voando :is(.voo-som, .voo-deitar) span { display: none; } .voando .aqui { width: max-content; }
   .voando .voo-manche { flex-wrap: nowrap; align-items: flex-end; padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left); }
-  .voando .voo-manche .chip { min-width: 62px; min-height: 60px; } .voando .voo-manche .chip.acelera { min-width: 132px; }
-  .voando .voo-manche .reto { order: -1; } .voando .voo-manche .d { order: -1; } .voando .voo-manche .e { order: -2; }
-  .voando .voo-manche .re:not([hidden]), .voando .voo-manche .cai:not([hidden]), .voando .voo-manche .re[hidden] ~ .acelera { margin-left: auto; }
+  .voando .voo-manche .chip { min-width: 62px; min-height: 60px; }
   .voando .aqui { position: fixed; top: 10px; left: 50%; transform: translateX(-50%); width: auto; max-width: none; } .voando .aqui .chip { min-height: 44px; }
   .voando .argolas-placar { position: fixed; top: 62px; left: 50%; transform: translateX(-50%); white-space: nowrap; padding: 6px 14px; } .voando .argolas-placar[role="status"] { top: 102px; }
 }

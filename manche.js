@@ -1,64 +1,67 @@
-// Dirigir: com a tela cheia ou deitada, um joystick debaixo do polegar esquerdo; com o celular em pé, inclinando, com um botão só para acelerar. Sem o sensor (computador, ou quem não deu licença), entram as setas na tela; o teclado vale sempre.
+// Pilotar: os mesmos comandos no carrinho, no aviãozinho e no helicóptero (pedido do usuário, 31/12/2026). Na mão esquerda, a alavanca: o brinquedo vai para onde
+// ela aponta na tela, e quanto mais se empurra, mais depressa. Na direita, dois botões grandes (Subir e Descer, ou Turbo e Ré) e a bolinha do truque.
+// No teclado: setas ou WASD, Espaço (o de cima), Shift (o de baixo) e Q (o truque). No 2D os comandos são outros (mapa-brinquedos.js).
 import { rotular } from './icones.js';
 
-const GRAU = Math.PI / 180, FOLGA = 4 * GRAU, CHEIO = 26 * GRAU, FOLGA_BICO = 5 * GRAU, CHEIO_BICO = 20 * GRAU, QUIETA = 3 * GRAU; // para subir e descer basta inclinar menos do que para virar
-const curva = (a, folga = FOLGA, cheio = CHEIO) => { const m = Math.abs(a); return m < folga ? 0 : Math.sign(a) * Math.min(1, (m - folga) / (cheio - folga)); };
+const FOLGA = .14, lim = (v, a, b) => Math.min(b, Math.max(a, v)), volta = a => Math.atan2(Math.sin(a), Math.cos(a));
+
+// Do que se aponta na tela para o que cada brinquedo entende. olhar: o rumo da câmera; L.vira: 1 à esquerda; L.frente: de -1 (ré) a 1.
+// guarda: { re, lado }, lembrado de um quadro para o outro, para não ficar trocando de ideia. semRe: o avião, que dá meia-volta
+export function apontar(L, rumo, olhar, guarda, { semRe = false, ganho = 2, entra = 2.6, sai = 2.1 } = {}) {
+  L.vira = L.frente = 0; if (!L.forca) { guarda.re = false; guarda.lado = 0; return L; }
+  const a = Math.atan2(L.x, L.y); guarda.re = !semRe && Math.abs(a) > (guarda.re ? sai : entra);
+  let falta = volta(olhar - a + (guarda.re ? Math.PI : 0) - rumo); if (Math.abs(falta) > 2.5 && guarda.lado) falta = Math.abs(falta) * guarda.lado; else guarda.lado = Math.sign(falta); // bem para trás: continua virando para o mesmo lado
+  L.vira = lim(falta * ganho, -1, 1); L.frente = L.forca * Math.max(0, Math.cos(falta)) * (guarda.re ? -1 : 1); return L;
+}
+
+const NOMES = {
+  aviao: { cima: ['cima', 'Subir'], baixo: ['baixo', 'Descer'], truque: ['girar', 'Pirueta'] },
+  heli: { cima: ['cima', 'Subir'], baixo: ['baixo', 'Descer'], truque: ['girar', 'Pirueta'] },
+  carro: { cima: ['raio', 'Turbo'], baixo: ['baixo', 'Ré'], truque: ['cima', 'Pulo'] },
+};
 
 export function manche(casca, teclas) {
-  const caixa = document.createElement('div'), preso = new Set(), B = {}; caixa.className = 'voo-manche'; caixa.hidden = true; caixa.setAttribute('role', 'group'); caixa.setAttribute('aria-label', 'Dirigir'); casca.aqui.before(caixa);
-  for (const [t, d, nome, texto] of [['e', 'esquerda', 'Virar à esquerda'], ['f', 'cima', 'Subir'], ['t', 'baixo', 'Descer'], ['reto', 'mirar', 'Centralizar: o jeito em que você está segurando passa a ser o reto', 'Centralizar'], ['re', 'baixo', 'Dar ré', 'Ré'], ['cai', 'baixo', 'Descer', 'Descer'], ['truque', 'girar', 'Truque', 'Pirueta'], ['turbo', 'raio', 'Turbo', 'Turbo'], ['acelera', 'tocar', 'Acelerar', 'Acelerar'], ['d', 'direita', 'Virar à direita']]) {
-    const b = B[t] = rotular(document.createElement('button'), d, texto); b.type = 'button'; b.className = `chip ${t}`; b.setAttribute('aria-label', nome); caixa.append(b);
-    b.addEventListener('pointerdown', ev => { ev.preventDefault(); preso.add(t); try { b.setPointerCapture(ev.pointerId); } catch { /* sem captura */ } });
-    for (const q of ['pointerup', 'pointercancel', 'lostpointercapture', 'blur']) b.addEventListener(q, () => preso.delete(t)); b.addEventListener('contextmenu', ev => ev.preventDefault());
-    b.addEventListener('keydown', ev => { if (ev.key === ' ' || ev.key === 'Enter') { ev.preventDefault(); preso.add(t); } }); b.addEventListener('keyup', () => preso.delete(t));
+  const caixa = document.createElement('div'), preso = new Set(), B = {}, tecla = new Set(); caixa.className = 'voo-manche comando'; caixa.hidden = true; caixa.setAttribute('role', 'group'); caixa.setAttribute('aria-label', 'Pilotar'); casca.aqui.before(caixa);
+  let tipo = 'carro', truque = false; const tremer = ms => { try { navigator.vibrate?.(ms); } catch { /* sem vibração */ } };
+  const aceso = () => { for (const q in B) B[q].classList.toggle('apertado', preso.has(q) || tecla.has(q)); }, largar = () => { preso.clear(); tecla.clear(); aceso(); };
+  for (const q of ['truque', 'cima', 'baixo']) {
+    const b = B[q] = document.createElement('button'); b.type = 'button'; b.className = `chip ${q}`; caixa.append(b);
+    const por = () => { if (q === 'truque') truque = true; preso.add(q); aceso(); }, tirar = () => { preso.delete(q); aceso(); };
+    b.addEventListener('pointerdown', ev => { ev.preventDefault(); por(); tremer(10); try { b.setPointerCapture(ev.pointerId); } catch { /* sem captura */ } });
+    for (const e of ['pointerup', 'pointercancel', 'lostpointercapture', 'blur', 'keyup']) b.addEventListener(e, tirar); b.addEventListener('contextmenu', ev => ev.preventDefault());
+    b.addEventListener('keydown', ev => { if (ev.key === ' ' || ev.key === 'Enter') { ev.preventDefault(); if (!ev.repeat) por(); } });
   }
-  // o joystick: a bolinha vai com o dedo até a beirada; para cima sobe, para baixo desce (no carrinho, só os lados)
-  const base = document.createElement('div'), bola = document.createElement('i'), alav = { x: 0, y: 0 }; base.className = 'joystick'; base.hidden = true; base.setAttribute('role', 'application'); base.setAttribute('aria-label', 'Joystick'); base.append(bola); caixa.prepend(base); let joy = false, dedo = null;
-  const mover = ev => { const r = base.getBoundingClientRect(), R = r.width * .36, dx = ev.clientX - r.left - r.width / 2, dy = ev.clientY - r.top - r.height / 2, d = Math.hypot(dx, dy), k = d > R ? R / d : 1; alav.x = dx * k / R; alav.y = dy * k / R; bola.style.transform = `translate(${(dx * k).toFixed(1)}px, ${(dy * k).toFixed(1)}px)`; };
-  const soltar = () => { dedo = null; alav.x = alav.y = 0; bola.style.transform = ''; base.classList.remove('preso'); };
+
+  // a alavanca: a bolinha vai com o dedo até a beirada, e o arco em volta acende para o lado apontado
+  const base = document.createElement('div'), arco = document.createElement('b'), bola = document.createElement('i'), alav = { x: 0, y: 0 }; let dedo = null, cheia = false;
+  base.className = 'joystick'; base.setAttribute('role', 'application'); base.setAttribute('aria-label', 'Alavanca: aponte para onde quer ir'); base.append(arco, bola); caixa.prepend(base);
+  const desenhar = (x, y) => { const m = Math.min(1, Math.hypot(x, y)); base.style.setProperty('--lado', `${(Math.atan2(x, -y) * 180 / Math.PI).toFixed(1)}deg`); base.style.setProperty('--forca', m < FOLGA ? 0 : m.toFixed(2)); };
+  const mover = ev => { const r = base.getBoundingClientRect(), R = r.width * .36, dx = ev.clientX - r.left - r.width / 2, dy = ev.clientY - r.top - r.height / 2, d = Math.hypot(dx, dy), k = d > R ? R / d : 1; alav.x = dx * k / R; alav.y = dy * k / R; bola.style.transform = `translate(${(dx * k).toFixed(1)}px, ${(dy * k).toFixed(1)}px)`; desenhar(alav.x, alav.y); if (d > R !== cheia) { cheia = d > R; if (cheia) tremer(6); } };
+  const soltar = () => { dedo = null; cheia = false; alav.x = alav.y = 0; bola.style.transform = ''; base.classList.remove('preso'); desenhar(0, 0); };
   base.addEventListener('pointerdown', ev => { if (dedo !== null) return; ev.preventDefault(); dedo = ev.pointerId; base.classList.add('preso'); try { base.setPointerCapture(dedo); } catch { /* sem captura */ } mover(ev); });
   base.addEventListener('pointermove', ev => { if (ev.pointerId === dedo) mover(ev); }); for (const q of ['pointerup', 'pointercancel', 'lostpointercapture']) base.addEventListener(q, ev => { if (ev.pointerId === dedo) soltar(); }); base.addEventListener('contextmenu', ev => ev.preventDefault());
-  const eixo = v => { const m = Math.abs(v); return m < .14 ? 0 : Math.sign(v) * ((m - .14) / .86) ** 1.4; }; // folga no meio, fino perto dele e forte na beirada
-  let truque = false, ar = false, heli = false, ouvindo = false, sente = false, zero = null, rola = 0, bico = 0, tela = null, firme = 0, mao = null, comeco = 0, antes = 0;
-  const centrar = () => { zero = mao = null; comeco = performance.now(); rola = bico = 0; }; B.reto.addEventListener('click', () => { centrar(); B.reto.blur(); });
-  // para onde aponta o "para cima" do mundo, visto da tela (já girada): daí saem a inclinação para os lados e a do bico
-  const mexeu = ev => {
-    if (ev.beta === null || ev.gamma === null) return;
-    const b = ev.beta * GRAU, g = ev.gamma * GRAU, a = (screen.orientation?.angle ?? window.orientation ?? 0) * GRAU, x = -Math.cos(b) * Math.sin(g), y = Math.sin(b), z = Math.cos(b) * Math.cos(g);
-    const sx = x * Math.cos(a) - y * Math.sin(a), sy = x * Math.sin(a) + y * Math.cos(a), r = Math.asin(Math.max(-1, Math.min(1, sx))), p = (Math.atan2(sy, z) + Math.acos(Math.max(-1, Math.min(1, z))) * (sy < 0 ? -1 : 1)) / 2, agora = performance.now(); // o bico: a média das duas contas, porque girar o celular como volante engana uma e tombá-lo engana a outra
-    if (tela !== a) { if (tela !== null) firme = agora + 700; tela = a; centrar(); } // virou a tela: espera a mão parar para achar de novo o reto
-    if (!sente) { sente = true; botoes(); } if (agora < firme) { rola = bico = 0; comeco = antes = agora; return; }
-    if (!zero) { // o reto é o jeito em que a pessoa segura o celular, depois que a mão sossega (ou em um segundo e meio)
-      if (!mao || Math.abs(r - mao.r) > QUIETA || Math.abs(p - mao.p) > QUIETA) mao = { r, p, t: agora };
-      if (agora - mao.t < 350 && agora - comeco < 1500) return; zero = [r, p]; antes = agora;
-    }
-    const dt = Math.min(.1, (agora - antes) / 1000), k = 1 - Math.exp(-dt * 14), q = p - zero[1]; antes = agora; rola += (r - zero[0] - rola) * k; bico += (Math.atan2(Math.sin(q), Math.cos(q)) - bico) * k; // sem o tremor da mão
-    if (Math.abs(rola) < FOLGA && Math.abs(bico) < FOLGA_BICO) { const d = 1 - Math.exp(-dt / 7); zero[0] += rola * d; zero[1] += bico * d; } // a mão cansa e escorrega: o reto vai atrás, bem devagar, e só dentro da folga; se valesse também na curva, a pessoa inclinaria mais para compensar e o reto fugiria
-  };
-  const botoes = () => { base.hidden = !joy; B.e.hidden = B.d.hidden = sente || joy; B.f.hidden = B.t.hidden = sente || joy || !ar; B.re.hidden = B.turbo.hidden = ar; B.cai.hidden = !heli; B.reto.hidden = !sente || joy; };
-  addEventListener('keydown', ev => { if (ev.code !== 'Space' || caixa.hidden || ev.target.closest?.('input, textarea, button')) return; ev.preventDefault(); preso.add(ar ? 'acelera' : 'turbo'); });
-  B.truque.addEventListener('pointerdown', () => { truque = true; }); B.truque.addEventListener('keydown', ev => { if (ev.key === ' ' || ev.key === 'Enter') truque = !ev.repeat; });
-  addEventListener('keydown', ev => { if (caixa.hidden || ev.repeat || ev.ctrlKey || ev.metaKey || ev.altKey || ev.target.closest?.('input, textarea, select')) return; if (ev.code === 'KeyQ') truque = true; else if (ev.key === 'Shift' && heli) preso.add('cai'); }); addEventListener('keyup', ev => { if (ev.key === 'Shift') preso.delete('cai'); }); addEventListener('blur', () => preso.clear()); // Q: o truque; no helicóptero, Shift desce
-  addEventListener('keyup', ev => { if (ev.code === 'Space') { preso.delete('acelera'); preso.delete('turbo'); } });
-  const ouvir = () => { if (!ouvindo && !caixa.hidden && !joy) { ouvindo = true; addEventListener('deviceorientation', mexeu); } };
-  let podeSentir = false; // o iPhone deu a licença, ou o aparelho não pede
+
+  // Shift no carrinho também é o turbo: para trás já é a ré
+  const qual = ev => (ev.code === 'Space' ? 'cima' : ev.key === 'Shift' ? (tipo === 'carro' ? 'cima' : 'baixo') : null);
+  addEventListener('keydown', ev => { if (caixa.hidden || ev.ctrlKey || ev.metaKey || ev.altKey || ev.target.closest?.('input, textarea, select')) return; if (ev.code === 'KeyQ') { if (!ev.repeat) truque = true; return; } const q = qual(ev); if (!q || ev.target.closest?.('button')) return; ev.preventDefault(); tecla.add(q); aceso(); });
+  addEventListener('keyup', ev => { if (ev.code === 'Space') tecla.delete('cima'); else if (ev.key === 'Shift') { tecla.delete('cima'); tecla.delete('baixo'); } else return; aceso(); }); addEventListener('blur', () => { largar(); soltar(); });
+
+  let antes = false;
   return {
-    // liga e desliga o joystick; ligado, o giroscópio não manda nada
-    alavanca(sim) { if (sim === joy) return; joy = sim; soltar(); if (sim) { removeEventListener('deviceorientation', mexeu); ouvindo = sente = false; } else { centrar(); if (podeSentir) ouvir(); } botoes(); },
-    get joystick() { return joy; },
-    get sente() { return sente; },
-    ligar(voa, paira = false) { // dentro do toque da pessoa: o iPhone só pede a licença assim. paira: o helicóptero, em que inclinar anda e os botões sobem e descem
-      ar = voa; heli = paira; truque = false; caixa.classList.toggle('paira', heli); rotular(B.truque, voa ? 'girar' : 'cima', voa ? 'Pirueta' : 'Pulo'); B.truque.title = `${voa ? 'Pirueta' : 'Pulo'} (Q)`; B.truque.setAttribute('aria-label', voa ? 'Pirueta' : 'Pulo; de novo no ar, cambalhota'); rotular(B.acelera, heli ? 'cima' : 'tocar', heli ? 'Subir' : 'Acelerar'); B.acelera.setAttribute('aria-label', heli ? 'Subir' : 'Acelerar'); B.f.setAttribute('aria-label', heli ? 'Ir para a frente' : 'Subir'); B.t.setAttribute('aria-label', heli ? 'Ir para trás' : 'Descer'); tela = null; firme = 0; sente = false; centrar(); preso.clear(); caixa.hidden = false; botoes();
-      const D = window.DeviceOrientationEvent; if (heli || !D || !matchMedia('(pointer: coarse)').matches) return;
-      if (D.requestPermission) D.requestPermission().then(r => { if (r === 'granted') { podeSentir = true; ouvir(); } }).catch(() => {}); else { podeSentir = true; ouvir(); }
+    ligar(voa, paira = false) {
+      tipo = paira ? 'heli' : voa ? 'aviao' : 'carro'; truque = false; soltar(); largar(); caixa.dataset.tipo = tipo; caixa.hidden = false;
+      for (const q in B) { const [icone, nome] = NOMES[tipo][q]; rotular(B[q], icone, nome); B[q].setAttribute('aria-label', q === 'truque' && tipo === 'carro' ? 'Pulo; de novo no ar, cambalhota' : nome); B[q].title = `${nome} (${q === 'truque' ? 'Q' : q === 'cima' ? 'Espaço' : tipo === 'carro' ? 'seta para baixo' : 'Shift'})`; }
+      if (tipo !== 'carro') { delete B.cima.dataset.carga; B.cima.removeAttribute('aria-disabled'); }
     },
-    desligar() { caixa.hidden = true; soltar(); preso.clear(); removeEventListener('deviceorientation', mexeu); ouvindo = sente = false; },
-    carga(k, aceso) { const v = `${Math.round(k * 20) * 5}%`; if (B.turbo.dataset.carga !== v + aceso) { B.turbo.dataset.carga = v + aceso; B.turbo.style.setProperty('--carga', v); B.turbo.classList.toggle('aceso', aceso); B.turbo.setAttribute('aria-disabled', !aceso && k < 1); } },
-    // vira: 1 à esquerda, -1 à direita; sobe: 1 puxando o celular para si; acelera; re
+    desligar() { caixa.hidden = true; soltar(); largar(); },
+    // o turbo enchendo de novo: o botão mostra quanto falta
+    carga(k, solto) { const v = `${Math.round(k * 20) * 5}%`; if (B.cima.dataset.carga !== v + solto) { B.cima.dataset.carga = v + solto; B.cima.style.setProperty('--carga', v); B.cima.classList.toggle('aceso', solto); B.cima.setAttribute('aria-disabled', !solto && k < 1); } },
+    // x: direita da tela; y: para longe de quem olha; forca: de 0 a 1
     ler(soTela) {
-      const fez = truque; truque = false; const tem = q => preso.has(q) || (!soTela && teclas.has(q)), lados = (tem('e') ? 1 : 0) - (tem('d') ? 1 : 0), alto = (tem('f') ? 1 : 0) - (tem('t') ? 1 : 0);
-      if (heli) { let x = -lados, y = alto; if (!x && !y) { x = alav.x; y = -alav.y; } const m = Math.hypot(x, y), forca = eixo(Math.min(1, m)); return { truque: fez, x: m ? x / m : 0, y: m ? y / m : 0, forca, acelera: preso.has('acelera'), desce: preso.has('cai') }; } // para onde a alavanca aponta na tela (x: direita; y: para longe de quem olha) e com que força
-      return { truque: fez, vira: lados || (joy ? -eixo(alav.x) : sente ? curva(rola) : 0), sobe: alto || (joy ? -eixo(alav.y) : sente ? curva(bico, FOLGA_BICO + Math.abs(rola) * .25, CHEIO_BICO + Math.abs(rola) * .25) : 0) /* na curva, é preciso querer mesmo subir ou descer */, acelera: preso.has('acelera') || (!soTela && teclas.has(ar ? 'correr' : 'f')), turbo: !ar && (preso.has('turbo') || (!soTela && teclas.has('correr'))), re: preso.has('re') || (!soTela && teclas.has('t')) };
+      const fez = truque, tem = q => !soTela && teclas.has(q), lados = (tem('d') ? 1 : 0) - (tem('e') ? 1 : 0), alto = (tem('f') ? 1 : 0) - (tem('t') ? 1 : 0), porTecla = !!(lados || alto); truque = false;
+      const x = porTecla ? lados : alav.x, y = porTecla ? alto : -alav.y, m = Math.hypot(x, y), forca = m < FOLGA ? 0 : ((Math.min(1, m) - FOLGA) / (1 - FOLGA)) ** 1.3; // folga no meio, fino perto dele e forte na beirada
+      if (porTecla || antes) { desenhar(x, -y); antes = porTecla; }
+      return { truque: fez, x: m ? x / m : 0, y: m ? y / m : 0, forca, cima: preso.has('cima') || tecla.has('cima'), baixo: preso.has('baixo') || tecla.has('baixo') };
     },
   };
 }
