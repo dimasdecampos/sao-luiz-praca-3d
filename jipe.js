@@ -6,7 +6,7 @@ import { CORES, esmalte, tintas, pintura, deLado, chave as fazChave, peca } from
 
 const R = .235, LARGA = .17, RODAS = [1, -1].flatMap(z => [-1, 1].map(l => ({ x: l * .35, z: z * .42, raio: R, larga: LARGA, frente: z > 0, l, topo: .56 })));
 // o que muda na hora de dirigir: velocidade, turbo, o degrau que sobe (o carrinho sobe .24), o pulo e a suspensão
-const JEITO = { corre: 6, voa: 9.6, degrau: .42, pulo: 3.6, mola: 190, freio: 7.2, curso: .2, tomba: .3, agarra: 1, sobeGuia: true }; // o único que sobe a guia: é 4x4
+const JEITO = { corre: 7.2, voa: 10.8, forca: 8.5, degrau: .42, pulo: 3.6, mola: 190, freio: 7.2, curso: .2, tomba: .3, agarra: 1, sobeGuia: true }; // o único que sobe a guia: é 4x4
 // um perfil visto de lado, [z, y], com a largura dada e as quinas arredondadas
 const bloco = (pts, larg, q = .02) => { const s = new THREE.Shape(pts.map(p => new THREE.Vector2(...p))); return new THREE.ExtrudeGeometry(s, { depth: larg - q * 2, bevelSize: q, bevelThickness: q, bevelSegments: 2, curveSegments: 6 }).translate(0, 0, q - larg / 2).rotateY(-Math.PI / 2); };
 

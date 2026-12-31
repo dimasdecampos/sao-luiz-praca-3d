@@ -5,7 +5,7 @@ const CHAVE = 'praca-brinquedos-mudo', ALTO = .22;
 const ler = () => { try { return localStorage.getItem(CHAVE) === '1'; } catch { return false; } };
 const gravar = v => { try { localStorage.setItem(CHAVE, v ? '1' : '0'); } catch { /* sem guardar */ } };
 
-const BOXER = 24, MARCHAS = [1.7, 3.2, 4.7, 10.6]; // Fusca: explosões por segundo na gravação de base, e até que velocidade vai cada marcha
+const BOXER = 24, MARCHAS = [2, 3.9, 5.8, 11.6]; // Fusca: explosões por segundo na gravação de base, e até que velocidade vai cada marcha
 export function motor(caixa) {
   const botao = document.createElement('button'); botao.type = 'button'; botao.className = 'chip voo-som'; botao.setAttribute('aria-label', 'Som'); botao.hidden = true; caixa.append(botao);
   let calado = false, mudo = ler(), ctx = null, geral = null, chiado = null, som = null; // som: o motor que está ligado
@@ -62,7 +62,7 @@ export function motor(caixa) {
     calar(sim) { calado = sim; botao.hidden = sim || !som; if (som) vai(som.saida.gain, sim ? 0 : 1, .12); }, // com o rádio tocando, o motor fica quieto (batidas e molas continuam)
     // vel em m/s; acelera: o pé no fundo; vira: de -1 a 1; dt em segundos
     quadro(dt, vel, acelera, vira = 0) {
-      if (!som) return; const v = Math.abs(vel); if (som.fusca) { girar(som, dt, v, !!acelera, vira); return; } const alvo = som.voa ? .35 + v / 10 * .55 + (acelera ? .15 : 0) : .12 + v / 6.5 * .7 + (acelera ? .25 : 0);
+      if (!som) return; const v = Math.abs(vel); if (som.fusca) { girar(som, dt, v, !!acelera, vira); return; } const alvo = som.voa ? .35 + v / 10 * .55 + (acelera ? .15 : 0) : .12 + v / 8.2 * .7 + (acelera ? .25 : 0);
       som.giro += (alvo - som.giro) * Math.min(1, dt * 5); const g = som.giro, f = som.base * (som.voa ? .75 + g * .7 : .8 + g * 1.7);
       som.tons.forEach((o, i) => vai(o.frequency, f * som.razao[i], .05)); vai(som.bate.frequency, som.heli ? 7 + g * 7 : som.voa ? 14 + g * 20 : 10 + g * 26, .05); vai(som.abafa.frequency, (som.voa ? 380 : 260) + g * 900);
       vai(som.vento.gain, som.voa ? .1 + v / 10 * .35 : Math.max(0, Math.abs(vira) * v / 6.5 - .35) * .5); if (som.voa) vai(som.sopro.frequency, 420 + v * 70); // no carrinho, o sopro é o pneu escorregando na curva

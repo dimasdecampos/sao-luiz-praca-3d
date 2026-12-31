@@ -104,7 +104,7 @@ export function* gioia({ onde, rua, aniso, celular }) {
   faixa(TRAVESSA[1] + 1); faixa(FLORESTA[1] + 1.2); pintarCalcadas(g, (x, z) => { const [s, t] = daBarao(x, z); return [s, t - eixoG(s)]; }); for (let s = TRAVESSA[0] + .4; s < TRAVESSA[1] - .3; s += .95) ret(g, s, s + .5, -M - 3.4, -M - 1.1, branca);
   for (let s = 14; s < 74; s += 2.6) ret(g, s, s + 1.3, -M + 1.95, -M + 2.07, 'rgba(236,234,226,.6)'); // a linha das vagas, do lado de lá
   yield;
-  const [chaoG, mapaG] = folha('gioia', FOLHA_G, eixoG, tela, corta(s0, s1, 2, [...TRAVESSA, ...FLORESTA]).concat([TRAVESSA, FLORESTA].flatMap(([a, b]) => LINHAS_DA_ESQUINA.flatMap(v => [a - v, b + v]))).sort((a, b) => a - b), corta(-W, W, 2.4, [-M, M]).concat(LINHAS_DA_ESQUINA.flatMap(v => [-M - v, M + v, ...(v < 1.5 ? [v - M, M - v] : [])]) /* e para dentro da rua, onde a calçada avança */).sort((a, b) => a - b)); yield;
+  const [chaoG, mapaG] = folha('gioia', FOLHA_G, eixoG, tela, corta(s0, s1, 2, [...TRAVESSA, ...FLORESTA]).concat([TRAVESSA, FLORESTA].flatMap(([a, b]) => LINHAS_DA_ESQUINA.flatMap(v => [a - v, a + v, b - v, b + v]))).sort((a, b) => a - b), corta(-W, W, 2.4, [-M, M]).concat(LINHAS_DA_ESQUINA.flatMap(v => [-M - v, M + v, ...(v < 1.5 ? [v - M, M - v] : [])]) /* e para dentro da rua, onde a calçada avança */).sort((a, b) => a - b)); yield;
   yield;
 
   // ---------- as casas ----------
