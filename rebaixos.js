@@ -70,7 +70,7 @@ export function bordas(pronta = () => true) {
     perto, aberta: q => naBoca(q.px, q.pz, ENTRA),
     // o passo de (x, z) para (x2, z2) encosta na guia, vindo da rua? cabe(nx, nz): do meio do carro até a ponta dele, naquele rumo
     barra(x, z, x2, z2, cabe) {
-      const q = perto(x2, z2); if (!q) return null; const de = perto(x, z), d0 = de ? de.d : 9; if (d0 < 0 && q.d < 0) return null; if (d0 < 0 && q.d >= 0) return null; // na calçada, ou descendo dela
+      const q = perto(x2, z2); if (!q) return null; const de = perto(x, z), d0 = de ? de.d : 9; if (d0 < 0 || q.d < -.5 || (x2 - x) * q.nx + (z2 - z) * q.nz > 0) return null; // na calçada, chegando pelo lado de dentro (a guia só se enxerga a 1 m), ou indo para a rua: descer é livre
       q.falta = cabe(q.nx, q.nz) - q.d; return q.falta <= 0 || q.d > d0 - 1e-6 || naBoca(q.px, q.pz, ENTRA) ? null : q;
     },
   };
