@@ -116,7 +116,7 @@ export function andarNoRosario(morro) {
     if (cobre(x, z) < .5) return null;
     const [p, q] = doLargo(x, z);
     if (p > -21 && p < 40 && q > -18 && q < 8) {
-      if (Math.abs(q) < IGREJA + .3 && p > -.4) return Infinity; // a igreja
+      if (Math.abs(q) < IGREJA + .3 && p > (Math.abs(q) < 3.1 ? -1.9 : -.7)) return Infinity; // a igreja
       if (p > MURO.p - .3 && p < MURO.p + .3 && q > MURO.q0 - .3 && q < MURO.q1 + .3 && Math.abs(q) > PORTAO - .1) return Infinity; // o muro do adro e, embaixo, os dos lados
       if (p > MURO.p && (Math.abs(q - MURO.q0) < .35 || Math.abs(q - MURO.q1) < .35)) return Infinity;
       if (p > BALAUSTRE.p0 - .3 && p < BALAUSTRE.p1 + .3 && Math.abs(q - BALAUSTRE.q) < .45 || q > BALAUSTRE.q && q < ESCADA.q0 + .1 && Math.abs(p - BALAUSTRE.p0) < .45 || Math.abs(p - BALAUSTRE.p1) < .4 && q < MURO.q0) return Infinity;
@@ -125,7 +125,7 @@ export function andarNoRosario(morro) {
   }
   return { chao, nivel, altura };
 }
-export const naIgrejaDoRosario = (x, z) => { const [p, q] = doLargo(x, z); return p > -1 && p < 36 && Math.abs(q) < IGREJA + 1; };
+export const naIgrejaDoRosario = (x, z) => { const [p, q] = doLargo(x, z); return p > -1.8 && p < 36 && Math.abs(q) < IGREJA + 1; };
 
 // por onde se anda, depois de montado: a rua, desde a praça; o jardinzinho; a travessa; e o largo
 export const AREAS_DO_ROSARIO = [
@@ -170,6 +170,11 @@ const pedras = (cores, alto) => (g, T) => { // muro de blocos de pedra
   const r = sorteio(47 + alto); g.fillStyle = '#6f6a60'; g.fillRect(0, 0, T, T);
   for (let k = 0, h = T / alto; k < alto; k++) for (let x = -r() * h, w; x < T; x += w) { w = h * (1.1 + r() * 1.2); if (T - x - w < h * .7) w = T - x; g.fillStyle = cores[Math.floor(r() * cores.length)]; g.fillRect(x + 1.5, k * h + 1.5, w - 3, h - 3); g.fillStyle = 'rgba(255,255,255,.12)'; g.fillRect(x + 2, k * h + 2, w - 4, 2.5); g.fillStyle = 'rgba(0,0,0,.14)'; g.fillRect(x + 2, (k + 1) * h - 5, w - 4, 3); }
   for (let i = 0; i < T * 6; i++) { g.fillStyle = r() < .5 ? 'rgba(0,0,0,.07)' : 'rgba(255,255,255,.06)'; g.fillRect(r() * T, r() * T, 2 + r() * 5, 2 + r() * 4); }
+};
+const reboco = (g, T) => { // o muro do adro: reboco amarelo-creme, com umas manchas de tempo
+  const r = sorteio(31); g.fillStyle = '#ecd193'; g.fillRect(0, 0, T, T);
+  for (let i = 0; i < 40; i++) { const x = r() * T, y = r() * T, q = T * (.05 + r() * .12), cor = r() < .6 ? '176,132,62' : '255,240,200'; for (const a of [-T, 0, T]) for (const b of [-T, 0, T]) { const d = g.createRadialGradient(x + a, y + b, 0, x + a, y + b, q); d.addColorStop(0, `rgba(${cor},.16)`); d.addColorStop(1, `rgba(${cor},0)`); g.fillStyle = d; g.fillRect(x + a - q, y + b - q, q * 2, q * 2); } }
+  for (let i = 0; i < T * 5; i++) { g.fillStyle = r() < .5 ? 'rgba(110,80,30,.07)' : 'rgba(255,255,255,.09)'; g.fillRect(r() * T, r() * T, 1 + r() * 3, 1 + r() * 3); }
 };
 function azulejos() { // o painel do alto da ladeira: azul e branco, com a igreja e as casas; desenho nosso, não a cópia do de lá
   const c = document.createElement('canvas'); c.width = 1024; c.height = 256; const g = c.getContext('2d'), az = (a, k = 1) => `rgba(${36 * k},${74 * k},${150 * k},${a})`, r = sorteio(8);
@@ -343,12 +348,12 @@ export function* ladeira({ onde, morro, passeio, aniso, celular, sol, rumoSol })
     for (const [q, l] of [[ESCADA.q0 - .15, 0], [ESCADA.q1 + .15, 1]]) { const a = noLargo(ESCADA.p - 3.5, q), b = noLargo(ESCADA.p + (l ? .2 : -.6), q); murar(a, b, .34, y - 1.05, y + .35, y - 4.5, y - 4.5, pedra); } // os lados da escadaria
     // o adro: o muro, os pilares com globo e o gradil de ferro claro
     const barras = [], M = MURO, ferro = '#e6d6d0', trecho = (a, b, base) => {
-      const A = noLargo(...a), C = noLargo(...b), l = Math.hypot(C[0] - A[0], C[1] - A[1]), giro = Math.atan2(-(C[1] - A[1]), C[0] - A[0]), topo = pe + ADRO + .32; murar(A, C, .34, topo, topo, base(...a), base(...b), textoMuro); murar(A, C, .44, topo + .08, topo + .08, topo, topo, '#ded8cb');
+      const A = noLargo(...a), C = noLargo(...b), l = Math.hypot(C[0] - A[0], C[1] - A[1]), giro = Math.atan2(-(C[1] - A[1]), C[0] - A[0]), topo = pe + ADRO + .32; murar(A, C, .34, topo, topo, base(...a), base(...b), textoMuro); murar(A, C, .44, topo + .08, topo + .08, topo, topo, '#f3ead2');
       for (const h of [.16, .98]) murar(A, C, .045, topo + h + .04, topo + h + .04, topo + h, topo + h, ferro); for (let d = .12; d < l; d += .16) barras.push([A[0] + (C[0] - A[0]) * d / l, topo + .08, A[1] + (C[1] - A[1]) * d / l, giro]);
-    }, textoMuro = textura(pedras(['#d9d3c6', '#cfc8ba', '#e0dace'], 4), 256, 2), doPiso = () => pe + PRACA - .3, daRua2 = (p, q) => chaoEm(p, q);
+    }, textoMuro = textura(reboco, 256, 2), doPiso = () => pe + PRACA - .3, daRua2 = (p, q) => chaoEm(p, q);
     trecho([M.p, M.q0], [M.p, -PORTAO - .2], doPiso); trecho([M.p, PORTAO + .2], [M.p, M.q1], doPiso); trecho([M.p, M.q0], [M.fim, M.q0], (p, q) => (p < B.p1 ? doPiso() : chaoEm(p, q))); trecho([M.p, M.q1], [M.fim, M.q1], daRua2); trecho([M.fim, M.q0], [M.fim, M.q1], daRua2);
     instancias(mergeGeometries([new THREE.BoxGeometry(.022, .98, .022).translate(0, .49, 0), new THREE.ConeGeometry(.028, .12, 4).translate(0, 1.03, 0)]), ferro, barras);
-    const pil = PILARES.map(([p, q]) => { const [x, z] = noLargo(p, q); return [x, pe + ADRO, z, -Math.atan2(Q[1], Q[0])]; }); instancias(mergeGeometries([new THREE.BoxGeometry(.5, 2.9, .5).translate(0, .05, 0), new THREE.BoxGeometry(.62, .1, .62).translate(0, 1.54, 0), new THREE.CylinderGeometry(.05, .08, .16, 8).translate(0, 1.66, 0)]), '#e9e4d8', pil);
+    const pil = PILARES.map(([p, q]) => { const [x, z] = noLargo(p, q); return [x, pe + ADRO, z, -Math.atan2(Q[1], Q[0])]; }); instancias(mergeGeometries([new THREE.BoxGeometry(.5, 2.9, .5).translate(0, .05, 0), new THREE.BoxGeometry(.62, .1, .62).translate(0, 1.54, 0), new THREE.CylinderGeometry(.05, .08, .16, 8).translate(0, 1.66, 0)]), '#f4f0e4', pil);
     const globo = brilho(new THREE.MeshLambertMaterial({ color: '#f6f3ea', emissive: '#ffe2ae' }), .18, 1.05); instancias(new THREE.SphereGeometry(.19, 14, 10).translate(0, 1.93, 0), globo, pil, false);
     const altos = GLOBOS.map(([p, q]) => { const [x, z] = noLargo(p, q); obstaculos.push({ x, z, r: .4 }); return [x, pe + pisoDoLargo(p), z]; }); instancias(mergeGeometries([new THREE.CylinderGeometry(.05, .085, 3, 8).translate(0, 1.5, 0), new THREE.CylinderGeometry(.13, .19, .4, 8).translate(0, .2, 0), new THREE.CylinderGeometry(.12, .05, .12, 8).translate(0, 3.05, 0)]), '#2c4d7d', altos); instancias(new THREE.SphereGeometry(.24, 14, 10).translate(0, 3.32, 0), globo, altos, false);
     // o canteiro redondo de pedra e as árvores do largo
