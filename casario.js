@@ -81,10 +81,11 @@ const LADOS = [
     casa(18, 2, '#ece8de', '#a32f2b', '#b23a30', 'RROOJO', { sacada: '#8f857c', paredeCima: '#b9b19f', ogiva: true, lateral: 'JJPJJJJJ', lateralLisa: true, fundo: 22, toldo: '#f4f2ec', letreiro: { texto: 'SMIDI MAGAZINE', fundo: '#f4f2ec', cor: '#4a4440' }, telha: { tipo: 'velha', esq: true, dir: true, D: 14 }, ala: { L: 8.5, tipo: 'velha' } }),
   ] },
   // rua acima, do mesmo lado: casas térreas brancas de frente para a lateral da igreja
-  { a: [75.7, 63], b: [32.6, 43], recuo: 0, de: 0, ate: 36, semVista: true, casas: [ // até onde acaba a lateral do sobrado de esquina
-    casa(14, 1, '#f6f5f1', '#d3d0c8', '#bab6ad', 'JPJ', { telha: { tipo: 'laranja', esq: true, dir: true } }),
-    casa(12, 1, '#f4f3ee', '#8a6a42', '#bab6ad', 'PPP', { portas: '#b9823f', telha: { tipo: 'palha' } }),
-    casa(14, 1, '#f7f6f2', '#9d9486', '#bdb9b0', 'JJJJ', { telha: { tipo: 'palha' } }),
+  { a: [81.4, 65.65], b: [32.6, 43], recuo: 0, de: 0, ate: 42.3, semVista: true, casas: [ // até onde acaba a lateral do sobrado de esquina
+    // a biblioteca, na esquina da R. Mons. Ignácio Gioia (Street View ago. 2026): dois andares brancos, janelas cor de ocre com moldura de cimento e o barrado cinza, que aparece mais rua abaixo
+    casa(21, 2, '#fbfaf7', '#918b84', '#a09b95', '.......', { cima: 'JJJJJJJ', alto: 1.04, elevar: .55, barra: 1.1, madeira: '#d9a24a', cunhal: '#a09b95', faixas: ['#8a5530', '#fbfaf7', '#fbfaf7'], beiral: '#8a5530', gasto: .5, lateral: 'POJJJJJJ', aoLado: {}, portas: '#e2b45c', corpo: 23.4, telha: { tipo: 'laranja', esq: true, dir: true, D: 15.6 }, ala: { L: 8.4, tipo: 'laranja' } }),
+    casa(9.8, 1, '#f4f3ee', '#8a6a42', '#bab6ad', 'PPP', { portas: '#b9823f', telha: { tipo: 'palha' } }),
+    casa(11.5, 1, '#f7f6f2', '#9d9486', '#bdb9b0', 'JJJJ', { telha: { tipo: 'palha' } }),
   ] },
 ];
 
@@ -334,7 +335,7 @@ export function* casario(alt, soPlantas = false, quadras = LADOS) {
       const cobrir = (o, px, pz, topo, tipo, parede, borda) => { // o telhado com a parede do oitão e as fiadas de arremate; fundos: a cumeeira vira para trás
         const q = aguas({ ...o, esticado: k, salto: Math.round(meio * 97 % 16) / 16 }), giro = o.fundos ? Math.PI / 2 : 0;
         for (const [grupo, geos, mat] of [[arte, [q.aguas], materialDeTelha(tipo)], [solido, q.oitoes, liso(parede)], [solido, q.capas, liso(corDaCapa(tipo))]]) for (const g of geos) peca(grupo, g, mat, px, topo, pz).rotation.y = giro;
-        if (borda) for (const l of [-1, 1]) for (const f of [-1, 1]) { const b = o.D / 2 + .5, m = peca(solido, new THREE.BoxGeometry(.08, .22, Math.hypot(b, q.h)), liso(borda), px + l * (o.L / 2 + .02), topo + q.h / 2 - .06, pz + f * b / 2); m.rotation.x = f * Math.atan2(q.h, b); }
+        if (borda) for (const l of [-1, 1]) for (const f of [-1, 1]) { const b = o.D / 2 + .5, m = peca(solido, new THREE.BoxGeometry(o.caiada || .08, .22, Math.hypot(b, q.h)), liso(borda), px + l * (o.L / 2 + .02 - (o.caiada || 0) / 2), topo + q.h / 2 - .06, pz + f * b / 2); m.rotation.x = f * Math.atan2(q.h, b); }
       };
       const sobe = T.junto ? cumes[T.junto + quadras.indexOf(lado)] / k - y / k - H : 0, lados = c.empena || c.parede, frenteFundos = T.D || F * 2;
       if (sobe > .02) caixa(L, sobe, F * 2 - .02, c.parede, 0, H + .14 + sobe / 2, 0);

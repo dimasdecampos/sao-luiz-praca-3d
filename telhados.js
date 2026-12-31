@@ -9,10 +9,11 @@ const QUEDA = .56; // quanto o telhado sobe a cada metro para dentro (uns 29 gra
 const TIPOS = {
   clara: { fundo: '#7d6241', cores: [['#d3b98d', 5], ['#dcc59c', 4], ['#c6a878', 3], ['#b98f63', 1]], capa: '#c9ae84' },
   palha: { fundo: '#6b4d31', cores: [['#c8a273', 5], ['#d2b185', 3], ['#b58a5c', 3], ['#a06f48', 1.5]], capa: '#b8936a' },
-  mista: { fundo: '#553c29', cores: [['#cfae80', 4], ['#a97b52', 3], ['#80583c', 3], ['#5f4433', 1.5]], capa: '#a88560' },
-  laranja: { fundo: '#7d3318', cores: [['#cf6a38', 6], ['#da7a46', 3], ['#c05c2e', 3], ['#a94f2a', 1]], capa: '#c4612f' },
+  mista: { fundo: '#553c29', cores: [['#c8aa82', 4], ['#b18d68', 3], ['#98745a', 3], ['#7d5f4b', 1.2]], capa: '#a88560' },
+  laranja: { fundo: '#7a3820', cores: [['#c96b40', 6], ['#d37c52', 3], ['#bb6039', 3], ['#a5543a', 1]], capa: '#c06a42' },
   velha: { fundo: '#40291d', cores: [['#a5613f', 4], ['#bb7a50', 3], ['#84492f', 3], ['#cda07a', 1.4], ['#5d4234', 1.6]], capa: '#8f6a50' },
   escura: { fundo: '#38211b', cores: [['#7e4a38', 5], ['#8c5743', 3], ['#6b3d30', 3], ['#97694f', 1]], capa: '#7a4c3b' },
+  barro: { fundo: '#4d2419', cores: [['#a4563f', 6], ['#b2634a', 3], ['#924a37', 3], ['#80402f', 1]], capa: '#9c5540' }, // o vermelho queimado da maioria das casas do centro
 };
 export const corDaCapa = tipo => TIPOS[tipo].capa;
 
@@ -64,4 +65,21 @@ export function aguas({ L, D, esq = false, dir = false, beira = .5, esticado = 1
     capa([x - s * .1, 0, b], [x - s * .1, h, 0], .11); capa([x - s * .1, 0, -b], [x - s * .1, h, 0], .11);
   }
   return { aguas: malhar(pos, uv), oitoes, capas, h };
+}
+
+// As ruas do centro como se veem quase em planta no voo de Edson Nagase (abr. 2024; quadros em referencias/, fora do site). lidas: uma letra por casa, na ordem da
+// lista (os vãos não contam); maiúscula: com as beiradas caiadas, que do alto são os riscos brancos entre um telhado e outro; '.': fica como está.
+// E quase toda casa emenda dois corpos mais baixos para os fundos. fundos: até quantos metros eles podem ir
+const LETRAS = { c: 'clara', p: 'palha', m: 'mista', l: 'laranja', v: 'velha', e: 'escura', b: 'barro' }, ATRAS = ['barro', 'laranja', 'mista', 'barro', 'escura', 'clara', 'velha'];
+export function vistasDoAlto(casas, lidas, fundos = 15) {
+  let n = 0;
+  casas.forEach((c, i) => {
+    if (!c.parede) return; const q = lidas[n++]; if (c.plano || !q) return;
+    if (q !== '.') c.telha = { ...c.telha, tipo: LETRAS[q.toLowerCase()], ...(q < 'a' && !c.telha.borda ? { borda: '#e9e4d8', caiada: .34 } : {}) };
+    if (c.puxados || c.larg < 3.5 || fundos < 4) return;
+    const lado = i % 2 ? 1 : -1, D = Math.min(fundos, 5.5 + (i * 7 % 4) * 1.1), E = Math.min(fundos - D, 4 + (i * 5 % 3) * 1.2), L = c.larg * (.6 + (i * 3 % 4) * .06);
+    c.puxados = [{ x: lado * (c.larg - L) / 2, L, z: c.corpo, D, H: 3.2, telha: ATRAS[i * 3 % 7], fundos: i % 3 !== 0 }];
+    if (E > 3) c.puxados.push({ x: -lado * c.larg * .2, L: c.larg * .56, z: c.corpo + D, D: E, H: 2.7, telha: ATRAS[(i * 5 + 2) % 7], fundos: i % 2 === 0 });
+  });
+  return casas;
 }

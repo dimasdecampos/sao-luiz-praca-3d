@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 
 const DEGRAUS = 11, PISADA = .42, ADRO = 2.6; // escadaria da Matriz
-const SOBE = 2; // altura do adro sobre o pé da escada (alta e funda, como no Street View)
+const SOBE = 2.6; // altura do adro sobre o pé da escada (alta e funda, como no Street View)
 
 // local(x, z) de um ponto no sistema da construção: centro (cx, cz), eixo u para a frente
 const local = (cx, cz, ux, uz, x, z) => { const dx = x - cx, dz = z - cz; return [dx * ux + dz * uz, -dx * uz + dz * ux]; };

@@ -21,11 +21,12 @@ export const PRACA = 14, ADRO = 15.2; // o piso do largo e o do adro, acima do p
 const sobe = l => l.map(([s, h]) => [...em(s, 0), h]);
 export const RUAS = [
   { w: 5.2, p: sobe([[0, 0], [10, .9], [21, 2], [31, 3], [41, 4], [51, 5], [61, 6.2], [71, 7.6], [81, 9.1], [92, 10.7], [101, 12], [105, 12.2]]) }, // a ladeira
-  { w: 7, p: [[96.1, 44.2, .2], [101, 31.5, 0], [97.4, 29.9, -.05], [92.2, 28, null], [84.4, 24.9, null]] }, // null: a altura que já estava
+  { w: 7, p: [[95.5, 46, null], [101, 31.5, 0], [97.4, 29.9, -.05], [92.2, 28, null], [84.4, 24.9, null], [71.8, 16.5, null], [66.6, 9.2, null]] }, // null: a altura que já estava
   { w: 6, p: [[89.5, -24, 1.35], [95.5, -20.2, 1.8], [108.5, -14.4, 3.2], [121.1, -8.8, 4.4], [128, -5.3, 5.4], [136, -1.3, 6.6], [147, 4.2, 7.7], [166, 13.8, 9]] }, // R. Cel. Domingos de Castro
   { w: 6, p: [[67.5, 7.8, null], [77.2, -5.7, null], [84.5, -16.5, null], [89.5, -24, 1.35], [98.4, -37.2, 3], [110.6, -55.2, 5.4], [124.2, -75.6, 7.3], [135.2, -93.4, 9], [155.9, -124, 9.7]] }, // R. do Carvalho
   { w: 6, p: [[124.2, -75.6, 7.3], [135, -68.4, 9.9], [148, -61.5, 12], [154.4, -60.5, 13]] },
   { w: 7, p: [[154.4, -60.5, 13], [161.3, -70, 14], [172.6, -87.2, 15], [188, -110, 15.5], [196, -122, 15.7]] }, // Largo do Rosário
+  { w: 5.2, p: [[97.1, 41.7, null], [102.5, 44.5, -.1], [112.2, 49.5, 1.2], [127.3, 57.3, 3.2]] }, // R. Floresta, de pedra, para o morro
   { w: 6, p: [[154.4, -60.5, 13], [155, -48.7, 13.3], [156.5, -43.4, 13.5], [159.6, -37.5, 14], [165, -30, 14.5], [176, -20, 15]] }, // R. Pe. Rodolfo Komorek
 ];
 export const suave = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -35,12 +36,12 @@ const AFUNDA = .8; // o terreno grosso fica embaixo do chão detalhado
 // quanto (x, z) está dentro da folha, descontada a beira (0 a 1)
 const naFolha = (s, t, de, ate) => suave(de, ate, Math.min(s - FOLHA.s0, FOLHA.s1 - s, t - FOLHA.t0, FOLHA.t1 - t));
 const aoLado = (x, z) => x + 15 * suave(9.5, 6.5, Math.abs(doCarvalho(x, z)[1])) * suave(5, -2, z); // na R. do Carvalho a folha emenda antes na da praça, que ali já vai sumindo
-export const cobre = (x, z) => { if (x < 68) return 0; const [s, t] = naRua(x, z); return naFolha(s, t, 0, 5) * suave(80, 90, aoLado(x, z)); };
+export const cobre = (x, z) => { if (x < 68) return 0; const [s, t] = naRua(x, z); return naFolha(s, t, 0, 5) * suave(74, 82, Math.max(x, Math.min(82, aoLado(x, z) - 9))); }; // inteira antes de a da praça começar a sumir (80 m)
 
 // antes(x, z): a altura do terreno do mapa. Devolve { alt: a do terreno, com o rebaixo; fino: a do chão de verdade; pe: a do pé da ladeira }
-export function morroDoRosario(antes) {
+export function morroDoRosario(antes, certo = antes, gioia = () => 0) { // certo: o chão da R. Barão sem o rebaixo; gioia: quanto (x, z) já é da rua que vem dos quatro cantos (barao.js)
   const pe = antes(...O);
-  for (const r of RUAS) for (const q of r.p) q[2] = q[2] === null ? antes(q[0], q[1]) : pe + q[2];
+  for (const r of RUAS) for (const q of r.p) q[2] = q[2] === null ? certo(q[0], q[1]) : pe + q[2];
   const largo = [[-6, 2, PRACA], [6, 2, ADRO], [22, 0, ADRO + .2], [36, 0, ADRO + .2]].map(([p, q, h]) => [...noLargo(p, q), pe + h]); // debaixo da igreja
   const linhas = [...RUAS.map(r => r.p), largo];
   function medido(x, z) { // a altura das ruas em volta, mais a das mais perto: em cima de uma, é a dela. E a que distância está a mais perto
@@ -58,7 +59,7 @@ export function morroDoRosario(antes) {
   const fino = (x, z) => {
     if (x < 78 || x > 230 || z > 78 || z < -160) return antes(x, z);
     const k = suave(PERTO, DAQUI, Math.hypot(x - PRACA_VELHA[0], z - PRACA_VELHA[1])); if (!k) return antes(x, z);
-    const [h, d] = medido(x, z), v = k * (1 - suave(15, 36, d)); return v ? antes(x, z) + (h - antes(x, z)) * v : antes(x, z);
+    const [h, d] = medido(x, z), v = k * (1 - suave(15, 36, d)) * (1 - gioia(x, z)); return v ? antes(x, z) + (h - antes(x, z)) * v : antes(x, z);
   };
   const rebaixo = (x, z) => { if (x < 73) return 0; const [s, t] = naRua(x, z); return AFUNDA * naFolha(s, t, 5, 12) * suave(88, 98, aoLado(x, z)); };
   return { pe, fino, rebaixo, alt: (x, z) => (x < 78 || x > 230 ? antes(x, z) : fino(x, z) - rebaixo(x, z)) };

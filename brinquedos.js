@@ -105,7 +105,7 @@ export function brinquedos(area, casca, { vagas, centro, limites, altura, livre,
   const ladeira = (s, c) => { const { pos } = em, h = (dx, dz) => apoio(pos.x + dx, pos.z + dz, pos.y + .3, em.sob).h, meio = h(0, 0), d = (dx, dz) => { const v = h(dx, dz) - meio; return Math.abs(v) < .5 ? v : 0; }; return [(d(s * .35, c * .35) - d(-s * .35, -c * .35)) / .7, (d(c * .35, -s * .35) - d(-c * .35, s * .35)) / .7]; }; // quanto o chão sobe para a frente e para o lado
   const faixa = (x, z) => { const v = vao(x, z, em.sob); if (!v || !(em.desce > 0)) return v; if (!em.sob) return [v[0] - .43 + RODA - .06, v[1]]; return oitavado(x, z) < RC - .75 ? [coreto.piso + RODA - .06, v[1]] : v; }; // descendo sem acelerar, o coreto também é pista
   const curto = () => !!em.onde && em.onde !== 'praca'; // pouco espaço: decola quase parado
-  const decolar = () => { if (curto()) { vel = Math.max(vel, 3.5); subida = 2.6; } em.desce = 0; em.solo = false; em.sobeSo = 1.1; em.imune = 1.4; em.recem = 3; subida = Math.max(subida, 1.5); };
+  const decolar = () => { if (curto() || em.parado > 1.6) { vel = Math.max(vel, 3.5); subida = 2.6; } em.desce = 0; em.solo = false; em.sobeSo = 1.1; em.imune = 1.4; em.recem = 3; subida = Math.max(subida, 1.5); };
   function cair(coisa) { semTruque(em); // coisa: 'na árvore'...; '' é uma batida qualquer
     const { pos } = em, s = Math.sin(em.rumo), c = Math.cos(em.rumo), bx = pos.x - s * .9, bz = pos.z - c * .9; let ate = null; // cai no lugar livre mais perto, um pouco para trás
     for (let r = 0; r < 60 && !ate; r += r < 12 ? .5 : 1.5) for (let i = 0; i < 14; i++) { const a = em.rumo + Math.PI + i * .449, x = bx + Math.sin(a) * r, z = bz + Math.cos(a) * r; if (pista(x, z) && pista(x + .7, z) && pista(x - .7, z) && pista(x, z + .7) && pista(x, z - .7)) { ate = [x, z]; break; } if (!r) break; }
@@ -148,8 +148,8 @@ export function brinquedos(area, casca, { vagas, centro, limites, altura, livre,
       pos.set(x, h, z); em.onde = ap.q;
     }
     if (vel > 3 && (em.onde === 'praca' || em.onde === 'palco') && derrubar(pos.x + Math.sin(em.rumo) * .4, pos.z + Math.cos(em.rumo) * .4, .6, Math.sin(em.rumo) * vel, Math.cos(em.rumo) * vel, eu().posicao)) { cair('em alguém'); return; }
-    em.parado = curto() && L.acelera ? (em.parado || 0) + dt : 0; // num canto apertado, sem espaço para correr: sobe assim mesmo
-    if (curto() ? L.acelera && (vel > 1.6 || em.parado > 1.6) : vel > DECOLA || (vel > DECOLA * .75 && L.sobe > .2)) decolar();
+    em.parado = L.acelera && (curto() || vel < .6) ? (em.parado || 0) + dt : 0; // num canto apertado, sem espaço para correr: sobe assim mesmo
+    if (curto() ? L.acelera && (vel > 1.6 || em.parado > 1.6) : em.parado > 1.6 || vel > DECOLA || (vel > DECOLA * .75 && L.sobe > .2)) decolar();
   }
   const heli = vagas.heli ? vooDoHelicoptero({ escala: ESCALA, teto: TETO, apoio, serve, ladeira, vao, bate, casas, longeDemais, paraDentro, pista, coreto, forro: FORRO, centro, limites, dizer, ronco, fumo: () => fumo, guia, truque, aplauso, carro: () => lista.find(q => q.tipo === 'carro'), praVaga, altura, estrada, casca, caixa, area }) : null; // helicoptero.js
   function voar(dt, soTela) {

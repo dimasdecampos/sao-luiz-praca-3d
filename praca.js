@@ -29,6 +29,7 @@ export const CENTRO = { x: 1.5, z: 5 }; // meio do coreto (caminhos em anel)
 export const EIXO = 23 * Math.PI / 180, ANEL = 17.2;
 const VERMELHO = '#b07465', CALCAMENTO = '#c2b9a5'; // o bloquete da praça e a calçada em volta
 const CALCADA = 2.1, DEGRAU = .15; // largura e altura das calçadas
+const AO_LADO = [[45, 43.8], [86.3, 63.7], [89.6, 56.9], [48.3, 37.1]]; // a calçada da R. Cônego Costa Bueno vai até a parede da Matriz
 
 // árvores fora do miolo da praça (x, z, raio da copa, tipo): f folhagem, i ipê-rosa, p jerivá (o último número é a altura do tronco)
 const ARVORES = [
@@ -211,13 +212,13 @@ export function praca(cena, sup, d, { sol, rumoSol, celular, aniso, cede = () =>
   const naRua = (x, z, folga = 0) => !dentro(parque, x, z) && (beiraRua(x, z) < -folga || (Math.hypot(x - CENTRO.x, z - CENTRO.z) < 45 && aPoligono(parque, x, z) < emVolta(x, z) - folga));
   const ATE_PARQUE = Math.max(...parque.map(([x, z]) => Math.hypot(x - CENTRO.x, z - CENTRO.z))); // a ponta mais longe da praça
   // altura a mais do piso: praça e calçadas sobem um degrau; some na borda do recorte
-  const sumir = (x, z) => Math.min(1, Math.max(0, Math.min(x - X0, X1 - x, z - Z0, Z1 - z) / BORDA)) * (1 - cede(x, z)); // cede: onde o chão é de outra rua (barao.js)
+  const sumir = (x, z) => Math.min(1, Math.max(0, Math.min(x - X0, X1 - x, z - Z0, Z1 - z) / BORDA)) * Math.min(1, 4 * (1 - cede(x, z))); // cede: onde o chão é de outra rua (barao.js); este só some depois que o outro já cobriu tudo, senão o terreno aparece na emenda
   const degrau = (x, z) => {
     if (x < X0 || x > X1 || z < Z0 || z > Z1) return 0;
     if (dentro(parque, x, z)) return DEGRAU * sumir(x, z);
     const b = beiraRua(x, z); if (b < 0) return 0; // na rua
     const c = Math.hypot(x - CENTRO.x, z - CENTRO.z), a = c > ATE_PARQUE + 7 ? Infinity : aPoligono(parque, x, z); if (c < 45 && a < emVolta(x, z)) return 0;
-    return a < 7 || b < CALCADA + .6 || dentro(PRACINHA, x, z) || dentro(LARGO, x, z) ? DEGRAU * sumir(x, z) : 0;
+    return a < 7 || b < CALCADA + .6 || dentro(PRACINHA, x, z) || dentro(LARGO, x, z) || dentro(AO_LADO, x, z) ? DEGRAU * sumir(x, z) : 0;
   };
   const alturaDoPiso = (x, z) => sup(x, z) + degrau(x, z);
   // o recanto dos bancos: quase nivelado (a rua desce para o lado da escadaria), rente à calçada na ponta de cima e um degrau acima dela na de baixo
@@ -239,6 +240,7 @@ export function praca(cena, sup, d, { sol, rumoSol, celular, aniso, cede = () =>
   // a pracinha: bloquete cinza; o meio-fio dela é pintado de amarelo (como o largo, fica por baixo das ruas)
   traco(g, PRACINHA, true); g.fillStyle = '#a19c93'; g.fill();
   // calçadas de concreto (cinza claro) e ruas de bloquete (cinza), com a sarjeta mais escura
+  traco(g, AO_LADO, true); g.fillStyle = '#b8b2a6'; g.fill();
   for (const r of ruas) linha(g, r.p, r.w + CALCADA * 2, '#b8b2a6');
   traco(g, parque, true); g.lineWidth = 14; g.strokeStyle = CALCAMENTO; g.stroke(); // a calçada da praça vai até a guia da rua
   for (const r of ruas) linha(g, r.p, r.w + .5, '#77736d');
@@ -301,10 +303,27 @@ export function praca(cena, sup, d, { sol, rumoSol, celular, aniso, cede = () =>
     const x = X0 + (X1 - X0) * i / nx, z = Z0 + (Z1 - Z0) * j / nz;
     pos.push(x, alturaDoPiso(x, z), z); uv.push(i / nx, 1 - j / nz); cor.push(1, 1, 1, sumir(x, z));
   }
-  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const a = j * (nx + 1) + i, b = a + 1, c = a + nx + 1; idx.push(a, c, b, b, c, c + 1); }
+  // onde a calçada acaba, o triângulo é cortado bem na linha da guia, com um degrau em pé (antes ele virava uma rampa em dentes de serra, que comia a guia)
+  const cortes = new Map(), alto = n => degrau(pos[n * 3], pos[n * 3 + 2]) > .02, total = pos.length / 3, emCima = new Uint8Array(total); for (let n = 0; n < total; n++) emCima[n] = alto(n) ? 1 : 0;
+  const ponto = (x, y, z) => { pos.push(x, y, z); uv.push((x - X0) / (X1 - X0), 1 - (z - Z0) / (Z1 - Z0)); cor.push(1, 1, 1, sumir(x, z)); return pos.length / 3 - 1; };
+  const corte = (a, b) => { // a: o vértice na calçada; b: o de fora. Devolve [em cima, embaixo] e outra vez os dois, para o degrau em pé (a luz nele é outra)
+    const k = a * total + b; let v = cortes.get(k); if (v) return v;
+    let p = 0, q = 1; const em = t => [pos[a * 3] + (pos[b * 3] - pos[a * 3]) * t, pos[a * 3 + 2] + (pos[b * 3 + 2] - pos[a * 3 + 2]) * t];
+    for (let n = 0; n < 7; n++) { const m = (p + q) / 2; if (degrau(...em(m)) > .02) p = m; else q = m; }
+    const [x, z] = em((p + q) / 2), y = sup(x, z); v = [ponto(x, y + DEGRAU * sumir(x, z), z), ponto(x, y, z), ponto(x, y + DEGRAU * sumir(x, z), z), ponto(x, y, z)]; cortes.set(k, v); return v;
+  };
+  const triangulo = (a, b, c) => {
+    const n = emCima[a] + emCima[b] + emCima[c]; if (!n || n === 3) { idx.push(a, b, c); return; }
+    const so = n === 1; while (emCima[a] !== (so ? 1 : 0)) [a, b, c] = [b, c, a]; // a: o que está sozinho do seu lado
+    const [p, q] = so ? [corte(a, b), corte(a, c)] : [corte(b, a), corte(c, a)], meu = so ? 0 : 1, deles = 1 - meu;
+    idx.push(a, p[meu], q[meu], p[deles], b, c, p[deles], c, q[deles]);
+    if (so) idx.push(p[2], p[3], q[3], p[2], q[3], q[2]); else idx.push(q[2], q[3], p[3], q[2], p[3], p[2]); // o degrau em pé
+  };
+  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const a = j * (nx + 1) + i, b = a + 1, c = a + nx + 1; triangulo(a, c, b); triangulo(b, c, c + 1); }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   geo.setAttribute('color', new THREE.Float32BufferAttribute(cor, 4)); geo.setIndex(idx); geo.computeVertexNormals();
+  material.depthWrite = false; // as folhas das outras ruas são desenhadas por cima, na emenda
   const chao = new THREE.Mesh(geo, material); chao.receiveShadow = true; chao.renderOrder = 1; cena.add(chao);
 
   // ---------- meio-fio pintado de branco ----------

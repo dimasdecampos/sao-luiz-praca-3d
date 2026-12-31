@@ -4,11 +4,12 @@ import * as THREE from 'three';
 import { casario } from './casario.js';
 import { terrea, sobrado } from './carvalho.js';
 import { pisoDePerto } from './praca.js';
+import { vistasDoAlto } from './telhados.js';
 import { fundir } from './leve.js';
 import { juntarFachadas } from './relevo.js';
 import { brilho } from './noite.js';
 import { assentar, planta, sorteio } from './tempo.js';
-import { emBarao, O, U, R, CRUZA, MEIA_C, GIOIA, MEIA_G, FOLHA_D, SUL, NORTE } from './barao.js';
+import { emBarao, O, U, R, CRUZA, MEIA_C, GIOIA, MEIA_G, FOLHA_D, SUL, NORTE, eixoM } from './barao.js';
 
 const vao = larg => ({ larg });
 const VERDE = '#8cc63f', LARANJA = '#f0803a';
@@ -61,12 +62,13 @@ const DE_NORTE = [
   terrea(5.6, '#f5ecdf', '#5f3a2c', '#c08a64', 'PJJ', { H: 5.8, barra: 1.8, peitoril: 2.4, vaoAlto: 4.1, tijolinhos: '#a06e4c', portas: '#5f3a2c', madeira: '#6b4030', cunhal: '#f5ecdf', faixas: ['#4a2620', '#5a2f26', '#4a2620'], beiral: '#4a2620', corpo: 13, telha: { tipo: 'clara' } }),
   terrea(8.9, '#b05a3c', '#8a4630', '#dcc09a', 'POOP', { H: 4.1, plano: true, barra: 1.5, portas: '#7a4a30', tijolinhos: '#c4a47c', cunhal: '#b05a3c', faixas: ['#b05a3c', '#b05a3c', '#a05034'], corpo: 13 }),
   terrea(6.3, '#2a86dc', '#dfe3e6', '#2276c8', 'OO', { H: 4, cunhal: '#2a86dc', faixas: ['#dfe3e6', '#2a86dc', '#2276c8'], frontao: { h: .5, topo: 'pilares0', cor: '#2a86dc', capa: '#1f74c4' }, corpo: 12, telha: { tipo: 'laranja' } }),
-  terrea(3.9, '#eaf1e6', '#1f4fae', '#e0683f', 'PP', { H: 4, portas: '#2458c0', listras: '#eef1f6', cunhal: '#eaf1e6', faixas: ['#1f4a8c', '#eaf1e6', '#dbe4d6'], beiral: '#1f4a8c', lateralDireita: 'PPVPP', aoLado: { folha: '#2458c0' }, corpo: 13, telha: { tipo: 'laranja', dir: true } }),
+  terrea(3.9, '#eaf1e6', '#1f4fae', '#e0683f', 'PP', { H: 4, portas: '#2458c0', listras: '#eef1f6', cunhal: '#eaf1e6', faixas: ['#1f4a8c', '#eaf1e6', '#dbe4d6'], beiral: '#1f4a8c', lateralDireita: 'PPVPP', aoLado: { folha: '#2458c0' }, corpo: 11.4, telha: { tipo: 'laranja', dir: true } }),
 ];
 // ---------- do outro lado da R. Mons. Ignácio Gioia ----------
-const PADARIA = [terrea(11, '#f7f1e4', '#2f8f4a', '#c23f86', 'POOP', { H: 4.8, portas: '#6fc08c', filete: '#58ab78', barra: 1.35, cunhal: '#f7f1e4', faixas: ['#7cc08c', '#7cc08c', '#f7f1e4'], beiral: '#6fb880', lateral: 'APOOP', gasto: .4, corpo: 14, telha: { tipo: 'velha', esq: true } }), terrea(8, '#f1ece2', '#a8453c', '#a8453c', 'JPJ', { corpo: 12, telha: { tipo: 'laranja' } })];
+const PADARIA = [terrea(11, '#f7f1e4', '#2f8f4a', '#c23f86', 'POOP', { H: 4.8, portas: '#6fc08c', filete: '#58ab78', barra: 1.35, cunhal: '#f7f1e4', faixas: ['#7cc08c', '#7cc08c', '#f7f1e4'], beiral: '#6fb880', lateral: '.JPJAPP', arco: true, gasto: .4, corpo: 20.9, telha: { tipo: 'velha', esq: true } }), terrea(8, '#f1ece2', '#a8453c', '#a8453c', 'JPJ', { corpo: 12, telha: { tipo: 'laranja' } })];
 const DEPOSITO = [terrea(7, '#2f78c8', '#f1f1ec', '#2a68b0', 'PJP', { portas: '#f1f1ec', corpo: 12, telha: { tipo: 'velha' } }), terrea(12, '#f6f3ec', '#eab044', '#b9ab94', 'PPPO', { H: 4.8, barra: 1.2, portas: '#f0c878', filete: '#f8e0ac', cunhal: '#f6f3ec', faixas: ['#eab044', '#f6f3ec', '#e6dfd0'], beiral: '#eab044', lateralDireita: 'OPPJP', corpo: 14, telha: { tipo: 'laranja', dir: true } })];
 
+vistasDoAlto(DE_SUL, 'vvLvvCMCBBBbCeCBcLCBbbbCCCC'); vistasDoAlto(DE_NORTE.slice(0, 7), 'vbb.m', 9); vistasDoAlto(DE_NORTE.slice(7), 'evLvLL.BB', 0); vistasDoAlto(PADARIA, 'mB', 0); vistasDoAlto(DEPOSITO, 'Cv', 9);
 const A_GIOIA = [GIOIA - MEIA_G - 1.6, GIOIA + MEIA_G + 1.6]; // as esquinas: 133 e 142,8
 const LUZES = [[-1, 14.3], [1, 25.2], [-1, 27.2], [1, 37.4], [-1, 36], [-1, 48.1], [1, 50.4], [-1, 54.4], [1, 60.8], [-1, 69], [1, 74.6], [-1, 80.1], [1, 84.8], [-1, 90], [1, 95.6], [-1, 99.3], [1, 108.3], [-1, 109], [-1, 114.2], [1, 122.8], [-1, 125.1], [1, 132.5], [-1, 143.6], [1, 143.4]]; // lanternas nas fachadas: [lado (1: norte), t]
 export function luzesDaDomingues({ chao }) {
@@ -94,6 +96,7 @@ export function* domingues({ onde, rua, aniso, celular }) {
   for (const [a, b, c, d] of CALCADAS) ret(a, b, c, d, '#b8b2a6');
   for (const [a, b, c, d] of CALCADAS) for (let i = 0; i < (b - a) * (d - c) * .9; i++) { g.fillStyle = r() < .5 ? 'rgba(80,74,64,.1)' : 'rgba(235,228,212,.12)'; g.beginPath(); g.arc(a + r() * (b - a), c + r() * (d - c), .15 + r() * .35, 0, 7); g.fill(); }
   for (const [f, q] of [[.1, '#77736d'], [-.25, '#8f8b84']]) { ret(CRUZA - MEIA_C - f, CRUZA + MEIA_C + f, t0, t1, q); ret(s0, s1, GIOIA - MEIA_G - f, GIOIA + MEIA_G + f, q); }
+  for (const [f, q] of [[2.6, '#dcd7ca'], [2.4, '#9c968c']]) { g.fillStyle = q; g.beginPath(); for (const [s, k] of [[s0, -f], [NORTE - .3, -f], [NORTE - .3, f], [s0, f]]) g.lineTo(s, eixoM(s) + k); g.fill(); } // a boca do calçadão
   for (let i = 0; i < 380; i++) { const [a, b, c, d] = LEITO[r() < .75 ? 0 : 1], s = a + r() * (b - a), t = c + r() * (d - c); g.fillStyle = r() < .6 ? `rgba(48,44,40,${(.05 + r() * .1).toFixed(3)})` : `rgba(214,204,186,${(.05 + r() * .08).toFixed(3)})`; g.beginPath(); g.ellipse(s, t, .2 + r() * .6, .3 + r() * 1.5, 0, 0, 7); g.fill(); }
   const branca = 'rgba(236,234,226,.85)'; // as faixas de pedestres dos quatro cantos e a do calçadão
   for (const t of [GIOIA - MEIA_G - 3.2, GIOIA + MEIA_G + .9, 64.4]) for (let s = CRUZA - MEIA_C + .4; s < CRUZA + MEIA_C - .3; s += .95) ret(s, s + .5, t, t + 2.3, branca);

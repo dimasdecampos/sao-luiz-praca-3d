@@ -42,6 +42,8 @@ import { ladeira, andarNoRosario, reservadoNoRosario, luzesDoRosario, naIgrejaDo
 import { igrejaDoRosario } from './rosario.js';
 import { barao, ruaPlana, luzesDaBarao, reservadoNaBarao, emBarao, daBarao, AREAS_DA_BARAO } from './barao.js';
 import { domingues, luzesDaDomingues, AREAS_DA_DOMINGUES } from './domingues.js';
+import { acertarNiveis } from './niveis.js';
+import { gioia, luzesDaGioia, AREAS_DA_GIOIA } from './gioia.js';
 import { cameraLivre } from './camera-livre.js';
 import { gestos, GESTO } from './gestos.js';
 import { fazemSombra, sombrasDeGente } from './sombras.js';
@@ -134,14 +136,15 @@ export async function criarCidade(area, avancar = async () => {}) {
     const topo = PLANO + 3.5 + Math.tan((ta + (tb - ta) * u) * Math.PI / 180) * CRISTA, pe = Math.min(h, PLANO - 3), sobe = suave(98, CRISTA + 12, d) * (1 - .45 * suave(CRISTA + 8, CRISTA + 130, d));
     return h + (pe + (topo - pe) * sobe - h) * k * suave(90, 118, d);
   }
-  const altSemRua = (x, z) => { const h = comRio(x, z, morroDasTorres(x, z, morroDaFoto(x, z, semSerra(x, z, base(x, z) * ALTO)))), t = Math.min(1, Math.max(0, (Math.hypot(x - CENTRO.x, z - CENTRO.z) - 15) / 21)); return PLANO + (h - PLANO) * t * t * (3 - 2 * t); };
+  const altDoMapa = (x, z) => { const h = comRio(x, z, morroDasTorres(x, z, morroDaFoto(x, z, semSerra(x, z, base(x, z) * ALTO)))), t = Math.min(1, Math.max(0, (Math.hypot(x - CENTRO.x, z - CENTRO.z) - 15) / 21)); return PLANO + (h - PLANO) * t * t * (3 - 2 * t); };
   function comRio(x, z, h) {
     if (Math.hypot(x - CENTRO.x, z - CENTRO.z) < 40) return h;
     const k = Math.min(1, Math.max(0, (aoRio(x, z) - 2) / 10)); return k >= 1 ? h : RIO + (h - RIO) * k * k * (3 - 2 * k);
   }
   // a rua atrás da Matriz, que sobe até a Igreja do Rosário (ladeira.js): o morro dela, medido no Street View, e por onde se pisa
+  const altSemRua = acertarNiveis(altDoMapa, PLANO, aoRio); // a praça plana, a Matriz no alto da escadaria e a subida a partir da pracinha (niveis.js)
   const ruaB = ruaPlana(altSemRua), BARAO = { foi: false, obra: null }; // a R. Barão do Paraitinga, plana (barao.js)
-  const morroR = morroDoRosario(ruaB.alt), alt = morroR.alt, noRosario = andarNoRosario(morroR);
+  const morroR = morroDoRosario(ruaB.alt, ruaB.fino, ruaB.naGioia), alt = morroR.alt, noRosario = andarNoRosario(morroR);
   const LADEIRA = { foi: false, obra: null }; // foi: já montada
   let s = 3; const sorte = () => (s = (s * 16807) % 2147483647) / 2147483647;
   const um = l => l[Math.floor(sorte() * l.length)];
@@ -170,7 +173,7 @@ export async function criarCidade(area, avancar = async () => {}) {
   const celularSombra = area.clientWidth < 700;
   sol.shadow.mapSize.setScalar(celularSombra ? 1536 : 2048); sol.shadow.bias = -.0004; sol.shadow.normalBias = .06; cena.add(sol, sol.target);
   // rumo: para onde está o sol. A caixa da sombra fica justa em volta da praça; vista do sol baixo, a praça é achatada, e a caixa também
-  const SOMBRA = 92, rumoSol = new THREE.Vector3(), MEIOS = [[10, 5, 24], [134, -42, 40], [-62, 60, 24], [2, 128, 24]]; let largo = null, meio = 0; // MEIOS: o meio da caixa da sombra na praça, na ladeira do Rosário e na R. Barão, e a altura que ela cobre; meio: qual vale agora
+  const SOMBRA = 92, rumoSol = new THREE.Vector3(), MEIOS = [[10, 5, 24], [134, -42, 40], [-62, 60, 24], [2, 128, 24], [62, 96, 26]]; let largo = null, meio = 0; // MEIOS: o meio da caixa da sombra na praça, na ladeira do Rosário e na R. Barão, e a altura que ela cobre (a última, a R. Mons. Ignácio Gioia); meio: qual vale agora
   const sombraDeGente = sombrasDeGente(renderer, cena, rumoSol);
   const refazerSombras = () => { largo?.copasInteiras(); LADEIRA.obra?.mata.inteiras(); BARAO.obra?.mata.inteiras(); renderer.shadowMap.needsUpdate = true; };
   const moverSol = rumo => {
@@ -490,15 +493,15 @@ export async function criarCidade(area, avancar = async () => {}) {
   const corrida = argolas(cena, casca, { voo, centro: CENTRO, limites: AREA, chao: CORETO });
   largo.obstaculos.push(...voo.obstaculos, ...daVida);
   await avancar(.75, 'Acendendo os lampiões…');
-  const luzesR = luzesDoRosario(noRosario, morroR.pe), luzesB = luzesDaBarao(ruaB), luzesD = luzesDaDomingues(ruaB);
+  const luzesR = luzesDoRosario(noRosario, morroR.pe), luzesB = luzesDaBarao(ruaB), luzesD = luzesDaDomingues(ruaB), luzesG = luzesDaGioia(ruaB);
   const ceu = noite({
     cena, area, renderer, ceu: { hemisferio, sol }, moverSol, filme: FILME, chao: (x, z) => noRosario.nivel(x, z) ?? ruaB.altura(x, z) ?? sup(x, z),
     minimo: (x, z) => x > 88 && cobre(x, z) ? .13 * cobre(x, z) ** 2 : Math.max(.14 * ruaB.cobre(x, z) * (1 - rampa(3, 14, ruaB.ateGuia(...daBarao(x, z)))), .2 * (1 - rampa(4, 24, atePasseio(x, z)))), // onde se anda nunca fica um breu: a luz espalhada de todos os lampiões e das casas
-    lampioes: [...luzesR.lampioes, ...luzesB.lampioes, ...luzesD.lampioes, ...(carrinho ? [{ x: carrinho.x, z: carrinho.z, r: 5, f: .7 }] : []), ...largo.postes.map(([x, , z]) => ({ x, z, r: 7.5, f: .62 })), ...largo.altos.map(([x, , z]) => ({ x, z, r: 12, f: .6 })), { ...largo.monumento, r: 6, f: .5 }, { x: elpidio.x, z: elpidio.y, r: 7.5, f: 1 }, ...lanternas.map(l => ({ ...l, r: 6, f: .6 })), // o coreto: a luz do forro e as oito lanternas
+    lampioes: [...luzesR.lampioes, ...luzesB.lampioes, ...luzesD.lampioes, ...luzesG.lampioes, ...(carrinho ? [{ x: carrinho.x, z: carrinho.z, r: 5, f: .7 }] : []), ...largo.postes.map(([x, , z]) => ({ x, z, r: 7.5, f: .62 })), ...largo.altos.map(([x, , z]) => ({ x, z, r: 12, f: .6 })), { ...largo.monumento, r: 6, f: .5 }, { x: elpidio.x, z: elpidio.y, r: 7.5, f: 1 }, ...lanternas.map(l => ({ ...l, r: 6, f: .6 })), // o coreto: a luz do forro e as oito lanternas
       ...[-9, -3, 3, 9].flatMap(l => [2, 8].map(k => { const [x, z] = igr.fora(igr.F + k, l); return { x, z, r: 9, f: .5 }; })), // a escadaria da Matriz
       ...casaroes.plantas.map(p => ({ x: p.x + p.fx * (p.D / 2 + 2), z: p.z + p.fz * (p.D / 2 + 2), r: Math.max(8, p.L * .7), f: .5 })),
       ...[...Array(5)].map((_, k) => { const [x, z] = igr.fora(igr.F + 14, k * 7 - 14); return { x, z, r: 11, f: .45 }; })], // o largo na frente da escadaria // a luz da rua na frente das casas
-    pontos: [...luzesR.pontos, ...luzesB.pontos, ...luzesD.pontos, ...(carrinho ? [{ x: carrinho.x, y: piso(carrinho.x, carrinho.z) + 1.75, z: carrinho.z, tam: 1.7 }] : []), ...largo.postes.flatMap(([x, y, z, g]) => [-LANTERNA.lado, LANTERNA.lado].map(k => ({ x: x + Math.cos(g) * k, y: y + LANTERNA.y, z: z - Math.sin(g) * k, tam: 2.2 }))),
+    pontos: [...luzesR.pontos, ...luzesB.pontos, ...luzesD.pontos, ...luzesG.pontos, ...(carrinho ? [{ x: carrinho.x, y: piso(carrinho.x, carrinho.z) + 1.75, z: carrinho.z, tam: 1.7 }] : []), ...largo.postes.flatMap(([x, y, z, g]) => [-LANTERNA.lado, LANTERNA.lado].map(k => ({ x: x + Math.cos(g) * k, y: y + LANTERNA.y, z: z - Math.sin(g) * k, tam: 2.2 }))),
       ...largo.altos.flatMap(([x, y, z, g]) => [-.6, .6].map(k => ({ x: x + Math.cos(g) * k, y: y + 6.6, z: z - Math.sin(g) * k, tam: 3 }))),
       ...lanternas.map(l => ({ ...l, y: CORETO + 3.24, tam: 3 })), { x: elpidio.x, y: CORETO + 3.8, z: elpidio.y, tam: 3 }],
     // a luz só sobe até o alto na fachada e nas torres; na nave ela para no meio da parede, e o telhado fica no escuro
@@ -573,11 +576,11 @@ export async function criarCidade(area, avancar = async () => {}) {
   const rosarioPronto = new Promise(ok => { LADEIRA.pronta = () => { if (LADEIRA.foi || !LADEIRA.obra) return; LADEIRA.foi = true; for (const p of AREAS_DO_ROSARIO) ampliar(p); ok(); }; });
   function* aBarao() {
     const feita = yield* barao({ onde: obra(grupos.centro), rua: ruaB, aniso: renderer.capabilities.getMaxAnisotropy(), celular, sol, rumoSol });
-    const outra = yield* domingues({ onde: obra(grupos.centro), rua: ruaB, aniso: renderer.capabilities.getMaxAnisotropy(), celular }), daBaraoSo = feita.longe; // a R. Cel. Domingues de Castro, até os quatro cantos
-    for (const q of ['alvos', 'solidos', 'obstaculos', 'plantas']) feita[q].push(...outra[q]); feita.longe = c => { daBaraoSo(c); outra.longe(c); };
+    const outra = yield* domingues({ onde: obra(grupos.centro), rua: ruaB, aniso: renderer.capabilities.getMaxAnisotropy(), celular }), subida = yield* gioia({ onde: obra(grupos.centro), rua: ruaB, aniso: renderer.capabilities.getMaxAnisotropy(), celular }), daBaraoSo = feita.longe; // a R. Cel. Domingues de Castro, até os quatro cantos
+    for (const q of ['alvos', 'solidos', 'obstaculos', 'plantas']) feita[q].push(...outra[q], ...subida[q]); feita.longe = c => { daBaraoSo(c); outra.longe(c); subida.longe(c); };
     clicaveis.push(...feita.alvos); solidos.push(...feita.solidos); largo.obstaculos.push(...feita.obstaculos); BARAO.obra = feita; for (const c of feita.plantas) montadas.push({ x: c.x, z: c.z, r: Math.hypot(c.L, c.D) / 2 });
   }
-  const baraoPronta = new Promise(ok => { BARAO.pronta = () => { if (BARAO.foi || !BARAO.obra) return; BARAO.foi = true; for (const p of [...AREAS_DA_BARAO, ...AREAS_DA_DOMINGUES]) ampliar(p); ok(); }; });
+  const baraoPronta = new Promise(ok => { BARAO.pronta = () => { if (BARAO.foi || !BARAO.obra) return; BARAO.foi = true; for (const p of [...AREAS_DA_BARAO, ...AREAS_DA_DOMINGUES, ...AREAS_DA_GIOIA]) ampliar(p); ok(); }; });
   const chaoPintado = { nome: 'chão', faz: () => chaoCidade.userData.pintar() };
   const TAREFAS = [
     ...(devagar ? [{ nome: 'chão de longe', faz: () => chaoCidade.userData.pintar(512) }, { nome: 'casarões', ate: 110, faz: osCasaroes }] : []), // ate: até onde a névoa recua quando fica pronta
@@ -783,6 +786,7 @@ export async function criarCidade(area, avancar = async () => {}) {
     noCentro('R. Barão do Paraitinga', 'As casas coloridas que saem da praça', 'barao', [22, 0], [60, 0]);
     noCentro('R. Domingues de Castro', 'A casinha de 1941 e os casarões', 'domingues', [98, 20], [101, 8]);
     noCentro('Quatro Cantos', 'A Padaria São Luiz, desde 1927', 'cantos', [100, 126], [92.5, 146]);
+    noCentro('R. Mons. Ignácio Gioia', 'A rua que sobe para o Rosário', 'gioia', [74, 137.7], [30, 136]);
   }
   // pela janela Lugares: o boneco aparece lá, com a câmera atrás dele; um clarão curto cobre a troca
   const troca = novo('div', 'troca', area); troca.hidden = true; troca.addEventListener('animationend', () => { troca.hidden = true; });
@@ -896,7 +900,7 @@ export async function criarCidade(area, avancar = async () => {}) {
   // com a câmera já no lugar deste quadro: antes, depois de um corte no vídeo, as copas demoravam a encher
   const copas = () => { for (const mata of [largo, LADEIRA.obra?.mata, BARAO.obra?.mata]) mata?.cuidar(eu.posicao, camera.position, gravando ? 0 : nivel / Math.max(1, ESCALAS.length - 1), horaCerta(), gravando || FILME); LADEIRA.obra?.longe(camera); BARAO.obra?.longe(camera); verLadeira(); };
   // na ladeira, a caixa das sombras vai para lá; de volta à praça, volta. Com folga, para não ficar trocando
-  const verLadeira = () => { const q = livreCam.solta || FILME ? camera.position : eu.posicao, d = q.x * .8 - q.z * .6, [abaixo, adiante] = daBarao(q.x, q.z), agora = LADEIRA.foi && d > (meio === 1 ? 56 : 64) ? 1 : BARAO.foi && abaixo > 60 && adiante > (meio === 3 ? 42 : 52) ? 3 : BARAO.foi && abaixo > (meio === 2 ? 26 : 34) ? 2 : 0; if (agora === meio) return; meio = agora; apontar(rumoSol.clone()); refazerSombras(); };
+  const verLadeira = () => { const q = livreCam.solta || FILME ? camera.position : eu.posicao, d = q.x * .8 - q.z * .6, [abaixo, adiante] = daBarao(q.x, q.z), agora = BARAO.foi && adiante > (meio === 4 ? 96 : 106) && abaixo < (meio === 4 ? 84 : 74) && abaixo > (meio === 4 ? -36 : -28) ? 4 : LADEIRA.foi && d > (meio === 1 ? 56 : 64) ? 1 : BARAO.foi && abaixo > 60 && adiante > (meio === 3 ? 42 : 52) ? 3 : BARAO.foi && abaixo > (meio === 2 ? 26 : 34) ? 2 : 0; if (agora === meio) return; meio = agora; apontar(rumoSol.clone()); refazerSombras(); };
   // nem com tudo desligado: oferece a versão em fotos (mapa.js). "Agora não" vale por uma semana. ?engasgar=80 atrasa cada quadro, para testar
   const RECUSOU = 'jogo3d-2d-nao', travando = engasgo(), ENGASGAR = +new URLSearchParams(location.search).get('engasgar') || 0; let oferta = null, desde = 0;
   casca.recolher();

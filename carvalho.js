@@ -56,7 +56,7 @@ export const FILEIRAS = [
 // os corpos de trás, mais baixos, que se veem do alto: quase toda casa daqui tem o seu
 export const comPuxado = casas => { casas.forEach((c, i) => { if (!c.parede || c.plano || c.puxados || c.larg < 3.5) return; const D = 3.6 + (i * 7 % 4) * 1.3; c.puxados = [{ x: (i % 2 ? 1 : -1) * c.larg * .16, L: c.larg * .62, z: c.corpo, D, H: 3.1, telha: ['laranja', 'velha', 'mista', 'palha'][i * 3 % 4], fundos: i % 3 !== 0 }]; }); return casas; };
 comPuxado(FILEIRAS[0].casas); comPuxado(FILEIRAS[1].casas); comPuxado(FILEIRAS[3].casas.slice(2));
-export const POSTES_C = [[-9, -3.4], [11.3, -3.4], [27.4, 3.4], [57, 3.4], [88, -4.2], [112, -4.3]]; // postes de concreto: [s, t]
+export const CLARIDADE_C = [[-9, -3.4], [11.3, -3.4], [27.4, 3.4], [57, 3.4], [88, -4.2], [112, -4.3]]; // postes de concreto: [s, t]
 export const LANTERNAS_C = [[21.8, -1], [47.7, -1], [66.2, -1], [82.7, -1], [120, -1], [39.6, 1], [58, 1]];
 
 const tijolos = (g, T) => { g.fillStyle = '#a8927c'; g.fillRect(0, 0, T, T); const n = 16, h = T / n; for (let k = 0; k < n; k++) for (let i = -1; i < 5; i++) { const v = (k * 7 + i * 13) % 5; g.fillStyle = ['#b9704e', '#c07c58', '#ab6344', '#c98a66', '#b4694a'][Math.abs(v)]; g.fillRect((i + (k % 2) / 2) * T / 4 + 1.5, k * h + 1.5, T / 4 - 3, h - 3); } };
@@ -106,9 +106,5 @@ export function* carvalho({ por, murar, soltas, instancias, textura, pedra, chao
     const [a, b, c2, d] = [[7.6, -14.3], [33, -14.3], [33, -7.7], [7.6, -7.7]].map(c => noLargo(...c)), g = new THREE.BufferGeometry(), v = (c, h) => [c[0], h, c[1]];
     g.setAttribute('position', new THREE.Float32BufferAttribute([...v(a, alto), ...v(b, alto), ...v(c2, alto + .5), ...v(a, alto), ...v(c2, alto + .5), ...v(d, alto + .5)], 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Array(12).fill(0), 2)); g.computeVertexNormals(); const grama = new THREE.MeshLambertMaterial({ color: '#8f9c58', side: THREE.DoubleSide }); por(soltas, g, grama, 0, 0, 0).castShadow = false;
     [[11.5, -10.8, 2.7, 6.4, 'densa'], [18.5, -11.4, 3, 7, 'rala'], [26, -10.6, 2.8, 6.6, 'densa']].forEach(([p, q, R, H, jeito], i) => { const [x, z] = noLargo(p, q); mata.plantar({ x, y: alto + .2, z, R, H, jeito, semente: 1700 + i * 23, chao: () => alto + .3 }); });
-  }
-  { // os postes de concreto
-    const l = POSTES_C.map(([s, t]) => { const [x, z] = C(s, t); obstaculos.push({ x, z, r: .4 }); return [x, nivel(x, z) ?? chao(x, z), z, giro + (t > 0 ? 0 : Math.PI)]; });
-    return l;
   }
 }

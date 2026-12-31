@@ -11,7 +11,7 @@ import { recebeGente } from './sombras.js';
 import { fundir } from './leve.js';
 import { juntarFachadas } from './relevo.js';
 import { assentar, planta, sorteio } from './tempo.js';
-import { carvalho, terrea, sobrado, comPuxado, FILEIRAS, POSTES_C, LANTERNAS_C } from './carvalho.js';
+import { carvalho, terrea, sobrado, comPuxado, FILEIRAS, CLARIDADE_C, LANTERNAS_C } from './carvalho.js';
 import { noCarvalho, doCarvalho, CR, em, naRua, noLargo, doLargo, FOLHA, RUAS, PRACA, ADRO, U, R, Q, F0, O, cobre, suave } from './ladeira-relevo.js';
 
 const GUIA = .15, FACHADA = 4.2; // a altura da calçada; do meio da rua até as fachadas
@@ -146,15 +146,15 @@ const GLOBOS = [[-13.7, 6.4], [-13.6, -4.6], [-9.5, -15.2], [0, -15.2], [6.4, -9
 const PILARES = [[-4.5, -7.6], [-4.5, -PORTAO - .2], [-4.5, PORTAO + .2], [-4.5, 7], [6, 7], [16.5, 7], [27, 7], [6, -7.6], [16.5, -7.6], [27, -7.6]];
 const VERMELHOS = [[84.6, 4.75], [91.4, 4.75], [98.2, 4.75]]; // postinhos vermelhos do painel (s, t)
 const NA_PAREDE = [[2, 1], [16, 1], [30, -1], [37, 1], [51, -1], [60, 1], [68, -1], [78, 1], [89, -1], [99, -1]]; // lanternas nas fachadas: [s, lado]
-const POSTES = [[-13, 13.9], [3, 13.9], [19, 13.9]]; // de concreto, na rua ao lado da igreja (p, q)
+const CLARIDADE = [[-13, 12.6], [3, 12.6], [19, 12.6]]; // onde havia postes de concreto (tirados a pedido do usuário, 31/12/2026): fica só a luz no chão (p, q)
 export function luzesDoRosario({ nivel, chao }, pe) {
   const lampioes = [], pontos = [], por = ([x, z], y, r, f, tam) => { lampioes.push({ x, z, r, f }); pontos.push({ x, y, z, tam }); };
   for (const [p, q] of GLOBOS) por(noLargo(p, q), pe + pisoDoLargo(p) + 3.3, 8, .6, 2.6); for (const [p, q] of PILARES) por(noLargo(p, q), pe + ADRO + 1.95, 4.5, .4, 1.5);
   for (const [s, t] of VERMELHOS) { const c = em(s, t); por(c, nivel(...c) + 2.55, 6, .5, 1.8); }
   for (const [s, l] of NA_PAREDE) { const c = em(s, l * (FACHADA - .45)); por(c, nivel(...c) + 3.05, 8, .62, 1.8); }
-  for (const [p, q] of POSTES) { const c = noLargo(p, q - 1.3); por(c, nivel(...c) + 6.6, 12, .55, 2.6); }
+  for (const [p, q] of CLARIDADE) { const [x, z] = noLargo(p, q); lampioes.push({ x, z, r: 12, f: .5 }); }
   for (const s of [8, 24, 44, 56, 73, 84, 95]) { const [x, z] = em(s, 0); lampioes.push({ x, z, r: 9, f: .32 }); } // a claridade no meio da rua
-  for (const c of POSTES_C) { const p = noCarvalho(c[0], c[1] * .7), y = nivel(...p); por(p, (y ?? chao(...p)) + 6.6, 12, .55, 2.4); }
+  for (const [s, t] of CLARIDADE_C) { const [x, z] = noCarvalho(s, t * .7); lampioes.push({ x, z, r: 12, f: .5 }); }
   for (const [s, l] of LANTERNAS_C) { const p = noCarvalho(s, l * 3.85); por(p, nivel(...p) + 3.05, 8, .55, 1.7); }
   for (const s of [17, 38, 72, 100, 124]) { const [x, z] = noCarvalho(s, 0); lampioes.push({ x, z, r: 9, f: .32 }); }
   for (const [x, z] of [[93, 27], [83, 22], [128, -72], [140, -66]]) lampioes.push({ x, z, r: 10, f: .4 });
@@ -254,13 +254,13 @@ export function* ladeira({ onde, morro, passeio, aniso, celular, sol, rumoSol })
     }
   }
   const geo = new THREE.BufferGeometry(); for (const [n, l, k] of [['position', pos, 3], ['uv', uv, 2], ['color', cores, 4]]) geo.setAttribute(n, new THREE.Float32BufferAttribute(l, k)); geo.setIndex(idx); geo.computeVertexNormals();
-  const folha = new THREE.Mesh(geo, pisoDePerto(mapa, S, T)); folha.receiveShadow = true; folha.renderOrder = .9; folha.name = 'ladeira'; onde.add(folha); alvos.push(folha); yield;
+  const folha = new THREE.Mesh(geo, pisoDePerto(mapa, S, T)); folha.receiveShadow = true; folha.renderOrder = 1.05; folha.name = 'ladeira'; onde.add(folha); alvos.push(folha); yield;
   { // a guia, dos dois lados de cada rua, menos nos cruzamentos e onde a praça já pôs a dela
     const fio = [], quad = (a, b, c, d) => fio.push(...a, ...b, ...c, ...a, ...c, ...d);
     for (const rua of RUAS) for (const lado of [1, -1]) for (let i = 1; i < rua.p.length; i++) {
       const [ax, az] = rua.p[i - 1], [bx, bz] = rua.p[i], l = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / l, uz = (bz - az) / l, nx = -uz * lado, nz = ux * lado, n = Math.max(1, Math.ceil(l / 1)); let antes = null;
       for (let k = 0; k <= n; k++) {
-        const x = ax + ux * l * k / n + nx * rua.w / 2, z = az + uz * l * k / n + nz * rua.w / 2, [p, q] = doLargo(x, z), vale = x > (rua === RUAS[3] && lado > 0 ? 73 : 91) && cobre(x, z) > .7 && ateGuia(x, z) > -.12 && !(p > ESCADA.p - 5 && p < ESCADA.p && q > ESCADA.q0 && q < ESCADA.q1);
+        const x = ax + ux * l * k / n + nx * rua.w / 2, z = az + uz * l * k / n + nz * rua.w / 2, [p, q] = doLargo(x, z), vale = x > (rua === RUAS[3] && lado > 0 ? 73 : 84.5) && cobre(x, z) > .7 && ateGuia(x, z) > -.12 && !(p > ESCADA.p - 5 && p < ESCADA.p && q > ESCADA.q0 && q < ESCADA.q1);
         const v = vale ? { x, z, y: fino(x, z) } : null;
         if (v && antes) { const f = (o, d, h) => [o.x + nx * d, o.y + h, o.z + nz * d], a = lado > 0 ? antes : v, b = lado > 0 ? v : antes; quad(f(a, .16, .185), f(b, .16, .185), f(b, -.03, .185), f(a, -.03, .185)); quad(f(a, -.03, .185), f(b, -.03, .185), f(b, -.03, -.1), f(a, -.03, -.1)); }
         antes = v;
@@ -395,7 +395,7 @@ export function* ladeira({ onde, morro, passeio, aniso, celular, sol, rumoSol })
       for (const [v, w, R3, tronco, cor2] of [[.07, .3, .5, .35, '#c9c22f'], [.17, .55, .55, .3, '#b9bd35'], [.26, .35, .5, .35, '#c9c22f'], [.52, .55, .6, .3, '#b4b833'], [.6, .3, .5, .35, '#c9c22f'], [.42, .7, .62, .9, '#bcbf33'], [.7, .4, .6, .3, '#c6559a'], [.8, .62, .5, .35, '#c9c22f'], [.9, .35, .55, .3, '#b9bd35']]) { const a = baixo(v), b = alto(v), y = yb(v) + (pe + 16.95 - yb(v)) * suave(-.15, 1.02, w), x = a[0] + (b[0] - a[0]) * w, z = a[1] + (b[1] - a[1]) * w, [g3, c3] = bola(v * 40, cor2); por(soltas, g3.scale(R3, R3, R3), c3, x, y + tronco + R3 * .7, z); por(soltas, new THREE.CylinderGeometry(.05, .07, tronco + .5, 6), '#6b5540', x, y + tronco / 2, z); }
     }
     [[.12, .8, .5], [.93, .75, .6]].forEach(([v, w, R2], i) => { const a = baixo(v), b = alto(v), y = yb(v) + (pe + 16.95 - yb(v)) * suave(-.15, 1.02, w); mata.plantar({ x: a[0] + (b[0] - a[0]) * w, y: y - .5, z: a[1] + (b[1] - a[1]) * w, R: R2, H: R2 * 1.9, jeito: 'densa', semente: 1500 + i * 13, chao: () => y }); });
-    const l = [...POSTES.map(([p, q]) => { const [x, z] = noLargo(p, q); obstaculos.push({ x, z, r: .4 }); return [x, nivel(x, z), z, -Math.atan2(Q[1], Q[0])]; }), ...(yield* carvalho({ por, murar, soltas, instancias, textura, pedra, chao, nivel, obstaculos, mata, noLargo, pe }))]; instancias(mergeGeometries([new THREE.CylinderGeometry(.1, .16, 7.6, 8).translate(0, 3.8, 0), new THREE.BoxGeometry(1.5, .07, .07).translate(-.7, 6.85, 0), new THREE.BoxGeometry(1.6, .1, .1).translate(0, 7.3, 0)]), '#a9a69e', l); instancias(new THREE.BoxGeometry(.5, .1, .2).translate(-1.35, 6.8, 0), brilho(new THREE.MeshLambertMaterial({ color: '#d9d9d2', emissive: '#ffe2ae' }), .05, 1), l, false);
+    yield* carvalho({ por, murar, soltas, instancias, textura, pedra, chao, nivel, obstaculos, mata, noLargo, pe });
   }
   yield; mata.pronto(); jerivas(onde, palmeiras, mata.luz); yield;
   for (const o of [daRua, doLargo_, soltas]) { fundir(o); onde.add(o); alvos.push(o); solidos.push(o); yield; }
