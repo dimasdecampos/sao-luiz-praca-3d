@@ -188,7 +188,7 @@ function* primeiraFileira(postos, vistas, bloqueios, ocupado) {
 // Vai aos poucos: cada yield é um ponto onde dá para parar e desenhar um quadro (cidade.js)
 // sup(x, z): altura do chão; ocupado(x, z): já há construção desenhada ali (casarões, igrejas…) ou é praça
 // vistas: polígono por onde se anda (só fica a casa que aparece de lá: a primeira fileira); bloqueios: casarões e igrejas
-export function* entorno(cena, sup, casas, ocupado, centro, vistas = null, bloqueios = []) {
+export function* entorno(cena, sup, casas, ocupado, centro, vistas = null, bloqueios = [], reservado = () => false) {
   let s = 13; const sorte = () => (s = (s * 16807) % 2147483647) / 2147483647;
   const paredes = {}, telhados = {};
   // todos os lotes perto da praça, os mais próximos primeiro: onde dois se cruzam, fica o que se vê melhor
@@ -241,7 +241,8 @@ export function* entorno(cena, sup, casas, ocupado, centro, vistas = null, bloqu
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-    geo.computeVertexNormals(); (paredes[`${andares} ${Math.floor(sorte() * 3)}`] ||= []).push(geo);
+    geo.computeVertexNormals(); const qual = Math.floor(sorte() * 3); if (reservado(r.x, r.z)) continue; // ali vem casa desenhada (ladeira.js); os sorteios continuam iguais
+    (paredes[`${andares} ${qual}`] ||= []).push(geo);
     const t = telhado(r.L + .7, r.D + .7, Math.min(3.4, Math.max(1.4, r.D * .32)));
     t.rotateY(Math.atan2(-r.uz, r.ux)); t.translate(r.x, alto + H - .02, r.z);
     const q = Math.abs(Math.round(r.x * 7 + r.z * 13)) % 10; (telhados[q < 5 ? 'laranja' : q < 8 ? 'palha' : 'velha'] ||= []).push(t); // a mistura que se vê do alto, sem gastar sorteio
@@ -256,5 +257,5 @@ export function* entorno(cena, sup, casas, ocupado, centro, vistas = null, bloqu
     malha(geos, Object.assign(new THREE.MeshLambertMaterial({ map, vertexColors: true, side: THREE.DoubleSide }), { defines: { JANELAS: 2 } }));
   }
   for (const [tipo, geos] of Object.entries(telhados)) malha(geos, materialDeTelha(tipo));
-  return visiveis;
+  return visiveis.filter(r => !reservado(r.x, r.z));
 }

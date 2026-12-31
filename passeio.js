@@ -211,7 +211,7 @@ function caminho(altura, a, b) {
   pts.push(a); pts.reverse();
   // puxa o fio: só ficam os cantos onde a linha reta não passa
   const fora = []; let i = 0;
-  while (i < pts.length - 1) { let j = i + 1; while (j < pts.length - 1 && visivel(altura, pts[i], pts[j + 1], i ? 0 : .5)) j++; fora.push(pts[j]); i = j; }
+  while (i < pts.length - 1) { let j = i + 1; while (j < pts.length - 1 && Math.hypot(pts[j + 1][0] - pts[i][0], pts[j + 1][1] - pts[i][1]) < 30 /* mais longe, a conta pesava */ && visivel(altura, pts[i], pts[j + 1], i ? 0 : .5)) j++; fora.push(pts[j]); i = j; }
   return fora;
 }
 

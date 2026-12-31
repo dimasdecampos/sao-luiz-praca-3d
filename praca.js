@@ -163,6 +163,32 @@ function policia(y) {
   return fundir(g);
 }
 
+// o material do chão visto de perto: a pintura (mapa, de larg x fundo metros) com as juntas dos bloquetes, as manchas e o limo por cima. Usado também na ladeira do Rosário (ladeira.js)
+let det = null;
+export function pisoDePerto(mapa, larg, fundo) {
+  det ||= detalhe();
+  const material = new THREE.MeshLambertMaterial({ map: mapa, vertexColors: true, transparent: true, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
+  material.onBeforeCompile = sh => {
+    iluminar(sh, false); recebeGente(sh);
+    sh.uniforms.pisoRico = melhoria.piso; sh.uniforms.detalhe = { value: det }; sh.uniforms.repete = { value: new THREE.Vector2(larg / 1.6, fundo / 1.6) };
+    sh.fragmentShader = 'uniform sampler2D detalhe;\nuniform vec2 repete;\nuniform float pisoRico;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+      vec4 juntas = texture2D(detalhe, vMapUv * repete);
+      float verde = smoothstep(.03, .12, (diffuseColor.g - diffuseColor.r) / max(diffuseColor.g, .001)); // proporção: vale também na sombra
+      if (pisoRico < .5) diffuseColor.rgb *= mix(juntas.r, juntas.g, verde) * 1.13; else {
+      // manchas largas, em dois tamanhos que nunca coincidem; e cada bloquete com o seu tom, que some ao longe para não cintilar
+      float larga = texture2D(detalhe, vMundo.xz * .041).b, media = texture2D(detalhe, vec2(vMundo.z, -vMundo.x) * .163).b, sujeira = larga * .6 + media * .4 - .5;
+      vec2 grade = vMapUv * repete * vec2(8., -16.), passa = fwidth(grade); float fila = floor(grade.y), perto = 1. - smoothstep(.2, .8, max(passa.x, passa.y));
+      float sorte = fract(sin(dot(vec2(floor(grade.x + mod(fila, 2.) * .5), fila), vec2(12.9898, 78.233))) * 43758.5453);
+      vec3 pedra = vec3(1. + (sorte - .5) * .2 * perto - step(.965, sorte) * .16 * perto - sujeira * .5);
+      pedra *= mix(vec3(1.), vec3(.9, .87, .78), smoothstep(.54, .72, media)); // encardido
+      float limo = smoothstep(.5, .66, larga) * (1. - smoothstep(.5, .66, juntas.r)) * perto;
+      diffuseColor.rgb *= mix(juntas.r * pedra, vec3(juntas.g * (1. - sujeira * .7)), verde) * 1.13;
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.075, .09, .035), limo * .55 * (1. - verde));
+      }`);
+  };
+  return material;
+}
+
 // cena, sup(x, z): altura da malha do terreno; d: data/vista.json
 export function praca(cena, sup, d, { sol, rumoSol, celular, aniso }) {
   const parque = PLANTA.calcada; // a praça inteira, até a guia
@@ -268,26 +294,7 @@ export function praca(cena, sup, d, { sol, rumoSol, celular, aniso }) {
   const canteiro = (x, z) => { const i = Math.round((z - Z0) * e) * cant.width + Math.round((x - X0) * e); return i >= 0 && i * 4 < mascara.length && mascara[i * 4 + 3] > 128; };
 
   const mapa = new THREE.CanvasTexture(tela);mapa.colorSpace = THREE.SRGBColorSpace; mapa.anisotropy = aniso;
-  const det = detalhe();
-  const material = new THREE.MeshLambertMaterial({ map: mapa, vertexColors: true, transparent: true, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
-  material.onBeforeCompile = sh => {
-    iluminar(sh, false); recebeGente(sh);
-    sh.uniforms.pisoRico = melhoria.piso; sh.uniforms.detalhe = { value: det }; sh.uniforms.repete = { value: new THREE.Vector2((X1 - X0) / 1.6, (Z1 - Z0) / 1.6) };
-    sh.fragmentShader = 'uniform sampler2D detalhe;\nuniform vec2 repete;\nuniform float pisoRico;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
-      vec4 juntas = texture2D(detalhe, vMapUv * repete);
-      float verde = smoothstep(.03, .12, (diffuseColor.g - diffuseColor.r) / max(diffuseColor.g, .001)); // proporção: vale também na sombra
-      if (pisoRico < .5) diffuseColor.rgb *= mix(juntas.r, juntas.g, verde) * 1.13; else {
-      // manchas largas, em dois tamanhos que nunca coincidem; e cada bloquete com o seu tom, que some ao longe para não cintilar
-      float larga = texture2D(detalhe, vMundo.xz * .041).b, media = texture2D(detalhe, vec2(vMundo.z, -vMundo.x) * .163).b, sujeira = larga * .6 + media * .4 - .5;
-      vec2 grade = vMapUv * repete * vec2(8., -16.), passa = fwidth(grade); float fila = floor(grade.y), perto = 1. - smoothstep(.2, .8, max(passa.x, passa.y));
-      float sorte = fract(sin(dot(vec2(floor(grade.x + mod(fila, 2.) * .5), fila), vec2(12.9898, 78.233))) * 43758.5453);
-      vec3 pedra = vec3(1. + (sorte - .5) * .2 * perto - step(.965, sorte) * .16 * perto - sujeira * .5);
-      pedra *= mix(vec3(1.), vec3(.9, .87, .78), smoothstep(.54, .72, media)); // encardido
-      float limo = smoothstep(.5, .66, larga) * (1. - smoothstep(.5, .66, juntas.r)) * perto;
-      diffuseColor.rgb *= mix(juntas.r * pedra, vec3(juntas.g * (1. - sujeira * .7)), verde) * 1.13;
-      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.075, .09, .035), limo * .55 * (1. - verde));
-      }`);
-  };
+  const material = pisoDePerto(mapa, X1 - X0, Z1 - Z0);
   // a malha do chão: fina, para o degrau da calçada ficar no lugar
   const passo = celular ? .8 : .55, nx = Math.round((X1 - X0) / passo), nz = Math.round((Z1 - Z0) / passo), pos = [], uv = [], cor = [], idx = [];
   for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {

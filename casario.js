@@ -8,14 +8,16 @@ import { desgastar, marcarVao, tira, sorteio, semente } from './tempo.js';
 
 const ALTURA = 1.2; // um pouco mais altos, para acompanhar a igreja ampliada
 const VERGA = .13; // quanto a verga dos vãos retos sai da parede, em metros (os letreiros ficam na frente dela)
-const PX = 64; // pontos da textura por metro
+let PX = 64; // pontos da textura por metro (as casas de rua afora usam menos: lado.px)
 
 // terreo: um sinal por vão — J janela, P porta de folhas, O porta aberta, R porta de enrolar, G porta com gradil, A porta em arco.
 // telhado (visto do alto em dois vídeos: referencias/, fora do site): telha = tipo (telhados.js); esq/dir: naquela ponta desce em água, senão é oitão; fundos: vira a
 // cumeeira para os fundos (esq = a ponta da frente); corpo: metros da frente aos fundos; junto: emendado no vizinho de mesma letra, na mesma altura;
 // empena: cor das paredes dos lados; borda: cor do arremate do oitão; puxados: corpos atrás { x, L, z (metros da frente), D, H, telha, fundos, esq, dir }
 // gasto: quanto a pintura envelheceu (1: o normal). arco: vergas curvas; tri: frontões triangulares; sacada: cor do gradil; faixas: cores da cimalha
-const casa = (larg, andares, parede, moldura, barrado, terreo, mais = {}) => ({ larg, andares, parede, moldura, barrado, terreo, ...mais });
+// Em ladeira (lado.rua): a parede desce até a calçada, com o barrado reto em cima e torto embaixo, e cada porta começa na altura da rua ali. H: altura da parede, em metros;
+// barra: altura do barrado; vaoAlto: do alto da porta ao piso; plano: sem telhado à vista, só a platibanda (muro, garagem); sacadaEm: só naqueles vãos
+export const casa = (larg, andares, parede, moldura, barrado, terreo, mais = {}) => ({ larg, andares, parede, moldura, barrado, terreo, ...mais });
 
 // Cada lado: duas pontas (x, z) de uma linha em frente às casas, o recuo até as fachadas e as casas da esquerda para a
 // direita, de quem as olha de frente. de/ate: trecho ocupado, em metros a partir da primeira ponta. Sem parede = rua.
@@ -172,14 +174,15 @@ function letreiro(g, l, cx, y, larg) {
 }
 
 function pintarFachada(c, L, H) {
-  const [t, g] = tela(L, H), chao = H, sobrado = c.andares === 2, rel = g.rel = anotar();
+  const [t, g] = tela(L, H), chao = H, S = c.sobe || 0, nivel = H - S, // S: quanto a rua sobe de uma ponta à outra; nivel: o piso da casa, na ponta alta
+     sobrado = c.andares === 2, rel = g.rel = anotar();
   ret(g, 0, 0, L, H, c.parede);
-  if (c.paredeCima) ret(g, 0, 0, L, H - 4, c.paredeCima); // em cima, o reboco sem pintura
+  if (c.paredeCima) ret(g, 0, 0, L, nivel - 4, c.paredeCima); // em cima, o reboco sem pintura
   // reboco: manchas leves
   const r = sorteio(semente(c.parede + c.moldura + c.terreo));
   for (let i = 0; i < L * H * 14; i++) ret(g, r() * L, r() * H, .05 + r() * .12, .04 + r() * .08, r() < .5 ? 'rgba(0,0,0,.035)' : 'rgba(255,255,255,.06)');
   // barrado de pedra
-  const alto = 1.05; ret(g, 0, chao - alto, L, alto, c.barrado);
+  const alto = S + (c.barra || 1.05); ret(g, 0, chao - alto, L, alto, c.barrado);
   for (let i = 0; i < L * 45; i++) ret(g, r() * L, chao - alto + r() * alto, .06 + r() * .16, .05 + r() * .09, r() < .5 ? 'rgba(0,0,0,.14)' : 'rgba(255,255,255,.12)');
   ret(g, 0, chao - alto - .06, L, .09, 'rgba(0,0,0,.22)');
   desgastar(g, L, H, { pe: alto, topo: .57, forca: c.gasto ?? 1, r });
@@ -188,11 +191,12 @@ function pintarFachada(c, L, H) {
   for (let x = .1; x < L; x += .22) { ret(g, x, .47, .11, .1, c.moldura); rel.barra(x, .47, Math.min(.11, L - x), .1, .07); } // dentículos
   ret(g, 0, .57, L, .05, 'rgba(0,0,0,.25)');
   // cunhais (cunhal: cor própria, quando não são da cor das molduras)
-  for (const x of [0, L - .38]) { ret(g, x, .45, .38, H - .45, c.cunhal || (c.mercado ? c.barrado : c.moldura)); ret(g, x + .09, .7, .2, H - 1.9, 'rgba(255,255,255,.16)'); ret(g, x - .04, chao - 1.2, .46, 1.2, c.barrado); rel.barra(x, .57, .38, H - .57, .05); rel.barra(x ? x - .04 : 0, chao - 1.2, .42, 1.2, .08); }
+  if (c.sobe !== undefined) for (const x of [0, L - .38]) { ret(g, x, .45, .38, H - .45 - alto, c.cunhal || c.moldura); ret(g, x + .09, .7, .2, H - 1.1 - alto, 'rgba(255,255,255,.16)'); rel.barra(x, .57, .38, H - .57 - alto, .05); } // na ladeira, a quina para no barrado
+  else for (const x of [0, L - .38]) { ret(g, x, .45, .38, H - .45, c.cunhal || (c.mercado ? c.barrado : c.moldura)); ret(g, x + .09, .7, .2, H - 1.9, 'rgba(255,255,255,.16)'); ret(g, x - .04, chao - alto - .15, .46, alto + .15, c.barrado); rel.barra(x, .57, .38, H - .57, .05); rel.barra(x ? x - .04 : 0, chao - alto - .15, .42, alto + .15, .08); }
   if (c.friso) { g.strokeStyle = c.moldura; g.lineWidth = .05; g.beginPath(); for (let x = .4; x < L - .4; x += .05) g[x === .4 ? 'moveTo' : 'lineTo'](x, .86 + Math.sin(x * 7) * .09); g.stroke(); }
 
   const n = c.terreo.length, passo = (L - .8) / n, w = Math.min(1.35, passo * .64), eixo = i => .4 + passo * (i + .5);
-  const piso = sobrado ? H - 4 : 0; // linha do segundo pavimento
+  const piso = sobrado ? nivel - 4 : 0, sobePorta = c.vaoAlto || 3.25; // linha do segundo pavimento
   if (sobrado && !c.lisa) { rel.barra(0, piso - .08, L, .2, .065); ret(g, 0, piso - .08, L, .2, c.moldura); ret(g, 0, piso + .12, L, .07, 'rgba(0,0,0,.2)'); }
   for (let i = 0; i < n; i++) {
     const tipo = c.terreo[i], cx = eixo(i);
@@ -203,7 +207,7 @@ function pintarFachada(c, L, H) {
       acender(g, cx - 1.9, chao - 2.45, 3.8, 1.6);
       vidraca(g, cx - 1.9, chao - 3, 3.8, .55, '#cfe0ff'); continue;
     }
-    vao(g, c, tipo, cx, w, tipo === 'J' ? chao - 3.05 : chao - 3.25, tipo === 'J' ? chao - 1.25 : chao - .06, r);
+    vao(g, c, tipo, cx, w, tipo === 'J' ? nivel - sobePorta + .2 : nivel - sobePorta, tipo === 'J' ? nivel - (c.peitoril || 1.25) : chao - (c.desce ? c.desce(cx) + .1 : .06), r);
     if (sobrado) vao(g, c, (c.cima || '')[i] || (c.portasEmCima ? 'P' : 'J'), cx, w, c.cima ? piso - 2.4 : piso - 2.75, c.cima ? piso - .8 : piso - .12, r);
     if (!sobrado && c.parede === '#f1d076') { g.fillStyle = c.moldura; g.beginPath(); g.arc(cx, .95, .14, 0, 7); g.fill(); }
   }
@@ -240,7 +244,8 @@ export function telhado(w, d, h) {
 
 // alt: altura do terreno. Devolve { lisos: peças de uma cor só (podem ser juntadas), pintados: fachadas, gradis e telhados, frentes }
 // Vai aos poucos (uma casa por passo). soPlantas: só o chão que cada casa ocupa, sem montar nada: é o que o resto da praça precisa saber ao abrir (cidade.js)
-export function* casario(alt, soPlantas = false) {
+// quadras: as casas da praça ou as de outra rua (ladeira.js)
+export function* casario(alt, soPlantas = false, quadras = LADOS) {
   const lisos = new THREE.Group(), pintados = new THREE.Group(), relevos = new THREE.Group(), material = {};
   const pele = (c, L, H) => { const [t, rel] = pintarFachada(c, L, H); return fachadaEmRelevo(textura(t, {}, 1), L, H, rel); };
   const liso = cor => (material[cor] ||= new THREE.MeshLambertMaterial({ color: cor }));
@@ -250,7 +255,7 @@ export function* casario(alt, soPlantas = false) {
   const plantas = []; // o chão ocupado por cada casa (x, z, direção da fachada, largura, fundo)
   const cumes = {}; // a altura dos telhados emendados: a do mais alto
   const frentes = []; // para a câmera parar de frente a cada lado: meio das fachadas, direção e largura
-  for (const lado of LADOS) {
+  for (const lado of quadras) {
     const [ax, az] = lado.a, comp = Math.hypot(lado.b[0] - ax, lado.b[1] - az);
     const ux = (lado.b[0] - ax) / comp, uz = (lado.b[1] - az) / comp; // ao longo da rua, para a direita de quem olha
     const fx = -uz, fz = ux; // para onde as fachadas olham
@@ -261,11 +266,11 @@ export function* casario(alt, soPlantas = false) {
     let soma = lado.de;
     for (const c of lado.casas) {
       const m = soma + c.larg * escala / 2; soma += c.larg * escala; if (!c.telha?.junto) continue;
-      const F = (c.corpo || 10) / 2, chave = c.telha.junto + LADOS.indexOf(lado), topo = alt(ax + ux * m - fx * (lado.recuo + F), az + uz * m - fz * (lado.recuo + F)) + (c.andares === 2 ? 8 : 4.6) * ALTURA * (c.alto || 1);
+      const F = (c.corpo || 10) / 2, chave = c.telha.junto + quadras.indexOf(lado), topo = alt(ax + ux * m - fx * (lado.recuo + F), az + uz * m - fz * (lado.recuo + F)) + (c.andares === 2 ? 8 : 4.6) * ALTURA * (c.alto || 1);
       cumes[chave] = Math.max(cumes[chave] ?? -Infinity, topo);
     }
-    for (const c of lado.casas) {
-      if (!soPlantas) yield;
+    for (let c of lado.casas) {
+      if (!soPlantas) yield; PX = lado.px || 64;
       const L = c.larg * escala - .1, meio = andado + (L + .1) / 2; andado += L + .1;
       if (c.muro || c.tapume) { // muro de jardim ou tapume de obra na linha das fachadas: branco, portão preto e plantas por cima
         const F = 5, x = ax + ux * meio - fx * (lado.recuo + F), z = az + uz * meio - fz * (lado.recuo + F), y = alt(x, z);
@@ -283,14 +288,17 @@ export function* casario(alt, soPlantas = false) {
         continue;
       }
       if (!c.parede) continue;
-      const F = (c.corpo || c.fundo || 10) / 2, H = c.andares === 2 ? 8 : 4.6, x = ax + ux * meio - fx * (lado.recuo + F), z = az + uz * meio - fz * (lado.recuo + F), y = alt(x, z) + (c.elevar || 0); // elevar: piso acima da rua
+      const F = (c.corpo || c.fundo || 10) / 2, x = ax + ux * meio - fx * (lado.recuo + F), z = az + uz * meio - fz * (lado.recuo + F), k = ALTURA * (c.alto || 1);
+      const naRua = lado.rua && (q => lado.rua(x + ux * (q - L / 2) + fx * F, z + uz * (q - L / 2) + fz * F)), pontas = naRua && [naRua(0), naRua(L / 2), naRua(L)]; // q: metros da ponta esquerda da fachada
+      const y = (naRua ? Math.min(...pontas) : alt(x, z)) + (c.elevar || 0), S = naRua ? (Math.max(...pontas) - y) / k : 0, H = (c.H ? c.H / k : c.andares === 2 ? 8 : 4.6) + S; // elevar: piso acima da rua
+      if (naRua) c = { ...c, sobe: S, desce: q => (naRua(q) - y) / k };
       const lote = (c.fundo || 10) / 2; plantas.push({ x, z, fx, fz, L, D: F * 2, lote: { x: x + fx * (F - lote), z: z + fz * (F - lote), D: lote * 2 } }); if (soPlantas) continue; // lote: o que já valia para escolher as casas do entorno
-      const monta = grupo => { const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = Math.atan2(fx, fz); g.scale.y = ALTURA * (c.alto || 1); grupo.add(g); return g; };
+      const monta = grupo => { const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = Math.atan2(fx, fz); g.scale.y = k; grupo.add(g); return g; };
       const solido = monta(lisos), arte = monta(pintados), frente = monta(relevos);
       const peca = (pai, geo, mat, px, py, pz) => { const o = new THREE.Mesh(geo, mat); o.position.set(px, py, pz); pai.add(o); return o; };
       const caixa = (w, h, d, cor, px, py, pz) => peca(solido, new THREE.BoxGeometry(w, h, d), liso(cor), px, py, pz);
 
-      caixa(L, 3, F * 2, '#8d877c', 0, -1.5, 0); // alicerce (o terreno é inclinado)
+      caixa(L, 3, F * 2, naRua && !lado.noAlto ? c.barrado : '#8d877c', 0, -1.5, 0); // alicerce (o terreno é inclinado)
       const eR = c.lateral ? FUNDO : 0, dR = c.lateralDireita ? FUNDO : 0; caixa(L - eR - dR, H, F * 2 - FUNDO, c.parede, (eR - dR) / 2, H / 2, -FUNDO / 2);
       const por = (o, px, pz, giro) => { o.position.set(px, 0, pz); o.rotation.y = giro; frente.add(o); }; por(pele(c, L, H), 0, F + .03, 0);
       for (const l of [-1, 1]) if (!(c.lateral && l < 0) && !(c.lateralDireita && l > 0)) { // as laterais, de uma cor só: umidade embaixo e a sombra do telhado em cima
@@ -298,15 +306,15 @@ export function* casario(alt, soPlantas = false) {
         peca(arte, tiraGeo(F * 2, 1.2, true, meio + 3), nodoa, l * (L / 2 + .02), H - .6, 0).rotation.y = l * Math.PI / 2;
       }
       caixa(L + .1, .14, F * 2 + .9, c.cunhal || c.moldura, 0, H + .07, 0); // beiral
-      const k = ALTURA * (c.alto || 1), T = c.telha;
+      const T = c.telha;
       const cobrir = (o, px, pz, topo, tipo, parede, borda) => { // o telhado com a parede do oitão e as fiadas de arremate; fundos: a cumeeira vira para trás
         const q = aguas({ ...o, esticado: k, salto: Math.round(meio * 97 % 16) / 16 }), giro = o.fundos ? Math.PI / 2 : 0;
         for (const [grupo, geos, mat] of [[arte, [q.aguas], materialDeTelha(tipo)], [solido, q.oitoes, liso(parede)], [solido, q.capas, liso(corDaCapa(tipo))]]) for (const g of geos) peca(grupo, g, mat, px, topo, pz).rotation.y = giro;
         if (borda) for (const l of [-1, 1]) for (const f of [-1, 1]) { const b = o.D / 2 + .5, m = peca(solido, new THREE.BoxGeometry(.08, .22, Math.hypot(b, q.h)), liso(borda), px + l * (o.L / 2 + .02), topo + q.h / 2 - .06, pz + f * b / 2); m.rotation.x = f * Math.atan2(q.h, b); }
       };
-      const sobe = T.junto ? cumes[T.junto + LADOS.indexOf(lado)] / k - y / k - H : 0, lados = c.empena || c.parede, frenteFundos = T.D || F * 2;
+      const sobe = T.junto ? cumes[T.junto + quadras.indexOf(lado)] / k - y / k - H : 0, lados = c.empena || c.parede, frenteFundos = T.D || F * 2;
       if (sobe > .02) caixa(L, sobe, F * 2 - .02, c.parede, 0, H + .14 + sobe / 2, 0);
-      cobrir(T.fundos ? { ...T, L: F * 2 + 1, D: L - .9, beira: .5 } : { ...T, L: L + .1, D: frenteFundos }, 0, F - frenteFundos / 2, H + .15 + sobe, T.tipo, lados, T.borda);
+      if (c.plano) caixa(L + .06, .16, F * 2 + .1, corDaCapa('velha'), 0, H + .2, 0); else cobrir(T.fundos ? { ...T, L: F * 2 + 1, D: L - .9, beira: .5 } : { ...T, L: L + .1, D: frenteFundos }, 0, F - frenteFundos / 2, H + .15 + sobe, T.tipo, lados, T.borda);
       if (c.empena) caixa(L + .02, H - .02, F * 2 - .4, c.empena, 0, H / 2, -.1);
       if (c.ala) { // a ala dos fundos, ao longo da rua do lado, e a laje no resto
         const D = F * 2 - T.D; cobrir({ L: D + 3, D: c.ala.L, fundos: true }, -L / 2 + c.ala.L / 2, -F + (D + 3) / 2, H + .15, c.ala.tipo, c.parede);
@@ -314,7 +322,7 @@ export function* casario(alt, soPlantas = false) {
       }
       if (c.andares === 2 && c.corpo) { // as janelas dos fundos, que só se veem do alto
         const n = Math.max(2, Math.round(L / 2.6));
-        for (let i = 0; i < n; i++) for (const alto of [1.9, 5.7]) { const px = -L / 2 + L * (i + .5) / n; caixa(1.15, 1.6, .06, '#efece4', px, alto, -F - .02); caixa(.95, 1.4, .06, '#46535e', px, alto, -F - .04); caixa(.06, 1.4, .06, '#efece4', px, alto, -F - .05); }
+        for (let i = 0; i < n; i++) for (const alto of [1.9 + S, 5.7 + S]) { const px = -L / 2 + L * (i + .5) / n; caixa(1.15, 1.6, .06, '#efece4', px, alto, -F - .02); caixa(.95, 1.4, .06, '#46535e', px, alto, -F - .04); caixa(.06, 1.4, .06, '#efece4', px, alto, -F - .05); }
       }
       for (const p of c.puxados || []) { // os corpos de trás, mais baixos
         const pz = F - p.z - p.D / 2; caixa(p.L, p.H + 3, p.D, lados, p.x, p.H / 2 - 1.5, pz);
@@ -323,10 +331,14 @@ export function* casario(alt, soPlantas = false) {
 
       if (c.lateral) { // casa de esquina: a lateral esquerda também é fachada
         const ruaAo = q => { const fz2 = q - F, lx = -L / 2 - .5; return Math.max(.06, (alt(x + fz * lx + fx * fz2, z - fx * lx + fz * fz2) - y) / (ALTURA * (c.alto || 1)) + .12); }; // q: metros a partir dos fundos
-        por(pele({ ...c, terreo: c.lateral, letreiro: null, paredeCima: null, ...(c.lateralLisa && { lisa: ruaAo, moldura: '#cfcabd', cunhal: c.moldura, barrado: '#d8d3c7', portas: '#4b2f27', ogiva: false, faixas: ['#e2ddd1', c.parede, '#e2ddd1'] }) }, F * 2, H), -L / 2 - .03, 0, -Math.PI / 2);
+        por(pele({ ...c, terreo: c.lateral, letreiro: null, paredeCima: null, desce: null, ...(c.lateralLisa && { lisa: ruaAo, moldura: '#cfcabd', cunhal: c.moldura, barrado: '#d8d3c7', portas: '#4b2f27', ogiva: false, faixas: ['#e2ddd1', c.parede, '#e2ddd1'] }) }, F * 2, H), -L / 2 - .03, 0, -Math.PI / 2);
       }
       if (c.lateralDireita) { // a outra esquina: da frente para os fundos
-        por(pele({ ...c, terreo: c.lateralDireita, letreiro: null }, F * 2, H), L / 2 + .03, 0, Math.PI / 2);
+        por(pele({ ...c, terreo: c.lateralDireita, letreiro: null, desce: null }, F * 2, H), L / 2 + .03, 0, Math.PI / 2);
+      }
+      if (naRua) { // o degrau de cada porta, na calçada
+        const n = c.terreo.length, passo = (L - .8) / n, w = Math.min(1.35, passo * .64);
+        for (let i = 0; i < n; i++) if ('PAOG'.includes(c.terreo[i])) { const q = .4 + passo * (i + .5), h = .1 + .5; caixa(w + .3, h, .32, '#a39c8f', q - L / 2, c.desce(q) + .1 - h / 2, F + .14); }
       }
       if (c.toldo) caixa(L * .94, .07, 1.2, c.toldo, 0, 3.08, F + .55).rotation.x = .3;
       if (c.platibanda || c.mercado) { // platibanda escalonada e marquise do mercado
@@ -343,10 +355,11 @@ export function* casario(alt, soPlantas = false) {
         const n = c.terreo.length, passo = (L - .8) / n, w = Math.min(1.35, passo * .64) + .5;
         const ferro = textura(pintarSacada(w, c.sacada, c.estandartes), { transparent: true, alphaTest: .4, side: THREE.DoubleSide });
         for (let i = 0; i < n; i++) {
+          if (c.sacadaEm && !c.sacadaEm.includes(i)) continue;
           const px = -L / 2 + .4 + passo * (i + .5);
-          caixa(w + .08, .14, .6, '#8d877c', px, 4.02, F + .3);
-          peca(arte, new THREE.PlaneGeometry(w, 1), ferro, px, 4.58, F + .58);
-          for (const lado2 of [-1, 1]) caixa(.05, 1, .56, c.sacada, px + lado2 * w / 2, 4.58, F + .3);
+          caixa(w + .08, .14, .6, '#8d877c', px, 4.02 + S, F + .3);
+          peca(arte, new THREE.PlaneGeometry(w, 1), ferro, px, 4.58 + S, F + .58);
+          for (const lado2 of [-1, 1]) caixa(.05, 1, .56, c.sacada, px + lado2 * w / 2, 4.58 + S, F + .3);
         }
         if (c.lateral && !c.lateralLisa && c.andares === 2) { // as sacadas da lateral também
           const m = c.lateral.length, p2 = (F * 2 - .8) / m, w2 = Math.min(1.35, p2 * .64) + .5;

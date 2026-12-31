@@ -27,7 +27,7 @@ function copa() {
 }
 
 // prontas: malhas já montadas (o lugar delas fica reservado); livre(x, z): fora de rua, rio e das casas que saíram a pedido;
-// quintal(x, z): se ali pode haver quintal; perto(x, z): aquém do fundo embaçado. O que fica além vai para `longe` (fundo.js).
+// quintal(x, z): se ali pode haver quintal (2: mesmo longe das casas daqui); perto(x, z): aquém do fundo embaçado. O que fica além vai para `longe` (fundo.js).
 // Devolve { casas: [{ x, z, r }], quintais: [{ x, z, r }] }
 // Vai aos poucos: cada yield é um ponto onde dá para parar e desenhar um quadro (cidade.js)
 export function* miolo({ cena, casas, sup, centro, prontas, livre, quintal, perto, longe }) {
@@ -79,7 +79,7 @@ export function* miolo({ cena, casas, sup, centro, prontas, livre, quintal, pert
   for (let x = centro.x - RAIO; x < centro.x + RAIO; x += 5.2) for (let z = centro.z - RAIO; z < centro.z + RAIO; z += 5.2) {
     yield;
     const px = x + sorte() * 5, pz = z + sorte() * 5, q = 1.4 + sorte() * 1.9, k = sorte(), vai = sorte(), d = Math.hypot(px - centro.x, pz - centro.z);
-    if (d > RAIO || !quintal(px, pz) || (d > 80 && !postas.some(c => Math.hypot(c.x - px, c.z - pz) < 24))) continue;
+    if (d > RAIO || !quintal(px, pz) || (d > 80 && quintal(px, pz) !== 2 && !postas.some(c => Math.hypot(c.x - px, c.z - pz) < 24))) continue;
     let cabe = true; for (let a = 0; a < 6.28 && cabe; a += .785) cabe = [q * .55, q].every(e => { const X = px + Math.cos(a) * e, Z = pz + Math.sin(a) * e; return vago(X, Z) && livre(X, Z); });
     if (!cabe) continue; quintais.push({ x: px, z: pz, r: 4.5 + k * 3 }); if (vai < .72) arvores.push([px, pz, q, k]);
   }

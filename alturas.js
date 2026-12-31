@@ -5,8 +5,9 @@ import * as THREE from 'three';
 const CEL = .4;
 
 // limites: o contorno da praça; margem: quantos metros além dele; predios(): [[objeto, nome da batida], ...]
-export function alturas({ limites, margem, predios }) {
-  const xs = limites.map(p => p[0]), zs = limites.map(p => p[1]), X0 = Math.min(...xs) - margem, Z0 = Math.min(...zs) - margem, NX = Math.ceil((Math.max(...xs) + margem - X0) / CEL), NZ = Math.ceil((Math.max(...zs) + margem - Z0) / CEL);
+// alem: pontos mais longe que também entram no mapa
+export function alturas({ limites, margem, predios, alem = [] }) {
+  const xs = [...limites, ...alem].map(p => p[0]), zs = [...limites, ...alem].map(p => p[1]), X0 = Math.min(...xs) - margem, Z0 = Math.min(...zs) - margem, NX = Math.ceil((Math.max(...xs) + margem - X0) / CEL), NZ = Math.ceil((Math.max(...zs) + margem - Z0) / CEL);
   let topo = null, qual = null, nomes = [], feito = -1;
   const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), m4 = new THREE.Matrix4(), m1 = new THREE.Matrix4();
   function triangulo(n) {

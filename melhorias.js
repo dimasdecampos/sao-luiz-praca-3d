@@ -6,6 +6,7 @@ import { lembrar, caiu } from './carga.js';
 
 const LISTA = [
   ['bonecos', 'Bonecos novos', 'Com dedos, roupas e movimentos; desligado, volta o boneco simples'],
+  ['rosario', 'Rua do Rosário', 'A ladeira atrás da Matriz e a igreja lá do alto'],
   ['miolo', 'Casas de trás', 'As do miolo das quadras, que se veem do alto'],
   ['morros', 'Morros e mata', 'As casinhas e as árvores do fundo'],
   ['bichos', 'Bichos', 'Pombos, cachorros, a pipoqueira e o Saci'],
@@ -49,7 +50,7 @@ export const deixar = lista => { for (const nome of nomes) melhoria[nome].value 
 // só para a foto ultrarrealista: liga o que é de desenho, mesmo num aparelho que desligou para o jogo correr (o que precisa baixar ou montar fica como está).
 // Devolve quem põe tudo como era; nada disso é guardado
 export function tudoNaFoto() {
-  const tinha = nomes.filter(n => melhoria[n].value), montar = ['bonecos', 'miolo', 'morros', 'bichos', 'bonecoes'];
+  const tinha = nomes.filter(n => melhoria[n].value), montar = ['bonecos', 'rosario', 'miolo', 'morros', 'bichos', 'bonecoes'];
   if (tinha.length === nomes.length) return () => {};
   deixar(nomes.filter(n => melhoria[n].value || !montar.includes(n))); return () => deixar(tinha);
 }
@@ -67,7 +68,7 @@ const MARGEM = 4, CALMA = 6, SEM_MEDIDA = 10, PESO_MAX = 12; // PESO_MAX: um eng
 let pular = 0, sofrendo = 0, calmo = 0, voltando = -1, saiu = null; // voltando: a etapa em teste; saiu: [etapa, ms de antes], para saber quanto ela pesava
 const recusadas = guardado?.recusadas || {}; // { etapa: quando }: tentou voltar e não coube; só tenta de novo daí a uma semana
 const ligadas = e => ETAPAS[e][1].filter(n => melhoria[n].value), apagadas = (e, pode) => ETAPAS[e][1].filter(n => !melhoria[n].value && pode(n));
-const salvar = pode => { guardado = { fora: nomes.filter(n => !melhoria[n].value && pode(n)), recusadas, quando: Date.now() }; lembrar(AUTO, guardado); }; // o que só a internet impediu não conta: na próxima visita ela pode estar boa
+const salvar = pode => { guardado = { fora: nomes.filter(n => n !== 'rosario' && !melhoria[n].value && pode(n)), recusadas, quando: Date.now() }; lembrar(AUTO, guardado); }; // o que só a internet impediu não conta: na próxima visita ela pode estar boa
 const trocar = (lista, v, pode) => { for (const n of lista) melhoria[n].value = v; mudou(); salvar(pode); pular = 1; sofrendo = calmo = 0; }; // a placa engasga ao trocar: a medida seguinte não vale
 // media: ms por quadro dos últimos 45 quadros; nitidez: a de agora; minima: não tem mais o que descer; pode(nome): se dá para ligar agora (os bonecos dependem da internet);
 // ocupado: ainda montando. Devolve true se cuidou, e aí a nitidez não muda

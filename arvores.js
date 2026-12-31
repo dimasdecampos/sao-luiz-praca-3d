@@ -30,6 +30,7 @@ const JEITOS = {
   amarelo: { tronco: .46, fino: .6, raminhos: 7, ramos: 13, moita: .3, achata: .9, folhas: 11, tam: .6, flor: true, claro: 1.2, folhagem: { quantas: 12, tam: .75, cores: ['#7a9c40', '#8aab4a', '#698b38'] }, cores: ['#ffc800', '#ffd600', '#f9b800', '#ffe01a'] },
   // foto do usuário, 28/12/2026: um de cada lado do busto; flores em bolas na ponta dos raminhos, copa que afina para cima.
   branco: { tronco: .3, fino: .85, raminhos: 9, ramos: 17, moita: .3, achata: .8, folhas: 56, tam: .6, flor: true, bola: .24, claro: 1.22, afina: .34, folhagem: { quantas: 17, tam: .8, cores: ['#6f9a45', '#7fa84f', '#5f8a3a'] }, cores: ['#fffaea', '#fff3da', '#fbeed2', '#fffdf6'] },
+  cobre: { tronco: .34, ramos: 12, moita: .4, achata: .8, folhas: 22, tam: .95, cores: ['#bd7a37', '#cc8f45', '#94904a', '#aa6c34'] }, // florada alaranjada, no Largo do Rosário (drone de 2024)
   redonda: { tronco: .34, ramos: 8, moita: .52, achata: .95, folhas: 19, tam: .7, cores: ['#6fae3a', '#80c046', '#5d9a30', '#92cc55'] },
 };
 

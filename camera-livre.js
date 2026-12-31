@@ -19,7 +19,7 @@ const GUARDADOS = 'jogo3d-angulos', MAX = 20; // os ângulos ficam só neste apa
 // miniatura(): promessa da foto pequena do próximo quadro, para a fila de cenas
 // manter: ao sair, a lente escolhida continua, para andar pela praça com ela (no roteiro dos filmes, não)
 // lugares: [[rótulo, levar()]]: põe o boneco lá e devolve (ou promete) o rumo dele; semMarcas(sim): esconde os anéis do chão enquanto grava
-export function cameraLivre(area, { camera, controles, foto, miniatura, centro, chao, boneco, telao, mudou, lugares, semMarcas, manter = true }) {
+export function cameraLivre(area, { camera, controles, foto, miniatura, centro, chao, boneco, telao, mudou, lugares, semMarcas, alcance = () => 0, manter = true }) {
   const novo = (tag, classe, pai, texto = '') => { const el = document.createElement(tag); el.className = classe; el.textContent = texto; if (tag === 'button') el.type = 'button'; pai.append(el); return el; };
   const abrir = rotular(novo('button', 'chip abre-camera', area.querySelector('.vista-topo')), 'camera', 'Câmera'); abrir.title = 'Câmera livre'; abrir.setAttribute('aria-label', 'Câmera livre'); abrir.setAttribute('aria-pressed', false);
   const barra = novo('div', 'camera-barra folha', area.querySelector('.base')); barra.hidden = true; barra.setAttribute('role', 'toolbar'); barra.setAttribute('aria-label', 'Câmera livre');
@@ -62,7 +62,7 @@ export function cameraLivre(area, { camera, controles, foto, miniatura, centro, 
     DICA = sim ? OLHANDO : GIRANDO; bOlhar.setAttribute('aria-pressed', sim);
   }
   // depois de ir para um ângulo: perto do chão, ou onde a mira não pode ficar, a câmera fica solta
-  const conforme = () => { const a = controles.target; olhar(altura() < BAIXA || Math.hypot(a.x - centro.x, a.z - centro.z) > LONGE || a.y < chao(a.x, a.z) + .3 || a.y > chao(a.x, a.z) + TETO); };
+  const conforme = () => { const a = controles.target; olhar(altura() < BAIXA || Math.hypot(a.x - centro.x, a.z - centro.z) > LONGE + alcance() || a.y < chao(a.x, a.z) + .3 || a.y > chao(a.x, a.z) + TETO); };
   const botao = (rotulo, nome, qual) => {
     const b = rotular(novo('button', 'chip', setas), rotulo); b.title = nome; b.setAttribute('aria-label', nome);
     const larga = () => segurando.delete(qual);
@@ -315,12 +315,12 @@ export function cameraLivre(area, { camera, controles, foto, miniatura, centro, 
       const perto = tem('mais') - tem('menos'); if (perto) zoom(Math.exp(-perto * dt * 1.4)); // segurando + ou −: o zoom anda sem parar
       if (foco) { alvo.lerp(foco, 1 - Math.exp(-dt * 5)); if (alvo.distanceTo(foco) < .01) foco = null; } // só o olhar vira: a câmera fica onde está
       if (olhando) { // só a câmera tem limites: o piso, o alto e a volta da praça
-        const p = camera.position; anda.copy(p); const dx = p.x - centro.x, dz = p.z - centro.z, r = Math.hypot(dx, dz); if (r > FORA) { p.x = centro.x + dx / r * FORA; p.z = centro.z + dz / r * FORA; }
+        const p = camera.position; anda.copy(p); const dx = p.x - centro.x, dz = p.z - centro.z, r = Math.hypot(dx, dz); const ate = FORA + alcance(); if (r > ate) { p.x = centro.x + dx / r * ate; p.z = centro.z + dz / r * ate; }
         const y = chao(p.x, p.z); p.y = THREE.MathUtils.clamp(p.y, y + .42, y + CEU); alvo.add(anda.subVectors(p, anda)); return;
       }
       // o ponto de mira não sai da praça nem entra no chão; a câmera vai junto, para a cena não girar sozinha
       anda.copy(alvo);
-      const dx = alvo.x - centro.x, dz = alvo.z - centro.z, r = Math.hypot(dx, dz); if (r > LONGE) { alvo.x = centro.x + dx / r * LONGE; alvo.z = centro.z + dz / r * LONGE; }
+      const dx = alvo.x - centro.x, dz = alvo.z - centro.z, r = Math.hypot(dx, dz); const ate = LONGE + alcance(); if (r > ate) { alvo.x = centro.x + dx / r * ate; alvo.z = centro.z + dz / r * ate; }
       const y = chao(alvo.x, alvo.z), noChao = alto < 0 && alvo.y < y + .3, desceu = camera.position.y; alvo.y = THREE.MathUtils.clamp(alvo.y, y + .3, y + TETO);
       if (!foco) camera.position.add(anda.subVectors(alvo, anda));
       if (noChao) camera.position.y = Math.min(camera.position.y, Math.max(desceu, chao(camera.position.x, camera.position.z) + .42)); // a mira encostou no piso: a câmera continua descendo

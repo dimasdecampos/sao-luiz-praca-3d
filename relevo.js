@@ -60,7 +60,7 @@ function oficina(L = 0, H = 0) {
   // comRelevo: quantos pontos são da versão com relevo; os outros são da lisa, para quem desligar (melhorias.js)
   const pronta = comRelevo => {
     const g = new THREE.BufferGeometry(), total = pos.length / 3; for (const [nome, l, n] of [['position', pos, 3], ['normal', nor, 3], ['uv', uv, 2], ['color', cor, 3], ['fundo', fundo, 4]]) if (l.length) g.setAttribute(nome, new THREE.Float32BufferAttribute(l, n));
-    aoMudar(() => (melhoria.relevo.value ? g.setDrawRange(0, comRelevo) : g.setDrawRange(comRelevo, total - comRelevo))); return g;
+    g.userData.comRelevo = comRelevo; aoMudar(() => (melhoria.relevo.value ? g.setDrawRange(0, comRelevo) : g.setDrawRange(comRelevo, total - comRelevo))); return g;
   };
   return { lateral, chapa, moldura, beiras, noVao, bloco, pronta, tinta: c => tom.set(c), pontos: () => pos.length / 3 };
 }
@@ -97,6 +97,34 @@ const comSombra = sh => {
 // a fachada pronta, com o pé em y = 0 e a parede em z = 0
 export function fachadaEmRelevo(material, L, H, notas) {
   material.onBeforeCompile = comSombra; const malha = new THREE.Mesh(geometria(L, H, notas), material); malha.userData.soRecebe = true; return malha;
+}
+
+// Junta as fachadas de cada fileira (mesmo plano, mesma direção) num desenho só, com as pinturas lado a lado numa folha: a rua inteira de casas custa o que custava uma.
+// Troca as malhas do grupo pelas juntadas. A altura de cada casa (scale.y) entra nas medidas; por isso serve às ruas, onde ela é quase 1
+export function juntarFachadas(grupo, larguraMax = 2048) {
+  grupo.updateMatrixWorld(true); const planos = new Map(), eixo = [0, 1, 2].map(() => new THREE.Vector3()), v = new THREE.Vector3(), MARGEM = 4;
+  grupo.traverse(o => { if (!o.geometry?.userData.comRelevo) return; o.matrixWorld.extractBasis(...eixo); const n = eixo[2].normalize(), d = v.setFromMatrixPosition(o.matrixWorld).dot(n), k = [n.x, n.z, d].map(q => q.toFixed(1)).join(' '); if (!planos.has(k)) planos.set(k, []); planos.get(k).push(o); });
+  for (const lista of planos.values()) {
+    if (lista.length < 2) continue;
+    let x = 0, y = 0, linha = 0, larga = 0; const lugar = lista.map(o => { const c = o.material.map.image, w = c.width + MARGEM * 2, h = c.height + MARGEM * 2; if (x && x + w > larguraMax) { x = 0; y += linha; linha = 0; } const l = { c, x: x + MARGEM, y: y + MARGEM }; x += w; linha = Math.max(linha, h); larga = Math.max(larga, x); return l; });
+    const folha = document.createElement('canvas'), alta = y + linha; folha.width = larga; folha.height = alta; const g = folha.getContext('2d');
+    for (const { c, x, y } of lugar) { g.drawImage(c, x - MARGEM, y - MARGEM, c.width + MARGEM * 2, c.height + MARGEM * 2); g.clearRect(x, y, c.width, c.height); g.drawImage(c, x, y); } // a beirada repetida em volta: de longe uma pintura não vaza na outra
+    const mapa = new THREE.CanvasTexture(folha); mapa.colorSpace = THREE.SRGBColorSpace; mapa.anisotropy = 8;
+    const material = new THREE.MeshLambertMaterial({ map: mapa }); material.defines = { ...lista[0].material.defines }; material.onBeforeCompile = comSombra;
+    const base = new THREE.Object3D(); lista[0].matrixWorld.decompose(base.position, base.quaternion, base.scale); base.scale.set(1, 1, 1); base.updateMatrixWorld(true); const volta = base.matrixWorld.clone().invert(), m = new THREE.Matrix4();
+    const pos = [], nor = [], uv = [], fundo = [], por = (o, l, de, ate) => {
+      const q = o.geometry.attributes, alto = v.setFromMatrixColumn(o.matrixWorld, 1).length(); m.multiplyMatrices(volta, o.matrixWorld);
+      for (let i = de; i < ate; i++) {
+        v.fromBufferAttribute(q.position, i).applyMatrix4(m); pos.push(v.x, v.y, v.z); nor.push(q.normal.getX(i), q.normal.getY(i), q.normal.getZ(i));
+        uv.push((l.x + Math.min(1, Math.max(0, q.uv.getX(i))) * l.c.width) / larga, 1 - (l.y + (1 - Math.min(1, Math.max(0, q.uv.getY(i)))) * l.c.height) / alta); fundo.push(q.fundo.getX(i), q.fundo.getY(i) * alto, q.fundo.getZ(i), q.fundo.getW(i));
+      }
+    };
+    lista.forEach((o, i) => por(o, lugar[i], 0, o.geometry.userData.comRelevo)); const comRelevo = pos.length / 3; lista.forEach((o, i) => por(o, lugar[i], o.geometry.userData.comRelevo, o.geometry.attributes.position.count)); const total = pos.length / 3;
+    const geo = new THREE.BufferGeometry(); for (const [nome, l, n] of [['position', pos, 3], ['normal', nor, 3], ['uv', uv, 2], ['fundo', fundo, 4]]) geo.setAttribute(nome, new THREE.Float32BufferAttribute(l, n));
+    let longe = false; const escolher = () => (melhoria.relevo.value && !longe ? geo.setDrawRange(0, comRelevo) : geo.setDrawRange(comRelevo, total - comRelevo)); aoMudar(escolher); // de longe basta a lisa
+    for (const o of lista) o.removeFromParent(); const malha = new THREE.Mesh(geo, material); malha.position.copy(base.position); malha.quaternion.copy(base.quaternion); malha.userData.soRecebe = true; malha.userData.afastar = sim => { if (sim !== longe) { longe = sim; escolher(); } }; grupo.add(malha);
+  }
+  return grupo;
 }
 
 // Paredes de uma cor só, para prédios sem pintura (a Matriz, modelos.js). Tudo num plano: x para a direita de quem olha de fora, y para cima, z = 0 na parede.

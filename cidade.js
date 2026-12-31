@@ -37,6 +37,9 @@ import { pipoca } from './pipoca.js';
 import { brinquedos, dentro as noContorno } from './brinquedos.js';
 import { argolas } from './argolas.js';
 import { caca } from './saci.js';
+import { morroDoRosario, doLargo, noLargo, em, cobre, daLadeira, noCarvalho } from './ladeira-relevo.js';
+import { ladeira, andarNoRosario, reservadoNoRosario, luzesDoRosario, naIgrejaDoRosario, AREAS_DO_ROSARIO } from './ladeira.js';
+import { igrejaDoRosario } from './rosario.js';
 import { cameraLivre } from './camera-livre.js';
 import { gestos, GESTO } from './gestos.js';
 import { fazemSombra, sombrasDeGente } from './sombras.js';
@@ -129,11 +132,14 @@ export async function criarCidade(area, avancar = async () => {}) {
     const topo = PLANO + 3.5 + Math.tan((ta + (tb - ta) * u) * Math.PI / 180) * CRISTA, pe = Math.min(h, PLANO - 3), sobe = suave(98, CRISTA + 12, d) * (1 - .45 * suave(CRISTA + 8, CRISTA + 130, d));
     return h + (pe + (topo - pe) * sobe - h) * k * suave(90, 118, d);
   }
-  const alt = (x, z) => { const h = comRio(x, z, morroDasTorres(x, z, morroDaFoto(x, z, semSerra(x, z, base(x, z) * ALTO)))), t = Math.min(1, Math.max(0, (Math.hypot(x - CENTRO.x, z - CENTRO.z) - 15) / 21)); return PLANO + (h - PLANO) * t * t * (3 - 2 * t); };
+  const altSemRua = (x, z) => { const h = comRio(x, z, morroDasTorres(x, z, morroDaFoto(x, z, semSerra(x, z, base(x, z) * ALTO)))), t = Math.min(1, Math.max(0, (Math.hypot(x - CENTRO.x, z - CENTRO.z) - 15) / 21)); return PLANO + (h - PLANO) * t * t * (3 - 2 * t); };
   function comRio(x, z, h) {
     if (Math.hypot(x - CENTRO.x, z - CENTRO.z) < 40) return h;
     const k = Math.min(1, Math.max(0, (aoRio(x, z) - 2) / 10)); return k >= 1 ? h : RIO + (h - RIO) * k * k * (3 - 2 * k);
   }
+  // a rua atrás da Matriz, que sobe até a Igreja do Rosário (ladeira.js): o morro dela, medido no Street View, e por onde se pisa
+  const morroR = morroDoRosario(altSemRua), alt = morroR.alt, noRosario = andarNoRosario(morroR);
+  const LADEIRA = { foi: false, obra: null }; // foi: já montada
   let s = 3; const sorte = () => (s = (s * 16807) % 2147483647) / 2147483647;
   const um = l => l[Math.floor(sorte() * l.length)];
 
@@ -161,16 +167,16 @@ export async function criarCidade(area, avancar = async () => {}) {
   const celularSombra = area.clientWidth < 700;
   sol.shadow.mapSize.setScalar(celularSombra ? 1536 : 2048); sol.shadow.bias = -.0004; sol.shadow.normalBias = .06; cena.add(sol, sol.target);
   // rumo: para onde está o sol. A caixa da sombra fica justa em volta da praça; vista do sol baixo, a praça é achatada, e a caixa também
-  const SOMBRA = 92, rumoSol = new THREE.Vector3(); let largo = null;
+  const SOMBRA = 92, rumoSol = new THREE.Vector3(), MEIOS = [[10, 5, 24], [134, -42, 40]]; let largo = null, meio = 0; // MEIOS: o meio da caixa da sombra na praça e na ladeira do Rosário, e a altura que ela cobre; meio: qual vale agora
   const sombraDeGente = sombrasDeGente(renderer, cena, rumoSol);
-  const refazerSombras = () => { largo?.copasInteiras(); renderer.shadowMap.needsUpdate = true; };
+  const refazerSombras = () => { largo?.copasInteiras(); LADEIRA.obra?.mata.inteiras(); renderer.shadowMap.needsUpdate = true; };
   const moverSol = rumo => {
     if (rumoSol.lengthSq() && rumoSol.angleTo(rumo) < .02) return; // pouco mais de um grau: uns cinco minutos
     apontar(rumo); refazerSombras();
   };
   const apontar = rumo => { // a luz e a caixa da sombra naquele rumo (a foto ultrarrealista aponta para o céu inteiro: ultra.js)
-    rumoSol.copy(rumo); sol.target.position.set(10, PLANO, 5); sol.position.copy(sol.target.position).addScaledVector(rumo, 300);
-    const alto = SOMBRA * rumo.y + 24 * Math.sqrt(1 - rumo.y * rumo.y); Object.assign(sol.shadow.camera, { left: -SOMBRA, right: SOMBRA, top: alto, bottom: -alto, near: 150, far: 450 }); sol.shadow.camera.updateProjectionMatrix();
+    rumoSol.copy(rumo); sol.target.position.set(MEIOS[meio][0], meio ? morroR.pe + 8 : PLANO, MEIOS[meio][1]); sol.position.copy(sol.target.position).addScaledVector(rumo, 300);
+    const alto = SOMBRA * rumo.y + MEIOS[meio][2] * Math.sqrt(1 - rumo.y * rumo.y); Object.assign(sol.shadow.camera, { left: -SOMBRA, right: SOMBRA, top: alto, bottom: -alto, near: 150, far: 450 }); sol.shadow.camera.updateProjectionMatrix();
   };
 
   // ---------- chão: o terreno de verdade pintado com pasto, matas, ruas e o rio ----------
@@ -197,6 +203,7 @@ export async function criarCidade(area, avancar = async () => {}) {
     let m = 1e9; for (const i of l) m = Math.min(m, aoLado(i, x, z)); return m;
   };
   const cidade = (x, z) => { // 1 na cidade, 0 no morro
+    if (noRosario.nivel(x, z) !== null) return 1;
     let m = atePasseio(x, z); if (!m) return 1;
     m = Math.min(m, 20); // de 20 m em diante dá na mesma
     for (const c of montadas) { const a = Math.abs(x - c.x) - c.r, b = Math.abs(z - c.z) - c.r; if (a < m && b < m) m = Math.min(m, Math.sqrt((x - c.x) ** 2 + (z - c.z) ** 2) - c.r); }
@@ -283,7 +290,7 @@ export async function criarCidade(area, avancar = async () => {}) {
   // os morros vão para a imagem embaçada do fundo (fundo.js); nítido, só o chão de perto
   const longe = [chaoCidade], novas = []; // novas: o que uma tarefa acabou de montar; fica escondido até a placa estar pronta
   const obra = alvo => ({ add(...l) { for (const o of l) { novas.push([o, o.visible]); o.visible = false; alvo.add(o); } } }), partir = m => { longe.push(m); obra(cena).add(m, soPerto(m, CENTRO)); };
-  const grupos = { miolo: new THREE.Group(), morros: new THREE.Group() }; cena.add(grupos.miolo, grupos.morros); // cada um com a sua chave em melhorias.js
+  const grupos = { miolo: new THREE.Group(), morros: new THREE.Group(), rosario: new THREE.Group() }; cena.add(grupos.miolo, grupos.morros, grupos.rosario); // cada um com a sua chave em melhorias.js
   cena.add(soPerto(chaoCidade, CENTRO));
   // a altura exata da malha do terreno (os mesmos triângulos), para o que fica rente ao chão não afundar nem flutuar
   const nos = new Map(); // as alturas já calculadas dos cantos da malha
@@ -350,7 +357,7 @@ export async function criarCidade(area, avancar = async () => {}) {
   // ---------- em segundo plano (TAREFAS, no fim) ----------
   let outras = []; const vizinhos = []; // vizinhos: as malhas delas
   function* vizinhas() {
-    outras = yield* entorno({ add(...l) { vizinhos.push(...l); obra(cena).add(...l); } }, sup, d.casas, ocupado, CENTRO, AREA, bloqueios);
+    outras = yield* entorno({ add(...l) { vizinhos.push(...l); obra(cena).add(...l); } }, sup, d.casas, ocupado, CENTRO, AREA, bloqueios, daLadeira);
     for (const o of [...solidos, fachada, ...novas.map(([o]) => o)]) if (o) o.userData.construcao = true; // o lugar delas fica reservado (miolo.js)
     for (const b of [...bloqueios, ...outras]) montadas.push({ x: b.x, z: b.z, r: Math.hypot(b.L, b.D) / 2 });
   }
@@ -363,9 +370,9 @@ export async function criarCidade(area, avancar = async () => {}) {
       const ruas = d.ruas.flatMap(r => r.p.slice(1).map(([bx, bz], i) => ({ ax: r.p[i][0], az: r.p[i][1], dx: bx - r.p[i][0], dz: bz - r.p[i][1], meia: r.w / 2 }))).filter(q => Math.hypot(q.ax, q.az) < 260);
       const cruza = (x, z, q) => { const a = CENTRO.x - x, b = CENTRO.z - z, den = a * q.dz - b * q.dx; if (Math.abs(den) < 1e-9) return false; const ex = q.ax - x, ez = q.az - z, t = (ex * q.dz - ez * q.dx) / den, k = (ex * b - ez * a) / den; return t > 0 && t < 1 && k >= 0 && k <= 1; };
       const lembrar = f => { const m = new Map(); return (x, z) => { const i = Math.round(x * 2), k = Math.round(z * 2), c = i * 4096 + k; let r = m.get(c); if (r === undefined) m.set(c, r = f(i / 2, k / 2)); return r; }; };
-      const livre = lembrar((x, z) => aoRio(x, z) > 5 && !naPlanta(AREA.flat(), x, z) && ruas.every(q => aTrecho(q, x, z) > .9) && !trechosRio.some(q => cruza(x, z, q)) && !bairro.some(c => Math.hypot(x - c.x, z - c.z) < 6) && !ocupado(x, z) && !TIRADAS.some(([a, b]) => Math.hypot(x - a, z - b) < 7));
-      const prontas = cena.children.filter(o => o.userData.construcao);
-      const cheio = yield* miolo({ cena: obra(grupos.miolo), casas: d.casas, sup, centro: CENTRO, prontas, livre, longe, perto: (x, z) => Math.hypot(x - CENTRO.x, z - CENTRO.z) < RAIO_FUNDO, quintal: (x, z) => sup(x, z) < PLANO + 9 });
+      const livre = lembrar((x, z) => !(LADEIRA.foi && reservadoNoRosario(x, z)) && aoRio(x, z) > 5 && !naPlanta(AREA.flat(), x, z) && ruas.every(q => aTrecho(q, x, z) > .9) && !trechosRio.some(q => cruza(x, z, q)) && !bairro.some(c => Math.hypot(x - c.x, z - c.z) < 6) && !ocupado(x, z) && !TIRADAS.some(([a, b]) => Math.hypot(x - a, z - b) < 7));
+      const prontas = [...cena.children.filter(o => o.userData.construcao), ...(LADEIRA.obra?.solidos || [])];
+      const cheio = yield* miolo({ cena: obra(grupos.miolo), casas: d.casas, sup, centro: CENTRO, prontas, livre, longe, perto: (x, z) => Math.hypot(x - CENTRO.x, z - CENTRO.z) < RAIO_FUNDO || (LADEIRA.foi && cobre(x, z) > .5) /* em cima da folha da ladeira, nítido */, quintal: (x, z) => (LADEIRA.foi && noRosario.nivel(x, z) !== null ? 2 : sup(x, z) < PLANO + 9) });
       for (const c of cheio.casas) montadas.push({ x: c.x, z: c.z, r: c.r }); quintais.push(...cheio.quintais);
     }
   }
@@ -455,7 +462,7 @@ export async function criarCidade(area, avancar = async () => {}) {
   // ---------- o passeio: abre direto na praça; o personagem (sorteado na primeira vez, depois o salvo) se muda pelo botão 🧑 (painel.js) ----------
   aoMudar(() => { sol.castShadow = !!melhoria.sombras.value; refazerSombras(); });
   // cada pessoa na praça aparece só como o boneco do passeio (sala.js)
-  const piso = (x, z) => subir.altura(x, z) ?? largo.altura(x, z);
+  const piso = (x, z) => subir.altura(x, z) ?? (LADEIRA.foi && melhoria.rosario.value ? noRosario.altura(x, z) : null) ?? largo.altura(x, z);
   const aLuz = () => largo.rebater((x, z) => { const y = piso(x, z); return Number.isFinite(y) ? y : largo.altura(x, z); }); // a luz que o chão devolve às paredes (noite.js)
   // o cinema no coreto Elpídio dos Santos: projetor no meio e telão ao fundo, virado para a escada
   const CORETO = piso(elpidio.x, elpidio.y); // a altura do piso do coreto
@@ -474,23 +481,25 @@ export async function criarCidade(area, avancar = async () => {}) {
   const lanternas = Array.from({ length: 8 }, (_, k) => noCanto(k, RC * .91 + FORA)), igr = subir.igreja;
   const vida = lugares(largo, CENTRO, EIXO, FRENTE_IGREJA), { carrinho } = vida; // pombos, cachorro e pipoqueira (bichos.js)
   const daVida = [[carrinho, .85], [vida.cachorro, .55]].filter(([p]) => p).map(([p, r]) => ({ x: p.x, z: p.z, r }));
-  const voo = brinquedos(area, casca, { vagas: vida, livre: passa, cabe: (x, z) => !largo.barra(x, z) && largo.obstaculos.every(o => { const dx = x - o.x, dz = z - o.z, r = Math.max(.12, o.r - .2); return dx * dx + dz * dz > r * r; }) /* o carrinho é mais estreito que uma pessoa */, derrubar, fechado: (x, z) => (PORTA[0] - x) * FRENTE_IGREJA.dentro[0] + (PORTA[1] - z) * FRENTE_IGREJA.dentro[1] > 1 /* da porta da Matriz para dentro */, naPraca: largo.naPraca, centro: CENTRO, limites: AREA, altura: (x, z) => piso(x, z), coreto: { x: elpidio.x, z: elpidio.y, raio: elpidio.raio, piso: CORETO, eixo: EIXO }, terreno: sup, predios: () => [...solidos.map(o => [o, 'no casarão']), [fachada, 'na igreja'], ...vizinhos.map(o => [o, 'na casa'])], coisas: () => ({ ...largo, telao: largo.obstaculos.includes(cine.obstaculos[1]) ? cine.obstaculos.slice(1) : [] }), olhos: () => OLHOS, eu: () => eu, teclas: { has: q => teclas.has(q) }, ligado: () => true,
+  const ESPINHA = [[CENTRO.x, CENTRO.z], em(-6, 0), em(60, 0), em(105, 0), noLargo(26, 0)]; // o corredor do aviãozinho, da praça à igreja do Rosário
+  const voo = brinquedos(area, casca, { vagas: vida, livre: passa, cabe: (x, z) => !largo.barra(x, z) && largo.obstaculos.every(o => { const dx = x - o.x, dz = z - o.z, r = Math.max(.12, o.r - .2); return dx * dx + dz * dz > r * r; }) /* o carrinho é mais estreito que uma pessoa */, derrubar, fechado: (x, z) => (PORTA[0] - x) * FRENTE_IGREJA.dentro[0] + (PORTA[1] - z) * FRENTE_IGREJA.dentro[1] > 1 /* da porta da Matriz para dentro */, espinha: ESPINHA, alem: () => LADEIRA.foi && !!melhoria.rosario.value, naPraca: largo.naPraca, centro: CENTRO, limites: AREA, altura: (x, z) => piso(x, z), coreto: { x: elpidio.x, z: elpidio.y, raio: elpidio.raio, piso: CORETO, eixo: EIXO }, terreno: (x, z) => (LADEIRA.foi && cobre(x, z) > .5 ? noRosario.nivel(x, z) ?? morroR.fino(x, z) : sup(x, z)), predios: () => [...solidos.map(o => [o, o === LADEIRA.igreja ? 'na igreja do Rosário' : 'no casarão']), [fachada, 'na igreja'], ...vizinhos.map(o => [o, 'na casa'])], coisas: () => ({ ...largo, telao: largo.obstaculos.includes(cine.obstaculos[1]) ? cine.obstaculos.slice(1) : [] }), olhos: () => OLHOS, eu: () => eu, teclas: { has: q => teclas.has(q) }, ligado: () => true,
     aproximar: d => { const era = camera.position.distanceTo(controles.target); abertura = null; desvio.set(0, 0, 0); passo.subVectors(camera.position, controles.target).setLength(d); camera.position.copy(controles.target).add(passo); return era; } });
   const corrida = argolas(cena, casca, { voo, centro: CENTRO, limites: AREA, chao: CORETO });
   largo.obstaculos.push(...voo.obstaculos, ...daVida);
   await avancar(.75, 'Acendendo os lampiões…');
+  const luzesR = luzesDoRosario(noRosario, morroR.pe);
   const ceu = noite({
-    cena, area, renderer, ceu: { hemisferio, sol }, moverSol, filme: FILME, chao: sup,
-    minimo: (x, z) => .2 * (1 - rampa(4, 24, atePasseio(x, z))), // onde se anda nunca fica um breu: a luz espalhada de todos os lampiões e das casas
-    lampioes: [...(carrinho ? [{ x: carrinho.x, z: carrinho.z, r: 5, f: .7 }] : []), ...largo.postes.map(([x, , z]) => ({ x, z, r: 7.5, f: .62 })), ...largo.altos.map(([x, , z]) => ({ x, z, r: 12, f: .6 })), { ...largo.monumento, r: 6, f: .5 }, { x: elpidio.x, z: elpidio.y, r: 7.5, f: 1 }, ...lanternas.map(l => ({ ...l, r: 6, f: .6 })), // o coreto: a luz do forro e as oito lanternas
+    cena, area, renderer, ceu: { hemisferio, sol }, moverSol, filme: FILME, chao: (x, z) => noRosario.nivel(x, z) ?? sup(x, z),
+    minimo: (x, z) => x > 88 && cobre(x, z) ? .13 * cobre(x, z) ** 2 : .2 * (1 - rampa(4, 24, atePasseio(x, z))), // onde se anda nunca fica um breu: a luz espalhada de todos os lampiões e das casas
+    lampioes: [...luzesR.lampioes, ...(carrinho ? [{ x: carrinho.x, z: carrinho.z, r: 5, f: .7 }] : []), ...largo.postes.map(([x, , z]) => ({ x, z, r: 7.5, f: .62 })), ...largo.altos.map(([x, , z]) => ({ x, z, r: 12, f: .6 })), { ...largo.monumento, r: 6, f: .5 }, { x: elpidio.x, z: elpidio.y, r: 7.5, f: 1 }, ...lanternas.map(l => ({ ...l, r: 6, f: .6 })), // o coreto: a luz do forro e as oito lanternas
       ...[-9, -3, 3, 9].flatMap(l => [2, 8].map(k => { const [x, z] = igr.fora(igr.F + k, l); return { x, z, r: 9, f: .5 }; })), // a escadaria da Matriz
       ...casaroes.plantas.map(p => ({ x: p.x + p.fx * (p.D / 2 + 2), z: p.z + p.fz * (p.D / 2 + 2), r: Math.max(8, p.L * .7), f: .5 })),
       ...[...Array(5)].map((_, k) => { const [x, z] = igr.fora(igr.F + 14, k * 7 - 14); return { x, z, r: 11, f: .45 }; })], // o largo na frente da escadaria // a luz da rua na frente das casas
-    pontos: [...(carrinho ? [{ x: carrinho.x, y: piso(carrinho.x, carrinho.z) + 1.75, z: carrinho.z, tam: 1.7 }] : []), ...largo.postes.flatMap(([x, y, z, g]) => [-LANTERNA.lado, LANTERNA.lado].map(k => ({ x: x + Math.cos(g) * k, y: y + LANTERNA.y, z: z - Math.sin(g) * k, tam: 2.2 }))),
+    pontos: [...luzesR.pontos, ...(carrinho ? [{ x: carrinho.x, y: piso(carrinho.x, carrinho.z) + 1.75, z: carrinho.z, tam: 1.7 }] : []), ...largo.postes.flatMap(([x, y, z, g]) => [-LANTERNA.lado, LANTERNA.lado].map(k => ({ x: x + Math.cos(g) * k, y: y + LANTERNA.y, z: z - Math.sin(g) * k, tam: 2.2 }))),
       ...largo.altos.flatMap(([x, y, z, g]) => [-.6, .6].map(k => ({ x: x + Math.cos(g) * k, y: y + 6.6, z: z - Math.sin(g) * k, tam: 3 }))),
       ...lanternas.map(l => ({ ...l, y: CORETO + 3.24, tam: 3 })), { x: elpidio.x, y: CORETO + 3.8, z: elpidio.y, tam: 3 }],
     // a luz só sobe até o alto na fachada e nas torres; na nave ela para no meio da parede, e o telhado fica no escuro
-    igreja: { alto: (x, z) => { const [k, lz] = igr.local(x, z), T = 4.1 / 19 * igr.W + 1.4; return subir.alturaIgreja + (k > igr.F - .8 || k > igr.F - T && Math.abs(lz) > igr.W / 2 - T ? 14 : 3); }, dentro: (x, z) => { const [k, lz] = igr.local(x, z); return k > -igr.F - 1 && k < igr.F + 3 && Math.abs(lz) < igr.W / 2 + 1.5; } },
+    igreja: { alto: (x, z) => { if (naIgrejaDoRosario(x, z)) return morroR.pe + (doLargo(x, z)[0] < 4.5 ? 27 : 19); const [k, lz] = igr.local(x, z), T = 4.1 / 19 * igr.W + 1.4; return subir.alturaIgreja + (k > igr.F - .8 || k > igr.F - T && Math.abs(lz) > igr.W / 2 - T ? 14 : 3); }, dentro: (x, z) => { if (naIgrejaDoRosario(x, z)) return .4; const [k, lz] = igr.local(x, z); return k > -igr.F - 1 && k < igr.F + 3 && Math.abs(lz) < igr.W / 2 + 1.5; } },
     natal: (por, cores, branco) => {
       const v3 = new THREE.Vector3(), F = matriz.comp / 2 + .45; fachada.updateMatrixWorld(true);
       // os seis mastros vermelhos, onde chegam os cordões da Matriz: na rua, encostados na guia da praça; cada um desvia do que já está ali
@@ -554,11 +563,16 @@ export async function criarCidade(area, avancar = async () => {}) {
     livre: () => !eu.sentado && !eu.voando && !voo.dentro && !cine.vendo && !editando,
     entrou() { teclas.clear(); roda.fechar(); if (livreCam.solta) livreCam.soltar(false); abertura = null; const d = camera.position.distanceTo(controles.target); if (d < 10) camera.position.sub(controles.target).setLength(10).add(controles.target); }, saiu() {} });
   // ---------- o que se monta com a praça já aberta, na ordem; chave: só se a melhoria estiver ligada; suja: muda o que se pinta no chão ----------
+  function* aLadeira() { // do pé para o alto: o chão e as casas, e depois a igreja
+    const onde = obra(grupos.rosario), feita = yield* ladeira({ onde, morro: morroR, passeio: noRosario, aniso: renderer.capabilities.getMaxAnisotropy(), celular, sol, rumoSol }), igreja_ = yield* igrejaDoRosario(morroR.pe); onde.add(igreja_);
+    clicaveis.push(...feita.alvos, igreja_); solidos.push(...feita.solidos, igreja_); largo.obstaculos.push(...feita.obstaculos); LADEIRA.obra = feita; LADEIRA.igreja = igreja_; for (const c of feita.plantas) montadas.push({ x: c.x, z: c.z, r: Math.hypot(c.L, c.D) / 2 });
+  }
+  const rosarioPronto = new Promise(ok => { LADEIRA.pronta = () => { if (LADEIRA.foi || !LADEIRA.obra) return; LADEIRA.foi = true; for (const p of AREAS_DO_ROSARIO) ampliar(p); ok(); }; });
   const chaoPintado = { nome: 'chão', faz: () => chaoCidade.userData.pintar() };
   const TAREFAS = [
     ...(devagar ? [{ nome: 'chão de longe', faz: () => chaoCidade.userData.pintar(512) }, { nome: 'casarões', ate: 110, faz: osCasaroes }] : []), // ate: até onde a névoa recua quando fica pronta
     { nome: 'brinquedos', *faz() { const antes = new Set(cena.children); voo.montar(cena); for (const o of cena.children) if (!antes.has(o)) { novas.push([o, o.visible]); o.visible = false; } } }, // sem chave: aparecem em qualquer aparelho, e logo
-    { nome: 'casas vizinhas', suja: true, ate: 520, faz: vizinhas }, { nome: 'rio', faz: oRio },
+    { nome: 'casas vizinhas', suja: true, ate: 520, faz: vizinhas }, { nome: 'ladeira do Rosário', chave: 'rosario', faz: aLadeira, depois: () => LADEIRA.pronta() }, { nome: 'rio', faz: oRio },
     { nome: 'luz do chão', *faz() { largo.escurecer(outras.map(r => ({ p: planta(r.x, r.z, r.ux, r.uz, r.L, r.D), vai: 1.2, f: .5 }))); yield; yield* aLuz(); } },
     { nome: 'bonecões', chave: 'bonecoes', *faz() { for (const o of osBonecoes()) novas.push([o, null]); } },
     { nome: 'bichos', chave: 'bichos', *faz() { for (const o of osBichos()) novas.push([o, null]); } }, // null: eles mesmos cuidam de aparecer
@@ -581,7 +595,7 @@ export async function criarCidade(area, avancar = async () => {}) {
         for (const [o, v] of novas.splice(0)) { if (!FILME) { await renderer.compileAsync(o, camera, cena).catch(() => {}); await respirar(); } if (v !== null) o.visible = v; }
       } catch (e) { t.meio = null; console.error(t.nome, e); novas.length = 0; } // uma parte que falhe não derruba a praça
       if (t.ate) veu.quer = Math.max(veu.quer, t.ate);
-      if (t.suja) feitas.delete(chaoPintado); if (t.chave === 'bichos') mostrarBichos(); if (t.chave === 'bonecoes') mostrarBonecoes(); morros.juntar(); ceu.refazer(); refazerSombras();
+      t.depois?.(); if (t.suja) feitas.delete(chaoPintado); if (t.chave === 'bichos') mostrarBichos(); if (t.chave === 'bonecoes') mostrarBonecoes(); morros.juntar(); ceu.refazer(); refazerSombras();
     }
     for (const [n, ms] of Object.entries(gastou)) if (!FILME) anotarPeso('montar', n, ms);
     trabalhando = false;
@@ -752,6 +766,10 @@ export async function criarCidade(area, avancar = async () => {}) {
     { nome: 'Matriz', detalhe: 'Na porta da igreja', foto: 'matriz', por: () => pular(PORTA, paraAltar) },
     { nome: 'Dentro da Matriz', detalhe: 'A nave e o altar', foto: 'altar', por: async () => { if (!dentro) await (baixando || baixar()); if (dentro) return pular(ig.fora(ig.F - 12, 0), paraAltar); } },
   ];
+  { // a ladeira e a igreja são montadas depois de abrir: quem chega antes espera um instante
+    const la = (nome, detalhe, foto, onde_, para) => paradas.splice(-2, 0, { nome, detalhe, foto, por: async () => { if (!LADEIRA.foi) { if (!melhoria.rosario.value) return; await avisar(.6, 'Calçando a ladeira…'); await rosarioPronto; aviso.hidden = true; } return pular(onde_, Math.atan2(para[0] - onde_[0], para[1] - onde_[1])); } });
+    la('Ladeira', 'A rua que sobe da praça', 'ladeira', em(1, 0), em(60, 0)); la('R. do Carvalho', 'A rua de baixo, ao lado', 'carvalho', noCarvalho(10, .5), noCarvalho(60, 0)); la('Rosário', 'A igreja no alto da ladeira', 'rosario', noLargo(-12.2, 1.2), noLargo(0, 0));
+  }
   // pela janela Lugares: o boneco aparece lá, com a câmera atrás dele; um clarão curto cobre a troca
   const troca = novo('div', 'troca', area); troca.hidden = true; troca.addEventListener('animationend', () => { troca.hidden = true; });
   const cartoes = paradas.map(l => ({ ...l, foto: `img/lugares/${l.foto}.webp`, ir: async () => {
@@ -772,12 +790,13 @@ export async function criarCidade(area, avancar = async () => {}) {
         eu.pular(px, pz, rumo); controles.target.copy(eu.posicao).setY(eu.posicao.y + OLHOS);
         camera.position.copy(controles.target).add(dx === undefined ? new THREE.Vector3(-Math.sin(rumo) * FINAL, 1.8, -Math.cos(rumo) * FINAL) : new THREE.Vector3(dx, dy, dz).clampLength(3.5, 140));
       };
-      abertura = null; chegar(...(naNave ? PORTA : [x, z]));
+      abertura = null; chegar(...(naNave ? PORTA : [x, z])); const noPe = [eu.posicao.x, eu.posicao.z];
+      if (noRosario.nivel(x, z) !== null) rosarioPronto.then(() => { if (!eu.movendo && Math.hypot(eu.posicao.x - noPe[0], eu.posicao.z - noPe[1]) < 1) chegar(x, z); }); // na ladeira, idem
       if (naNave) (baixando || baixar()).then(() => { if (dentro && !eu.movendo && Math.hypot(eu.posicao.x - PORTA[0], eu.posicao.z - PORTA[1]) < 1) chegar(x, z); }).catch(() => {}); // o interior da igreja chega depois
     }
     addEventListener('pagehide', lembrar); document.addEventListener('visibilitychange', () => { if (document.hidden) lembrar(); });
   }
-  const livreCam = cameraLivre(area, { manter: !FILME, lugares: paradas, semMarcas: sim => eu.marcas(!sim), camera, controles, foto, miniatura, centro: CENTRO, boneco: peito, telao: cine.palco, mudou: sim => {
+  const livreCam = cameraLivre(area, { alcance: () => (LADEIRA.foi ? 115 : 0), manter: !FILME, lugares: paradas, semMarcas: sim => eu.marcas(!sim), camera, controles, foto, miniatura, centro: CENTRO, boneco: peito, telao: cine.palco, mudou: sim => {
       teclas.clear(); abertura = null; roda.fechar();
       if (sim) { // vindo do cinema, a câmera fica onde está em vez de voltar para o boneco
         if (cine.vendo) { const p = camera.position.clone(), a = controles.target.clone(); cine.sair(); camera.position.copy(p); controles.target.copy(a); }
@@ -848,11 +867,11 @@ export async function criarCidade(area, avancar = async () => {}) {
   let dtTeclas = 0;
   // dirigindo ou voando: a câmera se põe atrás do brinquedo, baixa, e faz a curva junto com ele. Quem arrasta olha em volta, e ela volta depois
   // no brinquedo, a câmera de trás não entra nas casas nem na igreja: chega mais perto dele, e volta aos poucos
-  let solta_ = 99; const naParede = (x, z) => !noContorno(AREA, x, z) || (!Number.isFinite(piso(x, z)) && Math.hypot(x - elpidio.x, z - elpidio.y) > elpidio.raio + 2);
+  let solta_ = 99, perto_ = 9; const naParede = (x, z) => !noContorno(AREA, x, z) || (!Number.isFinite(piso(x, z)) && Math.hypot(x - elpidio.x, z - elpidio.y) > elpidio.raio + 2);
   const emVolta = new THREE.Spherical(), daMira = new THREE.Vector3();
   function atrasDoBrinquedo(dt) {
     emVolta.setFromVector3(daMira.subVectors(camera.position, controles.target)); const falta = voo.em.rumo + Math.PI - emVolta.theta;
-    emVolta.theta += Math.atan2(Math.sin(falta), Math.cos(falta)) * (1 - Math.exp(-dt * 5)); emVolta.phi += ((voo.noChao ? .95 : voo.noCoreto ? 1.51 : voo.voa ? 1.3 : 1.2) - emVolta.phi) * (1 - Math.exp(-dt * (voo.noCoreto ? 7 : 3))); // atravessando o coreto, a câmera se abaixa e passa pelo mesmo vão
+    emVolta.theta += Math.atan2(Math.sin(falta), Math.cos(falta)) * (1 - Math.exp(-dt * 5)); emVolta.phi += ((voo.noPalco ? 1.32 : voo.noChao ? .95 : voo.noCoreto ? 1.51 : voo.voa ? 1.3 : 1.2) - emVolta.phi) * (1 - Math.exp(-dt * (voo.noCoreto ? 7 : 3))); // atravessando o coreto, a câmera se abaixa e passa pelo mesmo vão
     camera.position.copy(controles.target).add(daMira.setFromSpherical(emVolta));
   }
 
@@ -860,7 +879,9 @@ export async function criarCidade(area, avancar = async () => {}) {
   let antes = 0, distancia = 9;
   const escolhida = new THREE.Vector3();
   // com a câmera já no lugar deste quadro: antes, depois de um corte no vídeo, as copas demoravam a encher
-  const copas = () => largo.cuidar(eu.posicao, camera.position, gravando ? 0 : nivel / Math.max(1, ESCALAS.length - 1), horaCerta(), gravando || FILME);
+  const copas = () => { for (const mata of [largo, LADEIRA.obra?.mata]) mata?.cuidar(eu.posicao, camera.position, gravando ? 0 : nivel / Math.max(1, ESCALAS.length - 1), horaCerta(), gravando || FILME); LADEIRA.obra?.longe(camera); verLadeira(); };
+  // na ladeira, a caixa das sombras vai para lá; de volta à praça, volta. Com folga, para não ficar trocando
+  const verLadeira = () => { const q = livreCam.solta || FILME ? camera.position : eu.posicao, d = q.x * .8 - q.z * .6, agora = !LADEIRA.foi ? 0 : d > 64 ? 1 : d < 56 ? 0 : meio; if (agora === meio) return; meio = agora; apontar(rumoSol.clone()); refazerSombras(); };
   // nem com tudo desligado: oferece a versão em fotos (mapa.js). "Agora não" vale por uma semana. ?engasgar=80 atrasa cada quadro, para testar
   const RECUSOU = 'jogo3d-2d-nao', travando = engasgo(), ENGASGAR = +new URLSearchParams(location.search).get('engasgar') || 0; let oferta = null, desde = 0;
   casca.recolher();
@@ -932,7 +953,7 @@ export async function criarCidade(area, avancar = async () => {}) {
     if (livreCam.solta || abertura || editando) desvio.set(0, 0, 0);
     else {
       if (eu.movendo && !arrastando) desvio.multiplyScalar(Math.exp(-dt * 3)); // andou: a câmera volta para ele
-      passo.copy(eu.posicao).add(desvio).sub(v.set(CENTRO.x, 0, CENTRO.z)).setY(0).clampLength(0, 92).add(v); // não sai da praça
+      passo.copy(eu.posicao).add(desvio).sub(v.set(CENTRO.x, 0, CENTRO.z)).setY(0).clampLength(0, LADEIRA.foi ? 205 : 92).add(v); // não sai da praça nem da ladeira
       desvio.subVectors(passo, eu.posicao).setY(0); const h = piso(passo.x, passo.z), solo = Number.isFinite(h) ? h : largo.altura(passo.x, passo.z);
       passo.setY(desvio.lengthSq() > .01 ? Math.max(eu.posicao.y + OLHOS, solo + .5) : eu.posicao.y + OLHOS).sub(controles.target);
       if (voo.dentro) { const k = 1 - Math.exp(-dt * 16); passo.set(passo.x * k, passo.y * (1 - Math.exp(-dt * 7)), passo.z * k); } else passo.multiplyScalar(Math.min(1, dt * 6)); // no brinquedo ela não fica para trás, e o degrau da guia não dá tranco
@@ -954,6 +975,7 @@ export async function criarCidade(area, avancar = async () => {}) {
     const naNave = dentro && dentro.naNave(de.x, de.y, de.z); // dentro da igreja: a câmera fica entre as paredes e debaixo da abóbada
     if (naNave) for (let k = .25; k < livre; k += .25) if (!dentro.naNave(de.x + dir.x * k, de.y + dir.y * k, de.z + dir.z * k)) { livre = k; break; }
     if (voo.dentro && !naNave) { let ate = distancia; for (let k = .5; k <= distancia + .3; k += .3) if (voo.voa ? voo.construcao(de.x + dir.x * k, de.z + dir.z * k) > de.y + dir.y * k - .2 : naParede(de.x + dir.x * k, de.z + dir.z * k)) { ate = Math.max(1.5, k - .3); break; } solta_ = Math.min(ate, solta_ + dt * 3); livre = Math.min(livre, solta_ + (solta_ < distancia ? .3 : 0)); } else solta_ = 99;
+    if (voo.dentro) { perto_ += ((voo.noPalco ? 2.5 : distancia) - perto_) * (1 - Math.exp(-dt * 3)); if (perto_ < distancia - .1) livre = Math.min(livre, perto_); } else perto_ = distancia; // pousado no coreto, a câmera entra com ele
     if (livre < distancia) camera.position.copy(de).addScaledVector(dir, naNave ? Math.max(.4, livre - .2) : Math.max(1.2, livre - .3));
     // não entrar no chão: olhando para o alto, a câmera chega perto do boneco em vez de travar
     const chaoEm = (x, z) => { const h = piso(x, z); return (Number.isFinite(h) ? h : largo.altura(x, z)) + .35; };
