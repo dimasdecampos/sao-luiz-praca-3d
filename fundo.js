@@ -8,9 +8,9 @@ const LINHAS = 420, CAMADA = 1;
 const suave = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 // só os triângulos de perto de uma malha parada, com os mesmos vértices e material
-export function soPerto(malha, centro) {
+export function soPerto(malha, centro, folga = 8) {
   const g = malha.geometry, p = g.attributes.position, t = g.index ? g.index.array : null, n = t ? t.length : p.count, l = [], nova = new THREE.BufferGeometry();
-  for (let i = 0; i < n; i += 3) { const v = [0, 1, 2].map(k => t ? t[i + k] : i + k); if (Math.min(...v.map(k => Math.hypot(p.getX(k) - centro.x, p.getZ(k) - centro.z))) < RAIO_FUNDO + 8) l.push(...v); }
+  for (let i = 0; i < n; i += 3) { const v = [0, 1, 2].map(k => t ? t[i + k] : i + k); if (Math.min(...v.map(k => Math.hypot(p.getX(k) - centro.x, p.getZ(k) - centro.z))) < RAIO_FUNDO + folga) l.push(...v); }
   for (const nome in g.attributes) nova.setAttribute(nome, g.attributes[nome]); nova.setIndex(l);
   const m = new THREE.Mesh(nova, malha.material); m.receiveShadow = malha.receiveShadow; return m;
 }

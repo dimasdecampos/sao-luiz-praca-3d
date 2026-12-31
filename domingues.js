@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { casario } from './casario.js';
 import { terrea, sobrado } from './carvalho.js';
 import { pisoDePerto } from './praca.js';
-import { vistasDoAlto } from './telhados.js';
+import { aguas, materialDeTelha, vistasDoAlto } from './telhados.js';
 import { fundir } from './leve.js';
 import { juntarFachadas } from './relevo.js';
 import { brilho } from './noite.js';
@@ -68,7 +68,7 @@ const DE_NORTE = [
 const PADARIA = [terrea(11, '#f7f1e4', '#2f8f4a', '#c23f86', 'POOP', { H: 4.8, portas: '#6fc08c', filete: '#58ab78', barra: 1.35, cunhal: '#f7f1e4', faixas: ['#7cc08c', '#7cc08c', '#f7f1e4'], beiral: '#6fb880', lateral: '.JPJAPP', arco: true, gasto: .4, corpo: 20.9, telha: { tipo: 'velha', esq: true } }), terrea(8, '#f1ece2', '#a8453c', '#a8453c', 'JPJ', { corpo: 12, telha: { tipo: 'laranja' } })];
 const DEPOSITO = [terrea(7, '#2f78c8', '#f1f1ec', '#2a68b0', 'PJP', { portas: '#f1f1ec', corpo: 12, telha: { tipo: 'velha' } }), terrea(12, '#f6f3ec', '#eab044', '#b9ab94', 'PPPO', { H: 4.8, barra: 1.2, portas: '#f0c878', filete: '#f8e0ac', cunhal: '#f6f3ec', faixas: ['#eab044', '#f6f3ec', '#e6dfd0'], beiral: '#eab044', lateralDireita: 'OPPJP', corpo: 14, telha: { tipo: 'laranja', dir: true } })];
 
-vistasDoAlto(DE_SUL, 'vvLvvCMCBBBbCeCBcLCBbbbCCCC'); vistasDoAlto(DE_NORTE.slice(0, 7), 'vbb.m', 9); vistasDoAlto(DE_NORTE.slice(7), 'evLvLL.BB', 0); vistasDoAlto(PADARIA, 'mB', 0); vistasDoAlto(DEPOSITO, 'Cv', 9);
+vistasDoAlto(DE_SUL, 'vvLvvCCMBBBbCeCBcLCBbbbCCCC'); vistasDoAlto(DE_NORTE.slice(0, 7), 'vbb.s', 9); vistasDoAlto(DE_NORTE.slice(7), 'epLvLL.BB', 0); vistasDoAlto(PADARIA, 'sB', 0); vistasDoAlto(DEPOSITO, 'Cv', 9);
 const A_GIOIA = [GIOIA - MEIA_G - 1.6, GIOIA + MEIA_G + 1.6]; // as esquinas: 133 e 142,8
 const LUZES = [[-1, 14.3], [1, 25.2], [-1, 27.2], [1, 37.4], [-1, 36], [-1, 48.1], [1, 50.4], [-1, 54.4], [1, 60.8], [-1, 69], [1, 74.6], [-1, 80.1], [1, 84.8], [-1, 90], [1, 95.6], [-1, 99.3], [1, 108.3], [-1, 109], [-1, 114.2], [1, 122.8], [-1, 125.1], [1, 132.5], [-1, 143.6], [1, 143.4]]; // lanternas nas fachadas: [lado (1: norte), t]
 export function luzesDaDomingues({ chao }) {
@@ -174,7 +174,7 @@ export function* domingues({ onde, rua, aniso, celular }) {
   { // a loja cor de tijolo: a varanda de cobogó em cima da calçada e o andar recuado
     const t = 118.35, w = 8.9; caixa(1.25, .2, w, '#ece2cc', NORTE + .5, t, 4.05); caixa(.16, .42, w, '#e6bf6a', NORTE + 1.05, t, 4.2); caixa(.2, .12, w, '#d8ac54', NORTE + 1.05, t, 5.45); for (const q of [-w / 2 + .1, 0, w / 2 - .1]) caixa(.18, .9, .22, '#e6bf6a', NORTE + 1.05, t + q, 4.6);
     for (const l of [-1, 1]) quadro(1, t + l * w / 4, 5.03, w / 2 - .3, .85, (k, W, H) => { k.strokeStyle = '#7a4632'; k.lineWidth = .05; for (let i = 0; i < W / .21; i++) for (let j = 0; j < 4; j++) { k.beginPath(); k.arc(.1 + i * .21, .1 + j * .21, .095, 0, 7); k.stroke(); } }, 1.05).material.side = THREE.DoubleSide;
-    caixa(9, 2.7, w - .1, '#eaa03a', NORTE - 7, t, 4.3); caixa(10.4, .22, w + .3, '#e8943a', NORTE - 6.7, t, 7); caixa(10.5, .1, w + .4, '#8a4a3a', NORTE - 6.7, t, 7.2); for (const q of [-2.6, 0, 2.6]) { caixa(.06, 1.9, 1.3, '#f1e8d6', NORTE - 2.47, t + q, 4.4); caixa(.08, 1.7, 1.1, '#5a4030', NORTE - 2.45, t + q, 4.45); }
+    caixa(9, 2.7, w - .1, '#eaa03a', NORTE - 7, t, 4.3); caixa(10.4, .22, w + .3, '#e8943a', NORTE - 6.7, t, 7); { const q = aguas({ L: 10.5, D: w - .6 }), y = chao(...emBarao(NORTE - 6.7, t)) + 7.2; por(q.aguas, materialDeTelha('laranja'), NORTE - 6.7, t, y).rotation.y = giro + Math.PI / 2; for (const k of q.oitoes) por(k, '#eaa03a', NORTE - 6.7, t, y).rotation.y = giro + Math.PI / 2; for (const k of q.capas) por(k, '#e6dccb', NORTE - 6.7, t, y).rotation.y = giro + Math.PI / 2; } for (const q of [-2.6, 0, 2.6]) { caixa(.06, 1.9, 1.3, '#f1e8d6', NORTE - 2.47, t + q, 4.4); caixa(.08, 1.7, 1.1, '#5a4030', NORTE - 2.45, t + q, 4.45); }
   }
   { const o = por(new THREE.CylinderGeometry(1, 1, .26, 28, 1, false, 0, Math.PI).rotateZ(Math.PI / 2).rotateY(Math.PI / 2), '#2a86dc', NORTE - .13, 126, chao(...emBarao(NORTE - .13, 126)) + 4.6); o.scale.set(2.5, .75, 1); } // a platibanda curva da loja azul
   caixa(1.1, .2, 6.2, '#dfe3e2', NORTE + .5, 126, 3.95); placa(1, 127.1, 4.95, 2.3, .5, 'OPÇÃO', '#2f86d8', '#f1f3f4', cursiva);

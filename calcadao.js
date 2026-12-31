@@ -21,25 +21,25 @@ const vao = larg => ({ larg });
 // ---------- do lado do Encanto Bar, da Domingues de Castro para a praça ----------
 const LADO_A = [
   vao(1.6), // o portão branco
-  terrea(6.3, '#e4f0d8', '#f6f4ea', '#c2b394', 'OPJ', { H: 4.2, barra: 1.1, tijolinhos: '#a2937a', portas: '#f1e2ae', madeira: '#fbfaf4', cunhal: '#ef7a4a', faixas: ['#ef7a4a', '#e4f0d8', '#ef7a4a'], frontao: { h: .95, cor: '#e4f0d8', capa: '#ef7a4a' }, toldos: [[0, 0, '#b9b4a6', 'DOCERIA DOCE RECANTO', '#2c2a28']], corpo: 13, telha: { tipo: 'palha' } }),
-  terrea(9, '#eef0dd', '#f7f6f0', '#c6b58e', 'PJPJ', { H: 4.3, barra: 1.25, tijolinhos: '#a49472', portas: '#fbfaf6', filete: '#d8d8d0', madeira: '#6f9a78', cunhal: '#eef0dd', faixas: ['#cfd8b4', '#eef0dd', '#dfe3c8'], corpo: 14, telha: { tipo: 'palha' } }),
-  terrea(4.8, '#f4f4f1', '#e6e6e1', '#dedfda', 'P', { H: 5.6, plano: true, vaoAlto: 2.9, portas: '#8d9092', filete: '#c9cccd', cunhal: '#f4f4f1', faixas: ['#e6e6e1', '#f4f4f1', '#e6e6e1'], frontao: { h: .3, cor: '#f4f4f1', capa: '#e2e2dc' }, corpo: 12 }), // a parte baixa do prédio do Banco do Brasil
-  terrea(10.6, '#f4f4f1', '#e6e6e1', '#dedfda', 'OOO', { H: 5.6, vaoAlto: 2.9, portas: '#4a4e50', cunhal: '#e9e9e4', faixas: ['#e6e6e1', '#f4f4f1', '#e6e6e1'], corpo: 17, telha: { tipo: 'barro', fundos: true } }),
-  terrea(6.9, '#ee9440', '#b5382e', '#a8452f', 'OO', { H: 4.6, barra: 1, portas: '#7a2a24', cunhal: '#ee9440', faixas: ['#b5382e', '#ee9440', '#d9802e'], toldos: [[0, 0, '#b3292b', '', '#fff'], [1, 1, '#c23a34', 'BAR', '#fff3d8']], corpo: 12, telha: { tipo: 'laranja' } }),
-  terrea(6.4, '#f3f1ea', '#2f63ae', '#2c4f94', 'OO', { H: 4, portas: '#24407c', cunhal: '#2f63ae', faixas: ['#2f63ae', '#f3f1ea', '#dfe2e6'], frontao: { h: .5, cor: '#f3f1ea', capa: '#2f63ae' }, toldos: [[0, 1, '#2a4aa0', '', '#fff']], corpo: 11, telha: { tipo: 'clara' } }),
-  terrea(5.8, '#f7f5ee', '#3f86c4', '#8fb4d0', 'PO', { H: 4, portas: '#3f86c4', cunhal: '#f7f5ee', faixas: ['#2f74b4', '#f7f5ee', '#e6e4da'], beiral: '#2f74b4', toldos: [[1, 1, '#3558b0', '', '#fff']], corpo: 10, telha: { tipo: 'velha' } }),
+  terrea(6.3, '#e4f0d8', '#f6f4ea', '#c2b394', 'OPJ', { H: 4.2, barra: 1.1, tijolinhos: '#a2937a', portas: '#f1e2ae', madeira: '#fbfaf4', cunhal: '#ef7a4a', faixas: ['#ef7a4a', '#e4f0d8', '#ef7a4a'], frontao: { h: .95, cor: '#e4f0d8', capa: '#ef7a4a' }, toldos: [[0, 0, '#b9b4a6', 'DOCERIA DOCE RECANTO', '#2c2a28']], corpo: 17, telha: { tipo: 'palha', borda: '#efece2', caiada: .34 } }),
+  terrea(9, '#eef0dd', '#f7f6f0', '#c6b58e', 'PJPJ', { H: 4.3, barra: 1.25, tijolinhos: '#a49472', portas: '#fbfaf6', filete: '#d8d8d0', madeira: '#6f9a78', cunhal: '#eef0dd', faixas: ['#cfd8b4', '#eef0dd', '#dfe3c8'], corpo: 9.5, telha: { tipo: 'palha' }, puxados: [{ x: -1.6, L: 5.6, z: 9.5, D: 7.5, H: 3.6, telha: 'barro' }, { x: 2.7, L: 3.4, z: 9.5, D: 6.5, H: 3.4, telha: 'laranja', fundos: true }] }),
+  terrea(4.8, '#f4f4f1', '#e6e6e1', '#dedfda', 'P', { H: 5.6, plano: true, vaoAlto: 2.9, portas: '#8d9092', filete: '#c9cccd', cunhal: '#f4f4f1', faixas: ['#e6e6e1', '#f4f4f1', '#e6e6e1'], frontao: { h: .3, cor: '#f4f4f1', capa: '#e2e2dc' }, corpo: 17, laje: '#dcdad2' }), // a parte baixa do prédio do Banco do Brasil
+  terrea(10.6, '#f4f4f1', '#e6e6e1', '#dedfda', 'OOO', { H: 5.6, vaoAlto: 2.9, portas: '#4a4e50', cunhal: '#e9e9e4', faixas: ['#e6e6e1', '#f4f4f1', '#e6e6e1'], corpo: 20, telha: { tipo: 'escura', fundos: true, borda: '#efeee8' } }),
+  terrea(6.9, '#ee9440', '#b5382e', '#a8452f', 'OO', { H: 4.6, barra: 1, portas: '#7a2a24', cunhal: '#ee9440', faixas: ['#b5382e', '#ee9440', '#d9802e'], toldos: [[0, 0, '#b3292b', '', '#fff'], [1, 1, '#c23a34', 'BAR', '#fff3d8']], corpo: 14, telha: { tipo: 'laranja', borda: '#efece2', caiada: .34 } }),
+  terrea(6.4, '#f3f1ea', '#2f63ae', '#2c4f94', 'OO', { H: 4, portas: '#24407c', cunhal: '#2f63ae', faixas: ['#2f63ae', '#f3f1ea', '#dfe2e6'], frontao: { h: .5, cor: '#f3f1ea', capa: '#2f63ae' }, toldos: [[0, 1, '#2a4aa0', '', '#fff']], corpo: 11, telha: { tipo: 'cinza' } }),
+  terrea(5.8, '#f7f5ee', '#3f86c4', '#8fb4d0', 'PO', { H: 4, portas: '#3f86c4', cunhal: '#f7f5ee', faixas: ['#2f74b4', '#f7f5ee', '#e6e4da'], beiral: '#2f74b4', toldos: [[1, 1, '#3558b0', '', '#fff']], corpo: 11, telha: { tipo: 'cinza', borda: '#e9e7e0', caiada: .3 } }),
   casa(17.35, 2, '#f3f4ee', '#68ab38', '#4f9440', 'OPOOPOPO', { cima: 'JJJJJJJJ', alto: .92, portas: '#3f8a3a', madeira: '#eef4ea', cunhal: '#68ab38', faixas: ['#68ab38', '#f3f4ee', '#68ab38'], beiral: '#4f9440', corpo: 12, toldos: [[0, 2, '#2f9a4c', 'PORÇÕES · PETISCOS', '#f4fbf0'], [3, 5, '#2f9a4c', 'CANTO BAR E LANCHONETE', '#f4fbf0'], [6, 7, '#2f9a4c', 'PIZZA · SALGADOS', '#f4fbf0']], telha: { tipo: 'palha' } }), // os fundos do Encanto Bar, ao longo da rua
 ];
 const A0 = 86.6;
 // ---------- do lado da Smidi, da praça para a Domingues de Castro ----------
 const BALACOBACO = [
   sobrado(10.4, '#efa468', '#c5302c', '#4f2826', 'OOPO', 'OOOO', { alto: .92, H: 8.8, barra: 1.1, portas: '#a92a26', madeira: '#f4efe6', sacada: '#efe9dc', cunhal: '#c5302c', faixas: ['#c5302c', '#efa468', '#f3ead8'], beiral: '#c5302c', toldos: [[0, 1, '#efe4cc', 'BALACOBACO', '#b5302a'], [2, 3, '#efe4cc', 'LUIZENSE', '#b5302a']],
-    lateralDireita: 'OJJPJ', aoLado: { sacada: null, cima: 'JJJJJ' }, corpo: 13.2, telha: { tipo: 'velha', dir: true } }),
+    lateralDireita: 'OJJPJ', aoLado: { sacada: null, cima: 'JJJJJ' }, corpo: 15, telha: { tipo: 'velha', dir: true, capa: '#efebe2' } }),
 ];
 const LADO_B = [
   terrea(5.8, '#f8eecb', '#79c3d6', '#8c2f2b', 'JJ', { H: 4, barra: 1.15, madeira: '#fbfdfd', cunhal: '#f8eecb', faixas: ['#e9dcb0', '#f8eecb', '#e9dcb0'], lateral: 'JJ', corpo: 6.4, telha: { tipo: 'laranja', esq: true } }), // a esquina de baixo da pracinha
   terrea(5.5, '#bfe092', '#6a479c', '#6a479c', 'OO', { H: 4, portas: '#3a2a4c', cunhal: '#6a479c', faixas: ['#4f8f3c', '#bfe092', '#a8cc7c'], beiral: '#2f6f5a', toldos: [[0, 1, '#62b83c', 'Tropical Sorvetes', '#ffb3d2']], corpo: 6.4, telha: { tipo: 'laranja' } }),
-  sobrado(5.9, '#eab0b2', '#8a2f3a', '#c98088', 'PO', 'JJ', { alto: .8, portas: '#7a2a34', madeira: '#f6f1ec', cunhal: '#eab0b2', faixas: ['#8a2f3a', '#eab0b2', '#d99a9e'], corpo: 7, telha: { tipo: 'velha' } }),
+  sobrado(5.9, '#eab0b2', '#8a2f3a', '#c98088', 'PO', 'JJ', { alto: .8, portas: '#7a2a34', madeira: '#f6f1ec', cunhal: '#eab0b2', faixas: ['#8a2f3a', '#eab0b2', '#d99a9e'], corpo: 7, telha: { tipo: 'laranja' }, puxados: [{ x: 0, L: 5.2, z: 7, D: 6, H: 4.4, telha: 'mista' }] }),
   terrea(14, '#f7f5ee', '#8a5a3c', '#d2cabb', 'PJOPJ', { H: 4.3, barra: 1, portas: '#6f4430', madeira: '#fbfaf6', cunhal: '#f7f5ee', faixas: ['#8a5a3c', '#f7f5ee', '#e6e0d2'], beiral: '#7a4c34', toldos: [[2, 2, '#e9dfc8', '', '#5a4a3a']], corpo: 11, telha: { tipo: 'palha' } }),
 ];
 // ---------- o fundo da pracinha (de frente para o calçadão) e o lado de baixo dela ----------
@@ -47,14 +47,14 @@ const FUNDOS = [
   sobrado(6.6, '#f6f5f0', '#7a3b26', '#9d978c', 'JPJ', 'JJJ', { alto: .72, portas: '#6a3222', madeira: '#8a4a30', cunhal: '#f6f5f0', faixas: ['#e6e3da', '#f6f5f0', '#e6e3da'], corpo: 11, telha: { tipo: 'barro' } }),
   terrea(3.6, '#3b8a72', '#e07a2e', '#6e2a2c', 'OO', { H: 3.7, portas: '#a82a32', cunhal: '#e07a2e', faixas: ['#e07a2e', '#3b8a72', '#2f7560'], toldos: [[0, 1, '#f0982e', 'Digital Garden', '#5a2450']], corpo: 11, telha: { tipo: 'barro' } }),
   terrea(5, '#f0a27c', '#f3c6a2', '#8a4a34', 'PU', { H: 3.8, barra: 1.2, arco: true, portas: '#5a2f22', folha: '#4a2a20', ripas: '#2f1a14', cunhal: '#f0a27c', faixas: ['#a86a4c', '#f0a27c', '#e08f68'], empena: '#cfe0ea', corpo: 11, telha: { tipo: 'palha' } }),
-  terrea(6.2, '#93c7e8', '#f2f6f8', '#6aa6cf', '.PJ', { H: 3.6, plano: true, barra: 1, portas: '#5a2a30', madeira: '#f6f8f8', cunhal: '#93c7e8', faixas: ['#2f6f9c', '#93c7e8', '#7ab4da'], corpo: 11 }), // a casa azul listrada
+  terrea(6.2, '#93c7e8', '#f2f6f8', '#6aa6cf', '.PJ', { H: 3.6, plano: true, barra: 1, portas: '#5a2a30', madeira: '#f6f8f8', cunhal: '#93c7e8', faixas: ['#2f6f9c', '#93c7e8', '#7ab4da'], corpo: 11, laje: '#d3d6d6' }), // a casa azul listrada
   terrea(5.9, '#f6c12e', '#c5302c', '#c5302c', 'OJ', { H: 3.9, barra: .7, portas: '#a92a26', madeira: '#2f62ae', cunhal: '#2f62ae', faixas: ['#c5302c', '#f6c12e', '#e6ae22'], toldos: [[0, 0, '#cf2f34', 'Sorveteria da Pracinha', '#ffe36a']], corpo: 10, telha: { tipo: 'barro' } }),
 ];
 const EMBAIXO = [
-  terrea(5.4, '#f3d03c', '#6a3a24', '#d9b22e', 'OP', { H: 4, portas: '#4a2a1c', cunhal: '#f3d03c', faixas: ['#6a3a24', '#f3d03c', '#dcb82e'], corpo: 9, telha: { tipo: 'palha' } }),
+  terrea(5.4, '#f3d03c', '#6a3a24', '#d9b22e', 'OP', { H: 4, portas: '#4a2a1c', cunhal: '#f3d03c', faixas: ['#6a3a24', '#f3d03c', '#dcb82e'], corpo: 9, telha: { tipo: 'velha' } }),
   terrea(4.6, '#c23a38', '#8a2422', '#8a2422', 'O.', { H: 3.8, portas: '#5a1c1a', cunhal: '#c23a38', faixas: ['#f4efe6', '#c23a38', '#a8302e'], toldos: [[0, 1, '#a81f26', 'SR. PASTEL', '#ffd94a']], corpo: 9, telha: { tipo: 'palha' } }),
 ];
-vistasDoAlto(FUNDOS, 'bbC.b');
+vistasDoAlto(FUNDOS, 'bvC.b');
 
 const JERIVAS = [[24.6, 8.2], [40.5, 7.4], [56.4, 8], [73.4, 7.6], [90.4, 8.4]]; // os do meio da rua, cada um com os bancos em volta: [s, altura do tronco]
 const ARVORES = [[21.6, 9, 2.3, 5, 'densa'], [21.8, 14.6, 2.1, 4.6, 'rala'], [22.4, 19, 2, 4.4, 'rala'], [43.6, 8.2, 2.2, 4.8, 'densa'], [44, 13, 2.5, 5.2, 'densa'], [43.4, 18, 2.3, 4.8, 'densa']]; // na pracinha: s, metros a partir do meio da rua, copa, altura
@@ -136,7 +136,7 @@ export function* calcadao({ onde, rua, aniso, celular, sol, rumoSol }) {
     for (let q = -2.95; q <= 2.96; q += .42) caixa(.03, .7, .03, '#e6eaec', s + q, t - 1.2, .72); for (const y of [.8, 1.38]) caixa(6.1, .04, .04, '#e6eaec', s, t - 1.2, y);
   }
   { // o muro pintado, da Balacobaco até o fundo da pracinha: o rio, o bote amarelo e as torres da Matriz
-    const a = ladoB(NORTE_P) + 13.2, b = FUNDO, t = (a + b) / 2, s = NORTE_P - .15; caixa(.3, 3.4, b - a, '#c98a5a', s, t); caixa(.4, .14, b - a, '#a8543a', s, t, 3.4); caixa(.36, 3.6, .35, '#a83a2c', NORTE_P - .1, a + .2);
+    const a = ladoB(NORTE_P) + 15, b = FUNDO, t = (a + b) / 2, s = NORTE_P - .15; caixa(.3, 3.4, b - a, '#c98a5a', s, t); caixa(.4, .14, b - a, '#a8543a', s, t, 3.4); caixa(.36, 3.6, .35, '#a83a2c', NORTE_P - .1, a + .2);
     if (b - a > 1.5) quadro(NORTE_P + .03, t + .15, 1.85, b - a - .5, 2.4, 0, (k, w, h) => { k.fillStyle = '#7fb4cf'; k.fillRect(0, 0, w, h); k.fillStyle = '#4f8a56'; k.beginPath(); k.moveTo(0, 1.1); for (let x = 0; x <= w + .2; x += .3) k.lineTo(x, .75 + Math.sin(x * 1.7) * .16); k.lineTo(w, 1.4); k.lineTo(0, 1.4); k.fill(); k.fillStyle = '#f4f1e6'; for (const x of [.36, .6]) k.fillRect(w * x, .55, .16, .6); k.fillRect(w * .36, .8, w * .24 + .16, .35); k.fillStyle = '#b5603c'; k.fillRect(w * .36, .74, w * .24 + .16, .09); k.fillStyle = '#2f6f94'; k.fillRect(0, 1.3, w, h); k.strokeStyle = 'rgba(240,250,255,.6)'; k.lineWidth = .05; for (let y = 1.45; y < h; y += .22) { k.beginPath(); for (let x = 0; x <= w; x += .15) k.lineTo(x, y + Math.sin(x * 5 + y * 9) * .05); k.stroke(); } k.lineCap = 'round'; k.strokeStyle = '#f2c22c'; k.lineWidth = .34; k.beginPath(); k.moveTo(w * .2, 1.75); k.quadraticCurveTo(w * .5, 2.05, w * .8, 1.75); k.stroke(); for (let i = 0; i < 4; i++) { k.fillStyle = '#c5302c'; k.fillRect(w * (.3 + i * .13), 1.35, .16, .3); k.fillStyle = '#e8b88f'; k.beginPath(); k.arc(w * (.3 + i * .13) + .08, 1.27, .08, 0, 7); k.fill(); } });
   }
   yield;

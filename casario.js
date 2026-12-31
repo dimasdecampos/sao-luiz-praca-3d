@@ -21,7 +21,7 @@ let PX = 64; // pontos da textura por metro (as casas de rua afora usam menos: l
 // aoLado: o que muda na lateral direita (cores, sacada)
 // gasto: quanto a pintura envelheceu (1: o normal). arco: vergas curvas; tri: frontões triangulares; sacada: cor do gradil; faixas: cores da cimalha
 // Em ladeira (lado.rua): a parede desce até a calçada, com o barrado reto em cima e torto embaixo, e cada porta começa na altura da rua ali. H: altura da parede, em metros;
-// barra: altura do barrado; vaoAlto: do alto da porta ao piso; plano: sem telhado à vista, só a platibanda (muro, garagem); sacadaEm: só naqueles vãos
+// laje: a cor da laje de quem é plano; telha.capa: a cor da cumeeira, quando é caiada; barra: altura do barrado; vaoAlto: do alto da porta ao piso; plano: sem telhado à vista, só a platibanda (muro, garagem); sacadaEm: só naqueles vãos
 export const casa = (larg, andares, parede, moldura, barrado, terreo, mais = {}) => ({ larg, andares, parede, moldura, barrado, terreo, ...mais });
 
 // Cada lado: duas pontas (x, z) de uma linha em frente às casas, o recuo até as fachadas e as casas da esquerda para a
@@ -334,12 +334,12 @@ export function* casario(alt, soPlantas = false, quadras = LADOS) {
       const T = c.telha;
       const cobrir = (o, px, pz, topo, tipo, parede, borda) => { // o telhado com a parede do oitão e as fiadas de arremate; fundos: a cumeeira vira para trás
         const q = aguas({ ...o, esticado: k, salto: Math.round(meio * 97 % 16) / 16 }), giro = o.fundos ? Math.PI / 2 : 0;
-        for (const [grupo, geos, mat] of [[arte, [q.aguas], materialDeTelha(tipo)], [solido, q.oitoes, liso(parede)], [solido, q.capas, liso(corDaCapa(tipo))]]) for (const g of geos) peca(grupo, g, mat, px, topo, pz).rotation.y = giro;
+        for (const [grupo, geos, mat] of [[arte, [q.aguas], materialDeTelha(tipo)], [solido, q.oitoes, liso(parede)], [solido, q.capas, liso(o.capa || corDaCapa(tipo))]]) for (const g of geos) peca(grupo, g, mat, px, topo, pz).rotation.y = giro;
         if (borda) for (const l of [-1, 1]) for (const f of [-1, 1]) { const b = o.D / 2 + .5, m = peca(solido, new THREE.BoxGeometry(o.caiada || .08, .22, Math.hypot(b, q.h)), liso(borda), px + l * (o.L / 2 + .02 - (o.caiada || 0) / 2), topo + q.h / 2 - .06, pz + f * b / 2); m.rotation.x = f * Math.atan2(q.h, b); }
       };
       const sobe = T.junto ? cumes[T.junto + quadras.indexOf(lado)] / k - y / k - H : 0, lados = c.empena || c.parede, frenteFundos = T.D || F * 2;
       if (sobe > .02) caixa(L, sobe, F * 2 - .02, c.parede, 0, H + .14 + sobe / 2, 0);
-      if (c.plano) caixa(L + .06, .16, F * 2 + .1, corDaCapa('velha'), 0, H + .2, 0); else cobrir(T.fundos ? { ...T, L: F * 2 + 1, D: L - .9, beira: .5 } : { ...T, L: L + .1, D: frenteFundos }, 0, F - frenteFundos / 2, H + .15 + sobe, T.tipo, lados, T.borda);
+      if (c.plano) caixa(L + .06, .16, F * 2 + .1, c.laje || '#a5a096', 0, H + .2, 0); else cobrir(T.fundos ? { ...T, L: F * 2 + 1, D: L - .9, beira: .5 } : { ...T, L: L + .1, D: frenteFundos }, 0, F - frenteFundos / 2, H + .15 + sobe, T.tipo, lados, T.borda);
       if (c.empena && !c.lateralDireita) caixa(L + .02, H - .02, F * 2 - .4, c.empena, 0, H / 2, -.1);
       if (c.alaDireita) { // a ala ao longo da rua da direita: o telhado emenda no da frente
         const D = F * 2 - T.D; cobrir({ L: D + 4, D: c.alaDireita.L, fundos: true }, L / 2 - c.alaDireita.L / 2, -F + (D + 4) / 2, H + .15, c.alaDireita.tipo, c.parede); caixa(L - c.alaDireita.L, .3, D, '#77746e', -c.alaDireita.L / 2, H + .22, -F + D / 2);

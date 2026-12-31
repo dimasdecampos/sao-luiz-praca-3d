@@ -31,11 +31,11 @@ const subidaG = s => (s >= 26 ? 0 : s >= 14 ? (26 - s) ** 2 / 24 : 20 - Math.max
 const LESTE = { a: [28.7, 6.75], b: [94.6, 5.7] }, OESTE = { a: [94.6, -5.4], b: [13.9, -4.7] }; // as linhas das fachadas
 
 // o chão do mapa ali é torto; a rua de verdade é plana (o usuário, 31/12/2026). antes(x, z): o terreno do mapa. Devolve { alt: o do terreno, com o rebaixo; fino: o da rua }
-export function ruaPlana(antes) {
+export function ruaPlana(antes, aoRio = () => 99) {
   const alto = antes(...emBarao(12, 0)), nivel = s => alto - .3 * suave(12, 100, s);
   const sobeG = antes(101, 31.5) - nivel(78), dentroG = (s, t) => (s > 84 || t < 95 ? 0 : suave(-42, -35, s) * (1 - suave(13, 30, Math.abs(t - eixoG(s)))));
   const fino = (x, z) => { const [s, t] = daBarao(x, z); let h = semGioia(x, z, s, t); if (s > 10 && s < 84 && t > 40 && t < 108) { const w = t - eixoM(s), m = suave(12, 24, s) * (w < 0 ? 1 - suave(9, 20, -w) : 1 - suave(28, 42, w)); h += (nivel(s) - h) * m; } if (s > 78 || s < -52 || t < 95 || t > 175) return h; const g = suave(-52, -44, s) * (1 - suave(13, 30, Math.abs(t - eixoG(s)))); return h + (nivel(78) + sobeG * subidaG(s) - h) * g; };
-  const semGioia = (x, z, s, t) => { const p = suave(12, 24, s) * (1 - suave(124, 150, s)) * (1 - suave(20, 38, Math.abs(t))), q = t > 0 ? suave(64, 77, s) * (1 - suave(124, 150, s)) * (1 - suave(166, 190, t)) : 0, k = Math.max(p, q); return k ? antes(x, z) * (1 - k) + nivel(s) * k : antes(x, z); };
+  const semGioia = (x, z, s, t) => { const p = suave(12, 24, s) * (1 - suave(124, 150, s)) * (1 - suave(20, 38, Math.abs(t))), q = t > 0 ? suave(64, 77, s) * (1 - suave(124, 150, s)) * (1 - suave(166, 190, t)) : 0, k = Math.max(p, q) * (1 - suave(0, 7, Math.max(-22 - t, s - 121)) * (1 - suave(-2, 4, aoRio(x, z)))); /* passadas as casas da esquina, quem manda é o leito do rio */ return k ? antes(x, z) * (1 - k) + nivel(s) * k : antes(x, z); };
   const beira = (x, z) => { const [s, t] = daBarao(x, z), nela = t > 0 ? Math.min(s - FOLHA_D.s0, FOLHA_D.s1 - s, FOLHA_D.t1 - t) : -1; const g = t < 95 ? -1 : Math.min(s - FOLHA_G.s0, FOLHA_G.s1 + 9 - s, FOLHA_G.w - Math.abs(t - eixoG(s))); const m = Math.min(s - FOLHA_M.s0, FOLHA_M.s1 + 9 - s, t - eixoM(s) - FOLHA_M.w0, FOLHA_M.w1 - t + eixoM(s)); return Math.max(nela, naBarao(s, t), g, m); };
   const naBarao = (s, t) => { if (s < 31 && Math.abs(t) > 8) return 0; /* entre os casarões, só a rua e as calçadas */ return Math.min(s - FOLHA.s0, FOLHA.s1 - s, t - FOLHA.t0, FOLHA.t1 - t); };
   const alt = (x, z) => { const [s, t] = daBarao(x, z); return fino(x, z) - AFUNDA * suave(3, 7, beira(x, z)) * (t > 45 && t < 92 ? suave(18, 25, s) : 1); }; // na boca do calçadão o terreno só afunda mais para dentro: a malha dele é larga e puxava o chão da praça para baixo
@@ -45,7 +45,8 @@ export function ruaPlana(antes) {
   return { alt, fino, chao, ateGuia, cobre, naGioia: (x, z) => dentroG(...daBarao(x, z)), altura: (x, z) => (cobre(x, z) < .5 ? null : chao(x, z) + noCoretinho(...daBarao(x, z))) };
 }
 // onde só entram as casas daqui
-export const reservadoNaBarao = (x, z) => { const [s, t] = daBarao(x, z); return (s > 13 && s < 118 && t > -19 && t < 21) || (s > 78 && s < 121 && t > 0 && t < 165) || (s > -46 && s < 80 && t > 95 && Math.abs(t - eixoG(s)) < 19) || (s > 9 && s < 95 && t > eixoM(s) - 20 && t < eixoM(s) + 38); };
+export const reservadoNaBarao = (x, z, soFrente = false) => { // soFrente: atrás das casas do calçadão podem entrar as do miolo da quadra (miolo.js)
+  const [s, t] = daBarao(x, z); return (s > 13 && s < 118 && t > -19 && t < 21) || (s > 78 && s < 121 && t > 0 && t < 165) || (s > -46 && s < 80 && t > 95 && Math.abs(t - eixoG(s)) < 19) || (s > 9 && s < 95 && t > eixoM(s) - (soFrente ? 14 : 20) && t < eixoM(s) + (!soFrente ? 38 : s < 60 ? 32 : 13)); };
 export const AREAS_DA_BARAO = [[emBarao(-3, 5.4), emBarao(28.7, 6.1), emBarao(94.4, 5.1), emBarao(95, 16.5), emBarao(103.9, 16.5), emBarao(103.9, -16.5), emBarao(95, -16.5), emBarao(94.4, -4.8), emBarao(14, -4.1), emBarao(-6, -3.2)]];
 
 // ---------- as casas ----------

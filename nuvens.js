@@ -28,7 +28,7 @@ export function nuvens(cena) {
   const u = { mapa: { value: manchas() }, a: { value: new THREE.Vector2() }, b: { value: new THREE.Vector2() }, sol: { value: new THREE.Vector3(0, 1, 0) }, disco: { value: new THREE.Vector3(0, 1, 0) }, claro: { value: CLARO[0].clone() }, escuro: { value: ESCURO[0].clone() }, forca: { value: 1 } };
   const malha = new THREE.Mesh(new THREE.SphereGeometry(400, 32, 12, 0, Math.PI * 2, 0, Math.PI * .5), new THREE.ShaderMaterial({
     uniforms: u, side: THREE.BackSide, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
-    vertexShader: 'varying vec3 rumo; void main() { rumo = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+    vertexShader: 'varying vec3 rumo; void main() { rumo = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); gl_Position.z = gl_Position.w * .99998; }', // atrás de tudo, também da serra
     fragmentShader: `uniform sampler2D mapa; uniform vec2 a, b; uniform vec3 sol, disco, claro, escuro; uniform float forca; varying vec3 rumo;
       float densa(vec2 p) { return texture2D(mapa, p + a).r * .68 + texture2D(mapa, p * 2.7 + b).r * .32; }
       void main() {

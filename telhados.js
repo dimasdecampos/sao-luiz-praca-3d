@@ -14,6 +14,8 @@ const TIPOS = {
   velha: { fundo: '#40291d', cores: [['#a5613f', 4], ['#bb7a50', 3], ['#84492f', 3], ['#cda07a', 1.4], ['#5d4234', 1.6]], capa: '#8f6a50' },
   escura: { fundo: '#38211b', cores: [['#7e4a38', 5], ['#8c5743', 3], ['#6b3d30', 3], ['#97694f', 1]], capa: '#7a4c3b' },
   barro: { fundo: '#4d2419', cores: [['#a4563f', 6], ['#b2634a', 3], ['#924a37', 3], ['#80402f', 1]], capa: '#9c5540' }, // o vermelho queimado da maioria das casas do centro
+  suja: { fundo: '#2e2822', cores: [['#7d6c5b', 5], ['#8f7d6a', 3], ['#665648', 3], ['#a3917c', 1], ['#7a5341', 1.2]], capa: '#75675a' }, // barro escurecido de limo: do alto é cinza-marrom (a Casa Santo Antônio, a Padaria)
+  cinza: { fundo: '#7c7d7b', cores: [['#a9aaa6', 5], ['#b7b8b3', 3], ['#9a9b98', 3], ['#8c8a84', 1]], capa: '#a3a49f' }, // fibrocimento
 };
 export const corDaCapa = tipo => TIPOS[tipo].capa;
 
@@ -70,7 +72,7 @@ export function aguas({ L, D, esq = false, dir = false, beira = .5, esticado = 1
 // As ruas do centro como se veem quase em planta no voo de Edson Nagase (abr. 2024; quadros em referencias/, fora do site). lidas: uma letra por casa, na ordem da
 // lista (os vãos não contam); maiúscula: com as beiradas caiadas, que do alto são os riscos brancos entre um telhado e outro; '.': fica como está.
 // E quase toda casa emenda dois corpos mais baixos para os fundos. fundos: até quantos metros eles podem ir
-const LETRAS = { c: 'clara', p: 'palha', m: 'mista', l: 'laranja', v: 'velha', e: 'escura', b: 'barro' }, ATRAS = ['barro', 'laranja', 'mista', 'barro', 'escura', 'clara', 'velha'];
+const LETRAS = { c: 'clara', p: 'palha', m: 'mista', l: 'laranja', v: 'velha', e: 'escura', b: 'barro', s: 'suja', g: 'cinza' }, ATRAS = ['barro', 'laranja', 'mista', 'barro', 'escura', 'clara', 'velha'];
 export function vistasDoAlto(casas, lidas, fundos = 15) {
   let n = 0;
   casas.forEach((c, i) => {

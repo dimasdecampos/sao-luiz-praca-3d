@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { casario } from './casario.js';
 import { terrea, sobrado } from './carvalho.js';
 import { pisoDePerto } from './praca.js';
-import { vistasDoAlto } from './telhados.js';
+import { materialDeTelha, vistasDoAlto } from './telhados.js';
 import { fundir } from './leve.js';
 import { juntarFachadas } from './relevo.js';
 import { brilho } from './noite.js';
@@ -57,7 +57,7 @@ const ESQUERDA = [
 ];
 const medir = (l, primeiro) => l.slice(0, -1).map(([m, c], i) => { const a = i || primeiro === undefined ? lugar(m) : primeiro, b = lugar(l[i + 1][0]); return { ...c, larg: Math.abs(b - a), s0: Math.min(a, b), s1: Math.max(a, b) }; });
 const DIR = medir(DIREITA), ESQ = medir(ESQUERDA, 83.1);
-vistasDoAlto(DIR, 'cLLLmBMBE.MBLBBB..'); vistasDoAlto(ESQ, '.LBLBBBcL.');
+vistasDoAlto(DIR, 'cLLLmBSBE.MBLBBB..'); vistasDoAlto(ESQ, '.LBLBBBcL.');
 const LUZES = [[1, -33], [1, -20], [1, -8.4], [1, 5.5], [1, 28], [1, 40], [1, 50], [1, 63.5], [-1, 75], [-1, 64], [-1, 55], [-1, 46], [-1, 32], [-1, 24]]; // lanternas nas fachadas: [lado (1: direita de quem sobe), s]
 export function luzesDaGioia({ chao }) {
   const lampioes = [], pontos = [];
@@ -123,15 +123,15 @@ export function* gioia({ onde, rua, aniso, celular }) {
   // ---------- telhados de uma água só, virados para a rua, muros, jardins e placas ----------
   const altoDe = (l, c) => Math.min(...[c.s0, (c.s0 + c.s1) / 2, c.s1].map(s => chao(...reto(s, l * LADO)))); // o piso da casa, como em casario.js
   const prisma = (perfil, w0, w1, mat) => { // perfil: [s, y] do mundo, de lado a lado; w0..w1: a profundidade
-    const pos = [], P = (i, w) => { const [s, y] = perfil[i % perfil.length], [x, z] = reto(s, w); return [x, y, z]; }, n = perfil.length;
+    const pos = [], uv = [], P = (i, w) => { const [s, y] = perfil[i % perfil.length], [x, z] = reto(s, w); uv.push(w / 4, s / 4); return [x, y, z]; }, n = perfil.length;
     for (let i = 1; i < n - 1; i++) { pos.push(...P(0, w0), ...P(i, w0), ...P(i + 1, w0)); pos.push(...P(0, w1), ...P(i + 1, w1), ...P(i, w1)); }
     for (let i = 0; i < n; i++) pos.push(...P(i, w0), ...P(i, w1), ...P(i + 1, w1), ...P(i, w0), ...P(i + 1, w1), ...P(i + 1, w0));
-    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(new Array(pos.length / 3 * 2).fill(0), 2)); geo.computeVertexNormals();
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.computeVertexNormals();
     const m = typeof mat === 'string' ? cor(mat) : mat; m.side = THREE.DoubleSide; const o = new THREE.Mesh(geo, m); o.castShadow = o.receiveShadow = true; soltas.add(o); return o;
   };
   const agua = (l, a, b, ya, yb, base, recuo, fundo, parede, tabua, telha = '#b8603c') => { // o oitão torto (de a com ya até b com yb), a tábua pintada e as telhas
     const w0 = l * (LADO + recuo), w1 = l * (LADO + recuo + fundo), f = l * (LADO + recuo - .45), s = (yb - ya) / (b - a), v = q => ya + s * (q - a), A = a - .25, B = b + .25;
-    prisma([[a, base], [b, base], [b, yb], [a, ya]], w0, w1, parede); prisma([[A, v(A) + .02], [B, v(B) + .02], [B, v(B) + .24], [A, v(A) + .24]], f, w1, tabua); prisma([[A, v(A) + .24], [B, v(B) + .24], [B, v(B) + .34], [A, v(A) + .34]], f - l * .08, w1, telha);
+    prisma([[a, base], [b, base], [b, yb], [a, ya]], w0, w1, parede); prisma([[A, v(A) + .02], [B, v(B) + .02], [B, v(B) + .24], [A, v(A) + .24]], f, w1, tabua); prisma([[A, v(A) + .24], [B, v(B) + .24], [B, v(B) + .34], [A, v(A) + .34]], f - l * .08, w1, materialDeTelha(telha === '#b8603c' ? 'laranja' : 'barro'));
     for (let q = A + .2; q < B; q += .42) { const o = por(new THREE.CylinderGeometry(.09, .11, .5, 6, 1), telha === '#b8603c' ? '#a9543a' : telha, q, f + l * .1, v(q) + .36); o.rotation.set(Math.PI / 2, 0, giro, 'YXZ'); o.rotation.set(0, giro, Math.PI / 2, 'YXZ'); }
   };
   const casaEm = (l, m) => (l > 0 ? DIR : ESQ).find(c => m > c.s0 && m < c.s1), meioDe = c => (c.s0 + c.s1) / 2;

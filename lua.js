@@ -44,7 +44,7 @@ export function lua(cena) {
   // sem mistura: o disco apaga as estrelas de trás e deixa ver o céu, que fica atrás do desenho
   const malha = new THREE.Mesh(new THREE.PlaneGeometry(2 * RAIO * HALO, 2 * RAIO * HALO), new THREE.ShaderMaterial({
     uniforms: u, transparent: true, depthWrite: false, blending: THREE.NoBlending,
-    vertexShader: `varying vec2 p; void main() { p = (uv * 2. - 1.) * ${HALO.toFixed(1)}; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
+    vertexShader: `varying vec2 p; void main() { p = (uv * 2. - 1.) * ${HALO.toFixed(1)}; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); gl_Position.z = gl_Position.w * .99999; }`,
     fragmentShader: `uniform sampler2D face; uniform vec3 sol; uniform float noite, forca, acesa, baixa; varying vec2 p;
       void main() {
         float d = length(p), borda = fwidth(d), disco = 1. - smoothstep(1. - borda, 1. + borda * .5, d);
