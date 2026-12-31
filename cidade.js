@@ -493,6 +493,10 @@ export async function criarCidade(area, avancar = async () => {}) {
   const RC = elpidio.raio, giroC = -EIXO, noCanto = (k, r) => { const a = EIXO + Math.PI / 8 + k * Math.PI / 4; return { x: elpidio.x + Math.cos(a) * r, z: elpidio.y + Math.sin(a) * r }; };
   const lanternas = Array.from({ length: 8 }, (_, k) => noCanto(k, RC * .91 + FORA)), igr = subir.igreja;
   const vida = lugares(largo, CENTRO, EIXO, FRENTE_IGREJA), { carrinho } = vida; // pombos, cachorro e pipoqueira (bichos.js)
+  { // o jipe, ao pé da escadaria do Rosário, e o Fusca, encostado na guia da Padaria São Luiz: só aparecem com a rua deles montada (brinquedos.js)
+    const [jx, jz] = noLargo(-20.5, -2), [ax, az] = noLargo(-30, -2), [fx, fz] = emBarao(97.1, 147.6), [bx, bz] = emBarao(97.1, 130);
+    vida.jipe = { x: jx, z: jz, rumo: Math.atan2(ax - jx, az - jz), pronta: () => LADEIRA.foi && !!melhoria.rosario.value }; vida.fusca = { x: fx, z: fz, rumo: Math.atan2(bx - fx, bz - fz), pronta: () => BARAO.foi && !!melhoria.centro.value };
+  }
   const daVida = [[carrinho, .85], [vida.cachorro, .55]].filter(([p]) => p).map(([p, r]) => ({ x: p.x, z: p.z, r }));
   const LONGE_VOO = 300; // o avião e o helicóptero voam para qualquer lado, até estes metros do coreto
   // em que eles batem fora da praça: as casas do miolo e do morro, as árvores, as torres e as pontes
@@ -790,11 +794,12 @@ export async function criarCidade(area, avancar = async () => {}) {
   ];
   { // a ladeira e a igreja são montadas depois de abrir: quem chega antes espera um instante
     const la = (nome, detalhe, foto, onde_, para) => paradas.splice(-2, 0, { nome, detalhe, foto, por: async () => { if (!LADEIRA.foi) { if (!melhoria.rosario.value) return; await avisar(.6, 'Calçando a ladeira…'); await rosarioPronto; aviso.hidden = true; } return pular(onde_, Math.atan2(para[0] - onde_[0], para[1] - onde_[1])); } });
-    la('Ladeira', 'A rua que sobe da praça', 'ladeira', em(1, 0), em(60, 0)); la('R. do Carvalho', 'A rua de baixo, ao lado', 'carvalho', noCarvalho(10, .5), noCarvalho(60, 0)); la('Rosário', 'A igreja no alto da ladeira', 'rosario', noLargo(-12.2, 1.2), noLargo(0, 0));
+    la('Ladeira', 'A rua que sobe da praça', 'ladeira', em(1, 0), em(60, 0)); la('R. do Carvalho', 'A rua de baixo, ao lado', 'carvalho', noCarvalho(10, .5), noCarvalho(60, 0)); la('Rosário', 'A igreja no alto da ladeira', 'rosario', noLargo(-12.2, 1.2), noLargo(0, 0)); la('Jipe 4x4', 'Rodas grandes: sobe escada e degrau', 'jipe', noLargo(-22.4, -1), [vida.jipe.x, vida.jipe.z]);
     const noCentro = (nome, detalhe, foto, de, para) => paradas.splice(-2, 0, { nome, detalhe, foto, por: async () => { if (!BARAO.foi) { if (!melhoria.centro.value) return; await avisar(.6, 'Calçando a rua…'); await baraoPronta; aviso.hidden = true; } const [x, z] = emBarao(...de), [a, b] = emBarao(...para); return pular([x, z], Math.atan2(a - x, b - z)); } });
     noCentro('R. Barão do Paraitinga', 'As casas coloridas que saem da praça', 'barao', [22, 0], [60, 0]);
     noCentro('R. Domingues de Castro', 'A casinha de 1941 e os casarões', 'domingues', [98, 20], [101, 8]);
     noCentro('Quatro Cantos', 'A Padaria São Luiz, desde 1927', 'cantos', [100, 126], [92.5, 146]);
+    noCentro('Fusca', 'Na porta da Padaria São Luiz', 'fusca', [98.9, 146.4], [97.1, 147.6]);
     noCentro('Calçadão e coretinho', 'A R. 31 de Março e a pracinha', 'calcadao', [24.5, 64.6], [32, 74.9]);
     noCentro('R. Mons. Ignácio Gioia', 'A rua que sobe para o Rosário', 'gioia', [74, 137.7], [30, 136]);
   }
