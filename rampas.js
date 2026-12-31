@@ -30,7 +30,7 @@ export function rampas({ limites, livre, altura, naPraca, coreto, evitar, ruas =
     const degraus = a => { let n = 0; for (let d = 5.6; d < 9; d += .2) { const h = altura(...em(a, d)); if (Number.isFinite(h) && h > altura(...em(a, 12)) + .2) n++; } return n; }, entra = lados.reduce((m, a) => (degraus(a) > degraus(m) ? a : m)), chao = altura(...em(entra, 12.4));
     const feita = (a, d, giro, y, mais) => { const [px, pz] = em(a, d); return { x: px, z: pz, giro, y, praca: true, coreto: true, s: Math.sin(giro), c: Math.cos(giro), ...mais }; };
     const solta = a => { let d = 6.6; while (d < 19 && [0, -.6, .6].every(l => livre(em(a, d)[0] + Math.cos(a) * l, em(a, d)[1] - Math.sin(a) * l))) d += .4; return d - Math.abs(Math.sin((a - entra - Math.PI) / 2)) * 3; }, sai = lados.filter(a => Math.cos(a - entra) < .1).reduce((m, a) => (solta(a) > solta(m) ? a : m));
-    return [feita(entra, 8.95, entra + Math.PI, chao, { comp: 6.7, largo: 1.7, alto: piso - chao + .01, curva: 1 }), feita(sai, 3.75, sai, piso, { comp: 2.3, largo: 1.6, alto: 1.05, curva: 1.25 })];
+    return [feita(entra, 8.95, entra + Math.PI, chao, { comp: 6.7, largo: 1.7, alto: piso - chao + .01, curva: 1 }), feita(sai, 3.75, sai, piso, { comp: 2.7, largo: 1.6, alto: 1.3, curva: 1.25, salta: true }) /* a grade fica a 5,2 m do meio e tem 1,14 m: a tábua chega até ela, e mais alta */];
   }
   function desenhar(q) {
     const { comp: COMP, largo: LARGO } = q, setas = Math.max(1, Math.round(COMP / 2.1));
