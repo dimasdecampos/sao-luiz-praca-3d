@@ -40,6 +40,7 @@ import { argolas } from './argolas.js';
 import { corridaDeRua } from './corrida.js';
 import { caca } from './saci.js';
 import { morroDoRosario, doLargo, noLargo, em, cobre, daLadeira, noCarvalho } from './ladeira-relevo.js';
+import { guias } from './guias.js';
 import { ladeira, andarNoRosario, reservadoNoRosario, luzesDoRosario, naIgrejaDoRosario, AREAS_DO_ROSARIO } from './ladeira.js';
 import { igrejaDoRosario } from './rosario.js';
 import { barao, ruaPlana, luzesDaBarao, reservadoNaBarao, emBarao, daBarao, AREAS_DA_BARAO, CRUZA } from './barao.js';
@@ -225,7 +226,8 @@ export async function criarCidade(area, avancar = async () => {}) {
   };
   // onde é mato: manchas largas, de contorno irregular (0 a 1)
   const acaso = (i, k) => { const v = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return v - Math.floor(v); };
-  const nuvem = (x, z) => { const i = Math.floor(x), k = Math.floor(z), u = rampa(0, 1, x - i), v = rampa(0, 1, z - k); return (acaso(i, k) * (1 - u) + acaso(i + 1, k) * u) * (1 - v) + (acaso(i, k + 1) * (1 - u) + acaso(i + 1, k + 1) * u) * v; };
+  const LN = 640, guardados = new Float64Array(LN * LN).fill(NaN), noNo = (i, k) => { const a = i + LN / 2, b = k + LN / 2; if (a < 0 || b < 0 || a >= LN || b >= LN) return acaso(i, k); const n = b * LN + a, v = guardados[n]; return v === v ? v : (guardados[n] = acaso(i, k)); }; // os mesmos nós são pedidos milhares de vezes: cada um é sorteado uma vez só (1 s a menos na montagem)
+  const nuvem = (x, z) => { const i = Math.floor(x), k = Math.floor(z), u = rampa(0, 1, x - i), v = rampa(0, 1, z - k); return (noNo(i, k) * (1 - u) + noNo(i + 1, k) * u) * (1 - v) + (noNo(i, k + 1) * (1 - u) + noNo(i + 1, k + 1) * u) * v; };
   const mato = (x, z) => {
     const m = nuvem(x / 46 + 9, z / 46) * .62 + nuvem(x / 17, z / 17 + 5) * .28 + nuvem(x / 7, z / 7) * .1, { d, g, k } = oeste(x, z);
     if (!k) { // atrás da Matriz: poucas árvores entre as casinhas; à direita delas, um tufo de mata e depois o pasto das torres
@@ -318,7 +320,7 @@ export async function criarCidade(area, avancar = async () => {}) {
   const cronometro = performance.now();
   // no começo da R. Barão a malha larga do terreno já desce para baixo da rua e puxava o piso da praça junto (25 cm, e um tranco na emenda): ali vale a altura da rua
   const supDaPraca = (x, z) => { const h = sup(x, z), [s, t] = daBarao(x, z); if (s < 11 || s > 26 || Math.abs(t) > 10) return h; const k = rampa(11, 13, s) * (1 - rampa(8, 10, Math.abs(t))); return h + Math.max(0, ruaB.fino(x, z) - h) * k; };
-  largo = montarPraca(cena, supDaPraca, d, { sol, rumoSol, celular, aniso: renderer.capabilities.getMaxAnisotropy(), cede: ruaB.cobre });
+  largo = montarPraca(cena, supDaPraca, d, { sol, rumoSol, celular, aniso: renderer.capabilities.getMaxAnisotropy(), cede: ruaB.cobre }); cena.add(guias(0, PLANO, renderer.capabilities.getMaxAnisotropy())); // e as guias das ruas em volta
 
   // Aparelho devagar: a pessoa já anda com o que está em volta do boneco (a praça, o coreto e a Matriz), e o resto vem em camadas, do perto para o longe, saindo de
   // uma névoa que recua (ideia do usuário, 29/12/2026). ?camadas=1 ou 0 força (teste)
@@ -585,11 +587,12 @@ export async function criarCidade(area, avancar = async () => {}) {
     entrou() { teclas.clear(); roda.fechar(); if (livreCam.solta) livreCam.soltar(false); abertura = null; const d = camera.position.distanceTo(controles.target); if (d < 10) camera.position.sub(controles.target).setLength(10).add(controles.target); }, saiu() {} });
   // ---------- o que se monta com a praça já aberta, na ordem; chave: só se a melhoria estiver ligada; suja: muda o que se pinta no chão ----------
   function* aLadeira() { // do pé para o alto: o chão e as casas, e depois a igreja
-    const onde = obra(grupos.rosario), feita = yield* ladeira({ onde, morro: morroR, passeio: noRosario, aniso: renderer.capabilities.getMaxAnisotropy(), celular, sol, rumoSol }), igreja_ = yield* igrejaDoRosario(morroR.pe); onde.add(igreja_);
+    const onde = obra(grupos.rosario), feita = yield* ladeira({ onde, morro: morroR, passeio: noRosario, aniso: renderer.capabilities.getMaxAnisotropy(), celular, sol, rumoSol }), igreja_ = yield* igrejaDoRosario(morroR.pe); onde.add(igreja_, guias(1, PLANO));
     clicaveis.push(...feita.alvos, igreja_); solidos.push(...feita.solidos, igreja_); largo.obstaculos.push(...feita.obstaculos); LADEIRA.obra = feita; LADEIRA.igreja = igreja_; for (const c of feita.plantas) montadas.push({ x: c.x, z: c.z, r: Math.hypot(c.L, c.D) / 2 });
   }
   const rosarioPronto = new Promise(ok => { LADEIRA.pronta = () => { if (LADEIRA.foi || !LADEIRA.obra) return; LADEIRA.foi = true; for (const p of AREAS_DO_ROSARIO) ampliar(p); ok(); }; });
   function* aBarao() {
+    obra(grupos.centro).add(guias(2, PLANO)); yield;
     const feita = yield* barao({ onde: obra(grupos.centro), rua: ruaB, aniso: renderer.capabilities.getMaxAnisotropy(), celular, sol, rumoSol });
     const outra = yield* domingues({ onde: obra(grupos.centro), rua: ruaB, aniso: renderer.capabilities.getMaxAnisotropy(), celular }), subida = yield* gioia({ onde: obra(grupos.centro), rua: ruaB, aniso: renderer.capabilities.getMaxAnisotropy(), celular }), passeio = yield* calcadao({ onde: obra(grupos.centro), rua: ruaB, aniso: renderer.capabilities.getMaxAnisotropy(), celular, sol, rumoSol }), daBaraoSo = feita.longe; // a R. Cel. Domingues de Castro, até os quatro cantos
     for (const q of ['alvos', 'solidos', 'obstaculos', 'plantas']) feita[q].push(...outra[q], ...subida[q], ...passeio[q]); feita.longe = c => { daBaraoSo(c); outra.longe(c); subida.longe(c); passeio.longe(c); }; feita.outraMata = passeio.mata;

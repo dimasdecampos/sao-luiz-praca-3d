@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 
 const DEGRAUS = 11, PISADA = .42, ADRO = 2.6; // escadaria da Matriz
+const ATRAS = .22; // quanto o embasamento sai atrás da igreja: a esquina dos fundos fica rente à guia da rua (guias.js)
 const SOBE = 2.6; // altura do adro sobre o pé da escada (alta e funda, como no Street View)
 
 // local(x, z) de um ponto no sistema da construção: centro (cx, cz), eixo u para a frente
@@ -31,7 +32,7 @@ export function escadas(cena, sup, matriz, escala, coreto) {
     const [x, z] = fora((k0 + k1) / 2, (lz0 + lz1) / 2); o.position.set(x, (topo + fundo) / 2, z); o.rotation.y = Math.atan2(-uz, ux);
     o.castShadow = o.receiveShadow = true; pecas.add(o); return o;
   };
-  bloco(-F - .5, F, -Wc / 2 - .6, Wc / 2 + .6, adro, pedra); // embasamento sob a igreja
+  bloco(-F - ATRAS, F, -Wc / 2 - .6, Wc / 2 + .6, adro, pedra); // embasamento sob a igreja
   bloco(F, F + ADRO, -Ws / 2, Ws / 2, adro, pedraClara); // adro
   { // os degraus: o piso e o espelho de cada um, e as duas laterais
     const pos = { claro: [], escuro: [] }, em = (k, lz, y) => { const [x, z] = fora(k, lz); return [x, y, z]; }, face = (l, a, b, c, d) => l.push(...a, ...b, ...c, ...a, ...c, ...d);
@@ -53,7 +54,7 @@ export function escadas(cena, sup, matriz, escala, coreto) {
   let dentro = null; // o piso de dentro da igreja (igreja-dentro.js), depois que ele é carregado
   const naMatriz = (x, z) => {
     const [k, lz] = local(cx, cz, ux, uz, x, z);
-    if (Math.abs(lz) <= Wc / 2 + .6 && k > -F - .5 && k < F) return dentro ? adro + dentro(k, lz) : Infinity; // dentro da igreja
+    if (Math.abs(lz) <= Wc / 2 + .6 && k > -F - ATRAS && k < F) return dentro ? adro + dentro(k, lz) : Infinity; // dentro da igreja
     if (Math.abs(lz) > Ws / 2 || k < F || k > ate) return null;
     if (k < F + .45 && Math.abs(lz) <= Wc / 2 + .6 && Math.abs(lz) > 1.05 * escala - .35) return Infinity; // rente à fachada só no vão da porta: meio corpo entrava na parede
     if (k <= F + ADRO) return adro;
@@ -89,6 +90,6 @@ export function escadas(cena, sup, matriz, escala, coreto) {
   };
   // o que encosta no chão, para a sombra de contato (praca.js)
   const cantos = (k0, k1, l) => [[k0, -l], [k1, -l], [k1, l], [k0, l]].map(([k, z]) => fora(k, z)), volta = (x, z, r, a0, m) => Array.from({ length: m }, (_, i) => [x + Math.cos(a0 + i / m * 2 * Math.PI) * r, z + Math.sin(a0 + i / m * 2 * Math.PI) * r]);
-  const pes = [{ p: cantos(-F - .5, F, Wc / 2 + .6), vai: 1.4, f: .5 }, { p: cantos(F, ate, Ws / 2), vai: .8, f: .4 }, { p: volta(ox, oz, R, Math.atan2(sg, cg) + Math.PI / 8, 8), vai: 1.2, f: .55 }, { p: volta(ox + cg * apoio, oz + sg * apoio, raioDegrau(0), 0, 24), vai: .7, f: .42 }];
+  const pes = [{ p: cantos(-F - ATRAS, F, Wc / 2 + .6), vai: 1.4, f: .5 }, { p: cantos(F, ate, Ws / 2), vai: .8, f: .4 }, { p: volta(ox, oz, R, Math.atan2(sg, cg) + Math.PI / 8, 8), vai: 1.2, f: .55 }, { p: volta(ox + cg * apoio, oz + sg * apoio, raioDegrau(0), 0, 24), vai: .7, f: .42 }];
   return { pes, altura: (x, z) => noCoreto(x, z) ?? naMatriz(x, z), pecas, alturaIgreja: adro, naIgreja, igreja };
 }

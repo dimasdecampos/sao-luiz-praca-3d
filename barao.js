@@ -123,11 +123,6 @@ export function* barao({ onde, rua, aniso, celular, sol, rumoSol }) {
     const { normal } = geo.attributes; for (let i = 0; i < normal.count; i++) normal.setXYZ(i, 0, 1, 0); // plana: a luz não quebra na guia
     const folha = new THREE.Mesh(geo, pisoDePerto(mapa, S, T)); folha.receiveShadow = true; folha.renderOrder = 1.1; folha.name = 'barao'; onde.add(folha); barao.folha = folha;
   }
-  { // as guias: amarelas do lado do restaurante e no fim, de pedra do outro (Street View)
-    const naFrente = {}, guia = (a, b, larg, comp, s, t, c) => { const q = naFrente[c] ||= new THREE.MeshLambertMaterial({ color: c, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -8 }); /* senão o chão da emenda, puxado para a frente, a encobre */ for (let k = a; k < b - .05; k += 1) { const l = Math.min(1, b - k) - .03, c = k + l / 2; caixa(comp ? l : larg, .2, comp ? larg : l, q, comp ? c : s, comp ? t : c, 0).position.y = fino(...emBarao(comp ? c : s, comp ? t : c)) + .075; } };
-    const fim = CRUZA - MEIA_C, ini = 17.35; guia(ini, fim, .2, true, 0, MEIA + .06, '#d9a83c'); guia(ini, fim, .2, true, 0, -MEIA - .06, '#c9c4b8');
-    guia(MEIA, 28, .2, false, fim - .06, 0, '#d9a83c'); guia(-28, -MEIA, .2, false, fim - .06, 0, '#d9a83c'); guia(-28, 28, .2, false, CRUZA + MEIA_C + .06, 0, '#d2a548');
-  }
   yield;
 
   // ---------- as casas ----------

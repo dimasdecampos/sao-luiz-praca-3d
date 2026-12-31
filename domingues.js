@@ -112,12 +112,6 @@ export function* domingues({ onde, rua, aniso, celular }) {
     const { normal } = geo.attributes; for (let i = 0; i < normal.count; i++) normal.setXYZ(i, 0, 1, 0);
     folha = new THREE.Mesh(geo, pisoDePerto(mapa, S, T)); folha.receiveShadow = true; folha.renderOrder = 1.1; folha.name = 'domingues'; onde.add(folha);
   }
-  { // as guias: amarelas, com trechos caiados
-    const guia = (a, b, aoLongo, fixo, q) => { for (let k = a; k < b - .05; k += 1.2) { const l = Math.min(1.2, b - k) - .03, c = k + l / 2, [s, t] = aoLongo ? [fixo, c] : [c, fixo]; caixa(aoLongo ? .2 : l, .2, aoLongo ? l : .2, q, s, t).position.y = fino(...emBarao(s, t)) + .075; } };
-    const n = CRUZA - MEIA_C - .06, s = CRUZA + MEIA_C + .06, a = GIOIA - MEIA_G - .06, b = GIOIA + MEIA_G + .06;
-    guia(28, 60, true, n, '#c9c4b8'); guia(60, 71.2, true, n, '#d9a83c'); guia(71.2, a, true, n, '#c9c4b8'); guia(28, 58, true, s, '#e2dfd6'); guia(58, a, true, s, '#d9a83c'); for (const q of [n, s]) guia(b, t1 - 3, true, q, '#d9a83c');
-    for (const q of [a, b]) { guia(s0 + 3, n, false, q, '#d9a83c'); guia(s, s1 - 3, false, q, '#d9a83c'); }
-  }
   yield;
 
   // ---------- as casas ----------

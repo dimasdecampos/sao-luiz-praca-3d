@@ -84,7 +84,7 @@ const noPiso = (p, q) => q > BALAUSTRE.q && q < 7.15 && p < MURO.fim && (q < ESC
 const noAdro = (p, q) => p > MURO.p && q > MURO.q0 && q < MURO.q1 && p < MURO.fim;
 
 // a que distância de cada guia (menor que zero: no leito da rua)
-function ateGuia(x, z, menos = null) {
+export function ateGuia(x, z, menos = null) {
   let m = Infinity;
   for (const r of RUAS) if (r !== menos) for (let i = 1; i < r.p.length; i++) {
     const [ax, az] = r.p[i - 1], dx = r.p[i][0] - ax, dz = r.p[i][1] - az, k = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)));
@@ -258,34 +258,6 @@ export function* ladeira({ onde, morro, passeio, aniso, celular, sol, rumoSol })
   }
   const geo = new THREE.BufferGeometry(); for (const [n, l, k] of [['position', pos, 3], ['uv', uv, 2], ['color', cores, 4]]) geo.setAttribute(n, new THREE.Float32BufferAttribute(l, k)); geo.setIndex(idx); geo.computeVertexNormals();
   const folha = new THREE.Mesh(geo, pisoDePerto(mapa, S, T)); folha.receiveShadow = true; folha.renderOrder = 1.05; folha.name = 'ladeira'; onde.add(folha); alvos.push(folha); yield;
-  { // a guia, dos dois lados de cada rua, menos nos cruzamentos e onde a praça já pôs a dela
-    const fio = [], quad = (a, b, c, d) => fio.push(...a, ...b, ...c, ...a, ...c, ...d);
-    const vale = (x, z, rua, lado) => { const [p, q] = doLargo(x, z); return x > (rua === RUAS[3] && lado > 0 ? 73 : 84.5) && cobre(x, z) > .7 && ateGuia(x, z) > -.12 && !(p > ESCADA.p - 5 && p < ESCADA.p && q > ESCADA.q0 && q < ESCADA.q1); };
-    for (const rua of RUAS) for (const lado of [1, -1]) for (let i = 1; i < rua.p.length; i++) {
-      const [ax, az] = rua.p[i - 1], [bx, bz] = rua.p[i], l = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / l, uz = (bz - az) / l, nx = -uz * lado, nz = ux * lado, n = Math.max(1, Math.ceil(l / 1)); let antes = null;
-      for (let k = 0; k <= n; k++) {
-        const x = ax + ux * l * k / n + nx * rua.w / 2, z = az + uz * l * k / n + nz * rua.w / 2;
-        const v = vale(x, z, rua, lado) ? { x, z, y: fino(x, z) } : null;
-        if (v && antes) { const f = (o, d, h) => [o.x + nx * d, o.y + h, o.z + nz * d], a = lado > 0 ? antes : v, b = lado > 0 ? v : antes; quad(f(a, .16, .185), f(b, .16, .185), f(b, -.03, .185), f(a, -.03, .185)); quad(f(a, -.03, .185), f(b, -.03, .185), f(b, -.03, -.1), f(a, -.03, -.1)); }
-        antes = v;
-      }
-    }
-    // nas curvas, o arco entre um trecho e o outro, do lado de fora (antes a guia parava e recomeçava adiante); nas pontas, a volta inteira. Só onde há mesmo um degrau
-    for (const rua of RUAS) rua.p.forEach(([cx, cz], i) => {
-      const rumo = j => { const a = rua.p[j - 1], b = rua.p[j]; return a && b ? Math.atan2(b[1] - a[1], b[0] - a[0]) : null; }, r1 = rumo(i), r2 = rumo(i + 1), raio = rua.w / 2, volta = r1 === null || r2 === null ? Math.PI : Math.atan2(Math.sin(r2 - r1), Math.cos(r2 - r1));
-      if (Math.abs(volta) < .03) return;
-      const de = r1 === null ? r2 + Math.PI / 2 : r2 === null ? r1 - Math.PI / 2 : volta > 0 ? r1 - Math.PI / 2 : r1 + Math.PI / 2, n = Math.ceil(Math.abs(volta) * raio / .7); let antes = null;
-      for (let k = 0; k <= n; k++) {
-        const a = de + volta * k / n, nx = Math.cos(a), nz = Math.sin(a), x = cx + nx * raio, z = cz + nz * raio, v = vale(x, z, rua, volta > 0 ? -1 : 1) ? { x, z, nx, nz, y: fino(x, z) } : null;
-        if (v && antes) { const f = (o, d, h) => [o.x + o.nx * d, o.y + h, o.z + o.nz * d]; quad(f(antes, .16, .185), f(v, .16, .185), f(v, -.03, .185), f(antes, -.03, .185)); quad(f(antes, -.03, .185), f(v, -.03, .185), f(v, -.03, -.1), f(antes, -.03, -.1)); }
-        antes = v;
-      }
-    });
-    const gf = new THREE.BufferGeometry(); gf.setAttribute('position', new THREE.Float32BufferAttribute(fio, 3)); gf.computeVertexNormals();
-    const m = new THREE.Mesh(gf, new THREE.MeshLambertMaterial({ color: '#d2cdc2', side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -8 })); m.receiveShadow = true; onde.add(m);
-  }
-  yield;
-
   // ---------- as casas, do pé da ladeira para cima ----------
   const px = celular ? 34 : 50, quadras = [
     ...LISTRA.map(l => ({ a: em(...l.a), b: em(...l.b), casas: l.casas, rua: chao })),

@@ -104,14 +104,6 @@ export function* gioia({ onde, rua, aniso, celular }) {
   for (let s = 14; s < 74; s += 2.6) ret(g, s, s + 1.3, -M + 1.95, -M + 2.07, 'rgba(236,234,226,.6)'); // a linha das vagas, do lado de lá
   yield;
   const [chaoG, mapaG] = folha('gioia', FOLHA_G, eixoG, tela, corta(s0, s1, 2, [...TRAVESSA, ...FLORESTA]), corta(-W, W, 2.4, [-M, M])); yield;
-  { // as guias, contínuas: um filete só de cada lado, com a pintura caiada ou amarela
-    const guia = (a, b, w, q, onde_ = (s, k) => naGioia(s, w + k)) => { const n = Math.max(1, Math.ceil((b - a) / 1.2)), pos = [], y = s => fino(...onde_(s, 0)) + .175, p = (s, k, d) => { const [x, z] = onde_(s, k * .1); return [x, y(s) - d, z]; };
-      for (let i = 0; i < n; i++) { const u = a + (b - a) * i / n, v = a + (b - a) * (i + 1) / n; for (const f of [[p(u, -1, 0), p(v, -1, 0), p(v, 1, 0), p(u, 1, 0)], [p(u, 1, 0), p(v, 1, 0), p(v, 1, .28), p(u, 1, .28)], [p(v, -1, 0), p(u, -1, 0), p(u, -1, .28), p(v, -1, .28)]]) pos.push(...f[0], ...f[1], ...f[2], ...f[0], ...f[2], ...f[3]); }
-      const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.computeVertexNormals(); const o = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: q, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -8 })); o.receiveShadow = true; onde.add(o); };
-    const E = -M - .06, D = M + .06, cal = '#e6e3da', am = '#d9a83c';
-    guia(72, 81, D, am); guia(FLORESTA[1] + 3, 72, D, cal); guia(FLORESTA[1], FLORESTA[1] + 3, D, am); guia(60, 81, E, am); guia(14, 60, E, cal); guia(TRAVESSA[1], 14, E, am); guia(-36, TRAVESSA[0], E, am);
-    for (const s of [TRAVESSA[1] + .04, TRAVESSA[0] - .04]) guia(-14, -M - .1, 0, cal, (w, k) => naGioia(s + k, w)); /* as da R. Cônego, até a esquina */ guia(M + .1, 8.7, 0, cal, (w, k) => naGioia(FLORESTA[1] + .04 + k, w)); // e a da R. Floresta, até começar a de ladeira.js
-  }
   yield;
 
   // ---------- as casas ----------

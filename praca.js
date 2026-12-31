@@ -32,7 +32,7 @@ const VERMELHO = '#b07465', CALCAMENTO = '#c2b9a5'; // o bloquete da praça e a 
 const CALCADA = 2.1, DEGRAU = .15; // largura e altura das calçadas
 const ESQUINA = [[-8, 5], [-1, 5], [-1, 11], [-8, 11]].map(p => doQuadro(...p)); // em frente à Loja Salles as duas ruas não se cobriam, e sobrava um triângulo de calçada no meio
 // a boca do calçadão (calcadao.js), do canto do Encanto Bar à frente da Smidi: dali para dentro é tudo no nível da calçada, sem rua; a guia amarela fica só na beira da praça
-const daQuadra = (s, t) => [-39 - .4594 * s + .8882 * t, 17 + .8882 * s + .4594 * t], GUIA_DA_BOCA = [[1.2, 56.4], [1.15, 58.6], [1, 60.4], [.5, 61.9], [-.6, 63], [-2.2, 63.45]].map(p => daQuadra(...p)), BOCA = [...GUIA_DA_BOCA, daQuadra(-2.2, 66), daQuadra(20, 67), daQuadra(20, 56)];
+const daQuadra = (s, t) => [-39 - .4594 * s + .8882 * t, 17 + .8882 * s + .4594 * t], GUIA_DA_BOCA = [[1.75, 56.4], [1.45, 58.6], [1.05, 60.4], [.5, 61.9], [-.6, 63], [-2.2, 63.45]].map(p => daQuadra(...p)), BOCA = [...GUIA_DA_BOCA, daQuadra(-2.2, 66), daQuadra(20, 67), daQuadra(20, 56)];
 const AO_LADO = [[45, 43.8], [86.3, 63.7], [89.6, 56.9], [48.3, 37.1]]; // a calçada da R. Cônego Costa Bueno vai até a parede da Matriz
 export const DO_OUTRO_LADO = [[58, 18.6], [90, 31.7], [92.2, 28], [84.4, 24.9], [71.8, 16.5], [66.6, 9.2], [62.5, 11]]; // e do lado da pracinha também (drone de 2024): era um triângulo de terreno verde
 const ATE_O_SOBRADO = [[2, 3], [20, 3], [20, 7], [2, 7]].map(p => daQuadra(...p)); // no começo da R. Barão, até a parede do sobrado vermelho
@@ -221,6 +221,11 @@ export function praca(cena, sup, d, { sol, rumoSol, celular, aniso, cede = () =>
   const emVolta = (x, z) => { // na esquina da Prefeitura, 7,5 m: a rua do mapa passa mais longe
     const u = (x - CENTRO.x) * Math.cos(EIXO) + (z - CENTRO.z) * Math.sin(EIXO), v = (z - CENTRO.z) * Math.cos(EIXO) - (x - CENTRO.x) * Math.sin(EIXO); return v < -20 ? 3 : u < -22 && v > 8 && v < 29 ? 7.5 : 4.5; };
   const naRua = (x, z, folga = 0) => !dentro(parque, x, z) && (beiraRua(x, z) < -folga || (Math.hypot(x - CENTRO.x, z - CENTRO.z) < 45 && aPoligono(parque, x, z) < emVolta(x, z) - folga));
+  // metros até a rua (menor que zero: nela), certo dos dois lados da beira: é daqui que filme/guias.py tira as guias
+  const ateRua = (x, z) => {
+    const ate = p => aPoligono(p, x, z) * (dentro(p, x, z) ? -1 : 1), q = ate(parque), linhas = (grade.get(chave(Math.floor(x / CEL), Math.floor(z / CEL))) || []).reduce((m, t) => Math.min(m, aLinha(t.p, x, z)[0] - t.w / 2), Infinity);
+    return Math.max(Math.min(linhas, ate(ESQUINA), Math.hypot(x - CENTRO.x, z - CENTRO.z) < 45 ? q - emVolta(x, z) : Infinity), -ate(BOCA), -q);
+  };
   const ATE_PARQUE = Math.max(...parque.map(([x, z]) => Math.hypot(x - CENTRO.x, z - CENTRO.z))); // a ponta mais longe da praça
   // altura a mais do piso: praça e calçadas sobem um degrau; some na borda do recorte
   const sumir = (x, z) => Math.min(1, Math.max(0, Math.min(x - X0, X1 - x, z - Z0, Z1 - z) / BORDA)) * Math.min(1, 4 * (1 - cede(x, z))); // cede: onde o chão é de outra rua (barao.js); este só some depois que o outro já cobriu tudo, senão o terreno aparece na emenda
@@ -341,48 +346,7 @@ export function praca(cena, sup, d, { sol, rumoSol, celular, aniso, cede = () =>
   material.depthWrite = false; // as folhas das outras ruas são desenhadas por cima, na emenda
   const chao = new THREE.Mesh(geo, material); chao.receiveShadow = true; chao.renderOrder = 1; cena.add(chao);
 
-  // ---------- meio-fio pintado de branco ----------
-  const FRENTE = { polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -8 }; // o piso é puxado para a frente (-4): as guias, mais ainda, senão ele as cobre
-  let fio = { p: [] };
-  const quad = (a, b, c, e2) => { for (const v of [a, b, c, a, c, e2]) fio.p.push(...v); };
-  // um pedaço de meio-fio de (ax, az) a (bx, bz); o lado da rua fica à direita de quem anda de a para b
-  function pedaco(ax, az, bx, bz) {
-    const l = Math.hypot(bx - ax, bz - az); if (l < .05) return;
-    const nx2 = (bz - az) / l * .1, nz2 = -(bx - ax) / l * .1; // metade da espessura, para o lado da rua
-    const ya = sup(ax, az), yb = sup(bx, bz), t = DEGRAU + .04, b2 = -.08;
-    const A = [ax - nx2, ya + t, az - nz2], B = [bx - nx2, yb + t, bz - nz2], C = [bx + nx2, yb + t, bz + nz2], E = [ax + nx2, ya + t, az + nz2];
-    quad(A, B, C, E); // topo
-    quad(E, C, [bx + nx2, yb + b2, bz + nz2], [ax + nx2, ya + b2, az + nz2]); // face da rua
-    quad([ax - nx2, ya + b2, az - nz2], [bx - nx2, yb + b2, bz - nz2], B, A); // face da calçada (onde não há degrau)
-  }
-  const fora = (x, z) => sumir(x, z) < .6;
-  // uma guia só, na beira de cada rua (a praça e a pracinha tinham outra, por dentro: saíam linhas dobradas e pedaços soltos); a da pracinha é amarela
-  const fioAmarelo = { p: [] }, fioBranco = fio;
-  // dos dois lados de cada rua, menos onde cruza outra rua
-  for (const rua of ruas) for (const lado of [1, -1]) {
-    let antes = null;
-    for (let i = 1; i < rua.p.length; i++) {
-      const [ax, az] = rua.p[i - 1], [bx, bz] = rua.p[i], l = Math.hypot(bx - ax, bz - az); if (!l) continue;
-      const ux = (bx - ax) / l, uz = (bz - az) / l, ox = -uz * lado * rua.w / 2, oz = ux * lado * rua.w / 2;
-      for (let q = 0, n = Math.max(1, Math.ceil(l / .9)); q <= n; q++) {
-        const t = l * q / n, x = ax + ux * t + ox, z = az + uz * t + oz;
-        const vale = !fora(x, z) && !naRua(x, z, .08) && !dentro(parque, x, z) && !dentro(BOCA, x, z); fio = dentro(PRACINHA, x, z) || aPoligono(PRACINHA, x, z) < 1.2 ? fioAmarelo : fioBranco;
-        if (vale && antes) lado > 0 ? pedaco(antes[0], antes[1], x, z) : pedaco(x, z, antes[0], antes[1]);
-        antes = vale ? [x, z] : null;
-      }
-    }
-  }
-  fio = fioAmarelo; for (let i = GUIA_DA_BOCA.length - 1; i > 0; i--) pedaco(...GUIA_DA_BOCA[i], ...GUIA_DA_BOCA[i - 1]);
-  fio = fioBranco;
-  // e em toda a volta da praça
-  parque.forEach(([ax, az], i) => {
-    const [bx, bz] = parque[(i + 1) % parque.length], l = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.ceil(l / .9));
-    for (let q = 0; q < n; q++) { const em = t => [ax + (bx - ax) * t / n, az + (bz - az) * t / n], a = em(q), b = em(q + 1); pedaco(...a, ...b); }
-  });
-  const geoFio = new THREE.BufferGeometry(); geoFio.setAttribute('position', new THREE.Float32BufferAttribute(fio.p, 3)); geoFio.computeVertexNormals();
-  const meioFio = new THREE.Mesh(geoFio, new THREE.MeshLambertMaterial({ color: '#e9e6de', side: THREE.DoubleSide, ...FRENTE })); meioFio.receiveShadow = true; cena.add(meioFio);
-  const geoAmarelo = new THREE.BufferGeometry(); geoAmarelo.setAttribute('position', new THREE.Float32BufferAttribute(fioAmarelo.p, 3)); geoAmarelo.computeVertexNormals();
-  cena.add(Object.assign(new THREE.Mesh(geoAmarelo, new THREE.MeshLambertMaterial({ color: '#e3b23c', side: THREE.DoubleSide, ...FRENTE })), { receiveShadow: true }));
+  const FRENTE = { polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -8 }; // o piso é puxado para a frente (-4): as guias, mais ainda, senão ele as cobre (as das ruas: guias.js)
   // canteiros da pracinha: cada faixa é uma caixa de concreto com a grama plana dentro, um degrau acima da outra
   const topo = (x, z) => pisoDoRecanto(x, z) + noDegrau(x, z).h;
   for (const [i, f] of FAIXAS_DE_GRAMA.entries()) {
@@ -589,5 +553,5 @@ export function praca(cena, sup, d, { sol, rumoSol, celular, aniso, cede = () =>
       },
     };
   });
-  return { rebater: piso => rebater(tela, X0, Z0, X1, Z1, piso), mata, cuidar: mata.cuidar, copasInteiras: mata.inteiras, escurecer, monumento: BUSTO, postes, altos, arvores, tufos, jerivas: altas, chao, altura, obstaculos, copas: esferas, naPraca: (x, z) => dentro(parque, x, z), bloqueio: (x, z) => canteiro(x, z) || nosCanteiros(x, z, .4) || dentro(MURO_DO_RECANTO, x, z) || aPoligono(MURO_DO_RECANTO, x, z) < .4, barra, bancos: sentaveis }; // bloqueio(x, z): dentro de um canteiro (o boneco não entra)
+  return { ateRua, sumir, rebater: piso => rebater(tela, X0, Z0, X1, Z1, piso), mata, cuidar: mata.cuidar, copasInteiras: mata.inteiras, escurecer, monumento: BUSTO, postes, altos, arvores, tufos, jerivas: altas, chao, altura, obstaculos, copas: esferas, naPraca: (x, z) => dentro(parque, x, z), bloqueio: (x, z) => canteiro(x, z) || nosCanteiros(x, z, .4) || dentro(MURO_DO_RECANTO, x, z) || aPoligono(MURO_DO_RECANTO, x, z) < .4, barra, bancos: sentaveis }; // bloqueio(x, z): dentro de um canteiro (o boneco não entra)
 }
