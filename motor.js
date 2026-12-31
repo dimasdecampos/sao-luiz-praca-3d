@@ -8,7 +8,7 @@ const gravar = v => { try { localStorage.setItem(CHAVE, v ? '1' : '0'); } catch 
 const BOXER = 24, MARCHAS = [1.7, 3.2, 4.7, 10.6]; // Fusca: explosões por segundo na gravação de base, e até que velocidade vai cada marcha
 export function motor(caixa) {
   const botao = document.createElement('button'); botao.type = 'button'; botao.className = 'chip voo-som'; botao.setAttribute('aria-label', 'Som'); botao.hidden = true; caixa.append(botao);
-  let mudo = ler(), ctx = null, geral = null, chiado = null, som = null; // som: o motor que está ligado
+  let calado = false, mudo = ler(), ctx = null, geral = null, chiado = null, som = null; // som: o motor que está ligado
   const mostrar = () => { rotular(botao, mudo ? 'mudo' : 'som', 'Som'); botao.setAttribute('aria-pressed', !mudo); botao.title = mudo ? 'Ligar o som' : 'Desligar o som'; };
   const vai = (p, v, s = .08) => p.setTargetAtTime(v, ctx.currentTime, s);
   const volume = () => { if (ctx) vai(geral.gain, mudo || document.hidden ? 0 : ALTO, .04); };
@@ -42,18 +42,19 @@ export function motor(caixa) {
   function girar(s, dt, v, acelera, vira) {
     if (s.marcha < 3 && v > MARCHAS[s.marcha]) { s.marcha++; s.troca = .2; } else if (s.marcha && v < MARCHAS[s.marcha - 1] - .6) s.marcha--;
     s.troca = Math.max(0, s.troca - dt); const parado = v < .25 && !acelera, alvo = parado ? 0 : s.troca ? .3 : (.22 + .78 * v / MARCHAS[s.marcha]) * (acelera ? 1 : .82); s.giro += (alvo - s.giro) * Math.min(1, dt * (s.troca ? 9 : 5)); const g = s.giro;
-    if (s.pe && !acelera && g > .55) for (let i = 0; i < 2; i++) setTimeout(() => som === s && baque(190 - i * 40, .55, .07), 130 + i * 110 + Math.random() * 60); s.pe = acelera; // tirou o pé: estala no escapamento
+    if (s.pe && !acelera && g > .55 && !calado) for (let i = 0; i < 2; i++) setTimeout(() => som === s && baque(190 - i * 40, .55, .07), 130 + i * 110 + Math.random() * 60); s.pe = acelera; // tirou o pé: estala no escapamento
     vai(s.src.playbackRate, .92 + g * 2.1, .05); vai(s.cano.gain, .6 + g * .25 + (acelera && !s.troca ? .3 : 0)); vai(s.zumbe.frequency, 480 + g * 1100, .06); vai(s.ventoinha.gain, .015 + g * .035); vai(s.sopro.gain, .03 + g * .12); vai(s.passa.frequency, 1700 + g * 1500); vai(s.pneu.gain, Math.max(0, Math.abs(vira) * v / 6.5 - .35) * .5);
   }
   return {
     botao,
     ligar(voa, heli = false, qual = '') {
-      if (!abrir()) return; this.desligar(); const saida = ctx.createGain(); saida.gain.value = 0; saida.connect(geral); vai(saida.gain, 1, .12); if (qual === 'fusca') { som = fusca(saida); botao.hidden = false; return; }
+      if (!abrir()) return; this.desligar(); const saida = ctx.createGain(); saida.gain.value = 0; saida.connect(geral); vai(saida.gain, calado ? 0 : 1, .12); if (qual === 'fusca') { som = fusca(saida); botao.hidden = calado; return; }
       const pulso = ctx.createGain(); pulso.gain.value = .55; const abafa = filtro('lowpass', 500, 1.2, pulso); pulso.connect(saida); // o pulso é cada explosão do motor, ou cada pá da hélice
       const base = heli ? 58 : voa ? 88 : qual === 'jipe' ? 36 : 46, tons = voa ? [onda('sawtooth', base, abafa, .5), onda('sawtooth', base * 1.012, abafa, .4), onda('square', base / 2, abafa, .22)] : [onda('sawtooth', base, abafa, .5), onda('square', base * 1.5, abafa, .22), onda('triangle', base / 2, abafa, .6)];
       const bate = onda('sine', voa ? 24 : 13, pulso.gain, heli ? .45 : voa ? .28 : .36), ar = ctx.createBufferSource(), vento = ctx.createGain(); ar.buffer = chiado; ar.loop = true; vento.gain.value = 0; vento.connect(saida); const sopro = filtro('bandpass', voa ? 700 : 1600, .6, vento); ar.connect(sopro); ar.start();
-      som = { voa, heli, base, tons, razao: tons.map(o => o.frequency.value / base), bate, abafa, saida, sopro, vento, fontes: [...tons, bate, ar], giro: 0 }; botao.hidden = false;
+      som = { voa, heli, base, tons, razao: tons.map(o => o.frequency.value / base), bate, abafa, saida, sopro, vento, fontes: [...tons, bate, ar], giro: 0 }; botao.hidden = calado;
     },
+    calar(sim) { calado = sim; botao.hidden = sim || !som; if (som) vai(som.saida.gain, sim ? 0 : 1, .12); }, // com o rádio tocando, o motor fica quieto (batidas e molas continuam)
     // vel em m/s; acelera: o pé no fundo; vira: de -1 a 1; dt em segundos
     quadro(dt, vel, acelera, vira = 0) {
       if (!som) return; const v = Math.abs(vel); if (som.fusca) { girar(som, dt, v, !!acelera, vira); return; } const alvo = som.voa ? .35 + v / 10 * .55 + (acelera ? .15 : 0) : .12 + v / 6.5 * .7 + (acelera ? .25 : 0);
@@ -69,7 +70,7 @@ export function motor(caixa) {
       else for (const [f, q] of [[1870, .5], [2930, .35], [4410, .2]]) nota('sine', t, f, f * .985, q, .35);
     },
     turbo() { // o sopro do turbo
-      if (!ctx || mudo) return; const t = ctx.currentTime, s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = chiado; f.type = 'bandpass'; f.Q.value = .8; f.frequency.setValueAtTime(300, t); f.frequency.exponentialRampToValueAtTime(2600, t + .35); f.frequency.exponentialRampToValueAtTime(500, t + 2); g.gain.setValueAtTime(.001, t); g.gain.linearRampToValueAtTime(1, t + .12); g.gain.exponentialRampToValueAtTime(.001, t + 2.1); s.connect(f).connect(g).connect(geral); s.start(t); s.stop(t + 2.15);
+      if (!ctx || mudo || calado) return; const t = ctx.currentTime, s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = chiado; f.type = 'bandpass'; f.Q.value = .8; f.frequency.setValueAtTime(300, t); f.frequency.exponentialRampToValueAtTime(2600, t + .35); f.frequency.exponentialRampToValueAtTime(500, t + 2); g.gain.setValueAtTime(.001, t); g.gain.linearRampToValueAtTime(1, t + .12); g.gain.exponentialRampToValueAtTime(.001, t + 2.1); s.connect(f).connect(g).connect(geral); s.start(t); s.stop(t + 2.15);
     },
     bateu(forca) { if (forca > .8) baque(150, Math.min(1.2, forca * .22), .16); }, pousou() { baque(95, .9, .25); },
     desligar() { botao.hidden = true; if (!som) return; const s = som; som = null; vai(s.saida.gain, 0, .1); for (const o of s.fontes) o.stop(ctx.currentTime + .6); setTimeout(() => s.saida.disconnect(), 800); },

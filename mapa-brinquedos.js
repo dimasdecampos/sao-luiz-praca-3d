@@ -79,7 +79,7 @@ export async function brinquedos2d({ m, versao, carrinhoDaPipoca, no, distanciaD
   function derrubar(x, z, r, vx, vz) { let n = 0; for (const b of gente.values()) { if (b.voo || b.sentado || b.banco || b.gigante || Math.hypot(b.p[0] - x, b.p[1] - z) > r) continue; n++; if (b.perfil.xerife === 1) continue; /* bate nele, mas ele fica de pé */ const ate = queda(b.p, vx, vz); if (ate) { b.voo = { de: b.p.slice(), ate, t: 0, volta: b.p.slice() }; b.rota = []; } } return n; } // cai, levanta e volta, só neste aparelho
   d.casaDoAviao = altura(d.vagas.aviao.x, d.vagas.aviao.z); const centro = d.centro, telao = d.coisas;
   const voo = brinquedos(area, casca, { vagas: { ...d.vagas, pipoca: { x: carrinhoDaPipoca[0], z: carrinhoDaPipoca[1] } }, centro, limites: AREA, altura, livre: (x, z) => livre_(x, z) && !daPipoca(x, z, 1.6) && aVista(x, z), cabe: (x, z) => cabe_(x, z) && !daPipoca(x, z, 1.1), fechado: diz(8), naPraca: diz(16), derrubar, coreto, coisas: () => telao, terreno, predios: () => [], olhos: () => 1.5, eu: () => pessoa, teclas: { has: () => false }, ligado: () => !naCapa() && !eu.gigante, aproximar: q => q,
-    guia, casas: { montar() {}, altura: telhado, nome: (x, z) => { const i = acha(d.altos, x, z); return i < 0 || !altos[i + 2] ? '' : d.nomes[Math.round(altos[i + 2] / 40) - 1]; } }, sobra: 6 });
+    guia, radio: () => casca.radio, casas: { montar() {}, altura: telhado, nome: (x, z) => { const i = acha(d.altos, x, z); return i < 0 || !altos[i + 2] ? '' : d.nomes[Math.round(altos[i + 2] / 40) - 1]; } }, sobra: 6 });
   voo.montar(cena); const corrida = argolas({ add() {} }, casca, { voo, centro, limites: AREA, chao: coreto.piso });
 
   // ---------- o desenho ----------

@@ -15,6 +15,7 @@ import { comTraje, opcaoXerife } from './xerife.js';
 import { pessoa, cachorro, LARGO, ALTO } from './pixel.js';
 import { clima, sons } from './clima.js';
 import { lembrar } from './carga.js';
+import { rotular } from './icones.js';
 import { festa, CARRINHO, clareira } from './festa.js';
 
 const VERSAO = new URL(import.meta.url).search, PASSO = 3.2, CORRIDA = 7; // metros por segundo, os do 3D
@@ -272,16 +273,38 @@ export async function abrirMapa(area) {
 
   // ---------- o telão do coreto: o que alguém pôs para todos; senão, a programação. Cada um pode assistir outro, ou pôr para todos ----------
   const prog = programa(() => {}), bVideo = casca.item('filme', 'Vídeo', 5);
+  // o que passa no telão agora: o que alguém pôs para todos, a programação ou os vídeos de fundo
+  const oQuePassa = () => { const s = daSala?.v ? (performance.now() - daSala.inicio) / 1000 : 0, dura = daSala?.v && (prog.videos?.find(v => v.youtube === daSala.v)?.dura ?? 3600), deTodos = daSala?.v && s < dura ? { id: daSala.v, s, nome: prog.videos?.find(v => v.youtube === daSala.v)?.nome || 'Vídeo da praça' } : null, noAr = prog.agora(), da = noAr?.video ? noAr : prog.fundo(); return { deTodos, da, passa: deTodos || (da && { id: da.video.youtube, s: da.video.aoVivo ? 0 : da.s, teto: da.video.volume, nome: da.video.nome, vivo: !!da.video.aoVivo }) }; };
+  // o rádio dos veículos (brinquedos.js): aqui não há telão tocando o tempo todo, então ele tem um tocador só dele, fora da vista
+  { let tocador = null, id = '', teto = 100, passa = null, olhou = -1e9, vigia = 0; const YT = 'https://www.youtube-nocookie.com', olhar = () => { if (performance.now() - olhou > 500) { olhou = performance.now(); passa = oQuePassa().passa; } return passa; };
+    const mandar = (func, ...args) => tocador?.contentWindow?.postMessage(JSON.stringify({ event: 'command', func, args }), YT), parar = () => { tocador?.remove(); tocador = null; id = ''; };
+    const conferir = () => { const p = olhar(); if (!p) { parar(); return; } const v = p.teto ?? 100;
+      if (p.id !== id) { parar(); id = p.id; teto = v; tocador = novo('iframe', 'mapa-radio', area); tocador.title = 'Rádio da praça'; tocador.tabIndex = -1; tocador.allow = 'autoplay; encrypted-media'; tocador.referrerPolicy = 'strict-origin-when-cross-origin'; tocador.src = `${YT}/embed/${encodeURIComponent(p.id)}?autoplay=1&playsinline=1&rel=0&controls=0&disablekb=1&enablejsapi=1&mute=${v ? 0 : 1}&origin=${encodeURIComponent(location.origin)}${p.vivo ? '' : `&start=${Math.max(0, Math.floor(p.s))}`}`; }
+      else if (!v !== !teto) mandar(v ? 'unMute' : 'mute'); teto = v; mandar('setVolume', v); };
+    casca.radio = { get passando() { return !!olhar(); }, get titulo() { return olhar()?.nome || ''; }, ouvir(sim) { clearInterval(vigia); if (!sim) { parar(); return; } video.corpo.textContent = ''; /* a janela do telão não toca junto */ conferir(); vigia = setInterval(conferir, 1000); } }; }
   const video = casca.folha('video', 'No telão do coreto', bVideo, 'folha-video', null, () => {
     video.corpo.textContent = '';
-    const s = daSala?.v ? (performance.now() - daSala.inicio) / 1000 : 0, dura = daSala?.v && (prog.videos?.find(v => v.youtube === daSala.v)?.dura ?? 3600), deTodos = daSala?.v && s < dura ? { id: daSala.v, s } : null;
-    const noAr = prog.agora(), da = noAr?.video ? noAr : prog.fundo(), passa = deTodos || (da && { id: da.video.youtube, s: da.video.aoVivo ? 0 : da.s }), lista = (prog.videos || []).filter(v => v.visivel);
+    const { deTodos, da, passa } = oQuePassa(), lista = (prog.videos || []).filter(v => v.visivel);
     if (!passa && !lista.length) { video.corpo.textContent = 'Os vídeos não vieram agora.'; return; }
-    const escolha = novo('select', 'mapa-escolha', video.corpo), quadroYT = novo('iframe', '', video.corpo), botao = novo('button', 'chip principal', video.corpo, 'Pôr para todos');
+    const escolha = novo('select', 'mapa-escolha', video.corpo), quadroYT = novo('iframe', '', video.corpo), controle = novo('div', 'projetor-colar projetor-regua', video.corpo), botao = novo('button', 'chip principal', video.corpo, 'Pôr para todos');
     escolha.setAttribute('aria-label', 'Escolher o vídeo'); escolha.add(new Option(passa ? 'Passando agora' : 'Escolha um vídeo', ''));
     for (const v of lista) escolha.add(new Option(v.artista ? `${v.nome} · ${v.artista}` : v.nome, v.youtube));
     quadroYT.title = 'Vídeo do telão'; quadroYT.allow = 'autoplay; encrypted-media; fullscreen; picture-in-picture'; quadroYT.referrerPolicy = 'strict-origin-when-cross-origin';
-    const tocar = p => { quadroYT.hidden = !p; if (p) quadroYT.src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(p.id)}?autoplay=1&playsinline=1&rel=0&start=${Math.max(0, Math.floor(p.s))}`; };
+    const tocar = p => { quadroYT.hidden = !p; if (p) quadroYT.src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(p.id)}?autoplay=1&playsinline=1&rel=0&controls=0&disablekb=1&enablejsapi=1&mute=${p.teto === 0 || semSom ? 1 : 0}&origin=${encodeURIComponent(location.origin)}&start=${Math.max(0, Math.floor(p.s))}`; comTeto = !!p && p.teto !== undefined; posto = null; vezes = 0; situacao = null; segundo = dura2 = 0; controle.hidden = !p; mostrar(); };
+    // o volume que o administrador escolheu no "Tocar agora": vale também aqui, e muda com o vídeo tocando. Só é mandado ao abrir e quando ele muda: no resto, valem os controles do YouTube
+    let comTeto = false, posto = null, vezes = 0; const mandar = (func, ...args) => quadroYT.contentWindow?.postMessage(JSON.stringify({ event: 'command', func, args }), 'https://www.youtube-nocookie.com');
+    // os controles do YouTube não aparecem (a engrenagem dele muda a velocidade, e não dá para tirar só isso): pausar, régua, som e tela cheia são daqui
+    let situacao = null, segundo = 0, dura2 = 0, semSom = false; const YT = 'https://www.youtube-nocookie.com', relogio = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+    const bPausa = novo('button', 'chip', controle), regua = novo('input', '', controle), tempo = novo('span', '', controle), bSom = novo('button', 'chip', controle), bCheia = novo('button', 'chip', controle, 'Tela cheia');
+    regua.type = 'range'; regua.min = 0; regua.step = 1; regua.setAttribute('aria-label', 'Ponto do vídeo'); bCheia.hidden = !document.fullscreenEnabled;
+    function mostrar() { const toca = situacao === 1 || situacao === 3; rotular(bPausa, toca ? 'pausar' : 'tocar', toca ? 'Pausar' : 'Tocar'); rotular(bSom, semSom ? 'mudo' : 'som', 'Som'); bSom.setAttribute('aria-pressed', !semSom); regua.hidden = tempo.hidden = !(dura2 > 0) || (!escolha.value && !!da?.video?.aoVivo && !deTodos); if (dura2 > 0) regua.max = dura2; if (document.activeElement !== regua) regua.value = segundo; tempo.textContent = `${relogio(segundo)} / ${relogio(dura2)}`; }
+    bPausa.addEventListener('click', () => mandar(situacao === 1 || situacao === 3 ? 'pauseVideo' : 'playVideo'));
+    bSom.addEventListener('click', () => { semSom = !semSom; mandar(semSom || (comTeto && !posto) ? 'mute' : 'unMute'); mostrar(); });
+    bCheia.addEventListener('click', () => quadroYT.requestFullscreen?.().catch(() => {}));
+    regua.addEventListener('change', () => { segundo = +regua.value; mandar('seekTo', segundo, true); regua.blur(); });
+    const ouvinte = ev => { if (ev.origin !== YT || ev.source !== quadroYT.contentWindow) return; let i; try { i = JSON.parse(ev.data).info; } catch { return; } if (!i || typeof i !== 'object') return; if (Number.isInteger(i.playerState)) situacao = i.playerState; if (i.duration > 0) dura2 = i.duration; if (Number.isFinite(i.currentTime)) segundo = i.currentTime; mostrar(); };
+    addEventListener('message', ouvinte);
+    const vigia = setInterval(() => { if (!quadroYT.isConnected) { clearInterval(vigia); removeEventListener('message', ouvinte); return; } if (situacao === null) quadroYT.contentWindow?.postMessage(JSON.stringify({ event: 'listening', id: 1, channel: 'widget' }), YT); const v = comTeto ? prog.agora()?.video?.volume : undefined; if (v === undefined) return; if (v !== posto) { vezes = posto === null ? 0 : 5; if (posto !== null) mandar(v && !semSom ? 'unMute' : 'mute'); posto = v; } if (vezes++ < 6) mandar('setVolume', v); }, 1000);
     const outroDono = !!deTodos && daSala.q !== rede.id && gente.has(daSala.q); botao.hidden = true;
     escolha.addEventListener('change', () => { botao.hidden = !escolha.value || outroDono; tocar(escolha.value ? { id: escolha.value, s: 0 } : passa); }); tocar(passa);
     botao.addEventListener('click', () => { daSala = { r: (daSala?.r || 0) + 1, q: rede.id, v: escolha.value, inicio: performance.now() }; rede.passarFilme({ r: daSala.r, q: daSala.q, v: daSala.v, s: 0 }); botao.hidden = true; avisar('No telão para todos.'); });

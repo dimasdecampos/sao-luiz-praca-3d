@@ -392,7 +392,7 @@ export function filmadora(area, jogo) {
   function avisar(texto) { const el = novo('div', 'vista-foto', area); novo('p', '', el, texto); const x = novo('button', 'chip', el, 'Fechar'); x.addEventListener('click', () => el.remove()); x.focus(); }
   function entregar(blob, n, dura) {
     const url = URL.createObjectURL(blob), el = novo('div', 'vista-foto video-pronto', area); el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Seu vídeo');
-    const v = novo('video', '', el); v.src = url; v.controls = v.loop = v.muted = true; v.playsInline = true;
+    const v = novo('video', '', el); v.src = url; v.controlsList = 'noplaybackrate'; v.controls = v.loop = v.muted = true; v.playsInline = true;
     novo('p', '', el, `${Math.round(dura)} s · ${L}×${A} · ${n} quadros por segundo · ${Math.max(1, Math.round(blob.size / 1e6))} MB`);
     const linha = novo('div', 'foto-botoes', el), salvar = rotular(novo('a', 'chip principal', linha), 'baixar', 'Salvar MP4'); salvar.href = url; salvar.download = `praca-sao-luiz-${n}fps.mp4`;
     rotular(novo('button', 'chip', linha), 'fechar', 'Fechar').addEventListener('click', () => { el.remove(); v.removeAttribute('src'); v.load(); URL.revokeObjectURL(url); });

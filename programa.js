@@ -38,7 +38,7 @@ export function fundo({ videos }, agora) {
 // o link que o administrador mandou tocar agora (painel): passa na frente da programação. Sem duração: transmissão ao vivo, até ele parar
 export function doDono({ tocando: d }, agora) {
   if (!d) return null; const dura = d.dura || 43200, s = Math.max(0, (agora - d.inicio) / 1000); if (s >= dura) return null;
-  const video = { youtube: d.youtube, nome: d.nome || 'Ao vivo', artista: '', dura, aoVivo: !d.dura };
+  const video = { youtube: d.youtube, nome: d.nome || 'Ao vivo', artista: '', dura, aoVivo: !d.dura, volume: d.volume ?? 100 }; // volume: o teto que o administrador escolheu
   return { chave: `a${d.inicio}`, nome: video.nome, video, s, falta: dura - s, proximo: video };
 }
 
@@ -79,8 +79,8 @@ export function programa(aoMudar) {
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
       const { agora, videos, sessoes, tocando } = await r.json();
       diferenca = agora - (antes + real()) / 2;
-      const novo = JSON.stringify([videos, sessoes, tocando]);
-      if (novo !== texto) { texto = novo; dados = { videos, sessoes, tocando }; aoMudar(); }
+      const novo = JSON.stringify([videos, sessoes, tocando && { ...tocando, volume: 0 }]); dados = { videos, sessoes, tocando }; // só o volume mudou: o telão o lê sozinho, sem mexer no vídeo
+      if (novo !== texto) { texto = novo; aoMudar(); }
     } catch (e) { console.warn('Cinema sem a programação:', e); } // fica com o que já tinha
   }
   ler(); setInterval(() => { if (!document.hidden) ler(); }, RELER);
