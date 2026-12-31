@@ -324,7 +324,9 @@ export async function criarCidade(area, avancar = async () => {}) {
   await avancar(.1, 'Calçando a praça…');
   const cronometro = performance.now();
   // no começo da R. Barão a malha larga do terreno já desce para baixo da rua e puxava o piso da praça junto (25 cm, e um tranco na emenda): ali vale a altura da rua
-  const supDaPraca = (x, z) => { const h = sup(x, z), [s, t] = daBarao(x, z); if (s < 11 || s > 26 || Math.abs(t) > 10) return h; const k = rampa(11, 13, s) * (1 - rampa(8, 10, Math.abs(t))); return h + Math.max(0, ruaB.fino(x, z) - h) * k; };
+  // no começo da R. do Carvalho também: a folha da rua fica até 20 cm acima da malha larga, e a emenda era um degrau. O piso da praça chega nela na mesma altura e depois se recolhe, por baixo
+  const naEmenda = (x, z) => { const c = x < 68 ? 0 : cobre(x, z); return c ? rampa(.02, .42, c) * (1 - rampa(.62, .97, c)) : 0; };
+  const supDaPraca = (x, z) => { const e = naEmenda(x, z), h0 = sup(x, z), h = e ? h0 + (morroR.fino(x, z) - h0) * e : h0, [s, t] = daBarao(x, z); if (s < 11 || s > 26 || Math.abs(t) > 10) return h; const k = rampa(11, 13, s) * (1 - rampa(8, 10, Math.abs(t))); return h + Math.max(0, ruaB.fino(x, z) - h) * k; };
   largo = montarPraca(cena, supDaPraca, d, { sol, rumoSol, celular, aniso: renderer.capabilities.getMaxAnisotropy(), cede: ruaB.cobre }); cena.add(guias(0, PLANO, renderer.capabilities.getMaxAnisotropy()), pisoDosRebaixos(0, largo.altura, renderer.capabilities.getMaxAnisotropy())); // e as guias das ruas em volta
 
   // Aparelho devagar: a pessoa já anda com o que está em volta do boneco (a praça, o coreto e a Matriz), e o resto vem em camadas, do perto para o longe, saindo de

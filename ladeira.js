@@ -110,7 +110,7 @@ export function andarNoRosario(morro) {
     const i = Math.floor(x - X0), k = Math.floor(z - Z0); if (i < 0 || k < 0 || i >= NX || k >= NZ) return ateGuia(x, z) > 0;
     const n = k * NX + i; let d = guias[n]; if (d !== d) d = guias[n] = ateGuia(X0 + i + .5, Z0 + k + .5); return d > .72 || (d > -.72 && ateGuia(x, z) > 0);
   }
-  const chao = (x, z) => liso(x, z) + (calcada(x, z) ? GUIA * suave(84, 92, x) : 0);
+  const chao = (x, z) => liso(x, z) + (calcada(x, z) ? GUIA : 0) /* desde a emenda com a praça, que chega ali com a calçada inteira */;
   function degraus(p, q) { // a escadaria e os cinco degraus do portão; null fora deles
     if (q > ESCADA.q0 && q < ESCADA.q1 && p <= ESCADA.p) { const k = Math.floor((ESCADA.p - p - barriga(q)) / ESCADA.passo) + 1; if (k <= 0) return PRACA; if (k < ESCADA.n) return PRACA - k * .165; }
     const d = Math.hypot(p - MURO.p, q); if (p <= MURO.p && d < PORTAO + 5 * .32) return Math.max(pisoDoLargo(p), ADRO - Math.max(0, Math.ceil((d - PORTAO) / .32)) * .16);
