@@ -6,7 +6,7 @@ const curva = (a, folga = FOLGA, cheio = CHEIO) => { const m = Math.abs(a); retu
 
 export function manche(casca, teclas) {
   const caixa = document.createElement('div'), preso = new Set(), B = {}; caixa.className = 'voo-manche'; caixa.hidden = true; caixa.setAttribute('role', 'group'); caixa.setAttribute('aria-label', 'Dirigir'); casca.aqui.before(caixa);
-  for (const [t, d, nome, texto] of [['e', 'esquerda', 'Virar à esquerda'], ['f', 'cima', 'Subir'], ['t', 'baixo', 'Descer'], ['reto', 'mirar', 'Centralizar: o jeito em que você está segurando passa a ser o reto', 'Centralizar'], ['re', 'baixo', 'Dar ré', 'Ré'], ['turbo', 'raio', 'Turbo', 'Turbo'], ['acelera', 'tocar', 'Acelerar', 'Acelerar'], ['d', 'direita', 'Virar à direita']]) {
+  for (const [t, d, nome, texto] of [['e', 'esquerda', 'Virar à esquerda'], ['f', 'cima', 'Subir'], ['t', 'baixo', 'Descer'], ['reto', 'mirar', 'Centralizar: o jeito em que você está segurando passa a ser o reto', 'Centralizar'], ['re', 'baixo', 'Dar ré', 'Ré'], ['cai', 'baixo', 'Descer', 'Descer'], ['truque', 'girar', 'Truque', 'Pirueta'], ['turbo', 'raio', 'Turbo', 'Turbo'], ['acelera', 'tocar', 'Acelerar', 'Acelerar'], ['d', 'direita', 'Virar à direita']]) {
     const b = B[t] = rotular(document.createElement('button'), d, texto); b.type = 'button'; b.className = `chip ${t}`; b.setAttribute('aria-label', nome); caixa.append(b);
     b.addEventListener('pointerdown', ev => { ev.preventDefault(); preso.add(t); try { b.setPointerCapture(ev.pointerId); } catch { /* sem captura */ } });
     for (const q of ['pointerup', 'pointercancel', 'lostpointercapture', 'blur']) b.addEventListener(q, () => preso.delete(t)); b.addEventListener('contextmenu', ev => ev.preventDefault());
@@ -19,7 +19,7 @@ export function manche(casca, teclas) {
   base.addEventListener('pointerdown', ev => { if (dedo !== null) return; ev.preventDefault(); dedo = ev.pointerId; base.classList.add('preso'); try { base.setPointerCapture(dedo); } catch { /* sem captura */ } mover(ev); });
   base.addEventListener('pointermove', ev => { if (ev.pointerId === dedo) mover(ev); }); for (const q of ['pointerup', 'pointercancel', 'lostpointercapture']) base.addEventListener(q, ev => { if (ev.pointerId === dedo) soltar(); }); base.addEventListener('contextmenu', ev => ev.preventDefault());
   const eixo = v => { const m = Math.abs(v); return m < .14 ? 0 : Math.sign(v) * ((m - .14) / .86) ** 1.4; }; // folga no meio, fino perto dele e forte na beirada
-  let ar = false, ouvindo = false, sente = false, zero = null, rola = 0, bico = 0, tela = null, firme = 0, mao = null, comeco = 0, antes = 0;
+  let truque = false, ar = false, heli = false, ouvindo = false, sente = false, zero = null, rola = 0, bico = 0, tela = null, firme = 0, mao = null, comeco = 0, antes = 0;
   const centrar = () => { zero = mao = null; comeco = performance.now(); rola = bico = 0; }; B.reto.addEventListener('click', () => { centrar(); B.reto.blur(); });
   // para onde aponta o "para cima" do mundo, visto da tela (já girada): daí saem a inclinação para os lados e a do bico
   const mexeu = ev => {
@@ -35,8 +35,10 @@ export function manche(casca, teclas) {
     const dt = Math.min(.1, (agora - antes) / 1000), k = 1 - Math.exp(-dt * 14), q = p - zero[1]; antes = agora; rola += (r - zero[0] - rola) * k; bico += (Math.atan2(Math.sin(q), Math.cos(q)) - bico) * k; // sem o tremor da mão
     if (Math.abs(rola) < FOLGA && Math.abs(bico) < FOLGA_BICO) { const d = 1 - Math.exp(-dt / 7); zero[0] += rola * d; zero[1] += bico * d; } // a mão cansa e escorrega: o reto vai atrás, bem devagar, e só dentro da folga; se valesse também na curva, a pessoa inclinaria mais para compensar e o reto fugiria
   };
-  const botoes = () => { base.hidden = !joy; B.e.hidden = B.d.hidden = sente || joy; B.f.hidden = B.t.hidden = sente || joy || !ar; B.re.hidden = B.turbo.hidden = ar; B.reto.hidden = !sente || joy; };
+  const botoes = () => { base.hidden = !joy; B.e.hidden = B.d.hidden = sente || joy; B.f.hidden = B.t.hidden = sente || joy || !ar; B.re.hidden = B.turbo.hidden = ar; B.cai.hidden = !heli; B.reto.hidden = !sente || joy; };
   addEventListener('keydown', ev => { if (ev.code !== 'Space' || caixa.hidden || ev.target.closest?.('input, textarea, button')) return; ev.preventDefault(); preso.add(ar ? 'acelera' : 'turbo'); });
+  B.truque.addEventListener('pointerdown', () => { truque = true; }); B.truque.addEventListener('keydown', ev => { if (ev.key === ' ' || ev.key === 'Enter') truque = !ev.repeat; });
+  addEventListener('keydown', ev => { if (caixa.hidden || ev.repeat || ev.ctrlKey || ev.metaKey || ev.altKey || ev.target.closest?.('input, textarea, select')) return; if (ev.code === 'KeyQ') truque = true; else if (ev.key === 'Shift' && heli) preso.add('cai'); }); addEventListener('keyup', ev => { if (ev.key === 'Shift') preso.delete('cai'); }); addEventListener('blur', () => preso.clear()); // Q: o truque; no helicóptero, Shift desce
   addEventListener('keyup', ev => { if (ev.code === 'Space') { preso.delete('acelera'); preso.delete('turbo'); } });
   const ouvir = () => { if (!ouvindo && !caixa.hidden && !joy) { ouvindo = true; addEventListener('deviceorientation', mexeu); } };
   let podeSentir = false; // o iPhone deu a licença, ou o aparelho não pede
@@ -45,8 +47,8 @@ export function manche(casca, teclas) {
     alavanca(sim) { if (sim === joy) return; joy = sim; soltar(); if (sim) { removeEventListener('deviceorientation', mexeu); ouvindo = sente = false; } else { centrar(); if (podeSentir) ouvir(); } botoes(); },
     get joystick() { return joy; },
     get sente() { return sente; },
-    ligar(voa) { // dentro do toque da pessoa: o iPhone só pede a licença assim
-      ar = voa; tela = null; firme = 0; sente = false; centrar(); preso.clear(); caixa.hidden = false; botoes();
+    ligar(voa, paira = false) { // dentro do toque da pessoa: o iPhone só pede a licença assim. paira: o helicóptero, em que inclinar anda e os botões sobem e descem
+      ar = voa; heli = paira; truque = false; caixa.classList.toggle('paira', heli); rotular(B.truque, voa ? 'girar' : 'cima', voa ? 'Pirueta' : 'Pulo'); B.truque.title = `${voa ? 'Pirueta' : 'Pulo'} (Q)`; B.truque.setAttribute('aria-label', voa ? 'Pirueta' : 'Pulo; de novo no ar, cambalhota'); rotular(B.acelera, heli ? 'cima' : 'tocar', heli ? 'Subir' : 'Acelerar'); B.acelera.setAttribute('aria-label', heli ? 'Subir' : 'Acelerar'); B.f.setAttribute('aria-label', heli ? 'Ir para a frente' : 'Subir'); B.t.setAttribute('aria-label', heli ? 'Ir para trás' : 'Descer'); tela = null; firme = 0; sente = false; centrar(); preso.clear(); caixa.hidden = false; botoes();
       const D = window.DeviceOrientationEvent; if (!D || !matchMedia('(pointer: coarse)').matches) return;
       if (D.requestPermission) D.requestPermission().then(r => { if (r === 'granted') { podeSentir = true; ouvir(); } }).catch(() => {}); else { podeSentir = true; ouvir(); }
     },
@@ -54,8 +56,9 @@ export function manche(casca, teclas) {
     carga(k, aceso) { const v = `${Math.round(k * 20) * 5}%`; if (B.turbo.dataset.carga !== v + aceso) { B.turbo.dataset.carga = v + aceso; B.turbo.style.setProperty('--carga', v); B.turbo.classList.toggle('aceso', aceso); B.turbo.setAttribute('aria-disabled', !aceso && k < 1); } },
     // vira: 1 à esquerda, -1 à direita; sobe: 1 puxando o celular para si; acelera; re
     ler(soTela) {
-      const tem = q => preso.has(q) || (!soTela && teclas.has(q)), lados = (tem('e') ? 1 : 0) - (tem('d') ? 1 : 0), alto = (tem('f') ? 1 : 0) - (tem('t') ? 1 : 0);
-      return { vira: lados || (joy ? -eixo(alav.x) : sente ? curva(rola) : 0), sobe: alto || (joy ? -eixo(alav.y) : sente ? curva(bico, FOLGA_BICO + Math.abs(rola) * .25, CHEIO_BICO + Math.abs(rola) * .25) : 0) /* na curva, é preciso querer mesmo subir ou descer */, acelera: preso.has('acelera') || (!soTela && teclas.has(ar ? 'correr' : 'f')), turbo: !ar && (preso.has('turbo') || (!soTela && teclas.has('correr'))), re: preso.has('re') || (!soTela && teclas.has('t')) };
+      const fez = truque; truque = false; const tem = q => preso.has(q) || (!soTela && teclas.has(q)), lados = (tem('e') ? 1 : 0) - (tem('d') ? 1 : 0), alto = (tem('f') ? 1 : 0) - (tem('t') ? 1 : 0);
+      if (heli) return { truque: fez, vira: lados || (joy ? -eixo(alav.x) : sente ? curva(rola) : 0), frente: alto || (joy ? -eixo(alav.y) : sente ? -curva(bico, FOLGA_BICO + Math.abs(rola) * .25, CHEIO_BICO + Math.abs(rola) * .25) : 0), acelera: preso.has('acelera'), desce: preso.has('cai') }; // inclinou o celular para a frente: vai para a frente
+      return { truque: fez, vira: lados || (joy ? -eixo(alav.x) : sente ? curva(rola) : 0), sobe: alto || (joy ? -eixo(alav.y) : sente ? curva(bico, FOLGA_BICO + Math.abs(rola) * .25, CHEIO_BICO + Math.abs(rola) * .25) : 0) /* na curva, é preciso querer mesmo subir ou descer */, acelera: preso.has('acelera') || (!soTela && teclas.has(ar ? 'correr' : 'f')), turbo: !ar && (preso.has('turbo') || (!soTela && teclas.has('correr'))), re: preso.has('re') || (!soTela && teclas.has('t')) };
     },
   };
 }
