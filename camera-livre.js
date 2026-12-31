@@ -6,8 +6,8 @@ import { rotular } from './icones.js';
 import { grausDe } from './lentes.js';
 
 const LONGE = 92; // metros do coreto: até onde o ponto de mira vai (até o altar da Matriz)
-const TETO = 25; // metros acima do chão
-const PERTO = .05, BAIXA = 8, CEU = 140, FORA = 150; // olhando daqui: a mira anda colada na frente da câmera; até que altura ela já abre assim; até onde vai (metros)
+const TETO = 25; // metros acima do chão (com a cidade em volta, vai até CEU)
+const PERTO = .05, CEU = 300, FORA = 150; // olhando daqui: a mira anda colada na frente da câmera; até onde sobe e até onde vai (metros)
 const PASSOS = [3, 5, 8]; // segundos de um ângulo ao outro (o botão ⏱ alterna)
 // lentes, em mm (quadro cheio, 24 mm de altura): menos mm, mais campo de visão. A do jogo (55 graus na vertical) dá 23 mm
 const PADRAO = 12 / Math.tan(THREE.MathUtils.degToRad(55 / 2));
@@ -35,6 +35,7 @@ export function cameraLivre(area, { camera, controles, foto, miniatura, centro, 
   let solta = false, foco = null;
   const segurando = new Set(), frente = new THREE.Vector3(), anda = new THREE.Vector3();
 
+  const teto = () => (alcance() ? CEU : TETO), maisLonge = () => (alcance() ? 300 : 140); // com as ruas em volta montadas, o voo é da cidade inteira
   // move a câmera e o ponto de mira juntos: a direção e a distância não mudam
   function deslizar(lado, fundo, alto) {
     camera.getWorldDirection(frente); frente.y = 0; if (frente.lengthSq() < 1e-6) frente.set(0, 0, -1); frente.normalize();
@@ -43,7 +44,7 @@ export function cameraLivre(area, { camera, controles, foto, miniatura, centro, 
   }
   // zoom: aproxima (k < 1) ou afasta (k > 1) a câmera do ponto de mira, sem passar dos limites dos controles
   function zoom(k, metros = 3) {
-    if (olhando) { camera.getWorldDirection(anda).multiplyScalar(-Math.log(k) * metros); camera.position.add(anda); controles.target.add(anda); return; } // olhando daqui: anda para a frente ou para trás
+    if (olhando) { camera.getWorldDirection(anda).multiplyScalar(-Math.log(k) * Math.max(metros, Math.min(60, altura() * .5))); camera.position.add(anda); controles.target.add(anda); return; } // olhando daqui: anda para a frente ou para trás
     const d = camera.position.distanceTo(controles.target), nova = THREE.MathUtils.clamp(d * k, controles.minDistance, controles.maxDistance);
     camera.position.sub(controles.target).setLength(nova).add(controles.target);
   }
@@ -55,14 +56,14 @@ export function cameraLivre(area, { camera, controles, foto, miniatura, centro, 
   function olhar(sim) {
     if (sim !== olhando) {
       olhando = sim; foco = null; camera.lookAt(controles.target);
-      if (sim) { longe = THREE.MathUtils.clamp(camera.position.distanceTo(controles.target), 3, 40); mirarA(PERTO); } else if (camera.position.distanceTo(controles.target) < .5) mirarA(ateOChao(longe));
+      if (sim) { longe = THREE.MathUtils.clamp(camera.position.distanceTo(controles.target), 3, maisLonge() * .8); mirarA(PERTO); } else if (camera.position.distanceTo(controles.target) < .5) mirarA(ateOChao(Math.max(longe, Math.min(maisLonge() * .8, altura() * 2)))); // do alto, gira em volta do que está no meio da tela
       if (!sim) { controles.rotateSpeed = controles.panSpeed = 1; }
     }
-    controles.minDistance = sim ? .005 : solta ? 1.5 : 3.5; controles.maxDistance = sim ? .5 : 140;
+    controles.minDistance = sim ? .005 : solta ? 1.5 : 3.5; controles.maxDistance = sim ? .5 : maisLonge();
     DICA = sim ? OLHANDO : GIRANDO; bOlhar.setAttribute('aria-pressed', sim);
   }
-  // depois de ir para um ângulo: perto do chão, ou onde a mira não pode ficar, a câmera fica solta
-  const conforme = () => { const a = controles.target; olhar(altura() < BAIXA || Math.hypot(a.x - centro.x, a.z - centro.z) > LONGE + alcance() || a.y < chao(a.x, a.z) + .3 || a.y > chao(a.x, a.z) + TETO); };
+  // depois de ir para um ângulo: olhando para a frente, ou onde a mira não pode ficar, a câmera fica solta
+  const conforme = () => { const a = controles.target; olhar(altura() < 8 || Math.hypot(a.x - centro.x, a.z - centro.z) > LONGE + alcance() || a.y < chao(a.x, a.z) + .3 || a.y > chao(a.x, a.z) + teto()); };
   const botao = (rotulo, nome, qual) => {
     const b = rotular(novo('button', 'chip', setas), rotulo); b.title = nome; b.setAttribute('aria-label', nome);
     const larga = () => segurando.delete(qual);
@@ -76,7 +77,7 @@ export function cameraLivre(area, { camera, controles, foto, miniatura, centro, 
   bOlhar.addEventListener('click', () => { bOlhar.blur(); parar(); if (levando) levar(false); olhar(!olhando); dica.textContent = DICA; });
   const bGirar = rotular(novo('button', 'chip', pMover), 'girar', 'Girar sozinha'); bGirar.title = 'Girar sozinha em volta do ponto';
   const girar = sim => { controles.autoRotate = sim; controles.autoRotateSpeed = 1.6; bGirar.setAttribute('aria-pressed', sim); };
-  bGirar.addEventListener('click', () => { girar(!controles.autoRotate); bGirar.blur(); });
+  bGirar.addEventListener('click', () => { const sim = !controles.autoRotate; if (sim && olhando && altura() > 8) { olhar(false); dica.textContent = DICA; } girar(sim); bGirar.blur(); });
   const bBoneco = rotular(novo('button', 'chip', pMover), 'mirar', 'Mirar no boneco'); bBoneco.title = 'Mirar no meu boneco'; bBoneco.addEventListener('click', () => { mirar(boneco()); bBoneco.blur(); });
   // levar o boneco: o toque no chão manda ele andar (cidade.js), e a câmera vai junto, do mesmo ângulo; os lugares prontos levam na hora
   const bLevar = rotular(novo('button', 'chip', pMover), 'andar', 'Levar o boneco'); bLevar.title = 'Tocar no chão para o boneco ir até lá, com a câmera junto';
@@ -276,7 +277,7 @@ export function cameraLivre(area, { camera, controles, foto, miniatura, centro, 
     if (sim === solta) return;
     parar(); olhar(false); solta = sim; foco = null; convite.hidden = true; esconder(false); if (!sim) telao.soar(false); segurando.clear(); girar(false); levar(false); foco = null; if (!manter) trocarLente(PADRAO); marcarLente(); avisarLente();
     escolhido = -1; anterior = null; contar(); if (sim) { area.dispatchEvent(new CustomEvent('janela', { detail: 'camera' })); aba(0); } barra.hidden = !sim; abrir.setAttribute('aria-pressed', sim); area.classList.toggle('camera-solta', sim); mudou(sim);
-    if (sim) olhar(altura() < BAIXA); else olhar(false); dica.textContent = DICA;
+    olhar(sim); /* abre sempre solta: gira para qualquer lado sem sair do lugar */ dica.textContent = DICA;
   }
   addEventListener('blur', () => segurando.clear());
   controles.addEventListener('start', () => { foco = null; parar(); });
@@ -304,13 +305,14 @@ export function cameraLivre(area, { camera, controles, foto, miniatura, centro, 
       const tem = q => (teclas.has(q) || segurando.has(q) ? 1 : 0), alvo = controles.target;
       if (olhando) {
         const d = camera.position.distanceTo(alvo); if (d > PERTO / 8 && d < PERTO * 8 && Math.abs(d / PERTO - 1) > .001) zoom(d / PERTO, 8); // a roda do mouse ou a pinça
-        mirarA(PERTO); const alta = THREE.MathUtils.clamp(altura(), 3, 40);
-        controles.rotateSpeed = -1.15 * THREE.MathUtils.degToRad(camera.fov) / (2 * Math.PI); controles.panSpeed = alta * 1.5 / PERTO; // a cena acompanha o dedo
+        mirarA(PERTO); const alta = THREE.MathUtils.clamp(altura(), 3, 120);
+        controles.rotateSpeed = -THREE.MathUtils.mapLinear(Math.min(alta, 40), 3, 40, 1.5, 3) * THREE.MathUtils.degToRad(camera.fov) / (2 * Math.PI); controles.panSpeed = alta * 1.5 / PERTO; // embaixo a cena quase acompanha o dedo, para enquadrar; do alto, um arrasto vira bem mais
       } else if (camera.position.distanceTo(alvo) < .5 && !foco) olhar(true);
       const lado = tem('d') - tem('e'), fundo = tem('f') - tem('t'), alto = tem('cima') - tem('baixo');
+      if (alto > 0 && !olhando && !levando && !foco && !controles.autoRotate && alvo.y > chao(alvo.x, alvo.z) + 6) { olhar(true); dica.textContent = DICA; } // subiu além do que mirava: solta, para não girar em volta de um ponto no ar
       if (lado || fundo || alto) {
-        const v = dt * THREE.MathUtils.clamp((olhando ? altura() : camera.position.distanceTo(alvo)) * .45, 2.5, 22) * (teclas.has('correr') ? 2.5 : 1) * Math.min(1, PADRAO / lente); // de longe, passos maiores; com a lente fechada, menores
-        deslizar(lado * v, fundo * v, alto * v * .6);
+        const v = dt * THREE.MathUtils.clamp((olhando ? altura() : camera.position.distanceTo(alvo)) * .45, 2.5, alcance() ? 45 : 22) * (teclas.has('correr') ? 2.5 : 1) * Math.min(1, PADRAO / lente); // de longe, passos maiores; com a lente fechada, menores
+        deslizar(lado * v, fundo * v, alto * v * (alcance() ? .9 : .6));
       }
       const perto = tem('mais') - tem('menos'); if (perto) zoom(Math.exp(-perto * dt * 1.4)); // segurando + ou −: o zoom anda sem parar
       if (foco) { alvo.lerp(foco, 1 - Math.exp(-dt * 5)); if (alvo.distanceTo(foco) < .01) foco = null; } // só o olhar vira: a câmera fica onde está
@@ -321,7 +323,7 @@ export function cameraLivre(area, { camera, controles, foto, miniatura, centro, 
       // o ponto de mira não sai da praça nem entra no chão; a câmera vai junto, para a cena não girar sozinha
       anda.copy(alvo);
       const dx = alvo.x - centro.x, dz = alvo.z - centro.z, r = Math.hypot(dx, dz); const ate = LONGE + alcance(); if (r > ate) { alvo.x = centro.x + dx / r * ate; alvo.z = centro.z + dz / r * ate; }
-      const y = chao(alvo.x, alvo.z), noChao = alto < 0 && alvo.y < y + .3, desceu = camera.position.y; alvo.y = THREE.MathUtils.clamp(alvo.y, y + .3, y + TETO);
+      const y = chao(alvo.x, alvo.z), noChao = alto < 0 && alvo.y < y + .3, desceu = camera.position.y; alvo.y = THREE.MathUtils.clamp(alvo.y, y + .3, y + teto());
       if (!foco) camera.position.add(anda.subVectors(alvo, anda));
       if (noChao) camera.position.y = Math.min(camera.position.y, Math.max(desceu, chao(camera.position.x, camera.position.z) + .42)); // a mira encostou no piso: a câmera continua descendo
     },

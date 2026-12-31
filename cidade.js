@@ -830,7 +830,7 @@ export async function criarCidade(area, avancar = async () => {}) {
     }
     addEventListener('pagehide', lembrar); document.addEventListener('visibilitychange', () => { if (document.hidden) lembrar(); });
   }
-  const livreCam = cameraLivre(area, { alcance: () => (LADEIRA.foi ? 115 : 0), manter: !FILME, lugares: paradas, semMarcas: sim => eu.marcas(!sim), camera, controles, foto, miniatura, centro: CENTRO, boneco: peito, telao: cine.palco, mudou: sim => {
+  const livreCam = cameraLivre(area, { alcance: () => (LADEIRA.foi || BARAO.foi ? 250 : 0), manter: !FILME, lugares: paradas, semMarcas: sim => eu.marcas(!sim), camera, controles, foto, miniatura, centro: CENTRO, boneco: peito, telao: cine.palco, mudou: sim => {
       teclas.clear(); abertura = null; roda.fechar();
       if (sim) { // vindo do cinema, a câmera fica onde está em vez de voltar para o boneco
         if (cine.vendo) { const p = camera.position.clone(), a = controles.target.clone(); cine.sair(); camera.position.copy(p); controles.target.copy(a); }
@@ -1022,7 +1022,7 @@ export async function criarCidade(area, avancar = async () => {}) {
     if (camera.position.y < chao) camera.position.y = chao;
     eu.grupo.visible = livreCam.solta || camera.position.distanceTo(de) > (eu.grupo.visible ? .9 : 1.2); // com folga, para não piscar no limite; muito perto, o boneco some para não tapar a vista
     if (!gravando) { for (const q of pontos) q.quadro(dt, eu.posicao, livreCam.solta || editando); roda.quadro(camera, dt); }
-    antesDaLente(); copas(); morros.quadro(camera, voo.dentro); renderer.render(cena, camera); especiais.quadro(camera); if (!gravando) roda.desenhar(camera);
+    antesDaLente(); copas(); morros.quadro(camera, voo.dentro || livreCam.solta); renderer.render(cena, camera); especiais.quadro(camera); if (!gravando) roda.desenhar(camera);
     if (gravando) { camera.position.copy(escolhida); return; }
     fotografou(); papo.quadro(camera, eu.perto()); ui.quadro(camera);
     const naMatriz = naIgreja(eu.posicao);
