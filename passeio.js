@@ -35,6 +35,7 @@ const noPoligono = (pol, x, z) => pol.reduce((d, [ax, az], i) => {
 }, false);
 const dentro = (x, z) => AREAS.some(p => noPoligono(p, x, z));
 // mais uma área para andar (o interior da igreja): o caminho é refeito com ela
+export const ondeSeAnda = dentro;
 export function ampliar(pol) { AREAS.push(pol); grade = null; }
 
 const VOO_MAX = 9; // metros: o voo mais longo que se aceita da rede

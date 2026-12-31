@@ -190,7 +190,7 @@ export function pisoDePerto(mapa, larg, fundo) {
 }
 
 // cena, sup(x, z): altura da malha do terreno; d: data/vista.json
-export function praca(cena, sup, d, { sol, rumoSol, celular, aniso }) {
+export function praca(cena, sup, d, { sol, rumoSol, celular, aniso, cede = () => 0 }) {
   const parque = PLANTA.calcada; // a praça inteira, até a guia
   const ruas = d.ruas.filter(r => r.w > 2 && r.p.some(([x, z]) => x > X0 - 30 && x < X1 + 30 && z > Z0 - 30 && z < Z1 + 30));
   // trechos de rua numa grade de 8 m, para achar depressa a rua mais perto de um ponto
@@ -211,7 +211,7 @@ export function praca(cena, sup, d, { sol, rumoSol, celular, aniso }) {
   const naRua = (x, z, folga = 0) => !dentro(parque, x, z) && (beiraRua(x, z) < -folga || (Math.hypot(x - CENTRO.x, z - CENTRO.z) < 45 && aPoligono(parque, x, z) < emVolta(x, z) - folga));
   const ATE_PARQUE = Math.max(...parque.map(([x, z]) => Math.hypot(x - CENTRO.x, z - CENTRO.z))); // a ponta mais longe da praça
   // altura a mais do piso: praça e calçadas sobem um degrau; some na borda do recorte
-  const sumir = (x, z) => Math.min(1, Math.max(0, Math.min(x - X0, X1 - x, z - Z0, Z1 - z) / BORDA));
+  const sumir = (x, z) => Math.min(1, Math.max(0, Math.min(x - X0, X1 - x, z - Z0, Z1 - z) / BORDA)) * (1 - cede(x, z)); // cede: onde o chão é de outra rua (barao.js)
   const degrau = (x, z) => {
     if (x < X0 || x > X1 || z < Z0 || z > Z1) return 0;
     if (dentro(parque, x, z)) return DEGRAU * sumir(x, z);
