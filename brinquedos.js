@@ -3,7 +3,7 @@
 // Só neste aparelho: para os outros, a pessoa continua parada onde subiu.
 import * as THREE from 'three';
 import { rotular } from './icones.js';
-import { manche } from './manche.js';
+import { manche, apontar } from './manche.js';
 import { motor } from './motor.js';
 import { carrinho } from './carrinho.js';
 import { aviao } from './aviaozinho.js';
@@ -51,7 +51,7 @@ export function brinquedos(area, casca, { vagas, centro, limites, altura, livre,
   // modo Esporte: o avião corre quase o dobro e inclina mais nas curvas; liga e desliga no botão ou na tecla E
   const bEsporte = document.createElement('button'); let esporte = false; bEsporte.type = 'button'; bEsporte.className = 'chip voo-esporte'; bEsporte.title = 'Modo Esporte (E)'; bEsporte.setAttribute('aria-label', 'Modo Esporte'); bEsporte.hidden = true; rotular(bEsporte, 'raio', 'Esporte'); caixa.append(bEsporte);
   const porEsporte = sim => { esporte = sim; bEsporte.setAttribute('aria-pressed', sim); }; porEsporte(false);
-  const trocarEsporte = () => { porEsporte(!esporte); if (esporte) ronco.turbo(); aproximar(distante()); dizer(esporte ? 'Modo Esporte: segure para acelerar!' : 'Modo normal.'); };
+  const trocarEsporte = () => { porEsporte(!esporte); if (esporte) ronco.turbo(); aproximar(distante()); dizer(esporte ? 'Modo Esporte: empurre tudo para voar rápido!' : 'Modo normal.'); };
   bEsporte.addEventListener('click', () => { bEsporte.blur(); trocarEsporte(); });
   addEventListener('keydown', ev => { if (ev.code !== 'KeyE' || ev.repeat || ev.ctrlKey || ev.metaKey || ev.altKey || modo !== 'voa' || area.classList.contains('camera-solta') || ev.target.closest?.('input, textarea, select')) return; trocarEsporte(); });
   const v3 = new THREE.Vector3(), semEscala = new THREE.Matrix4(), tamanhos = new WeakMap(), tamanho = g => { if (!tamanhos.has(g)) tamanhos.set(g, g.scale.x); g.scale.setScalar(tamanhos.get(g) * (1 - (1 - MENOR) * k)); };
@@ -133,7 +133,16 @@ export function brinquedos(area, casca, { vagas, centro, limites, altura, livre,
     if (!q.bateu) { q.bateu = true; ronco.bateu(6); em.vMola = -1.4; fumo.soltar(pos_.copy(q.ate).setY(q.ate.y - .15), 1.3); }
     const u = q.t - q.T, volta_ = suave(u, DEITADO, DEITADO + LEVANTA); pos.copy(q.ate); pos.y += Math.abs(Math.sin(u * 9)) * .35 * Math.exp(-u * 5) + .1 * (1 - volta_);
     tomba = .5 * (1 - volta_); em.incl = -(.9 * Math.exp(-u * 8) + .2) * (1 - volta_);
-    if (u > DEITADO + LEVANTA) { em.queda = null; em.incl = tomba = 0; em.solo = true; em.onde = dentro(limites, pos.x, pos.z) ? 'praca' : 'fora'; dizer('Acelere para decolar de novo.', 4); }
+    if (u > DEITADO + LEVANTA) { em.queda = null; em.incl = tomba = 0; em.solo = true; em.onde = dentro(limites, pos.x, pos.z) ? 'praca' : 'fora'; dizer('Empurre a alavanca para decolar de novo.', 4); }
+  }
+  // o que a pessoa manda, já na língua do avião e do carrinho; no 2D vem pronto
+  function comandos(soTela, dt) {
+    const L = guia.ler(soTela); if (no2d) return L; const g = em.guarda ||= { re: false, lado: 0, leme: 0 };
+    if (em.tipo === 'aviao') { // Descer tira o motor, para pousar; no chão, Subir também decola
+      apontar(L, em.rumo, olhar(), g, { semRe: true, ganho: 1 }); L.acelera = L.baixo ? 0 : L.forca || (em.solo && L.cima ? 1 : 0); g.leme += ((L.cima ? 1 : 0) - (L.baixo ? 1 : 0) - g.leme) * Math.min(1, dt * 6); L.sobe = Math.abs(g.leme) < .02 ? 0 : g.leme; return L;
+    }
+    apontar(L, em.rumo, olhar(), g, { ganho: .8, entra: 2.45, sai: 1.9 }); L.turbo = L.cima; L.re = g.re; L.acelera = g.re ? 0 : L.forca; if (vel < -.1) L.vira = -L.vira; // de ré, a direção é ao contrário
+    if (L.baixo) { L.re = true; L.acelera = 0; L.vira = -L.x * L.forca; } return L;
   }
   function rolar(dt, L) {
     const { pos } = em, corre = L.acelera ? 8.5 : 0; vel += (corre - vel) * Math.min(1, dt * (corre ? 1.8 : curto() ? 4 : 1.5)); if (!corre && vel < .08) vel = 0;
@@ -161,11 +170,11 @@ export function brinquedos(area, casca, { vagas, centro, limites, altura, livre,
   const heli = vagas.heli ? vooDoHelicoptero({ escala: ESCALA, tetoEm, olhar, toque, apoio, serve, ladeira, vao, bate, casas, longeDemais, paraDentro, pista, coreto, forro: FORRO, centro, limites, dizer, ronco, fumo: () => fumo, guia, truque, aplauso, carro: () => lista.find(q => q.tipo === 'carro'), praVaga, altura, estrada, casca, caixa, area }) : null; // helicoptero.js
   function voar(dt, soTela) {
     casas.montar(4);
-    if (em.queda) { despencar(dt); return; } const L = guia.ler(soTela); if (em.solo) { rolar(dt, L); return; }
+    if (em.queda) { despencar(dt); return; } const L = comandos(soTela, dt); if (em.solo) { rolar(dt, L); return; }
     const { pos, casa } = em; let vira = L.vira; em.imune = Math.max(0, (em.imune || 0) - dt); em.sobeSo = Math.max(0, (em.sobeSo || 0) - dt); em.recem = Math.max(0, (em.recem || 0) - dt); em.incl *= 1 - Math.min(1, dt * 6); em.desce = L.acelera ? 0 : L.sobe < -.15 ? 1.2 : Math.max(0, (em.desce || 0) - dt); /* quer pousar */ if (em.sobeSo) L.sobe = Math.max(L.sobe, .65); // acabou de decolar: ganha altura sozinho
     const adiante = Math.max(9, vel * .85), fx = pos.x + Math.sin(em.rumo) * adiante, fz = pos.z + Math.cos(em.rumo) * adiante;
     if (longeDemais(fx, fz) || longeDemais(pos.x, pos.z) || (em.recem && casas.altura(fx, fz) > pos.y)) { const q = paraDentro(pos.x, pos.z) - em.rumo; vira = lim(Math.atan2(Math.sin(q), Math.cos(q)) * 2, -1.5, 1.5); if (casas.altura(fx, fz) + 1 > pos.y) L.sobe = Math.max(L.sobe, .6); } // longe demais, ou mal decolou de frente para uma parede: vira sozinho para a praça
-    const noAlvo = em.desce > 0 && Math.hypot(pos.x - coreto.x, pos.z - coreto.z) < coreto.raio + 3; vel = Math.max(noAlvo ? 2.1 : 2.6, vel + ((L.acelera ? (esporte ? VELOZ : RAPIDO) : noAlvo ? 2.1 : LENTO) - subida * .35 - vel) * Math.min(1, dt * (esporte && L.acelera ? 1.9 : noAlvo ? 2.2 : 1.2))); // subir gasta velocidade, descer ganha
+    const noAlvo = em.desce > 0 && Math.hypot(pos.x - coreto.x, pos.z - coreto.z) < coreto.raio + 3; vel = Math.max(noAlvo ? 2.1 : 2.6, vel + ((L.acelera ? LENTO + ((esporte ? VELOZ : RAPIDO) - LENTO) * L.acelera : noAlvo ? 2.1 : LENTO) - subida * .35 - vel) * Math.min(1, dt * (esporte && L.acelera ? 1.9 : noAlvo ? 2.2 : 1.2))); // subir gasta velocidade, descer ganha
     if (L.truque && !em.truque && !em.sob) { // puxando para cima, looping; senão, pirueta para o lado da curva, que também desvia
       const cima = L.sobe > .3 && pos.y - casa.y > 2; if (cima) { truque(em, 'laco', -1, 1.35); em.truque.liso = true; em.truque.vel = Math.max(8, vel); } else truque(em, 'rola', -Math.sign(vira) || 1, .85); em.truque.desvia = Math.abs(vira) > .2 ? Math.sign(vira) * 4 : 0; vel += cima ? 0 : 3; ronco.turbo(); aplauso(cima ? 'Looping' : 'Pirueta'); }
     { const mT = esporte ? 95 : 62, fT = esporte ? 11.5 : 9, n = Math.max(1, Math.ceil(dt / .012)), h = dt / n, alvo = -lim(vira, -1.3, 1.3) * (esporte ? .85 : .6); em.vT ??= 0; for (let i = 0; i < n; i++) { em.vT += ((alvo - tomba) * mT - em.vT * fT) * h; tomba += em.vT * h; } } /* a asa é de mola: passa um pouco do ponto e volta */ em.rumo += -tomba / .6 * GIRO * dt * Math.min(1.4, vel / 4); // primeiro a asa inclina, e é a inclinação que faz a curva
@@ -201,11 +210,11 @@ export function brinquedos(area, casca, { vagas, centro, limites, altura, livre,
   }
   const palco = () => altura(coreto.x, coreto.z), naBeirada = (x, z) => Math.hypot(x - coreto.x, z - coreto.z) < coreto.raio + 1.5; // a borda de pedra em volta do piso do coreto
   function dirigir(dt, soTela) {
-    const { pos, casa } = em, L = guia.ler(soTela), eraVel = vel, eraRumo = em.rumo, chao = pistas.altura;
+    const { pos, casa } = em, L = comandos(soTela, dt), eraVel = vel, eraRumo = em.rumo, chao = pistas.altura;
     // turbo: um estouro de velocidade, que depois leva uns segundos para encher de novo
-    if (L.turbo && em.carga >= 1) { em.turbo = TURBO; em.carga = 0; ronco.turbo(); } em.turbo = Math.max(0, em.turbo - dt); if (!em.turbo) em.carga = Math.min(1, em.carga + dt / ENCHE); guia.carga(em.turbo ? em.turbo / TURBO : em.carga, em.turbo > 0);
+    if (L.turbo && em.carga >= 1) { em.turbo = TURBO; em.carga = 0; ronco.turbo(); } em.turbo = L.re && !L.turbo ? 0 : Math.max(0, em.turbo - dt); /* a ré corta o turbo */ if (!em.turbo) em.carga = Math.min(1, em.carga + dt / ENCHE); guia.carga(em.turbo ? em.turbo / TURBO : em.carga, em.turbo > 0);
     if (L.truque) { if (!em.ar) { em.ar = { vy: 3.3, x: pos.x, z: pos.z, t: 0, pulo: true }; if (em.s) em.s.vy -= .9; ronco.tocar('boing'); } else if (!em.truque && em.ar.t > .06) { const deLado = Math.abs(em.esterco) > .3; truque(em, deLado ? 'rola' : 'laco', deLado ? -Math.sign(em.esterco) : L.re ? 1 : -1, .62); em.ar.vy = Math.max(em.ar.vy, 1.7); em.ar.volta = deLado ? 'Parafuso' : 'Cambalhota'; } } // pulo de mola; de novo no ar, cambalhota (virando, parafuso)
-    const forte = em.turbo > 0, quer = forte ? VOA : L.acelera ? CORRE : L.re ? -2.2 : 0; if (!em.ar) { vel += (quer - vel) * Math.min(1, dt * (forte ? 2.6 : quer ? 1.6 : 2.4)); if (!quer && Math.abs(vel) < .05) vel = 0; }
+    const forte = em.turbo > 0, quer = forte ? VOA : L.acelera ? CORRE * (.3 + .7 * L.acelera) : L.re ? -2.2 : 0; if (!em.ar) { vel += (quer - vel) * Math.min(1, dt * (forte ? 2.6 : quer ? 1.6 : 2.4)); if (!quer && Math.abs(vel) < .05) vel = 0; }
     em.esterco += (L.vira - em.esterco) * Math.min(1, dt * 9); const gira = Math.max(quer ? .5 : 0, Math.min(1, Math.abs(vel) / 2.5)) * (em.ar ? .35 : 1); em.rumo += em.esterco * 2 * gira * (vel < -.1 ? -1 : 1) * dt; // encostado numa parede, acelerando, ainda vira
     em.vai ??= em.rumo; if (!em.ar) em.vai += (em.rumo - em.vai) * Math.min(1, dt * Math.max(forte ? 2.3 : 3.2, 10 - Math.abs(vel) * 1.1)); if (!em.ar && Math.abs(vel) > 4.5 && Math.abs(em.rumo - em.vai) > .24 && (em.po = (em.po || 0) - dt) < 0) { em.po = .16; fumo.soltar(pos_.set(pos.x - Math.sin(em.rumo) * .3, pos.y + .06, pos.z - Math.cos(em.rumo) * .3), .42); } // o pneu escorrega um pouco: em velocidade, o carro demora a ir para onde aponta
     const naRampa = pistas.em(pos.x, pos.z), impulso = naRampa && !em.ar ? pistas.ladeira(pos.x, pos.z, em.vai) * vel : 0;
@@ -283,7 +292,7 @@ export function brinquedos(area, casca, { vagas, centro, limites, altura, livre,
       t += dt; for (const q of lista) { q.aviso.visible = !modo; if (q.ficou && q !== em && (q.ficou.falta -= dt) < 0 && Math.hypot(eu().posicao.x - q.pos.x, eu().posicao.z - q.pos.z) > 8) praVaga(q); q.aviso.position.copy(q.pos).y += 1.7 + Math.sin(t * 2.6) * .12; q.aviso.rotation.y = t * 1.4; }
       folego -= dt; if (em) girarTruque(em, dt); magia -= dt; const p = eu().posicao, antes = k, [perto, d] = maisPerto(p);
       if (!modo && k) { k = Math.max(0, k - dt * 1.6); tamanho(eu().grupo); } // desceu: cresce de novo
-      if (modo === 'entra') { if (entra.voa && !em.ficou) { const f = em.giro - em.rumo; em.rumo += Math.atan2(Math.sin(f), Math.cos(f)) * Math.min(1, dt * 6); } entra.t += dt; k = Math.max(k, suave(entra.t, 0, ENCOLHE)); if (entra.t >= ENCOLHE + PULA) { modo = entra.voa ? 'voa' : entra.paira ? 'heli' : 'dirige'; if (entra.paira) { casas.montar(60); const f = em.ficou; if (f) em.onde = f.onde; em.ficou = null; em.tombo = 0; heli.entrar(em, !!f); } if (entra.voa) { casas.montar(60); if (em.ficou) { em.solo = true; em.onde = em.ficou.onde; em.livre = undefined; em.desce = em.parado = 0; tomba = em.tombo; em.ficou = null; em.tombo = 0; dizer('Acelere para decolar.', 3); } else { em.rumo = em.giro; decolar(); } } entra = null; k = 1; } } // tocou no botão: encolhe ao lado do brinquedo e pula para dentro
+      if (modo === 'entra') { if (entra.voa && !em.ficou) { const f = em.giro - em.rumo; em.rumo += Math.atan2(Math.sin(f), Math.cos(f)) * Math.min(1, dt * 6); } entra.t += dt; k = Math.max(k, suave(entra.t, 0, ENCOLHE)); if (entra.t >= ENCOLHE + PULA) { modo = entra.voa ? 'voa' : entra.paira ? 'heli' : 'dirige'; if (entra.paira) { casas.montar(60); const f = em.ficou; if (f) em.onde = f.onde; em.ficou = null; em.tombo = 0; heli.entrar(em, !!f); } if (entra.voa) { casas.montar(60); if (em.ficou) { em.solo = true; em.onde = em.ficou.onde; em.livre = undefined; em.desce = em.parado = 0; tomba = em.tombo; em.ficou = null; em.tombo = 0; dizer('Empurre a alavanca para decolar.', 3); } else { em.rumo = em.giro; decolar(); if (!no2d) dizer(toque ? 'Aponte a alavanca para onde quer voar.' : 'Setas: voar. Espaço: subir. Shift: descer.', 6); } } if (!entra.voa && !entra.paira && !no2d) dizer(toque ? 'Aponte a alavanca para onde quer ir.' : 'Setas: dirigir. Espaço: turbo. Q: pulo.', 6); entra = null; k = 1; } } // tocou no botão: encolhe ao lado do brinquedo e pula para dentro
       if (Math.abs(k - antes) > 1e-4) magia = .3; brilhos.visible = magia > 0;
       if (brilhos.visible) { const a = brilhos.geometry.attributes.position; for (let i = 0; i < a.count; i++) { const f = (i / a.count + t * .6) % 1, g = i * 2.4 + t * 4; a.setXYZ(i, p.x + Math.cos(g) * (.55 - f * .3), p.y + f * 1.8, p.z + Math.sin(g) * (.55 - f * .3)); } a.needsUpdate = true; }
       if (modo === 'voa') voar(dt, cameraSolta); else if (modo === 'volta') pousar(dt); else if (modo === 'dirige') dirigir(dt, cameraSolta); else if (modo === 'heli' && dt > 0) { casas.montar(4); const r = heli.voar(dt, cameraSolta); vel = r.vel; tomba = r.tomba; subida = 0; } if (dt > 0) heli?.quadro(dt, modo);
@@ -292,7 +301,6 @@ export function brinquedos(area, casca, { vagas, centro, limites, altura, livre,
         const g = eu().grupo, ar = em.tipo !== 'carro', { corpo } = em.m; em.m.g.updateMatrixWorld(true); eu().guiando = true; tamanho(g); g.rotation.order = 'YXZ'; g.quaternion.setFromRotationMatrix(semEscala.extractRotation(corpo.matrixWorld)); g.position.set(0, em.tipo === 'heli' ? -.12 : ar ? -.08 : .17, em.tipo === 'heli' ? .15 : ar ? -.08 : -.14).applyMatrix4(corpo.matrixWorld); p.set(em.pos.x, em.pos.y - olhos() + (ar ? .2 : .5), em.pos.z);
         if (entra) { const f = suave(entra.t, ENCOLHE, ENCOLHE + PULA), pulo = Math.sin(f * Math.PI) * .5; g.position.lerpVectors(entra.g, v3.copy(g.position), f); g.position.y += pulo; p.lerpVectors(entra.de, v3.copy(p), f); if (f < .5) g.rotation.set(0, Math.atan2(em.pos.x - entra.de.x, em.pos.z - entra.de.z), 0); }
       }
-      guia.alavanca(!!modo && (em.tipo === 'heli' || (toque && (cheia || baixa.matches)))); // tela cheia ou deitada: joystick no lugar da inclinação; no helicóptero, sempre
       bEsporte.hidden = modo !== 'voa'; bCamera.hidden = no2d || (modo !== 'voa' && modo !== 'heli' && modo !== 'dirige'); deitar.hidden = !podeDeitar || (modo !== 'voa' && modo !== 'heli' && modo !== 'dirige'); rotular(deitar, 'deitar', cheia ? 'Tela em pé' : 'Tela deitada');
       caixa.hidden = !(((modo === 'voa' || modo === 'heli') && !em.queda) || modo === 'dirige' || (!modo && d < SOBE)); rotular(acao, modo ? 'baixo' : 'enviar', modo === 'voa' || modo === 'heli' ? (em.solo && desce() ? (modo === 'heli' ? 'Descer do helicóptero' : 'Descer do avião') : 'Voltar à vaga') : modo ? 'Descer do carrinho' : perto?.tipo === 'carro' ? 'Dirigir o carrinho' : perto?.tipo === 'heli' ? 'Voar no helicóptero' : 'Voar no aviãozinho');
     },

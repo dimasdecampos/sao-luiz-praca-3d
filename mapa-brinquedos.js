@@ -61,7 +61,7 @@ export async function brinquedos2d({ m, versao, carrinhoDaPipoca, no, distanciaD
   }
   const guia = {
     ligar(ar_) { voa = ar_; caixa.hidden = false; B.sobe.hidden = B.desce.hidden = !voa; B.turbo.hidden = voa; altoQuer = d.casaDoAviao + CRUZEIRO; ganha = 4; presos.clear(); mira = null; fez(voa ? 'aviao' : 'carro'); avisar(voa ? (toque ? 'Aponte com o joystick para onde quer voar.' : 'Voe com as setas ou segurando o mouse. Espaço sobe, Shift desce.') : (toque ? 'Aponte com o joystick para onde quer ir. Suba nas rampas!' : 'Dirija com as setas ou segurando o mouse. Espaço é o turbo. Suba nas rampas!')); },
-    desligar() { caixa.hidden = true; presos.clear(); solta(); mira = null; }, alavanca() {},
+    desligar() { caixa.hidden = true; presos.clear(); solta(); mira = null; },
     carga(k, aceso) { const v = `${Math.round(k * 20) * 5}%`; if (B.turbo.dataset.carga !== v + aceso) { B.turbo.dataset.carga = v + aceso; B.turbo.style.setProperty('--carga', v); B.turbo.classList.toggle('aceso', aceso); } },
     ler() {
       const q = para(), { em } = voo; let vira = 0, anda = !!q;
