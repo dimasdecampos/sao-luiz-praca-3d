@@ -40,7 +40,7 @@ export function argolas(cena, casca, { voo, centro, limites, chao }) {
     get vez() { return vez; }, get alvo() { return pontos[vez]; }, pontos,
     quadro(dt) {
       t += dt; if (!recado.hidden && (some -= dt) < 0) recado.hidden = true;
-      const no = voo.voa; if (vez >= 0 && !no) { parar(); recado.hidden = true; }
+      const no = voo.voa && voo.em.tipo === 'aviao'; if (vez >= 0 && !no) { parar(); recado.hidden = true; }
       if (vez >= 0) {
         const p = voo.em.pos, alvo = pontos[vez], n = rumos[vez]; if (vez) relogio += dt;
         // atravessou o plano da argola neste quadro, por dentro dela? Vale dos dois lados
