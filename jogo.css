@@ -82,11 +82,17 @@ h2 { margin: 0; font-size: 1.15rem; line-height: 1.25; font-weight: 800; letter-
 @media (max-width: 560px) { .voo-manche { flex-wrap: wrap; } .voo-manche .re span, .aqui .voo-deitar span { display: none; } .aqui .voo-deitar { padding: 8px 14px; } .voo-manche .chip.acelera { min-width: 112px; } }
 @media (max-width: 400px) { .voando .aqui .voo-acao .chip { font-size: .78rem !important; padding-inline: 7px !important; } .voando .aqui .voo-acao .chip.principal .icone { display: none; } }
 @media (max-width: 560px) { .aqui .voo-entregas span { display: none; } }
-@media (max-width: 560px) and (orientation: portrait) { .voo-manche.paira :is(.e, .f, .t, .d) { order: -1; min-width: 62px; } }
 @media (max-width: 560px) { .voo-manche .truque span { display: none; } }
 .voo-manche .truque { background: linear-gradient(168deg, #ffe27a, #ff9d3c); color: var(--tinta); }
 .voo-manche .cai:not([hidden]) ~ .acelera { margin-left: 0 !important; }
 @media (max-width: 560px), (orientation: landscape) and (max-height: 520px) { .voando .voo-camera span { display: none; } }
+/* o helicóptero, como nos jogos: a alavanca na mão esquerda; na direita, Subir em cima de Descer, e a pirueta ao lado */
+.voando .voo-manche.paira:not([hidden]) { display: grid; grid-template: "joy truque acelera" auto "joy truque cai" auto / 1fr auto auto; gap: 8px; align-items: stretch; max-width: 560px; margin-inline: auto; }
+.voando .voo-manche.paira .joystick { grid-area: joy; justify-self: start; align-self: end; }
+.voando .voo-manche.paira .chip { margin: 0 !important; min-height: 64px; } .voando .voo-manche.paira :is(.acelera, .cai) { min-width: 118px; font-weight: 700; }
+.voando .voo-manche.paira .acelera { grid-area: acelera; } .voando .voo-manche.paira .cai { grid-area: cai; background: #cfe6ff; color: var(--tinta); }
+.voando .voo-manche.paira .truque { grid-area: truque; align-self: end; border-radius: 50%; width: 64px; min-width: 64px; } .voando .voo-manche.paira .truque span { display: none; }
+@media (orientation: landscape) and (max-height: 520px) { .voando .voo-manche.paira:not([hidden]) { max-width: none; } }
 .aqui .voo-camera[aria-pressed="true"], .aqui .voo-ima[aria-pressed="true"] { background: linear-gradient(168deg, #ff8a3c, #e0402a); color: #fff; }
 .aqui .voo-esporte[aria-pressed="true"] { background: linear-gradient(168deg, #ff8a3c, #e0402a); color: #fff; }
 /* celular deitado, pilotando: direção num canto, pedais no outro, o resto em cima, e o meio livre para ver o caminho */

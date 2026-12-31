@@ -294,7 +294,7 @@ export async function criarCidade(area, avancar = async () => {}) {
   const col = x => Math.round((x - R.x0) / W * NX), lin = z => Math.round((z - R.z0) / D * NZ);
   const chaoCidade = terreno(col(-340), col(380), lin(-335), lin(375), celular ? 1024 : 1536);
   // os morros vão para a imagem embaçada do fundo (fundo.js); nítido, só o chão de perto
-  const longe = [chaoCidade], novas = []; // novas: o que uma tarefa acabou de montar; fica escondido até a placa estar pronta
+  const longe = [chaoCidade], pontes = [], novas = []; // novas: o que uma tarefa acabou de montar; fica escondido até a placa estar pronta
   const obra = alvo => ({ add(...l) { for (const o of l) { novas.push([o, o.visible]); o.visible = false; alvo.add(o); } } }), partir = m => { longe.push(m); obra(cena).add(m, soPerto(m, CENTRO)); };
   const grupos = { miolo: new THREE.Group(), morros: new THREE.Group(), rosario: new THREE.Group(), centro: new THREE.Group() }; cena.add(grupos.miolo, grupos.morros, grupos.rosario, grupos.centro); // cada um com a sua chave em melhorias.js
   cena.add(soPerto(chaoCidade, CENTRO));
@@ -419,7 +419,7 @@ export async function criarCidade(area, avancar = async () => {}) {
           i = b;
         }
       }
-      for (const [l, cor] of [[ponte, '#8f8b84'], [mureta, '#eceae3']]) if (l.length) { const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(l, 3)); q.computeVertexNormals(); partir(new THREE.Mesh(q, new THREE.MeshLambertMaterial({ color: cor, side: THREE.DoubleSide }))); }
+      for (const [l, cor] of [[ponte, '#8f8b84'], [mureta, '#eceae3']]) if (l.length) { const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(l, 3)); q.computeVertexNormals(); const o = new THREE.Mesh(q, new THREE.MeshLambertMaterial({ color: cor, side: THREE.DoubleSide })); pontes.push(o); partir(o); }
     }
   }
   function* asMatas() {
@@ -487,8 +487,10 @@ export async function criarCidade(area, avancar = async () => {}) {
   const lanternas = Array.from({ length: 8 }, (_, k) => noCanto(k, RC * .91 + FORA)), igr = subir.igreja;
   const vida = lugares(largo, CENTRO, EIXO, FRENTE_IGREJA), { carrinho } = vida; // pombos, cachorro e pipoqueira (bichos.js)
   const daVida = [[carrinho, .85], [vida.cachorro, .55]].filter(([p]) => p).map(([p, r]) => ({ x: p.x, z: p.z, r }));
-  const CORREDORES = [{ pontos: [[CENTRO.x, CENTRO.z], em(-6, 0), em(60, 0), em(105, 0), noLargo(26, 0)], aberto: () => LADEIRA.foi && !!melhoria.rosario.value }, { pontos: [[CENTRO.x, CENTRO.z], emBarao(0, 0), emBarao(CRUZA, 0), emBarao(CRUZA, 160)], aberto: () => BARAO.foi && !!melhoria.centro.value }, { pontos: [emBarao(CRUZA, 137), emBarao(26, 136), emBarao(-30, 133.5), em(0, 0)], aberto: () => BARAO.foi && !!melhoria.centro.value }]; // por onde o avião e o helicóptero saem da praça: até a igreja do Rosário, e pela R. Barão e a Cel. Domingues de Castro até os quatro cantos. Rua nova: um corredor a mais
-  const voo = brinquedos(area, casca, { vagas: vida, livre: passa, cabe: (x, z) => !largo.barra(x, z) && largo.obstaculos.every(o => { const dx = x - o.x, dz = z - o.z, r = Math.max(.12, o.r - .2); return dx * dx + dz * dz > r * r; }) /* o carrinho é mais estreito que uma pessoa */, derrubar, fechado: (x, z) => naIgreja({ x, z }) && (PORTA[0] - x) * FRENTE_IGREJA.dentro[0] + (PORTA[1] - z) * FRENTE_IGREJA.dentro[1] > 1 /* da porta da Matriz para dentro */, estrada: ondeSeAnda /* o carrinho vai por todas as ruas montadas, até a igreja do Rosário */, caminhos: CORREDORES, naPraca: largo.naPraca, centro: CENTRO, limites: AREA, altura: (x, z) => piso(x, z), coreto: { x: elpidio.x, z: elpidio.y, raio: elpidio.raio, piso: CORETO, eixo: EIXO }, terreno: (x, z) => (LADEIRA.foi && cobre(x, z) > .5 ? noRosario.nivel(x, z) ?? morroR.fino(x, z) : BARAO.foi && ruaB.cobre(x, z) > .5 ? ruaB.fino(x, z) : sup(x, z)), predios: () => [...solidos.map(o => [o, o === LADEIRA.igreja ? 'na igreja do Rosário' : 'no casarão']), [fachada, 'na igreja'], ...vizinhos.map(o => [o, 'na casa'])], coisas: () => ({ ...largo, telao: largo.obstaculos.includes(cine.obstaculos[1]) ? cine.obstaculos.slice(1) : [] }), olhos: () => OLHOS, eu: () => eu, teclas: { has: q => teclas.has(q) }, ligado: () => true,
+  const LONGE_VOO = 300; // o avião e o helicóptero voam para qualquer lado, até estes metros do coreto
+  // em que eles batem fora da praça: as casas do miolo e do morro, as árvores, as torres e as pontes
+  const doFundo = () => [...(grupos.miolo.visible ? grupos.miolo.children : []), ...(grupos.morros.visible ? grupos.morros.children : [])].map(o => [o, o.isInstancedMesh && o.name !== 'bairro' ? 'na árvore' : o.isInstancedMesh || o.name === 'miolo' ? 'na casa' : 'na torre']);
+  const voo = brinquedos(area, casca, { vagas: vida, livre: passa, cabe: (x, z) => !largo.barra(x, z) && largo.obstaculos.every(o => { const dx = x - o.x, dz = z - o.z, r = Math.max(.12, o.r - .2); return dx * dx + dz * dz > r * r; }) /* o carrinho é mais estreito que uma pessoa */, derrubar, fechado: (x, z) => naIgreja({ x, z }) && (PORTA[0] - x) * FRENTE_IGREJA.dentro[0] + (PORTA[1] - z) * FRENTE_IGREJA.dentro[1] > 1 /* da porta da Matriz para dentro */, estrada: ondeSeAnda /* o carrinho vai por todas as ruas montadas, até a igreja do Rosário */, alcance: LONGE_VOO, olhar: () => Math.atan2(controles.target.x - camera.position.x, controles.target.z - camera.position.z), agua: (x, z) => aoRio(x, z) < 0 && sup(x, z) < RIO + 1.1, naPraca: largo.naPraca, centro: CENTRO, limites: AREA, altura: (x, z) => piso(x, z), coreto: { x: elpidio.x, z: elpidio.y, raio: elpidio.raio, piso: CORETO, eixo: EIXO }, terreno: (x, z) => (LADEIRA.foi && cobre(x, z) > .5 ? noRosario.nivel(x, z) ?? morroR.fino(x, z) : BARAO.foi && ruaB.cobre(x, z) > .5 ? ruaB.fino(x, z) : aoRio(x, z) < 0 ? Math.max(sup(x, z), RIO + 1.1) : sup(x, z)), predios: () => [...solidos.map(o => [o, o === LADEIRA.igreja ? 'na igreja do Rosário' : 'no casarão']), [fachada, 'na igreja'], ...vizinhos.map(o => [o, 'na casa']), ...pontes.map(o => [o, 'na ponte']), ...doFundo()], coisas: () => ({ ...largo, telao: largo.obstaculos.includes(cine.obstaculos[1]) ? cine.obstaculos.slice(1) : [] }), olhos: () => OLHOS, eu: () => eu, teclas: { has: q => teclas.has(q) }, ligado: () => true,
     aproximar: d => { const era = camera.position.distanceTo(controles.target); abertura = null; desvio.set(0, 0, 0); passo.subVectors(camera.position, controles.target).setLength(d); camera.position.copy(controles.target).add(passo); return era; } });
   const corrida = argolas(cena, casca, { voo, centro: CENTRO, limites: AREA, chao: CORETO });
   largo.obstaculos.push(...voo.obstaculos, ...daVida);
@@ -889,8 +891,8 @@ export async function criarCidade(area, avancar = async () => {}) {
   let solta_ = 99, perto_ = 9; const naParede = (x, z) => !noContorno(AREA, x, z) || (!Number.isFinite(piso(x, z)) && Math.hypot(x - elpidio.x, z - elpidio.y) > elpidio.raio + 2);
   const emVolta = new THREE.Spherical(), daMira = new THREE.Vector3();
   function atrasDoBrinquedo(dt) {
-    emVolta.setFromVector3(daMira.subVectors(camera.position, controles.target)); const falta = voo.em.rumo + Math.PI - emVolta.theta;
-    emVolta.theta += Math.atan2(Math.sin(falta), Math.cos(falta)) * (1 - Math.exp(-dt * 5)); emVolta.phi += ((voo.noPalco ? 1.32 : voo.noChao ? .95 : voo.noCoreto ? 1.51 : voo.voa ? 1.3 : 1.2) - emVolta.phi) * (1 - Math.exp(-dt * (voo.noCoreto ? 7 : 3))); // atravessando o coreto, a câmera se abaixa e passa pelo mesmo vão
+    emVolta.setFromVector3(daMira.subVectors(camera.position, controles.target)); const falta = voo.em.rumo + Math.PI - emVolta.theta, f = Math.atan2(Math.sin(falta), Math.cos(falta)), paira = voo.em.tipo === 'heli' && voo.pilota;
+    emVolta.theta += paira ? (voo.heli.estado.manda && !voo.heli.estado.re ? THREE.MathUtils.clamp(f * .8, -.6, .6) * dt : 0) /* devagar, e só enquanto se manda ele andar: a alavanca vale pelo que se vê */ : f * (1 - Math.exp(-dt * 5)); emVolta.phi += ((voo.noPalco ? 1.32 : voo.noChao ? .95 : voo.noCoreto ? 1.51 : voo.voa ? 1.3 : 1.2) - emVolta.phi) * (1 - Math.exp(-dt * (voo.noCoreto ? 7 : 3))); // atravessando o coreto, a câmera se abaixa e passa pelo mesmo vão
     camera.position.copy(controles.target).add(daMira.setFromSpherical(emVolta));
   }
 
@@ -936,10 +938,10 @@ export async function criarCidade(area, avancar = async () => {}) {
     if (!fita) eu.andar(dt); if (melhoria.bichos.value) animais.quadro(dt, !!fita); if (!fita) { serGigante.quadro(); OLHOS += ((eu.gigante ? 2.6 : eu.perfil.crianca ? 1.1 : 1.5) - OLHOS) * Math.min(1, dt * 4); } if (gigantes?.dentro) { horaDaFita += dt; if (!fita) gigantes.quadro(dt, eu.donos(gigantes.altos)); } else if (!fita) eu.donos(null); if (!fita) { jogoPipoca.quadro(dt); voo.quadro(dt, livreCam.solta); corrida.quadro(dt); jogoSaci.quadro(dt); } igrejaQuadro(dt); sombraDeGente(eu.posicao);
     if (gravando && fita) { // o vídeo do que foi filmado ao vivo: a câmera e o boneco refazem o caminho anotado
       const longe = fita.por(segundo); eu.acompanhar(); cena.fog.far = longe; cena.fog.near = Math.max(longe * .4, longe - 310);
-      antesDaLente(); copas(); morros.quadro(camera); renderer.render(cena, camera); especiais.quadro(camera); fita.circulo.desenhar(segundo, camera); return;
+      antesDaLente(); copas(); morros.quadro(camera, voo.dentro); renderer.render(cena, camera); especiais.quadro(camera); fita.circulo.desenhar(segundo, camera); return;
     }
     if (FILME && filme.livre) { // câmera do roteiro do filme, sem a de seguir o boneco
-      filme.livre(camera); eu.grupo.visible = filme.boneco !== false; copas(); morros.quadro(camera); renderer.render(cena, camera); papo.quadro(camera, false); ui.quadro(camera); return;
+      filme.livre(camera); eu.grupo.visible = filme.boneco !== false; copas(); morros.quadro(camera, voo.dentro); renderer.render(cena, camera); papo.quadro(camera, false); ui.quadro(camera); return;
     }
     if (!livreCam.solta && !gravando) livreCam.andar(dt, cine.vendo || editando || roda.aberta || !!abertura);
     if (cine.vendo) {
@@ -951,7 +953,7 @@ export async function criarCidade(area, avancar = async () => {}) {
       if (k > 0 && k < 1 && Math.hypot(de.x + dir.x * k - elpidio.x, de.z + dir.z * k - elpidio.y) < elpidio.raio) camera.position.copy(de).addScaledVector(dir, k);
       const piso_ = piso(camera.position.x, camera.position.z); // a câmera não entra no chão
       if (Number.isFinite(piso_) && camera.position.y < piso_ + .3) camera.position.y = piso_ + .3;
-      eu.grupo.visible = true; antesDaLente(); copas(); morros.quadro(camera); renderer.render(cena, camera); especiais.quadro(camera); fotografou(); // a lente de passeio ainda pode estar voltando à normal
+      eu.grupo.visible = true; antesDaLente(); copas(); morros.quadro(camera, voo.dentro); renderer.render(cena, camera); especiais.quadro(camera); fotografou(); // a lente de passeio ainda pode estar voltando à normal
       papo.quadro(camera, eu.perto(12), true); ui.quadro(camera); cine.quadro(camera, dt, eu.posicao); // 12 m: todo o coreto
       camera.position.copy(escolhida); return;
     }
@@ -972,7 +974,7 @@ export async function criarCidade(area, avancar = async () => {}) {
     if (livreCam.solta || abertura || editando) desvio.set(0, 0, 0);
     else {
       if (eu.movendo && !arrastando) desvio.multiplyScalar(Math.exp(-dt * 3)); // andou: a câmera volta para ele
-      passo.copy(eu.posicao).add(desvio).sub(v.set(CENTRO.x, 0, CENTRO.z)).setY(0).clampLength(0, LADEIRA.foi || BARAO.foi ? 205 : 92).add(v); // não sai da praça nem da ladeira
+      passo.copy(eu.posicao).add(desvio).sub(v.set(CENTRO.x, 0, CENTRO.z)).setY(0).clampLength(0, voo.dentro ? LONGE_VOO + 60 : LADEIRA.foi || BARAO.foi ? 205 : 92).add(v); // não sai da praça nem da ladeira
       desvio.subVectors(passo, eu.posicao).setY(0); const h = piso(passo.x, passo.z), solo = Number.isFinite(h) ? h : largo.altura(passo.x, passo.z);
       passo.setY(desvio.lengthSq() > .01 ? Math.max(eu.posicao.y + OLHOS, solo + .5) : eu.posicao.y + OLHOS).sub(controles.target);
       if (voo.dentro) { const k = 1 - Math.exp(-dt * 16); passo.set(passo.x * k, passo.y * (1 - Math.exp(-dt * 7)), passo.z * k); } else passo.multiplyScalar(Math.min(1, dt * 6)); // no brinquedo ela não fica para trás, e o degrau da guia não dá tranco
@@ -1006,7 +1008,7 @@ export async function criarCidade(area, avancar = async () => {}) {
     if (camera.position.y < chao) camera.position.y = chao;
     eu.grupo.visible = livreCam.solta || camera.position.distanceTo(de) > (eu.grupo.visible ? .9 : 1.2); // com folga, para não piscar no limite; muito perto, o boneco some para não tapar a vista
     if (!gravando) { for (const q of pontos) q.quadro(dt, eu.posicao, livreCam.solta || editando); roda.quadro(camera, dt); }
-    antesDaLente(); copas(); morros.quadro(camera); renderer.render(cena, camera); especiais.quadro(camera); if (!gravando) roda.desenhar(camera);
+    antesDaLente(); copas(); morros.quadro(camera, voo.dentro); renderer.render(cena, camera); especiais.quadro(camera); if (!gravando) roda.desenhar(camera);
     if (gravando) { camera.position.copy(escolhida); return; }
     fotografou(); papo.quadro(camera, eu.perto()); ui.quadro(camera);
     const naMatriz = naIgreja(eu.posicao);

@@ -42,8 +42,8 @@ export function fundo({ renderer, cena, centro, longe, ceu, luzes }) {
   return {
     juntar,
     // a cada quadro, antes de desenhar
-    quadro(camera) {
-      const p = camera.position, c = renderer.domElement, d = Math.hypot(p.x - centro.x, p.z - centro.z), fora = d > RAIO_FUNDO - 10 && p.y - centro.y < 45; // baixo e fora da praça, os morros podem ficar na frente dela: desenha tudo junto
+    quadro(camera, voando = false) { // voando: dentro do avião ou do helicóptero
+      const p = camera.position, c = renderer.domElement, d = Math.hypot(p.x - centro.x, p.z - centro.z), fora = d > RAIO_FUNDO - 10 && (voando || p.y - centro.y < 45); // baixo e fora da praça, os morros podem ficar na frente dela: desenha tudo junto
       for (const o of longe) o.visible = fora; tela.visible = !fora; if (fora) { antes = ''; return; }
       const larg = Math.max(1, Math.round(LINHAS * c.width / c.height)); if (foto.width !== larg || foto.height !== LINHAS) { foto.setSize(larg, LINHAS); antes = ''; }
       const nitido = (1.5 - .7 * suave(30, 110, p.y - centro.y)) * (p.y - centro.y < 45 ? 1 - suave(75, RAIO_FUNDO - 10, d) : 1); passo.set(nitido / larg, nitido / LINHAS); // do alto, um pouco menos embaçado
