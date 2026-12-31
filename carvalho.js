@@ -41,7 +41,7 @@ export const FILEIRAS = [
   ] },
   // da direita de quem sobe, de cima para baixo
   { a: [68.1, 4.3], b: [57.8, 4.3], casas: [
-    sobrado(10.3, '#fbfbf9', '#2467c9', '#2467c9', 'JJAJ', 'JJJJ', { tri: true, portas: '#3f8ae0', lateral: 'JJJ', corpo: 10.5, telha: { tipo: 'mista', esq: true } }), // a da corporação musical, na esquina da travessa
+    sobrado(10.3, '#fbfbf9', '#2467c9', '#2467c9', 'JJAJ', 'JJJJ', { tri: true, portas: '#3f8ae0', lateral: '......', segue: true, corpo: 12.8, telha: { tipo: 'mista', fundos: true, esq: true, dir: true } }), // a da corporação musical: desce a travessa inteira, com seis janelas em cima; a ponta de lá é a casa da esquina do largo (ladeira.js)
   ] },
   { a: [39.8, 4.3], b: [13.4, 4.3], casas: [
     sobrado(6.5, '#dff2df', '#8fcfb0', '#9ed2b6', 'PO', 'JJ', { portas: '#f2f4ee', letreiro: { texto: 'MERCEARIA DO ZEZINHO', fundo: '#2f8a63', cor: '#ffffff' }, telha: { tipo: 'velha' } }), // 64

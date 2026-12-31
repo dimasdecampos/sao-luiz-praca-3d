@@ -18,6 +18,8 @@ const GUIA = .15, FACHADA = 4.2; // a altura da calçada; do meio da rua até as
 
 // ---------- as casas ----------
 // a: [s, t] da ponta esquerda de quem olha as fachadas de frente; b: a da direita (ladeira-relevo.js)
+// a esquina do largo: a ponta de cima do sobrado da R. do Carvalho, na mesma altura dele (H é acertada ao montar), com uma janelinha de cada lado
+const ESQUINA = terrea(4.7, '#fbfbf9', '#2467c9', '#2467c9', 'j', { lateralDireita: 'j', segue: true, corpo: 6.6, telha: { tipo: 'mista', fundos: true, esq: true } });
 const LISTRA = [ // da direita de quem sobe: a esquerda delas é o lado de cima
   { a: [41.5, FACHADA], b: [-8, FACHADA], casas: [
     sobrado(3, '#e3b84f', '#c0504a', '#c0504a', 'PP', 'JJ', { portas: '#a83f38', faixas: ['#b9473f', '#e3b84f', '#b9473f'], vaoAlto: 2.9, lateral: 'JJJ', telha: { tipo: 'mista', esq: true } }), // nº 63
@@ -47,8 +49,8 @@ const LISTRA = [ // da direita de quem sobe: a esquerda delas é o lado de cima
     terrea(5.65, '#e9cf9c', '#8a5b3f', '#b99a6b', 'PJJ', { arco: true, portas: '#7a4a34', cunhal: '#eed9ae', telha: { tipo: 'laranja' } }), // 24
     terrea(6.65, '#e6b3a6', '#f4f1e9', '#d79f92', 'RP', { portas: '#f1efe8', H: 2.7, vaoAlto: 2.15, plano: true, faixas: ['#f4f1e9', '#e6b3a6', '#e6b3a6'], cunhal: '#e6b3a6', corpo: 4 }), // 33: muro com o portão
     terrea(5.2, '#edbfa6', '#f1ede4', '#e9e5e6', 'JJJ', { madeira: '#f1efe8', barra: 1.35, peitoril: 1.45, telha: { tipo: 'velha' } }),
-    terrea(7, '#f8f7f3', '#1f4ea3', '#d8d9da', 'AP', { portas: '#1f4ea3', madeira: '#1f4ea3', telha: { tipo: 'velha' } }), // 10
-    terrea(6.9, '#fbfaf6', '#1f4ea3', '#dcdcda', 'JP', { portas: '#1f4ea3', madeira: '#1f4ea3', alto: .96, lateralDireita: 'JJ', telha: { tipo: 'escura', dir: true } }), // a da esquina de cima
+    terrea(9.2, '#fbfbf9', '#2467c9', '#2467c9', 'UP', { portas: '#1f5cb8', segue: true, barra: .9, H: 3.5, vaoAlto: 2.75, peitoril: 1.2, telha: { tipo: 'mista' }, corpo: 6 }), // 10
+    ESQUINA, // a da esquina de cima
   ] },
 ];
 const noBaixo = (x, z) => { const [s, t] = doCarvalho(x, z); return s > -15 && s < 12 && t > -13 && t < 0 || s > 26 && s < 30 && t > -14 && t < 0; }; // a construção parada, o depósito e o corredor
@@ -56,15 +58,19 @@ comPuxado(LISTRA[0].casas); comPuxado(LISTRA[1].casas);
 // onde não nasce árvore nem casa de fundo de quintal (miolo.js)
 export const reservadoNoRosario = (x, z) => {
   if (x < 88) return false; const [s, t] = naRua(x, z), [p, q] = doLargo(x, z);
-  return s > 2 && s < 29 && t > -14 && t < 0 || s > 80 && s < 104 && t > 0 && t < 15 || p > -31 && p < 42 && q > -21 && q < 30 && t > -24 || ateGuia(x, z) < 2.2 || noBaixo(x, z);
+  return s > 2 && s < 29 && t > -14 && t < 0 || s > 80 && s < 104 && t > 0 && t < 15 || p > -31 && p < 42 && q > -21 && q < 37 && t > -24 || ateGuia(x, z) < 2.2 || noBaixo(x, z);
 };
 // as fileiras do largo, em metros do mundo: a colorida, no alto do gramado
 const DO_LARGO = [
-  { a: [176, -87], b: [165, -46], alto: 17, casas: [
-    terrea(6, '#d8737a', '#a83c48', '#a83c48', 'JPJ', { portas: '#7a2833', telha: { tipo: 'laranja', esq: true } }), terrea(6, '#f7f6f0', '#2f7d52', '#2f7d52', 'PJJ', { portas: '#2f7d52' }),
-    terrea(6, '#f0b9bf', '#2c5fa8', '#2c5fa8', 'JPJ', { portas: '#2c5fa8', telha: { tipo: 'mista' } }), terrea(6, '#c4433c', '#f3ece0', '#8f2f2b', 'JJP', { portas: '#f1ece0', telha: { tipo: 'velha' } }),
-    terrea(6, '#efc64f', '#8a5a2a', '#b98a35', 'PJJ', { portas: '#7a4b26' }), terrea(6.4, '#6fa873', '#b23a30', '#4d8053', 'AJA', { arco: true, portas: '#b23a30', madeira: '#b23a30', telha: { tipo: 'laranja' } }),
-    terrea(6, '#f2e7cd', '#3a6fb0', '#3a6fb0', 'JPJ', { portas: '#3a6fb0', telha: { tipo: 'palha', dir: true } }),
+  { a: [183.9, -82.7], b: [165, -46], alto: 17, casas: [ // cores de uma foto que o dono do jogo mandou; as duas da esquerda, pelo Street View
+    terrea(5.2, '#e8607f', '#2f8f63', '#b93a5b', 'VVP', { portas: '#2f8f63', cunhal: '#e8607f', beiral: '#8f2f48', telha: { tipo: 'laranja', esq: true } }),
+    terrea(5.6, '#8fdcd2', '#13968f', '#f4f1e6', 'VVP', { portas: '#13968f', folha: '#f4f1e6', cunhal: '#f4f1e6', beiral: '#13968f', telha: { tipo: 'clara' } }),
+    terrea(5.6, '#d9262c', '#8fd3e6', '#c01f27', 'PU', { arco: true, portas: '#5fb9d6', cunhal: '#d9262c', faixas: ['#8fd3e6', '#d9262c', '#8fd3e6'], canoDir: '#8fd3e6', telha: { tipo: 'laranja' } }),
+    terrea(5.2, '#f2b632', '#6f1f22', '#7a2226', 'VP', { portas: '#6f1f22', filete: '#f0b93a', ripas: '#f2b632', cunhal: '#6f1f22', beiral: '#7a4a2a', lanterna: .35, telha: { tipo: 'velha' } }),
+    terrea(4.6, '#ef8d74', '#e07a62', '#ef8d74', 'VP', { portas: '#138048', cunhal: '#ef8d74', faixas: ['#c9604c', '#ef8d74', '#e07a62'], telha: { tipo: 'laranja' } }),
+    terrea(5.6, '#157a43', '#fbf8ee', '#126a3a', 'AA', { abertas: '#f4662a', cunhal: '#157a43', faixas: ['#fbf8ee', '#f4662a', '#fbf8ee'], beiral: '#f4662a', cano: '#fbf8ee', canoDir: '#fbf8ee', letreiro: { texto: 'ARTESANATO', fundo: '#157a43', cor: '#ffd94a', solto: true }, telha: { tipo: 'mista' } }),
+    terrea(4.8, '#fbdf4e', '#1c3f9a', '#1c3f9a', 'PV', { portas: '#1c3f9a', cunhal: '#1c3f9a', beiral: '#1c3f9a', telha: { tipo: 'velha' } }),
+    terrea(5.4, '#e2332e', '#2b63c6', '#c92a28', 'VPV', { portas: '#2b63c6', cunhal: '#2b63c6', telha: { tipo: 'laranja', dir: true } }),
   ] },
 ];
 
@@ -269,8 +275,9 @@ export function* ladeira({ onde, morro, passeio, aniso, celular, sol, rumoSol })
   const px = celular ? 34 : 50, quadras = [
     ...LISTRA.map(l => ({ a: em(...l.a), b: em(...l.b), casas: l.casas, rua: chao })),
     ...FILEIRAS.map(l => ({ a: noCarvalho(...l.a), b: noCarvalho(...l.b), casas: l.casas, rua: chao, px: celular ? 30 : 44 })),
-    ...DO_LARGO.map(l => ({ a: l.a, b: l.b, casas: l.casas, rua: l.alto ? () => pe + l.alto : chao, noAlto: !!l.alto, px: celular ? 26 : 38 })),
+    ...DO_LARGO.map(l => ({ a: l.a, b: l.b, casas: l.casas, rua: l.alto ? () => pe + l.alto : chao, noAlto: !!l.alto, px: celular ? 32 : 48 })),
   ].map(l => ({ recuo: 0, de: 0, ate: Math.hypot(l.b[0] - l.a[0], l.b[1] - l.a[1]), semVista: true, px, ...l }));
+  { const alto = (a, b, k) => Math.max(...[0, .5, 1].map(q => chao(a[0] + (b[0] - a[0]) * q * k, a[1] + (b[1] - a[1]) * q * k))); ESQUINA.H = alto(noCarvalho(68.1, 4.3), noCarvalho(57.8, 4.3), 1) + 8 * 1.2 * .76 - alto(em(100.5, -FACHADA), em(95.8, -FACHADA), 1); } // os beirais do sobrado e da esquina numa linha só
   const casas = yield* casario(fino, false, quadras), sombrear = o => { o.traverse(x => { if (x.isMesh) { x.receiveShadow = true; x.castShadow = !x.userData.soRecebe; } }); onde.add(o); return o; }; yield;
   const solidos = [sombrear(fundir(casas.lisos))]; yield; solidos.push(sombrear(fundir(casas.pintados))); yield; sombrear(juntarFachadas(casas.relevos)); yield;
   const manchas = casas.plantas.map(p => ({ p: planta(p.x, p.z, p.fz, -p.fx, p.L + .1, p.D), vai: 1, f: .5 }));
@@ -363,15 +370,31 @@ export function* ladeira({ onde, morro, passeio, aniso, celular, sol, rumoSol })
   }
   yield;
   { // do outro lado da rua da igreja: o muro de pedra, o gramado que sobe e a fileira colorida lá em cima
-    const baixo = v => noLargo(-17 + 35.5 * v, 14.35), alto = v => [163.6 + 10.9 * v, -47.6 - 39 * v], n = 22, m = 7, pos2 = [], cor2 = [], id = [], c = new THREE.Color(), yb = v => fino(...baixo(v)) + 1.25;
-    for (let i = 0; i <= n; i++) for (let j = 0; j <= m; j++) { const v = i / n, w = j / m, a = baixo(v), b = alto(v), y = yb(v) + (pe + 16.95 - yb(v)) * suave(-.15, 1.02, w); pos2.push(a[0] + (b[0] - a[0]) * w, y, a[1] + (b[1] - a[1]) * w); c.set('#7f9a4b').lerp(new THREE.Color('#9a9a58'), r() * .55); cor2.push(c.r, c.g, c.b); }
-    for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) { const a = i * (m + 1) + j, b = a + m + 1; id.push(a, a + 1, b, b, a + 1, b + 1); }
+    const baixo = v => noLargo(-17 + 35.5 * v, 14.35), alto = v => { const u = v < .318 ? v * 1.777 : v < .364 ? .565 + (v - .318) * .87 : .605 + (v - .364) * .621; return [163.6 + 18.9 * u, -46.7 - 36.7 * u]; } /* a escada, em v = .34, sobe reta */, n = 22, m = 7, pos2 = [], cor2 = [], id = [], c = new THREE.Color(), yb = v => fino(...baixo(v)) + 1.25;
+    for (let i = 0; i <= n; i++) for (let j = 0; j <= m; j++) { const v = i / n, w = j / m, a = baixo(v), b = alto(v), y = yb(v) + (pe + 16.95 - yb(v)) * suave(-.15, 1.02, w); pos2.push(a[0] + (b[0] - a[0]) * w, y, a[1] + (b[1] - a[1]) * w); c.set('#6fa23f').lerp(new THREE.Color('#93a850'), r() * .55); cor2.push(c.r, c.g, c.b); }
+    const DEGRAUS = 7; // a coluna do gramado que dá lugar à escada pintada
+    for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) { if (i === DEGRAUS) continue; const a = i * (m + 1) + j, b = a + m + 1; id.push(a, a + 1, b, b, a + 1, b + 1); }
     const gg = new THREE.BufferGeometry(); gg.setAttribute('position', new THREE.Float32BufferAttribute(pos2, 3)); gg.setAttribute('color', new THREE.Float32BufferAttribute(cor2, 3)); gg.setIndex(id); gg.computeVertexNormals(); const gm = new THREE.Mesh(gg, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })); gm.receiveShadow = true; onde.add(gm);
-    for (let i = 0; i < n; i++) { const a = baixo(i / n), b = baixo((i + 1) / n); murar(a, b, .4, yb(i / n) + .08, yb((i + 1) / n) + .08, yb(i / n) - 2.4, yb((i + 1) / n) - 2.4, pedra); }
+    for (let i = 0; i < n; i++) { if (i === DEGRAUS) continue; const a = baixo(i / n), b = baixo((i + 1) / n); murar(a, b, .4, yb(i / n) + .08, yb((i + 1) / n) + .08, yb(i / n) - 2.4, yb((i + 1) / n) - 2.4, pedra); }
     for (const v of [0, 1]) for (let j = 0; j < m; j++) { const f = w => { const a = baixo(v), b = alto(v); return [[a[0] + (b[0] - a[0]) * w, a[1] + (b[1] - a[1]) * w], yb(v) + (pe + 16.95 - yb(v)) * suave(-.15, 1.02, w) + .06]; }, [a, ya] = f(j / m), [b, yb2] = f((j + 1) / m); murar(a, b, .4, ya, yb2, fino(...a) - 1.5, fino(...b) - 1.5, pedra); }
-    murar([164.1, -45.7], [175.6, -87.6], 1.6, pe + 17, pe + 17, pe + 13, pe + 13, '#b8b2a6'); // a calçada da fileira
-    for (const v of [.3, .72]) { const a = baixo(v), b = alto(v), y = yb(v), k = 9; for (let i = 0; i < k; i++) { const w = (i + .5) / k * .5, o = por(soltas, new THREE.BoxGeometry(.4, .24 * (i + 1) + .6, 1.5), '#b9b1a2', a[0] + (b[0] - a[0]) * w, y - 1.4 + (.24 * (i + 1) + .6) / 2, a[1] + (b[1] - a[1]) * w); o.rotation.y = -Math.atan2(b[1] - a[1], b[0] - a[0]); } }
-    [[.08, .5, 1], [.18, .72, .8], [.42, .35, .7], [.5, .66, 1.1], [.6, .4, .8], [.85, .5, .9], [.93, .3, .7]].forEach(([v, w, R2], i) => { const a = baixo(v), b = alto(v), y = yb(v) + (pe + 16.95 - yb(v)) * suave(-.15, 1.02, w); mata.plantar({ x: a[0] + (b[0] - a[0]) * w, y: y - .5, z: a[1] + (b[1] - a[1]) * w, R: R2, H: R2 * 1.9, jeito: 'densa', semente: 1500 + i * 13, chao: () => y }); });
+    murar([163.9, -45.7], [183.6, -83.8], 1.6, pe + 17, pe + 17, pe + 13, pe + 13, '#b8b2a6'); // a calçada da fileira
+    { // a escada pintada: em cada degrau, uma fileira de casinhas; dos lados, as muretas caiadas com os pilaretes e o corrimão
+      const N = 18, v0 = DEGRAUS / n, v1 = (DEGRAUS + 1) / n, topo = pe + 16.98, pt = (v, w) => { const a = baixo(v), b = alto(v); return [a[0] + (b[0] - a[0]) * w, a[1] + (b[1] - a[1]) * w]; }, vm = (v0 + v1) / 2, y0 = fino(...baixo(vm)) + .02, sobe = (topo - y0) / N;
+      const tela = document.createElement('canvas'); tela.width = 512; tela.height = 512; const g2 = tela.getContext('2d'), cores = ['#e0382f', '#f4b92e', '#2f7fc4', '#2f9a58', '#ef8d74', '#8fd3e6', '#7a2226', '#f28a2c', '#6a4fa3'], F = 8;
+      for (let f = 0; f < F; f++) for (let k = 0, x = 0, antes = -1; k < 6; k++) { let q; do q = Math.floor(r() * cores.length); while (q === antes); antes = q; const w = 512 / 6, y = f * 64; g2.fillStyle = cores[q]; g2.fillRect(x, y, w + 1, 64); g2.fillStyle = 'rgba(60,30,20,.55)'; g2.fillRect(x, y, w + 1, 7); const vaos = cores[(q + 2 + Math.floor(r() * 5)) % cores.length]; g2.fillStyle = '#fbf6e6'; g2.fillRect(x + 9, y + 18, 22, 46); g2.fillRect(x + 46, y + 18, 26, 26); g2.fillStyle = vaos === cores[q] ? '#1c3f9a' : vaos; g2.fillRect(x + 12, y + 21, 16, 43); g2.fillRect(x + 49, y + 21, 20, 20); x += w; }
+      const t2 = new THREE.CanvasTexture(tela); t2.colorSpace = THREE.SRGBColorSpace; t2.anisotropy = 8; const pos3 = [], uv3 = [], piso3 = [], quad = (l, a, b, c2, d) => { for (const p of [a, b, c2, a, c2, d]) l.push(...p); };
+      const M = .24; for (let i = 0; i < N; i++) { const w0 = i / N, w1 = (i + 1) / N, lado = (v, w) => { const e = pt(v0, w), d = pt(v1, w), c2 = Math.hypot(d[0] - e[0], d[1] - e[1]), k = (v ? c2 - M : M) / c2; return [e[0] + (d[0] - e[0]) * k, e[1] + (d[1] - e[1]) * k]; }, a = lado(0, w0), b = lado(1, w0), c2 = lado(1, w1), d = lado(0, w1), y = y0 + sobe * i, f = (i * 3) % F / F;
+        quad(pos3, [a[0], y, a[1]], [a[0], y + sobe, a[1]], [b[0], y + sobe, b[1]], [b[0], y, b[1]]); for (const [u, h] of [[1, 0], [1, 1], [0, 1], [1, 0], [0, 1], [0, 0]]) uv3.push(u, 1 - f - (1 - h) / F); quad(piso3, [a[0], y + sobe, a[1]], [d[0], y + sobe, d[1]], [c2[0], y + sobe, c2[1]], [b[0], y + sobe, b[1]]); }
+      const malha = (p, u, m2) => { const g3 = new THREE.BufferGeometry(); g3.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g3.setAttribute('uv', new THREE.Float32BufferAttribute(u || new Array(p.length / 3 * 2).fill(0), 2)); g3.computeVertexNormals(); m2.side = THREE.DoubleSide; por(soltas, g3, m2, 0, 0, 0); }; malha(pos3, uv3, new THREE.MeshLambertMaterial({ map: t2 })); malha(piso3, null, new THREE.MeshLambertMaterial({ color: '#d8d0bf' }));
+      const Y = w => y0 + (topo - y0) * w, cal = '#f6f3ea', K = 4; for (const v of [v0, v1]) { for (let k = 0; k < K; k++) { const a = pt(v, k / K), b = pt(v, (k + 1) / K), alt = w => Math.max(Y(w) + .35, yb(v) + (topo - yb(v)) * suave(-.15, 1.02, w) + .1); murar(a, b, .34, alt(k / K), alt((k + 1) / K), Y(k / K) - 1.2, Y((k + 1) / K) - 1.2, cal); murar(a, b, .06, alt(k / K) + .62, alt((k + 1) / K) + .62, alt(k / K) + .55, alt((k + 1) / K) + .55, '#2f9a86'); }
+        for (let k = 0; k <= K; k++) { const w = k / K, [x, z] = pt(v, w), y = Math.max(Y(w) + .35, yb(v) + (topo - yb(v)) * suave(-.15, 1.02, w) + .1); const o = por(soltas, new THREE.BoxGeometry(.4, .95, .4), cal, x, y + .32, z); o.rotation.y = -Math.atan2(U[1], U[0]); } }
+      const e = pt(v0, .04), d = pt(v1, .04), l = Math.hypot(d[0] - e[0], d[1] - e[1]) / 2, arco = new THREE.CatmullRomCurve3([[-l, 0], [-l, 1.6], [-l * .92, 2.4], [0, 3], [l * .92, 2.4], [l, 1.6], [l, 0]].map(([x, y]) => new THREE.Vector3(x, y, 0))); const o = por(soltas, new THREE.TubeGeometry(arco, 24, .03, 5), '#5a3a30', (e[0] + d[0]) / 2, y0 + 1.6, (e[1] + d[1]) / 2); o.rotation.y = -Math.atan2(d[1] - e[1], d[0] - e[0]); // o arco de ferro
+    }
+    { // os arbustos podados em bola, verde-amarelos, e umas moitas de flor
+      const bola = (s2, cor2) => { const g3 = new THREE.SphereGeometry(1, 14, 10), p = g3.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = 1 + .09 * Math.sin(x * 9 + s2) * Math.cos(z * 11 - s2) + .06 * Math.sin(y * 17 + x * 13); p.setXYZ(i, x * k, y * k * .86, z * k); } g3.computeVertexNormals(); return [g3, cor2]; };
+      for (const [v, w, R3, tronco, cor2] of [[.07, .3, .5, .35, '#c9c22f'], [.17, .55, .55, .3, '#b9bd35'], [.26, .35, .5, .35, '#c9c22f'], [.52, .55, .6, .3, '#b4b833'], [.6, .3, .5, .35, '#c9c22f'], [.42, .7, .62, .9, '#bcbf33'], [.7, .4, .6, .3, '#c6559a'], [.8, .62, .5, .35, '#c9c22f'], [.9, .35, .55, .3, '#b9bd35']]) { const a = baixo(v), b = alto(v), y = yb(v) + (pe + 16.95 - yb(v)) * suave(-.15, 1.02, w), x = a[0] + (b[0] - a[0]) * w, z = a[1] + (b[1] - a[1]) * w, [g3, c3] = bola(v * 40, cor2); por(soltas, g3.scale(R3, R3, R3), c3, x, y + tronco + R3 * .7, z); por(soltas, new THREE.CylinderGeometry(.05, .07, tronco + .5, 6), '#6b5540', x, y + tronco / 2, z); }
+    }
+    [[.12, .8, .5], [.93, .75, .6]].forEach(([v, w, R2], i) => { const a = baixo(v), b = alto(v), y = yb(v) + (pe + 16.95 - yb(v)) * suave(-.15, 1.02, w); mata.plantar({ x: a[0] + (b[0] - a[0]) * w, y: y - .5, z: a[1] + (b[1] - a[1]) * w, R: R2, H: R2 * 1.9, jeito: 'densa', semente: 1500 + i * 13, chao: () => y }); });
     const l = [...POSTES.map(([p, q]) => { const [x, z] = noLargo(p, q); obstaculos.push({ x, z, r: .4 }); return [x, nivel(x, z), z, -Math.atan2(Q[1], Q[0])]; }), ...(yield* carvalho({ por, murar, soltas, instancias, textura, pedra, chao, nivel, obstaculos, mata, noLargo, pe }))]; instancias(mergeGeometries([new THREE.CylinderGeometry(.1, .16, 7.6, 8).translate(0, 3.8, 0), new THREE.BoxGeometry(1.5, .07, .07).translate(-.7, 6.85, 0), new THREE.BoxGeometry(1.6, .1, .1).translate(0, 7.3, 0)]), '#a9a69e', l); instancias(new THREE.BoxGeometry(.5, .1, .2).translate(-1.35, 6.8, 0), brilho(new THREE.MeshLambertMaterial({ color: '#d9d9d2', emissive: '#ffe2ae' }), .05, 1), l, false);
   }
   yield; mata.pronto(); jerivas(onde, palmeiras, mata.luz); yield;

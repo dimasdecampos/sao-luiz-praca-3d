@@ -11,6 +11,8 @@ const VERGA = .13; // quanto a verga dos vãos retos sai da parede, em metros (o
 let PX = 64; // pontos da textura por metro (as casas de rua afora usam menos: lado.px)
 
 // terreo: um sinal por vão — J janela, P porta de folhas, O porta aberta, R porta de enrolar, G porta com gradil, A porta em arco.
+// V janela de madeira (folhas; ripas: a cor das frestas), U a mesma em arco, j janelinha quadrada, ponto: parede sem vão. abertas: as folhas da porta em arco, abertas contra a parede; filete: a cor das almofadas
+// segue: o barrado acompanha a rua inclinada; beiral: cor da tábua do beiral; cano: a descida da calha, na ponta esquerda (canoDir: na direita)
 // telhado (visto do alto em dois vídeos: referencias/, fora do site): telha = tipo (telhados.js); esq/dir: naquela ponta desce em água, senão é oitão; fundos: vira a
 // cumeeira para os fundos (esq = a ponta da frente); corpo: metros da frente aos fundos; junto: emendado no vizinho de mesma letra, na mesma altura;
 // empena: cor das paredes dos lados; borda: cor do arremate do oitão; puxados: corpos atrás { x, L, z (metros da frente), D, H, telha, fundos, esq, dir }
@@ -106,11 +108,11 @@ function vidraca(g, x, y, w, h, caixilho) {
   if (Math.floor(x * 7.3 + y * 5.1) % 5 < 3) acender(g, x, y, w, h); // à noite, umas acesas e outras não
 }
 // folhas de porta almofadadas
-function folhas(g, x, y, w, h, cor) {
+function folhas(g, x, y, w, h, cor, filete = 'rgba(255,255,255,.22)') {
   ret(g, x, y, w, h, cor);
   for (const m of [0, 1]) for (const [a, b] of [[.05, .38], [.47, .25], [.76, .19]]) {
     const px = x + m * w / 2 + w * .08, py = y + h * a, pw = w * .34, ph = h * b;
-    ret(g, px, py, pw, ph, 'rgba(255,255,255,.22)'); ret(g, px + .04, py + .04, pw - .06, ph - .06, 'rgba(0,0,0,.2)');
+    ret(g, px, py, pw, ph, filete); ret(g, px + .04, py + .04, pw - .06, ph - .06, 'rgba(0,0,0,.2)');
   }
   traco(g, x + w / 2, y, x + w / 2, y + h, 'rgba(0,0,0,.55)', .035);
 }
@@ -123,11 +125,11 @@ function gradil(g, x, y, w, h, cor) {
 
 // um vão: cantaria, verga (cornija, frontão ou arco) e o enchimento
 function vao(g, c, tipo, cx, w, topo, base, r) {
-  const m = c.moldura, curvo = !!c.arco || tipo === 'A', x = cx - w / 2, y = curvo ? topo + w / 2 : topo, h = base - y;
-  const { rel } = g; rel.vao(x, y, w, base, curvo, tipo === 'O' ? .23 : tipo === 'J' ? .16 : .2); // o relevo (relevo.js)
+  const m = c.moldura, curvo = !!c.arco || tipo === 'A' || tipo === 'U', jan = 'JVU'.includes(tipo), x = cx - w / 2, y = curvo ? topo + w / 2 : topo, h = base - y;
+  const { rel } = g; rel.vao(x, y, w, base, curvo, tipo === 'O' ? .23 : jan ? .16 : .2); // o relevo (relevo.js)
   if (curvo) rel.barra(cx - .09, topo - .22, .18, .26, .1); else rel.barra(x - .28, topo - .24, w + .56, .1, VERGA);
   if (c.tri && !curvo) rel.salto([[x - .24, topo - .24], [cx, topo - .58], [x + w + .24, topo - .24]], .08);
-  if (tipo === 'J') rel.barra(x - .24, base, w + .48, .1, .12);
+  if (jan) rel.barra(x - .24, base, w + .48, .1, .12);
   forma(g, x - .16, y, w + .32, h, curvo, m);
   forma(g, x - .05, y, w + .1, h, curvo, 'rgba(0,0,0,.28)');
   forma(g, x, y, w, h, curvo, '#2b231f');
@@ -148,6 +150,12 @@ function vao(g, c, tipo, cx, w, topo, base, r) {
       for (let k = 0; k < 4; k++) { const a = x + k * w / 4; g.beginPath(); g.moveTo(a, y + .6); g.quadraticCurveTo(a, y + .15, a + w / 4, y); g.moveTo(a + w / 4, y + .6); g.quadraticCurveTo(a + w / 4, y + .15, a, y); g.stroke(); }
       traco(g, x, y + .6, x + w, y + .6, claro, .08);
     }
+  } else if (jan) { // folhas de madeira fechadas
+    const topo_ = tipo === 'U' ? y - w * .02 : y, cor = c.folha || c.portas || m; if (tipo === 'U') forma(g, x + .03, y, w - .06, h, true, cor); folhas(g, x, topo_, w, h, cor, c.filete);
+    if (c.ripas) for (let k = 0; k < 5; k++) ret(g, x + w * (k + .5) / 5 - .035, y + .06, .07, h - .12, c.ripas); if (tipo === 'U') traco(g, cx, topo + .05, cx, base, 'rgba(0,0,0,.45)', .035); ret(g, x - .24, base, w + .48, .1, m);
+  } else if (tipo === 'A' && c.abertas) { // a loja aberta: o escuro de dentro, com as mercadorias, e as folhas contra a parede
+    ret(g, x, y, w, h, '#2a1d16'); const cores = ['#d9a441', '#c4472f', '#3f8fa6', '#efe6d2', '#6b9a4d', '#d9739a']; for (let i = 0; i < 26; i++) ret(g, x + .1 + r() * (w - .3), y + .1 + r() * (h - .5), .08 + r() * .12, .1 + r() * .16, cores[Math.floor(r() * 6)]); acender(g, x, y, w, h);
+    for (const l of [-1, 1]) { const d = .44, a = l < 0 ? x - .1 - d : x + w + .1; ret(g, a, y - .02, d, h, c.abertas); ret(g, a + d / 2 - .035, y - .02, .07, h, '#f8f3e6'); for (const k of [.3, .62]) ret(g, a, y + h * k, d, .03, 'rgba(0,0,0,.25)'); rel.barra(a, y - .02, d, h, .05); }
   } else if (tipo === 'O') { // porta aberta: interior na sombra, com prateleiras e balcão
     ret(g, x, y + .02, w, h, '#241b16');
     for (let i = 1; i < 4; i++) { ret(g, x + .1, y + h * i / 5, w - .2, .05, '#6b533a'); for (let k = 0; k < 5; k++) ret(g, x + .16 + k * (w - .3) / 5, y + h * i / 5 - .18, .1, .18, ['#c9a45a', '#8f3b32', '#4d7a8a', '#d8d0bc', '#5f7d4a'][(k + i) % 5]); }
@@ -156,7 +164,7 @@ function vao(g, c, tipo, cx, w, topo, base, r) {
     ret(g, x, y, w, h, '#6f7073');
     for (let k = y + .1; k < y + h; k += .13) traco(g, x, k, x + w, k, 'rgba(0,0,0,.35)', .035);
   } else {
-    folhas(g, x, y, w, h, tipo === 'G' ? m : c.portas || m);
+    folhas(g, x, y, w, h, tipo === 'G' ? m : c.portas || m, c.filete);
     if (tipo === 'G') for (const k of [.1, .56]) { ret(g, x + w * k, y + .25, w * .34, h * .6, '#2e3a44'); gradil(g, x + w * k, y + .25, w * .34, h * .6, '#e9e6dd'); }
   }
   marcarVao(g, x, y, w, base, !curvo, r);
@@ -174,6 +182,7 @@ function letreiro(g, l, cx, y, larg) {
 }
 
 function pintarFachada(c, L, H) {
+  if (typeof c.segue !== 'function') c = { ...c, segue: (c.segue && c.desce) || null };
   const [t, g] = tela(L, H), chao = H, S = c.sobe || 0, nivel = H - S, // S: quanto a rua sobe de uma ponta à outra; nivel: o piso da casa, na ponta alta
      sobrado = c.andares === 2, rel = g.rel = anotar();
   ret(g, 0, 0, L, H, c.parede);
@@ -182,7 +191,7 @@ function pintarFachada(c, L, H) {
   const r = sorteio(semente(c.parede + c.moldura + c.terreo));
   for (let i = 0; i < L * H * 14; i++) ret(g, r() * L, r() * H, .05 + r() * .12, .04 + r() * .08, r() < .5 ? 'rgba(0,0,0,.035)' : 'rgba(255,255,255,.06)');
   // barrado de pedra
-  const alto = S + (c.barra || 1.05); ret(g, 0, chao - alto, L, alto, c.barrado);
+  const alto = c.segue ? .3 : S + (c.barra || 1.05); if (c.segue) for (let x = 0; x < L; x += .1) { const h = c.segue(x) + (c.barra || 1.05); ret(g, x, chao - h, .12, h, c.barrado); } else ret(g, 0, chao - alto, L, alto, c.barrado);
   for (let i = 0; i < L * 45; i++) ret(g, r() * L, chao - alto + r() * alto, .06 + r() * .16, .05 + r() * .09, r() < .5 ? 'rgba(0,0,0,.14)' : 'rgba(255,255,255,.12)');
   ret(g, 0, chao - alto - .06, L, .09, 'rgba(0,0,0,.22)');
   desgastar(g, L, H, { pe: alto, topo: .57, forca: c.gasto ?? 1, r });
@@ -201,13 +210,14 @@ function pintarFachada(c, L, H) {
   for (let i = 0; i < n; i++) {
     const tipo = c.terreo[i], cx = eixo(i);
     if (c.lisa) { if (tipo === 'P') vao(g, c, 'A', cx, w * 1.1, chao - c.lisa(cx) - 3.3, chao - c.lisa(cx), r); else vao(g, c, 'J', cx, w, piso - 2.6, piso - .75, r); continue; } // lisa(x): a altura da rua ali
+    if (tipo === 'j') { const y = c.peitoril ? nivel - c.peitoril - .95 : nivel - 2.9; vao(g, { ...c, tri: false }, 'J', cx, 1.05, y, y + 1, r); continue; }
     if (c.mercado && tipo === 'O') { // a entrada larga do mercado
       rel.vao(cx - 1.9, chao - 3, 3.8, chao - .02, false, .23); ret(g, cx - 1.9, chao - 3, 3.8, 3, '#1f1a18');
       for (let k = 0; k < 3; k++) for (let j = 0; j < 12; j++) ret(g, cx - 1.75 + j * .29, chao - 2.2 + k * .62, .2, .3, ['#d8b13c', '#c0392b', '#2e86ab', '#eee6d2', '#5b8c3e'][(j * 2 + k) % 5]);
       acender(g, cx - 1.9, chao - 2.45, 3.8, 1.6);
       vidraca(g, cx - 1.9, chao - 3, 3.8, .55, '#cfe0ff'); continue;
     }
-    vao(g, c, tipo, cx, w, tipo === 'J' ? nivel - sobePorta + .2 : nivel - sobePorta, tipo === 'J' ? nivel - (c.peitoril || 1.25) : chao - (c.desce ? c.desce(cx) + .1 : .06), r);
+    const jan = 'JVU'.includes(tipo); if (tipo !== '.') vao(g, c, tipo, cx, w, jan ? nivel - sobePorta + .2 : nivel - sobePorta, jan ? nivel - (c.peitoril || 1.25) : chao - (c.desce ? c.desce(cx) + .1 : .06), r);
     if (sobrado) vao(g, c, (c.cima || '')[i] || (c.portasEmCima ? 'P' : 'J'), cx, w, c.cima ? piso - 2.4 : piso - 2.75, c.cima ? piso - .8 : piso - .12, r);
     if (!sobrado && c.parede === '#f1d076') { g.fillStyle = c.moldura; g.beginPath(); g.arc(cx, .95, .14, 0, 7); g.fill(); }
   }
@@ -306,6 +316,9 @@ export function* casario(alt, soPlantas = false, quadras = LADOS) {
         peca(arte, tiraGeo(F * 2, 1.2, true, meio + 3), nodoa, l * (L / 2 + .02), H - .6, 0).rotation.y = l * Math.PI / 2;
       }
       caixa(L + .1, .14, F * 2 + .9, c.cunhal || c.moldura, 0, H + .07, 0); // beiral
+      if (c.beiral) { caixa(L, .13, .62, c.beiral, 0, H + .02, F + .3); for (let q = .5; q < L; q += .95) caixa(.12, .16, .55, c.beiral, q - L / 2, H - .1, F + .28); } // a tábua e os cachorros
+      for (const [cor, l] of [[c.cano, -1], [c.canoDir, 1]]) if (cor) { caixa(.1, H - .1, .1, cor, l * (L / 2 - .1), H / 2, F + .12); caixa(.1, .1, .5, cor, l * (L / 2 - .1), H - .12, F + .32); }
+      if (c.lanterna) { caixa(.2, .32, .2, '#1f2022', c.lanterna, 3.75, F + .22); caixa(.05, .05, .25, '#1f2022', c.lanterna, 3.98, F + .12); }
       const T = c.telha;
       const cobrir = (o, px, pz, topo, tipo, parede, borda) => { // o telhado com a parede do oitão e as fiadas de arremate; fundos: a cumeeira vira para trás
         const q = aguas({ ...o, esticado: k, salto: Math.round(meio * 97 % 16) / 16 }), giro = o.fundos ? Math.PI / 2 : 0;
@@ -331,10 +344,11 @@ export function* casario(alt, soPlantas = false, quadras = LADOS) {
 
       if (c.lateral) { // casa de esquina: a lateral esquerda também é fachada
         const ruaAo = q => { const fz2 = q - F, lx = -L / 2 - .5; return Math.max(.06, (alt(x + fz * lx + fx * fz2, z - fx * lx + fz * fz2) - y) / (ALTURA * (c.alto || 1)) + .12); }; // q: metros a partir dos fundos
-        por(pele({ ...c, terreo: c.lateral, letreiro: null, paredeCima: null, desce: null, ...(c.lateralLisa && { lisa: ruaAo, moldura: '#cfcabd', cunhal: c.moldura, barrado: '#d8d3c7', portas: '#4b2f27', ogiva: false, faixas: ['#e2ddd1', c.parede, '#e2ddd1'] }) }, F * 2, H), -L / 2 - .03, 0, -Math.PI / 2);
+        por(pele({ ...c, terreo: c.lateral, letreiro: null, paredeCima: null, desce: null, segue: c.segue && (q => ruaAo(q) - .12), ...(c.lateralLisa && { lisa: ruaAo, moldura: '#cfcabd', cunhal: c.moldura, barrado: '#d8d3c7', portas: '#4b2f27', ogiva: false, faixas: ['#e2ddd1', c.parede, '#e2ddd1'] }) }, F * 2, H), -L / 2 - .03, 0, -Math.PI / 2);
       }
       if (c.lateralDireita) { // a outra esquina: da frente para os fundos
-        por(pele({ ...c, terreo: c.lateralDireita, letreiro: null, desce: null }, F * 2, H), L / 2 + .03, 0, Math.PI / 2);
+        const ruaD = q => { const lx = L / 2 + .5, fz2 = F - q; return Math.max(.06, (alt(x + fz * lx + fx * fz2, z - fx * lx + fz * fz2) - y) / k); };
+        por(pele({ ...c, terreo: c.lateralDireita, letreiro: null, desce: null, segue: c.segue && ruaD }, F * 2, H), L / 2 + .03, 0, Math.PI / 2);
       }
       if (naRua) { // o degrau de cada porta, na calçada
         const n = c.terreo.length, passo = (L - .8) / n, w = Math.min(1.35, passo * .64);
