@@ -31,7 +31,7 @@ export function corridaDeRua(cena, casca, { voo, eu, altura, ruas, chegarPerto }
   const botao = novo('button', 'chip corrida-botao'); botao.hidden = true; voo.caixa?.append(botao);
   let prova = null, chamado = null, some = 0, t = 0, canal = null, banco = null, malhas = null, ocupado = false, outra = null, mudos = new Set(); // prova: a minha corrida; chamado: a de outra pessoa, que posso aceitar; outra: a que estou só assistindo
   const carros = new Map(), livres = [], v = new THREE.Vector3(); // carros: id → { m, x, z, ... } os dos outros, na tela
-  const dizer = (s, q = 5) => { recado.textContent = s; recado.hidden = false; some = q; }, quem = id => { const n = nome(id); return n === 'Um visitante' ? 'um visitante' : n; }, nome = id => (id === eu.id ? 'Você' : eu.pessoas().find(p => p.id === id)?.nome || 'Um visitante'), noCarro = () => voo.dentro && voo.em?.tipo === 'carro';
+  const dizer = (s, q = 5) => { recado.textContent = s; recado.hidden = false; some = q; }, quem = id => { const n = nome(id); return n === 'Um visitante' ? 'um visitante' : n; }, nome = id => (id === eu.id ? 'Você' : eu.pessoas().find(p => p.id === id)?.nome || 'Um visitante'), noCarro = () => voo.dentro && voo.em?.qual === 'carro' /* só o carrinho corre: o jipe e o Fusca têm outra velocidade */;
   const mandar = p => eu.correr({ ...p }), ativos = () => prova.q.filter(id => id === eu.id || !prova.fora.has(id));
 
   // ---------- os carros dos outros ----------

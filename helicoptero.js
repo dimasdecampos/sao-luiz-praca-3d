@@ -69,7 +69,7 @@ export function vooDoHelicoptero(m) {
   bIma.addEventListener('click', () => { bIma.blur(); mexerIma(); });
   addEventListener('keydown', ev => { if (ev.code !== 'KeyE' || !q || ev.repeat || ev.ctrlKey || ev.metaKey || ev.altKey || m.area.classList.contains('camera-solta') || ev.target.closest?.('input, textarea, select')) return; mexerIma(); });
   const barriga = o => o.set(q.pos.x, q.pos.y - .3 * m.escala, q.pos.z);
-  const cargas = () => { const c = m.carro(), l = entregas ? entregas.latas.filter(o => !o.feita && o !== ima.leva) : []; if (c?.m && ima.leva?.q !== c && !soltos.some(s => s.q === c)) l.push({ q: c, pos: c.pos, alto: .5 * m.escala, tipo: 'carro' }); return l; };
+  const cargas = () => { const l = entregas ? entregas.latas.filter(o => !o.feita && o !== ima.leva) : []; for (const c of m.carros()) if (c.m && ima.leva?.q !== c && !soltos.some(s => s.q === c)) l.push({ q: c, pos: c.pos, alto: .5 * m.escala, tipo: 'carro' }); return l; };
   function pendulo(dt) {
     ima.L += ((ima.fora ? CORDA : 0) - ima.L) * Math.min(1, dt * 3.5); if (!ima.fora && ima.L < .06) { ima.L = 0; return; }
     const n = Math.max(1, Math.ceil(dt / .01)), h = dt / n, pe = .1 + (ima.leva ? ima.leva.alto : 0); barriga(w);
@@ -78,7 +78,7 @@ export function vooDoHelicoptero(m) {
       if (d > ima.L) { v.divideScalar(d); ima.p.copy(w).addScaledVector(v, ima.L); const rel = (ima.v.x - e.vx) * v.x + (ima.v.y - e.vy) * v.y + (ima.v.z - e.vz) * v.z; if (rel > 0) ima.v.addScaledVector(v, -rel); } // a corda só puxa
     }
     const chao = chaoDaCarga(ima.p.x, ima.p.z, ima.p.y) + pe; if (ima.p.y < chao) { ima.p.y = chao; ima.v.y = Math.max(0, ima.v.y); const f = 1 - Math.min(1, dt * 5); ima.v.x *= f; ima.v.z *= f; }
-    if (ima.fora && !ima.leva && ima.L > CORDA * .5) for (const c of cargas()) { v.copy(c.pos).y += c.alto; const perto = v.distanceTo(ima.p), mesma = ima.larguei && (c === ima.larguei || (c.q && c.q === ima.larguei.q)); if (mesma) { if (perto > PEGA * 1.7) ima.larguei = null; continue; } /* o que acabou de soltar só gruda de novo depois de se afastar */ if (perto < PEGA) { const i = soltos.indexOf(c); if (i >= 0) soltos.splice(i, 1); ima.leva = c; if (c.q) c.q.ar = { vy: 0 }; m.ronco.tocar('ima'); e.vb += 1.2; m.dizer(c.q ? 'Pegou o carrinho! Toque em Soltar onde quiser.' : 'Pegou! Leve até o círculo.', 4); break; } }
+    if (ima.fora && !ima.leva && ima.L > CORDA * .5) for (const c of cargas()) { v.copy(c.pos).y += c.alto; const perto = v.distanceTo(ima.p), mesma = ima.larguei && (c === ima.larguei || (c.q && c.q === ima.larguei.q)); if (mesma) { if (perto > PEGA * 1.7) ima.larguei = null; continue; } /* o que acabou de soltar só gruda de novo depois de se afastar */ if (perto < PEGA) { const i = soltos.indexOf(c); if (i >= 0) soltos.splice(i, 1); ima.leva = c; if (c.q) c.q.ar = { vy: 0 }; m.ronco.tocar('ima'); e.vb += 1.2; m.dizer(c.q ? `Pegou o ${c.q.nome}! Toque em Soltar onde quiser.` : 'Pegou! Leve até o círculo.', 4); break; } }
     const c = ima.leva; if (c) { c.pos.copy(ima.p); c.pos.y -= c.alto + .07; if (c.q) c.q.rumo += dt * .5; else c.malha.rotation.y += dt * .7; }
   }
   function cairSoltos(dt) {
@@ -87,7 +87,7 @@ export function vooDoHelicoptero(m) {
       if (c.pos.y > chao) continue; const forte = -c.vel.y; c.pos.y = chao; c.vel.x *= .55; c.vel.z *= .55;
       if (forte > 1.2) { c.vel.y = forte * .38; m.ronco.bateu(forte * .8); if (c.q) c.q.vsolta = -forte; if (forte > 3) m.fumo().soltar(v.copy(c.pos), .6); continue; }
       c.vel.set(0, 0, 0); soltos.splice(i, 1); if (c.q) { // o carrinho fica onde caiu, se der para andar com ele; num telhado ou canteiro, volta para a vaga
-        c.q.ar = null; c.q.s = null; if ((m.apoio(c.pos.x, c.pos.z, c.pos.y + .3, false).q === 'praca' && m.pista(c.pos.x, c.pos.z)) || (Math.abs(m.altura(c.pos.x, c.pos.z) - c.pos.y) < .2 && m.estrada?.(c.pos.x, c.pos.z))) { c.q.largado = 300; m.dizer('O carrinho ficou aqui: dá para dirigir!', 4); } else { m.fumo().soltar(v.copy(c.pos), 1); m.praVaga(c.q); m.dizer('O carrinho voltou para a vaga.', 3); }
+        c.q.ar = null; c.q.s = null; if ((m.apoio(c.pos.x, c.pos.z, c.pos.y + .3, false).q === 'praca' && m.pista(c.pos.x, c.pos.z)) || (Math.abs(m.altura(c.pos.x, c.pos.z) - c.pos.y) < .2 && m.estrada?.(c.pos.x, c.pos.z))) { c.q.largado = 300; m.dizer(`O ${c.q.nome} ficou aqui: dá para dirigir!`, 4); } else { m.fumo().soltar(v.copy(c.pos), 1); m.praVaga(c.q); m.dizer(`O ${c.q.nome} voltou para a vaga.`, 3); }
       } else if (entregas) chegou(c);
     }
   }
@@ -198,7 +198,7 @@ export function vooDoHelicoptero(m) {
       q.incl = -e.a; m.ronco.quadro(P, Math.hypot(e.vx, e.vz), sobe); pendulo(P); return { vel: Math.hypot(e.vx, e.vz), tomba: e.b };
     },
     quadro(dt, modo) { // todo quadro, com alguém dentro ou não
-      t += dt; const P = Math.min(dt, .05); cairSoltos(P); chover(P); const c = m.carro(); if (c?.largado && !c.emUso && !ima.leva && (c.largado -= dt) <= 0) m.praVaga(c);
+      t += dt; const P = Math.min(dt, .05); cairSoltos(P); chover(P); for (const c of m.carros()) if (c.largado && !c.emUso && !ima.leva && (c.largado -= dt) <= 0) m.praVaga(c);
       const no = modo === 'heli'; bIma.hidden = bEntregas.hidden = !no; if (!no) { if (q && modo === 'volta') { largar(); parar(); ima.fora = false; ima.L = 0; q.m.fio.visible = q.m.ima.visible = false; } return; }
       rotular(bIma, 'ima', ima.leva ? 'Soltar' : ima.fora ? 'Recolher' : 'Ímã'); bIma.setAttribute('aria-pressed', ima.fora); rotular(bEntregas, entregas ? 'fechar' : 'tempo', entregas ? 'Parar entregas' : 'Entregas');
       if (entregas) { entregas.t += dt; entregas.luz.material.opacity = .13 + Math.sin(t * 4) * .05; for (const l of entregas.latas) { l.malha.seta.position.y = 1 + Math.sin(t * 4) * .1; l.malha.seta.visible = !l.feita && l !== ima.leva; } const s = `Entrega ${entregas.conta + 1} de ${ENTREGAS} · ${tempo(entregas.t)}`; placar.hidden = false; if (placar.textContent !== s) placar.textContent = s; }

@@ -2,7 +2,7 @@
 // O helicóptero, o aviãozinho e o carrinho usam as mesmas tintas; cada um tem só a sua cor. O resto da cidade segue realista.
 import * as THREE from 'three';
 
-export const CORES = { heli: '#c4142f', aviao: '#1c68ad', carro: '#e2601a', ipe: '#f7c21a', creme: '#fff1cf', agua: '#12a5a0' };
+export const CORES = { heli: '#c4142f', aviao: '#1c68ad', carro: '#e2601a', jipe: '#2c7a45', fusca: '#5aa9d6', ipe: '#f7c21a', creme: '#fff1cf', agua: '#12a5a0' };
 export const tela = (w, h, pinta) => { const c = document.createElement('canvas'); c.width = w; c.height = h; pinta(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; };
 export const peca = (pai, geo, m, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); pai.add(o); return o; };
 
