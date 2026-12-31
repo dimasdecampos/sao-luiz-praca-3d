@@ -86,7 +86,8 @@ h2 { margin: 0; font-size: 1.15rem; line-height: 1.25; font-weight: 800; letter-
 @media (max-width: 560px) { .voo-manche .truque span { display: none; } }
 .voo-manche .truque { background: linear-gradient(168deg, #ffe27a, #ff9d3c); color: var(--tinta); }
 .voo-manche .cai:not([hidden]) ~ .acelera { margin-left: 0 !important; }
-.aqui .voo-ima[aria-pressed="true"] { background: linear-gradient(168deg, #ff8a3c, #e0402a); color: #fff; }
+@media (max-width: 560px), (orientation: landscape) and (max-height: 520px) { .voando .voo-camera span { display: none; } }
+.aqui .voo-camera[aria-pressed="true"], .aqui .voo-ima[aria-pressed="true"] { background: linear-gradient(168deg, #ff8a3c, #e0402a); color: #fff; }
 .aqui .voo-esporte[aria-pressed="true"] { background: linear-gradient(168deg, #ff8a3c, #e0402a); color: #fff; }
 /* celular deitado, pilotando: direção num canto, pedais no outro, o resto em cima, e o meio livre para ver o caminho */
 @media (orientation: landscape) and (max-height: 520px) {
