@@ -68,7 +68,7 @@ export function conversa(area, camada, { topo, dizer, nome, doca, sozinho, falan
     recado.hidden = c?.tipo !== 'silenciado'; if (recado.hidden) notaR.hidden = true;
     if (c) { destino.hidden = livre.hidden = prontas.hidden = true; vazio.textContent = avisoDoCastigo(); vazio.hidden = false; }
   };
-  const mostrarMenu = sim => { if (sim) { avisarJanela(); if (novaDe && !campo.value) escolher(novaDe); marcarNova(null); arrumarMenu(); } menu.hidden = !sim; if (sim) historico.scrollTop = historico.scrollHeight; abrir.setAttribute('aria-expanded', sim); if (!sim) { avisar(''); fecharDenuncia(); } };
+  const mostrarMenu = sim => { if (sim) { avisarJanela(); doca.calar(); if (novaDe && !campo.value) escolher(novaDe); marcarNova(null); arrumarMenu(); } menu.hidden = !sim; if (sim) historico.scrollTop = historico.scrollHeight; abrir.setAttribute('aria-expanded', sim); if (!sim) { avisar(''); fecharDenuncia(); } };
   mostrarMenu(false);
   abrir.addEventListener('click', () => { abrir.blur(); if (!menu.hidden) mostrarMenu(false); else if (alguem() || historico.childElementCount || meuCastigo()) mostrarMenu(true); else sozinho(); });
 
@@ -117,13 +117,13 @@ export function conversa(area, camada, { topo, dizer, nome, doca, sozinho, falan
   // privada: sem balão sobre o boneco; aparece no canto da tela e no histórico, com o cadeado. com: a outra pessoa
   function emSegredo(id, com, t, quem) { subir(id, quem, t, true); guardar(id, quem, t, com); }
   function falou(id, n, texto, privado) {
-    if (privado) { emSegredo(id, id, texto, `${nome(id) || 'Visitante'}, só para você`); if (menu.hidden || para !== id) marcarNova(id); tocar(); return; }
+    if (privado) { emSegredo(id, id, texto, `${nome(id) || 'Visitante'}, só para você`); if (menu.hidden || para !== id) marcarNova(id); if (menu.hidden) doca.chamou(true); tocar(); return; }
     apagar(id);
     const t = texto || FRASES[n];
     if (!t) return;
     const el = novo('div', 'vista-balao', camada, t);
     const ms = DURA + (texto ? Math.min(6000, texto.length * 60) : 0); baloes.set(id, { el, ate: performance.now() + ms }); falando?.(id, ms);
-    const quem = id === null ? 'Você' : nome(id) || 'Visitante'; subir(id, quem, t); guardar(id, quem, t); if (id !== null) tocar();
+    const quem = id === null ? 'Você' : nome(id) || 'Visitante'; subir(id, quem, t); guardar(id, quem, t); if (id !== null) { tocar(); if (menu.hidden) doca.chamou(false); }
   }
   let punido = false; aoMudar(() => { const c = meuCastigo(); if (c) subir('praca', 'Praça', avisoDoCastigo()); else if (punido) subir('praca', 'Praça', 'Você já pode conversar de novo.'); punido = !!c; if (!menu.hidden) arrumarMenu(); });
   const pode = () => performance.now() - ultima >= INTERVALO;

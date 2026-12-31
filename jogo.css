@@ -72,7 +72,7 @@ h2 { margin: 0; font-size: 1.15rem; line-height: 1.25; font-weight: 800; letter-
 .voo-manche { flex: none; display: flex; justify-content: center; gap: 8px; width: 100%; }
 .voo-manche .chip { min-width: 50px; padding: 8px; min-height: 56px; justify-content: center; border-radius: 18px; background: var(--vidro); color: var(--letra); -webkit-backdrop-filter: var(--fosco); backdrop-filter: var(--fosco); box-shadow: var(--borda); touch-action: none; user-select: none; -webkit-user-select: none; }
 .voo-manche .chip.acelera { min-width: 128px; padding: 8px 14px; background: var(--ipe); color: var(--tinta); }
-@media (max-width: 560px) { .voando .aqui .chip { flex: 0 1 auto !important; flex-direction: row !important; min-height: 48px !important; font-size: inherit !important; } }
+@media (max-width: 560px) { .voando .aqui .chip { padding-inline: 10px !important; flex: 0 1 auto !important; flex-direction: row !important; min-height: 48px !important; font-size: inherit !important; } }
 .joystick { flex: none; position: relative; width: 132px; height: 132px; border-radius: 50%; background: radial-gradient(circle, rgba(255,255,255,.2), rgba(20,30,50,.34)); border: 2px solid rgba(255,255,255,.6); box-shadow: 0 4px 16px rgba(0,0,0,.25); touch-action: none; user-select: none; -webkit-user-select: none; pointer-events: auto; order: -3; }
 .joystick[hidden] { display: none; }
 .joystick i { position: absolute; inset: 50% auto auto 50%; width: 58px; height: 58px; margin: -29px 0 0 -29px; border-radius: 50%; background: radial-gradient(circle at 38% 32%, #fff, #d5dbe6); box-shadow: 0 3px 10px rgba(0,0,0,.35); transition: transform .12s ease-out; pointer-events: none; }
@@ -101,6 +101,43 @@ h2 { margin: 0; font-size: 1.15rem; line-height: 1.25; font-weight: 800; letter-
 @media (max-width: 560px) { .aqui:has(.vista-projetor:not([hidden]) ~ .vista-projetor:not([hidden])) .chip { flex: 1 1 0; flex-direction: column; gap: 4px; min-height: 64px; padding: 9px 4px; font-size: .8rem; white-space: normal; } }
 @keyframes chega { from { opacity: 0; transform: translateY(8px); } }
 .base:has(> .folha:not([hidden])) > :is(.aqui, .vista-nota) { display: none; }
+
+/* ---------- a tela limpa (doca.js): um botão redondo no canto guarda a doca e os botões de cima ---------- */
+.menu-bola, .menu-chamada { display: none; }
+.limpa .menu-bola { position: absolute; right: max(12px, env(safe-area-inset-right)); bottom: var(--pe); z-index: 2; display: grid; place-items: center; width: 56px; height: 56px; padding: 0; border: 0; border-radius: 50%; background: var(--vidro); color: var(--letra); -webkit-backdrop-filter: var(--fosco); backdrop-filter: var(--fosco); box-shadow: var(--borda); cursor: pointer; transition: opacity .2s; }
+.menu-bola .icone { grid-area: 1 / 1; width: 24px; height: 24px; transition: opacity .18s, transform .18s; }
+.menu-bola .icone + .icone, .limpa:is(.menu-aberto, :has(.folha:not([hidden], .projetor-barra))) .menu-bola .icone:first-child { opacity: 0; transform: rotate(-45deg) scale(.6); }
+.limpa:is(.menu-aberto, :has(.folha:not([hidden], .projetor-barra))) .menu-bola .icone + .icone { opacity: 1; transform: none; }
+.limpa .menu-chamada:not([hidden]) { position: absolute; right: calc(max(12px, env(safe-area-inset-right)) + 4px); bottom: calc(var(--pe) + 66px); z-index: 2; display: grid; place-items: center; width: 48px; height: 48px; padding: 0; border: 0; border-radius: 50%; background: #1f9d57; color: #fff; box-shadow: 0 0 0 3px rgba(255,255,255,.75), 0 4px 14px rgba(16,34,66,.35); cursor: pointer; animation: chega .25s ease-out; }
+.limpa .menu-chamada.privada { background: #7a4fc4; }
+.limpa:is(.menu-aberto, .camera-solta, :has(.folha:not([hidden], .projetor-barra))) .menu-chamada, .limpa.camera-solta .menu-bola { display: none; }
+.limpa:not(.menu-aberto, .camera-solta) .doca { display: none; }
+.limpa:not(.menu-aberto, .circulo-aberto) .vista-topo > :not(.lente-voltar, [aria-expanded="true"]) { display: none; }
+.limpa .vista-topo > .lente-voltar { position: static; }
+.limpa.menu-aberto:not(.camera-solta) .doca { position: absolute; right: max(10px, env(safe-area-inset-right)); bottom: calc(var(--pe) + 66px); z-index: 3; display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; width: min(344px, calc(100% - 20px)); max-width: none; padding: 8px; border-radius: 24px; opacity: 1; animation: menu-abre .2s cubic-bezier(.2,.9,.3,1.2); transform-origin: calc(100% - 28px) 100%; }
+@keyframes menu-abre { from { opacity: 0; transform: translateY(24px) scale(.7); } }
+.limpa .doca :is(.doca-item, .vista-passear, .chip) { position: relative; inset: auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; width: auto; min-width: 0; min-height: 64px; padding: 6px 2px; border: 0; border-radius: 16px; background: none; color: inherit; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; font-size: .74rem; font-weight: 700; line-height: 1.2; }
+.limpa .doca .icone, .limpa .doca .doca-foto .icone { width: 24px; height: 24px; margin: 0; padding: 0; background: none; color: inherit; box-shadow: none; }
+.limpa.camera-solta .doca > .chip { display: none; }
+.limpa.camera-solta .doca .doca-item { min-height: 50px; }
+@media (hover: hover) { .limpa .doca :is(.doca-item, .chip):hover { background: rgba(255,255,255,.3); } }
+.limpa :is(.folha-mais, .vista-lista) { left: auto; right: max(10px, env(safe-area-inset-right)); top: auto; bottom: calc(var(--pe) + 66px); max-height: calc(100% - 100px); }
+.assistindo.limpa .menu-bola:not(:hover, :focus-visible) { opacity: .6; }
+.assistindo.limpa .doca .vista-passear.vista-passear { opacity: 1; }
+/* pilotando, o canto de baixo é dos comandos: o botão sobe */
+.limpa.voando .menu-bola { position: fixed; top: var(--alto); bottom: auto; width: 46px; height: 46px; opacity: .8; }
+.limpa.voando .menu-chamada:not([hidden]) { position: fixed; top: calc(var(--alto) + 56px); bottom: auto; right: max(11px, env(safe-area-inset-right)); }
+.limpa.voando.menu-aberto:not(.camera-solta) .doca { position: fixed; top: calc(var(--alto) + 56px); bottom: auto; transform-origin: calc(100% - 24px) 0; }
+.limpa.voando :is(.folha-mais, .vista-lista) { top: calc(var(--alto) + 56px); bottom: auto; }
+.limpa.voando .vista-topo { right: calc(max(10px, env(safe-area-inset-right)) + 54px); }
+/* o que fica embaixo não passa por trás do botão */
+@media (max-width: 760px) {
+  .limpa:not(.voando, .camera-solta) .base > :is(.aqui, .vista-nota.dica, .jogo-placar) { box-sizing: border-box; align-self: flex-start; width: calc(100% - 74px); max-width: none; }
+  .limpa:not(.voando, .camera-solta, .no-perfil) .base:has(> .folha:not([hidden])) { padding-bottom: calc(var(--pe) + 66px); }
+}
+@media (min-width: 761px) { .limpa:not(.camera-solta) .base > .folha { max-width: min(620px, calc(100% - 150px)); } .limpa:not(.camera-solta) .base > .projetor-barra { max-width: min(860px, calc(100% - 150px)); } }
+.vista.mapa.limpa .doca { grid-template-columns: repeat(3, 1fr); width: min(270px, calc(100% - 20px)); border-radius: 4px; }
+.vista.mapa.limpa .menu-bola { border-radius: 10px; } .vista.mapa.limpa .doca .chip { box-shadow: none; }
 
 /* a dica: no meio enquanto a praça é montada ou se falhou; depois, embaixo, e some */
 .vista-nota { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 9; width: max-content; max-width: min(420px, calc(100% - 32px)); margin: 0; padding: 32px 26px 20px; border-radius: 22px; background: var(--bandeirinhas) 50% 0 / 120px 14px repeat-x, #fff; box-shadow: var(--alta); font-weight: 700; line-height: 1.4; text-align: center; }
@@ -463,4 +500,4 @@ button.linha:hover { background: var(--nevoa); }
 .vista.mapa :is(.jogo-placar, .gigante-tempo) { border-radius: 4px; background: #3a2036; color: #ffe9b8; box-shadow: 0 0 0 2px #1d0f22; }
 .caderno-linha i { flex: none; width: 24px; height: 24px; display: grid; place-items: center; background: #fff; border: 2px solid #3a2036; font-style: normal; font-weight: 800; color: #2f7d3a; } .caderno-linha.feita b { opacity: .65; text-decoration: line-through; }
 .vista.mapa .mapa-manche { align-items: flex-end; flex-wrap: nowrap; } .vista.mapa .mapa-manche .chip { border-radius: 4px; min-width: 92px; background: #fff3d8; } .vista.mapa .mapa-manche .joystick { background: rgba(58,32,54,.45); border: 3px solid #fff3d8; margin-right: auto; } .vista.mapa .mapa-manche .turbo { background: linear-gradient(90deg, #ffb02e var(--carga, 100%), #fff3d8 var(--carga, 100%)); } .vista.mapa .mapa-manche .turbo.aceso { background: linear-gradient(90deg, #6fc4ff var(--carga, 100%), #fff3d8 var(--carga, 100%)); }
-.vista.mapa.voando .doca { display: none; }
+.vista.mapa.voando :is(.doca, .menu-bola, .menu-chamada) { display: none; }

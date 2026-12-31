@@ -307,6 +307,7 @@ export async function abrirMapa(area) {
   novo('div', 'mapa-moldura', area); // o escurinho nas beiradas
 
   // ---------- a tela de abertura: o nome, o boneco e a praça passando atrás. Recarregou a página: vai direto ----------
+  casca.recolher();
   const comecar = () => { naCapa = false; area.classList.remove('na-capa'); olhar = no(eu.p); iris = 0; seta = performance.now() + 7000; rede.entrar(); avisar(matchMedia('(pointer: coarse)').matches ? 'Toque no chão para andar e num banco para sentar.' : 'Clique no chão ou use as setas para andar. Com Shift, corre.'); try { sessionStorage.setItem('jogo3d-capa', '1'); } catch { /* sem armazenamento */ } };
   let viu = false; try { viu = sessionStorage.getItem('jogo3d-capa') === '1'; } catch { /* idem */ }
   if (viu) { comecar(); addEventListener('pointerdown', som.acordar, { once: true }); return; }

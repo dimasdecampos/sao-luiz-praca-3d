@@ -863,6 +863,7 @@ export async function criarCidade(area, avancar = async () => {}) {
   const copas = () => largo.cuidar(eu.posicao, camera.position, gravando ? 0 : nivel / Math.max(1, ESCALAS.length - 1), horaCerta(), gravando || FILME);
   // nem com tudo desligado: oferece a versão em fotos (mapa.js). "Agora não" vale por uma semana. ?engasgar=80 atrasa cada quadro, para testar
   const RECUSOU = 'jogo3d-2d-nao', travando = engasgo(), ENGASGAR = +new URLSearchParams(location.search).get('engasgar') || 0; let oferta = null, desde = 0;
+  casca.recolher();
   casca.opcao('lugar', 'Praça em 2D', 'Pixel art, leve para qualquer aparelho', () => { anotado('jogo3d-2d', true); location.href = `${location.pathname}?2d=1`; });
   function oferecer() {
     if (oferta || Date.now() - (anotado(RECUSOU) || 0) < 7 * 864e5) return;

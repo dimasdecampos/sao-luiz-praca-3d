@@ -21,7 +21,7 @@ const GUARDADOS = 'jogo3d-angulos', MAX = 20; // os ângulos ficam só neste apa
 // lugares: [[rótulo, levar()]]: põe o boneco lá e devolve (ou promete) o rumo dele; semMarcas(sim): esconde os anéis do chão enquanto grava
 export function cameraLivre(area, { camera, controles, foto, miniatura, centro, chao, boneco, telao, mudou, lugares, semMarcas, manter = true }) {
   const novo = (tag, classe, pai, texto = '') => { const el = document.createElement(tag); el.className = classe; el.textContent = texto; if (tag === 'button') el.type = 'button'; pai.append(el); return el; };
-  const abrir = rotular(novo('button', 'chip', area.querySelector('.vista-topo')), 'camera', 'Câmera'); abrir.title = 'Câmera livre'; abrir.setAttribute('aria-label', 'Câmera livre'); abrir.setAttribute('aria-pressed', false);
+  const abrir = rotular(novo('button', 'chip abre-camera', area.querySelector('.vista-topo')), 'camera', 'Câmera'); abrir.title = 'Câmera livre'; abrir.setAttribute('aria-label', 'Câmera livre'); abrir.setAttribute('aria-pressed', false);
   const barra = novo('div', 'camera-barra folha', area.querySelector('.base')); barra.hidden = true; barra.setAttribute('role', 'toolbar'); barra.setAttribute('aria-label', 'Câmera livre');
   // três abas: mover a câmera, as lentes e as cenas guardadas; foto, esconder e sair ficam sempre à mão
   const cab = novo('div', 'camera-cab', barra), abas = novo('div', 'abas', cab); abas.setAttribute('role', 'group'); abas.setAttribute('aria-label', 'Controles da câmera');
