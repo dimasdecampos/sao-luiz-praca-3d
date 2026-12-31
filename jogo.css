@@ -101,6 +101,19 @@ h2 { margin: 0; font-size: 1.15rem; line-height: 1.25; font-weight: 800; letter-
 .voando .comando[data-tipo="carro"] .cima { background: linear-gradient(0deg, var(--ipe) var(--carga, 100%), rgba(255,255,255,.7) var(--carga, 100%)); }
 .voando .comando[data-tipo="carro"] .cima.aceso { background: linear-gradient(0deg, #4fb4ff var(--carga, 100%), rgba(255,255,255,.7) var(--carga, 100%)); }
 @media (orientation: landscape) and (max-height: 520px) { .voando .voo-manche.comando:not([hidden]) { max-width: none; grid-template-rows: 64px 64px; } .comando .joystick { width: 132px; height: 132px; } }
+/* o avião: só o manche e o acelerador */
+.voando .voo-manche.comando[data-tipo="aviao"]:not([hidden]) { grid-template: "joy gas" 164px / 1fr auto; }
+.voando .comando[data-tipo="aviao"] > .chip, .voando .comando:not([data-tipo="aviao"]) > .acelerador { display: none; }
+.comando[data-tipo="aviao"] .joystick { width: 156px; height: 156px; }
+.comando[data-tipo="aviao"] .joystick::before { inset: 0; display: flex; align-items: center; justify-content: center; content: 'desce\A\A\A\A\A\A sobe'; white-space: pre; text-align: center; font-size: .74rem; font-weight: 700; line-height: 1.55; color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.6); background: none; }
+.acelerador { --gas: 0; grid-area: gas; position: relative; width: 74px; height: 164px; border-radius: 26px; background: linear-gradient(0deg, rgba(12,20,38,.5), rgba(12,20,38,.34)); box-shadow: inset 0 0 0 2px rgba(255,255,255,.42), 0 6px 20px rgba(0,0,0,.24); -webkit-backdrop-filter: blur(5px); backdrop-filter: blur(5px); touch-action: none; user-select: none; -webkit-user-select: none; pointer-events: auto; cursor: grab; }
+.acelerador::after { content: ''; position: absolute; inset: -12px -14px; } /* o dedo não precisa acertar em cheio */
+.acelerador::before { content: ''; position: absolute; left: 50%; bottom: 25px; width: 14px; height: calc(100% - 50px); margin-left: -7px; border-radius: 7px; background: linear-gradient(0deg, var(--ipe) calc(var(--gas) * 100%), transparent 0), linear-gradient(0deg, rgba(255,255,255,.3) 80%, rgba(255,110,60,.85) 80%); }
+.acelerador.rapido::before { background: linear-gradient(0deg, #ff7a2f calc(var(--gas) * 100%), rgba(255,110,60,.5) 0); }
+.acelerador i { position: absolute; left: 5px; right: 5px; bottom: calc(5px + var(--gas) * (100% - 50px)); height: 40px; border-radius: 14px; background: repeating-linear-gradient(0deg, transparent 0 4px, rgba(30,42,70,.35) 4px 6px) 50% 50% / 26px 16px no-repeat, linear-gradient(180deg, #fff, #ccd5e4); box-shadow: 0 5px 14px rgba(0,0,0,.38), inset 0 -3px 5px rgba(20,30,60,.16); pointer-events: none; }
+.acelerador.preso { cursor: grabbing; } .acelerador.preso i { background-color: var(--ipe); background-image: repeating-linear-gradient(0deg, transparent 0 4px, rgba(30,42,70,.4) 4px 6px), linear-gradient(180deg, #fff6d6, var(--ipe)); }
+.acelerador:focus-visible { outline: 3px solid var(--ipe); outline-offset: 3px; }
+@media (orientation: landscape) and (max-height: 520px) { .voando .voo-manche.comando[data-tipo="aviao"]:not([hidden]) { grid-template: "joy gas" 148px / 1fr auto; } .comando[data-tipo="aviao"] .joystick, .acelerador { height: 148px; } .comando[data-tipo="aviao"] .joystick { width: 148px; } }
 @media (prefers-reduced-motion: reduce) { .comando .joystick i, .voando .comando .chip { transition: none; } }
 .aqui .voo-camera[aria-pressed="true"], .aqui .voo-ima[aria-pressed="true"] { background: linear-gradient(168deg, #ff8a3c, #e0402a); color: #fff; }
 .aqui .voo-esporte[aria-pressed="true"] { background: linear-gradient(168deg, #ff8a3c, #e0402a); color: #fff; }
