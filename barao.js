@@ -86,7 +86,7 @@ const DE_OESTE = [ // da Domingues de Castro para a praça
   vao(8), // a obra parada, com o tapume de zinco
 ];
 vistasDoAlto(DE_LESTE, 'BeBBCLLBcCVV', 0); /* os fundos deste lado estão em quintais.js */ vistasDoAlto(DE_OESTE, 'LLCCECBEBBLL', 11);
-const NA_PAREDE = [[34, 1], [45, 1], [58, 1], [72, 1], [88, 1], [30, -1], [56, -1], [66, -1], [84, -1]]; // lanternas nas fachadas: [s, lado]
+const NA_PAREDE = [[32.9, 1], [43.7, 1], [57.4, 1], [72, 1], [88.4, 1], [30, -1], [55, -1], [67.5, -1], [83.2, -1]]; // lanternas nas fachadas, nos cheios entre os vãos: [s, lado]
 export function luzesDaBarao({ chao }) {
   const lampioes = [], pontos = [], por = ([x, z], alto, r, f, tam) => { lampioes.push({ x, z, r, f }); pontos.push({ x, y: chao(x, z) + alto, z, tam }); };
   for (const [s, l] of NA_PAREDE) por(emBarao(s, l * (l > 0 ? 5.7 : 4.7)), 3.05, 8, .55, 1.6);
@@ -116,7 +116,7 @@ export function* barao({ onde, rua, aniso, celular, sol, rumoSol }) {
   const mapa = new THREE.CanvasTexture(tela); mapa.colorSpace = THREE.SRGBColorSpace; mapa.anisotropy = aniso;
   { // a malha: larga longe das guias e certinha nelas, para o degrau ficar reto
     const corta = (a, b, passo, quinas) => { const l = [a, b, ...quinas.flatMap(q => [q - .03, q + .03])]; for (let v = a + passo; v < b - .01; v += passo) if (quinas.every(q => Math.abs(q - v) > .3)) l.push(v); return l.sort((p, q) => p - q); };
-    const ls = corta(s0, s1, 2, [CRUZA - MEIA_C, CRUZA + MEIA_C]), lt = corta(t0, t1, 1.7, [-MEIA, MEIA]), pos = [], uv = [], tom = [], idx = [], n = lt.length;
+    const ls = [.5, 1, 1.5, 2.5, 3, 3.5, 4.5].map(d => s0 + d).concat(corta(s0, s1, 2, [CRUZA - MEIA_C, CRUZA + MEIA_C])).sort((a, b) => a - b), /* fina no começo, onde emenda na da praça */ lt = corta(t0, t1, 1.7, [-MEIA, MEIA]), pos = [], uv = [], tom = [], idx = [], n = lt.length;
     for (const s of ls) for (const t of lt) { const [x, z] = emBarao(s, t); pos.push(x, chao(x, z), z); uv.push((s - s0) / S, 1 - (t - t0) / T); tom.push(1, 1, 1, cobre(x, z)); }
     for (let i = 0; i < ls.length - 1; i++) for (let j = 0; j < n - 1; j++) { const a = i * n + j, b = a + n; if ([a, a + 1, b, b + 1].some(k => tom[k * 4 + 3] > 0)) idx.push(a, b, a + 1, b, b + 1, a + 1); }
     const geo = new THREE.BufferGeometry(); for (const [nome, l, k] of [['position', pos, 3], ['uv', uv, 2], ['color', tom, 4]]) geo.setAttribute(nome, new THREE.Float32BufferAttribute(l, k)); geo.setIndex(idx); geo.computeVertexNormals();
@@ -124,8 +124,8 @@ export function* barao({ onde, rua, aniso, celular, sol, rumoSol }) {
     const folha = new THREE.Mesh(geo, pisoDePerto(mapa, S, T)); folha.receiveShadow = true; folha.renderOrder = 1.1; folha.name = 'barao'; onde.add(folha); barao.folha = folha;
   }
   { // as guias: amarelas do lado do restaurante e no fim, de pedra do outro (Street View)
-    const guia = (a, b, larg, comp, s, t, q) => { for (let k = a; k < b - .05; k += 1) { const l = Math.min(1, b - k) - .03, c = k + l / 2; caixa(comp ? l : larg, .2, comp ? larg : l, q, comp ? c : s, comp ? t : c, 0).position.y = fino(...emBarao(comp ? c : s, comp ? t : c)) + .075; } };
-    const fim = CRUZA - MEIA_C, ini = 18; guia(ini, fim, .2, true, 0, MEIA + .06, '#d9a83c'); guia(ini, fim, .2, true, 0, -MEIA - .06, '#c9c4b8');
+    const naFrente = {}, guia = (a, b, larg, comp, s, t, c) => { const q = naFrente[c] ||= new THREE.MeshLambertMaterial({ color: c, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -8 }); /* senão o chão da emenda, puxado para a frente, a encobre */ for (let k = a; k < b - .05; k += 1) { const l = Math.min(1, b - k) - .03, c = k + l / 2; caixa(comp ? l : larg, .2, comp ? larg : l, q, comp ? c : s, comp ? t : c, 0).position.y = fino(...emBarao(comp ? c : s, comp ? t : c)) + .075; } };
+    const fim = CRUZA - MEIA_C, ini = 17.35; guia(ini, fim, .2, true, 0, MEIA + .06, '#d9a83c'); guia(ini, fim, .2, true, 0, -MEIA - .06, '#c9c4b8');
     guia(MEIA, 28, .2, false, fim - .06, 0, '#d9a83c'); guia(-28, -MEIA, .2, false, fim - .06, 0, '#d9a83c'); guia(-28, 28, .2, false, CRUZA + MEIA_C + .06, 0, '#d2a548');
   }
   yield;

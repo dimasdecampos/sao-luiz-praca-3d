@@ -17,7 +17,7 @@ const TELHADOS = [
   [19.6, 27.6, 95.7, 110.8, 'laranja', 5.2], [21.8, 27.6, 111, 118.6, '#d9cfa6', 3.3], [12.6, 21.4, 111.4, 120.8, '#9b9a95', 3.1], [7.6, 18.6, 81.8, 91.4, 'velha', 4.6],
   // entre a ladeira e a R. do Carvalho, até o Rosário
   [-108.4, -103, 111.2, 116.2, 'velha', 3.1], [-113.6, -108.8, 111.4, 116.2, 'barro', 3.1], [-120.4, -114, 111.6, 118.6, 'barro', 3.2], [-126, -121, 113, 116.2, 'laranja', 3], [-132.4, -126.4, 114.4, 121.4, 'barro', 3.1], [-137.6, -133, 110.4, 116, 'velha', 3], [-142, -138, 112, 119, 'mista', 3],
-  [-119.6, -114.6, 119.4, 125.9, 'barro', 4.6], [-132, -126.4, 121.6, 126.3, 'laranja', 4], [-118.2, -113.6, 103.4, 111, 'velha', 5.1], // atrás das platibandas da ladeira e da R. do Carvalho
+  [-119.6, -114.6, 119.4, 124.9, 'barro', 4.6], [-132, -126.4, 119.8, 124, 'laranja', 4], [-118.2, -113.6, 103.4, 111, 'velha', 5.1], // atrás das platibandas da ladeira e da R. do Carvalho, sempre a mais de um palmo da fachada: encostados, aparecem pelos vãos
 ];
 const ARVORES = [[13, 107, 2.6], [15.4, 101.5, 3], [10.6, 98, 2.7], [8, 105, 2.4], [17, 95.4, 2.1], [6.6, 94, 1.8], [54, 103.6, 1.7], [31, 41.6, 1.5], [-129.4, 110.6, 2.2], [-140.4, 108.4, 1.9], [-124, 110.6, 1.6]]; // s, t, tamanho
 // onde nada mais nasce sozinho (miolo.js): os três quarteirões

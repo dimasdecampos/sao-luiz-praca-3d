@@ -336,7 +336,10 @@ export function* casario(alt, soPlantas = false, quadras = LADOS) {
       const cobrir = (o, px, pz, topo, tipo, parede, borda) => { // o telhado com a parede do oitão e as fiadas de arremate; fundos: a cumeeira vira para trás
         const q = aguas({ ...o, esticado: k, salto: Math.round(meio * 97 % 16) / 16 }), giro = o.fundos ? Math.PI / 2 : 0;
         for (const [grupo, geos, mat] of [[arte, [q.aguas], materialDeTelha(tipo)], [solido, q.oitoes, liso(parede)], [solido, q.capas, liso(o.capa || corDaCapa(tipo))]]) for (const g of geos) peca(grupo, g, mat, px, topo, pz).rotation.y = giro;
-        if (borda) for (const l of [-1, 1]) for (const f of [-1, 1]) { const b = o.D / 2 + .5, m = peca(solido, new THREE.BoxGeometry(o.caiada || .08, .22, Math.hypot(b, q.h)), liso(borda), px + l * (o.L / 2 + .02 - (o.caiada || 0) / 2), topo + q.h / 2 - .06, pz + f * b / 2); m.rotation.x = f * Math.atan2(q.h, b); }
+        if (borda) for (const l of [-1, 1]) if (!(l < 0 ? o.esq : o.dir)) for (const f of [-1, 1]) { // só onde há oitão: na ponta que desce em água a beirada ficava solta no ar
+          const b = o.D / 2 + (o.beira ?? .5), geo = new THREE.BoxGeometry(o.caiada || .08, .22, Math.hypot(b, q.h)).rotateX(f * Math.atan2(q.h, b)).translate(l * (o.L / 2 + .02 - (o.caiada || 0) / 2), q.h / 2 - .06, f * b / 2);
+          peca(solido, geo, liso(borda), px, topo, pz).rotation.y = giro;
+        }
       };
       const sobe = T.junto ? cumes[T.junto + quadras.indexOf(lado)] / k - y / k - H : 0, lados = c.empena || c.parede, frenteFundos = T.D || F * 2;
       if (sobe > .02) caixa(L, sobe, F * 2 - .02, c.parede, 0, H + .14 + sobe / 2, 0);

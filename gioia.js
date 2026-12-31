@@ -58,7 +58,7 @@ const ESQUERDA = [
 const medir = (l, primeiro) => l.slice(0, -1).map(([m, c], i) => { const a = i || primeiro === undefined ? lugar(m) : primeiro, b = lugar(l[i + 1][0]); return { ...c, larg: Math.abs(b - a), s0: Math.min(a, b), s1: Math.max(a, b) }; });
 const DIR = medir(DIREITA), ESQ = medir(ESQUERDA, 83.1);
 vistasDoAlto(DIR, 'cLLLmBSBE.MBLBBB..'); vistasDoAlto(ESQ, '.LBLBBBcL.');
-const LUZES = [[1, -33], [1, -20], [1, -8.4], [1, 5.5], [1, 28], [1, 40], [1, 50], [1, 63.5], [-1, 75], [-1, 64], [-1, 55], [-1, 46], [-1, 32], [-1, 24]]; // lanternas nas fachadas: [lado (1: direita de quem sobe), s]
+const LUZES = [[1, -33], [1, -19.5], [1, -8.4], [1, 4.7], [1, 28.8], [1, 40.3], [1, 48.6], [1, 63.5], [-1, 75.2], [-1, 64.2], [-1, 55.7], [-1, 45.7], [-1, 32], [-1, 24.4]]; // lanternas nas fachadas, nos cheios entre os vãos: [lado (1: direita de quem sobe), s]
 export function luzesDaGioia({ chao }) {
   const lampioes = [], pontos = [];
   for (const [l, s] of LUZES) { const [x, z] = reto(s, l * (LADO - .5)); lampioes.push({ x, z, r: 8.5, f: .55 }); pontos.push({ x, y: chao(x, z) + 3.1, z, tam: 1.5 }); }

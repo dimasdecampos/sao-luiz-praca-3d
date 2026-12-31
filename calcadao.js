@@ -59,7 +59,7 @@ vistasDoAlto(FUNDOS, 'bvC.b', 0); // os fundos, em quintais.js
 const JERIVAS = [[24.6, 8.2], [40.5, 7.4], [56.4, 8], [73.4, 7.6], [90.4, 8.4]]; // os do meio da rua, cada um com os bancos em volta: [s, altura do tronco]
 const ARVORES = [[21.6, 9, 2.3, 5, 'densa'], [21.8, 14.6, 2.1, 4.6, 'rala'], [22.4, 19, 2, 4.4, 'rala'], [43.6, 8.2, 2.2, 4.8, 'densa'], [44, 13, 2.5, 5.2, 'densa'], [43.4, 18, 2.3, 4.8, 'densa']]; // na pracinha: s, metros a partir do meio da rua, copa, altura
 const no = (s, w) => emBarao(s, eixoM(s) + w);
-const PAREDE = [[1, 22], [1, 33], [-1, 13], [-1, 22], [-1, 31], [-1, 44], [-1, 58], [-1, 74], [1, 50], [1, 62], [1, 72], [1, 84]]; // lanternas nas fachadas: [lado, s]
+const PAREDE = [[1, 22], [1, 33], [-1, 13], [-1, 18.2], [-1, 34.8], [-1, 41.3], [-1, 58], [-1, 74], [1, 50], [1, 62], [1, 73], [1, 84]]; // lanternas nas fachadas, nos cheios entre os vãos: [lado, s]
 export function luzesDoCalcadao({ chao }) {
   const lampioes = [], pontos = [];
   for (const [l, s] of PAREDE) { if (l > 0 && s > 20 && s < 47) continue; const [x, z] = emBarao(s, l > 0 ? ladoB(s) - .5 : ladoA(s) + .5); lampioes.push({ x, z, r: 8.5, f: .5 }); pontos.push({ x, y: chao(x, z) + 3.1, z, tam: 1.5 }); }

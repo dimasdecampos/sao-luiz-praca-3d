@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { casario } from './casario.js';
-import { pisoDePerto } from './praca.js';
+import { pisoDePerto, DO_OUTRO_LADO } from './praca.js';
 import { sinais } from './sinais.js';
 import { bosque } from './arvores.js';
 import { jerivas } from './jerivas.js';
@@ -59,7 +59,7 @@ comPuxado(LISTRA[0].casas); comPuxado(LISTRA[1].casas);
 // onde não nasce árvore nem casa de fundo de quintal (miolo.js)
 export const reservadoNoRosario = (x, z) => {
   if (x < 88) return false; const [s, t] = naRua(x, z), [p, q] = doLargo(x, z);
-  return s > 2 && s < 29 && t > -14 && t < 0 || s > 80 && s < 104 && t > 0 && t < 15 || p > -31 && p < 42 && q > -21 && q < 37 && t > -24 || ateGuia(x, z) < 2.2 || noBaixo(x, z);
+  return s > 2 && s < 29 && t > -14 && t < 0 || s > -12 && s < 104 && Math.abs(t) < 13 /* as fileiras da ladeira */ || s > 80 && s < 104 && t > 0 && t < 15 || p > -31 && p < 42 && q > -21 && q < 37 && t > -24 || ateGuia(x, z) < 2.2 || noBaixo(x, z);
 };
 // as fileiras do largo, em metros do mundo: a colorida, no alto do gramado
 const DO_LARGO = [
@@ -146,7 +146,7 @@ export const AREAS_DO_ROSARIO = [
 const GLOBOS = [[-13.7, 6.4], [-13.6, -4.6], [-9.5, -15.2], [0, -15.2], [6.4, -9.2]]; // postes de globo do largo (p, q)
 const PILARES = [[-4.5, -7.6], [-4.5, -PORTAO - .2], [-4.5, PORTAO + .2], [-4.5, 7], [6, 7], [16.5, 7], [27, 7], [6, -7.6], [16.5, -7.6], [27, -7.6]];
 const VERMELHOS = [[84.6, 4.75], [91.4, 4.75], [98.2, 4.75]]; // postinhos vermelhos do painel (s, t)
-const NA_PAREDE = [[2, 1], [16, 1], [30, -1], [37, 1], [51, -1], [60, 1], [68, -1], [78, 1], [89, -1], [99, -1]]; // lanternas nas fachadas: [s, lado]
+const NA_PAREDE = [[2.5, 1], [16.6, 1], [30.8, -1], [38.1, 1], [48.9, -1], [60.4, 1], [68.7, -1], [78, 1], [88.1, -1], [99, -1]]; // lanternas nas fachadas, nos cheios entre os vãos: [s, lado]
 const CLARIDADE = [[-13, 12.6], [3, 12.6], [19, 12.6]]; // onde havia postes de concreto (tirados a pedido do usuário, 31/12/2026): fica só a luz no chão (p, q)
 export function luzesDoRosario({ nivel, chao }, pe) {
   const lampioes = [], pontos = [], por = ([x, z], y, r, f, tam) => { lampioes.push({ x, z, r, f }); pontos.push({ x, y, z, tam }); };
@@ -229,6 +229,7 @@ export function* ladeira({ onde, morro, passeio, aniso, celular, sol, rumoSol })
   area([em(s0, t0), em(s1, t0), em(s1, t1), em(s0, t1)], '#94a06c');
   for (let i = 0; i < 900; i++) { const [x, z] = em(s0 + r() * S, t0 + r() * T); g.fillStyle = ['rgba(110,134,70,.35)', 'rgba(160,150,104,.3)', 'rgba(126,146,80,.35)'][i % 3]; g.beginPath(); g.ellipse(x, z, .6 + r() * 2.4, .5 + r() * 1.4, r() * 3, 0, 7); g.fill(); }
   RUAS.forEach(rua => linha(rua.p, rua.w + 3.4, '#b8b2a6')); area([em(3.4, -4), em(20.4, -4), em(20.4, -13), em(3.4, -13)], '#b9b0a0'); area([[-26, -20], [-26, 10], [-10, 10], [-10, -20]].map(c => noLargo(...c)), '#b8b2a6'); area([em(81.5, 4), em(101, 4), em(101, 9), em(81.5, 9)], '#b3a898');
+  area(DO_OUTRO_LADO, '#b8b2a6'); // a calçada até a parede da Matriz
   for (const rua of RUAS) linha(rua.p, rua.w + .4, '#77736d'); RUAS.forEach((rua, i) => linha(rua.p, rua.w - .3, i === 2 ? '#8b8377' : '#8f8b84'));
   yield;
   // o encardido do leito: manchas no trilho das rodas, remendos e, na travessa, as pedras brutas
@@ -259,15 +260,27 @@ export function* ladeira({ onde, morro, passeio, aniso, celular, sol, rumoSol })
   const folha = new THREE.Mesh(geo, pisoDePerto(mapa, S, T)); folha.receiveShadow = true; folha.renderOrder = 1.05; folha.name = 'ladeira'; onde.add(folha); alvos.push(folha); yield;
   { // a guia, dos dois lados de cada rua, menos nos cruzamentos e onde a praça já pôs a dela
     const fio = [], quad = (a, b, c, d) => fio.push(...a, ...b, ...c, ...a, ...c, ...d);
+    const vale = (x, z, rua, lado) => { const [p, q] = doLargo(x, z); return x > (rua === RUAS[3] && lado > 0 ? 73 : 84.5) && cobre(x, z) > .7 && ateGuia(x, z) > -.12 && !(p > ESCADA.p - 5 && p < ESCADA.p && q > ESCADA.q0 && q < ESCADA.q1); };
     for (const rua of RUAS) for (const lado of [1, -1]) for (let i = 1; i < rua.p.length; i++) {
       const [ax, az] = rua.p[i - 1], [bx, bz] = rua.p[i], l = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / l, uz = (bz - az) / l, nx = -uz * lado, nz = ux * lado, n = Math.max(1, Math.ceil(l / 1)); let antes = null;
       for (let k = 0; k <= n; k++) {
-        const x = ax + ux * l * k / n + nx * rua.w / 2, z = az + uz * l * k / n + nz * rua.w / 2, [p, q] = doLargo(x, z), vale = x > (rua === RUAS[3] && lado > 0 ? 73 : 84.5) && cobre(x, z) > .7 && ateGuia(x, z) > -.12 && !(p > ESCADA.p - 5 && p < ESCADA.p && q > ESCADA.q0 && q < ESCADA.q1);
-        const v = vale ? { x, z, y: fino(x, z) } : null;
+        const x = ax + ux * l * k / n + nx * rua.w / 2, z = az + uz * l * k / n + nz * rua.w / 2;
+        const v = vale(x, z, rua, lado) ? { x, z, y: fino(x, z) } : null;
         if (v && antes) { const f = (o, d, h) => [o.x + nx * d, o.y + h, o.z + nz * d], a = lado > 0 ? antes : v, b = lado > 0 ? v : antes; quad(f(a, .16, .185), f(b, .16, .185), f(b, -.03, .185), f(a, -.03, .185)); quad(f(a, -.03, .185), f(b, -.03, .185), f(b, -.03, -.1), f(a, -.03, -.1)); }
         antes = v;
       }
     }
+    // nas curvas, o arco entre um trecho e o outro, do lado de fora (antes a guia parava e recomeçava adiante); nas pontas, a volta inteira. Só onde há mesmo um degrau
+    for (const rua of RUAS) rua.p.forEach(([cx, cz], i) => {
+      const rumo = j => { const a = rua.p[j - 1], b = rua.p[j]; return a && b ? Math.atan2(b[1] - a[1], b[0] - a[0]) : null; }, r1 = rumo(i), r2 = rumo(i + 1), raio = rua.w / 2, volta = r1 === null || r2 === null ? Math.PI : Math.atan2(Math.sin(r2 - r1), Math.cos(r2 - r1));
+      if (Math.abs(volta) < .03) return;
+      const de = r1 === null ? r2 + Math.PI / 2 : r2 === null ? r1 - Math.PI / 2 : volta > 0 ? r1 - Math.PI / 2 : r1 + Math.PI / 2, n = Math.ceil(Math.abs(volta) * raio / .7); let antes = null;
+      for (let k = 0; k <= n; k++) {
+        const a = de + volta * k / n, nx = Math.cos(a), nz = Math.sin(a), x = cx + nx * raio, z = cz + nz * raio, v = vale(x, z, rua, volta > 0 ? -1 : 1) ? { x, z, nx, nz, y: fino(x, z) } : null;
+        if (v && antes) { const f = (o, d, h) => [o.x + o.nx * d, o.y + h, o.z + o.nz * d]; quad(f(antes, .16, .185), f(v, .16, .185), f(v, -.03, .185), f(antes, -.03, .185)); quad(f(antes, -.03, .185), f(v, -.03, .185), f(v, -.03, -.1), f(antes, -.03, -.1)); }
+        antes = v;
+      }
+    });
     const gf = new THREE.BufferGeometry(); gf.setAttribute('position', new THREE.Float32BufferAttribute(fio, 3)); gf.computeVertexNormals();
     const m = new THREE.Mesh(gf, new THREE.MeshLambertMaterial({ color: '#d2cdc2', side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -8 })); m.receiveShadow = true; onde.add(m);
   }
@@ -305,7 +318,7 @@ export function* ladeira({ onde, morro, passeio, aniso, celular, sol, rumoSol })
     naLadeira(3.6, 5.4, 1.8, '#efc7ab', 82.4, 6.4, -.8); naLadeira(.1, 2.3, 1.1, '#5b3a30', 82.4, 4.58, .05); naLadeira(.9, .1, 1.7, '#8d877c', 82.4, 4.3, 2.7); for (let k = -.75; k <= .76; k += .15) naLadeira(.035, .9, .035, '#2f3436', 82.4 + k, 3.9, 2.8); naLadeira(.05, .05, 1.65, '#2f3436', 82.4, 3.9, 3.7);
     const base = s => chao(...em(s, 5));
     for (let i = 0; i < 8; i++) naLadeira(.42, .19 * (i + 1) + .5, 2.2, '#a09787', 84.7, 5.6 + i * .42, -.5);
-    murar(em(86, 5.9), em(100.4, 5.9), .4, base(93) + .85, base(100) + .55, base(86) - 1, base(100) - 1, pedra); murar(em(86, 9.6), em(100.4, 9.6), .4, base(93) + 1.9, base(100) + 1.6, base(86) - 1, base(100) - 1, pedra);
+    murar(em(86, 5.9), em(100.4, 5.9), .4, base(93) + .85, base(100) + .55, base(86) - 1, base(100) - 1, pedra); { const k = (93.2 - 86) / 14.4, m = (a, b) => a + (b - a) * k; murar(em(86, 9.6), em(93.2, 9.6), .4, base(93) + 1.9, m(base(93) + 1.9, base(100) + 1.6), base(86) - 1, m(base(86), base(100)) - 1, pedra); } /* o de trás para antes da R. Pe. Rodolfo Komorek */
     const cx = 92.6, frente_ = 6.75, y = base(92.6) + 1.3, RAIO = 9, A = .84, em9 = (a, d) => [frente_ - RAIO + Math.cos(a) * (RAIO + d), -cx - Math.sin(a) * (RAIO + d)]; // o painel faz uma curva, com a barriga para o morro
     const arte = new THREE.MeshLambertMaterial({ map: azulejos(), side: THREE.DoubleSide }); arte.map.wrapS = THREE.RepeatWrapping; arte.map.repeat.x = -1; arte.map.offset.x = 1; // visto por dentro da curva
     por(daRua, new THREE.CylinderGeometry(RAIO, RAIO, 1.9, 24, 1, true, Math.PI / 2 - A / 2, A), arte, frente_ - RAIO, y + .95, -cx);
@@ -319,7 +332,7 @@ export function* ladeira({ onde, morro, passeio, aniso, celular, sol, rumoSol })
       p(new THREE.SphereGeometry(.125, 12, 9), 2.1); p(new THREE.CylinderGeometry(.22, .22, .03, 14), 2.2); p(new THREE.CylinderGeometry(.14, .13, .26, 14), 2.34); for (const l of [-1, 1]) p(new THREE.CylinderGeometry(.055, .06, .68, 7).rotateX(l * .16), 1.55, -.02, l * .3); const [x, z] = em(s, t); obstaculos.push({ x, z, r: .75 });
     }
     { const [x, z] = em(90.4, 10.8); palmeiras.push({ x, y: nivel(x, z) + 1, z, H: 8.4 }); }
-    [[87.2, 7.8, 1.1, 1.9], [98.9, 7.7, 1, 1.7], [88.4, 9, .9, 1.7], [86.4, 11.8, 1.6, 3.4], [97, 12.4, 2.3, 5]].forEach(([s, t, R2, H], i) => { const c = em(s, t); mata.plantar({ x: c[0], y: nivel(...c) + (t > 9 ? .6 : .4) - (H < 2.5 ? H * .3 : 0), z: c[1], R: R2, H, jeito: 'densa', semente: 1200 + i * 31, chao: nivel }); });
+    [[87.2, 7.8, 1.1, 1.9], [96.9, 7.1, 1, 1.7], [88.4, 9, .9, 1.7], [86.4, 11.8, 1.6, 3.4], [94.4, 7.9, 2.1, 5]].forEach(([s, t, R2, H], i) => { const c = em(s, t); mata.plantar({ x: c[0], y: nivel(...c) + (t > 9 ? .6 : .4) - (H < 2.5 ? H * .3 : 0), z: c[1], R: R2, H, jeito: 'densa', semente: 1200 + i * 31, chao: nivel }); });
     const postinho = VERMELHOS.map(([s, t]) => { const [x, z] = em(s, t); obstaculos.push({ x, z, r: .35 }); return [x, nivel(x, z), z]; });
     instancias(mergeGeometries([new THREE.CylinderGeometry(.035, .06, 2.4, 8).translate(0, 1.2, 0), new THREE.CylinderGeometry(.12, .15, .25, 8).translate(0, .12, 0), new THREE.CylinderGeometry(.02, .17, .16, 6).translate(0, 2.78, 0)]), '#a5281f', postinho); instancias(new THREE.CylinderGeometry(.13, .09, .28, 6).translate(0, 2.55, 0), brilho(new THREE.MeshLambertMaterial({ color: '#f3ecd8', emissive: '#ffdca0' }), .12, 1), postinho, false);
   }

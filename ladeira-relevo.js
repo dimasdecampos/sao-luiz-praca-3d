@@ -11,7 +11,7 @@ export const doLargo = (x, z) => [(x - F0[0]) * P[0] + (z - F0[1]) * P[1], (x - 
 // a R. do Carvalho, a de baixo: s, metros rua acima desde a travessa do pé; t, para a direita de quem sobe
 export const CU = [.559, -.829], CR = [.829, .559], noCarvalho = (s, t) => [84.5 + CU[0] * s + CR[0] * t, -16.5 + CU[1] * s + CR[1] * t], doCarvalho = (x, z) => [(x - 84.5) * CU[0] + (z + 16.5) * CU[1], (x - 84.5) * CR[0] + (z + 16.5) * CR[1]];
 // a quadra que se monta à parte (ladeira.js, carvalho.js): as casas genéricas do mapa não entram ali
-export const daLadeira = (x, z) => { const [s, t] = doCarvalho(x, z); return s > -16 && s < 132 && t > -15 && naRua(x, z)[1] < -2; };
+export const daLadeira = (x, z) => { const [s, t] = doCarvalho(x, z), [a, b] = naRua(x, z); return s > -16 && s < 132 && t > -15 && b < -2 || a > -16 && a < 84 && b > 2 && b < 22; }; // e as da direita de quem sobe a ladeira: as do mapa ficavam dentro delas e apareciam pelos vãos
 
 // a folha do chão detalhado, em metros de rua (s, t)
 export const FOLHA = { s0: -14, s1: 168, t0: -46, t1: 36 };
