@@ -20,7 +20,7 @@ import { monumento, LADO } from './monumento.js';
 import { BRISA, vento } from './vento.js';
 import { ruido } from './nuvens.js';
 import { PLANTA as MEDIDA } from './praca-planta.js';
-import { encolher, noQuadro, sinais } from './sinais.js'; // canteiros, árvores, bancos, postes, lixeiras e piso do miolo da praça: mudar em planta/planta.py
+import { encolher, noQuadro, sinais, doQuadro } from './sinais.js'; // canteiros, árvores, bancos, postes, lixeiras e piso do miolo da praça: mudar em planta/planta.py
 
 // recorte detalhado (metros): a praça, os quarteirões em volta e a frente da Matriz
 const X0 = -78, X1 = 92, Z0 = -72, Z1 = 72, BORDA = 12; // na borda o desenho some aos poucos no chão da cidade
@@ -30,6 +30,7 @@ export const CENTRO = { x: 1.5, z: 5 }; // meio do coreto (caminhos em anel)
 export const EIXO = 23 * Math.PI / 180, ANEL = 17.2;
 const VERMELHO = '#b07465', CALCAMENTO = '#c2b9a5'; // o bloquete da praça e a calçada em volta
 const CALCADA = 2.1, DEGRAU = .15; // largura e altura das calçadas
+const ESQUINA = [[-8, 5], [-1, 5], [-1, 11], [-8, 11]].map(p => doQuadro(...p)); // em frente à Loja Salles as duas ruas não se cobriam, e sobrava um triângulo de calçada no meio
 const AO_LADO = [[45, 43.8], [86.3, 63.7], [89.6, 56.9], [48.3, 37.1]]; // a calçada da R. Cônego Costa Bueno vai até a parede da Matriz
 
 // árvores fora do miolo da praça (x, z, raio da copa, tipo): f folhagem, i ipê-rosa, p jerivá (o último número é a altura do tronco)
@@ -210,7 +211,7 @@ export function praca(cena, sup, d, { sol, rumoSol, celular, aniso, cede = () =>
       }
   }
   // quanto o ponto está fora da rua mais perto (negativo: dentro dela)
-  const beiraRua = (x, z) => (grade.get(chave(Math.floor(x / CEL), Math.floor(z / CEL))) || []).reduce((m, t) => Math.min(m, aLinha(t.p, x, z)[0] - t.w / 2), Infinity);
+  const beiraRua = (x, z) => dentro(ESQUINA, x, z) ? -1 : (grade.get(chave(Math.floor(x / CEL), Math.floor(z / CEL))) || []).reduce((m, t) => Math.min(m, aLinha(t.p, x, z)[0] - t.w / 2), Infinity);
   // a praça tem a forma da planta: por dentro nada é rua, e uma faixa em volta dela é sempre rua, até a rua do mapa: 4,5 m, ou 3 m no lado norte, onde a
   // calçada das casas é mais perto
   const emVolta = (x, z) => { // na esquina da Prefeitura, 7,5 m: a rua do mapa passa mais longe
@@ -251,6 +252,7 @@ export function praca(cena, sup, d, { sol, rumoSol, celular, aniso, cede = () =>
   traco(g, parque, true); g.lineWidth = 14; g.strokeStyle = CALCAMENTO; g.stroke(); // a calçada da praça vai até a guia da rua
   for (const r of ruas) linha(g, r.p, r.w + .5, '#77736d');
   for (const r of ruas) linha(g, r.p, r.w - .3, '#8f8b84');
+  traco(g, ESQUINA, true); g.fillStyle = '#8f8b84'; g.fill();
   g.lineJoin = 'round'; g.strokeStyle = '#8f8b84'; traco(g, parque, true); g.lineWidth = 6; g.stroke();
   for (const [larg, ...area] of [[9, -60, -20, 120, 80], [15, -60, 8, 38, 21]]) { g.save(); g.translate(CENTRO.x, CENTRO.z); g.rotate(EIXO); g.beginPath(); g.rect(...area); g.clip(); metros(g); traco(g, parque, true); g.lineWidth = larg; g.stroke(); g.restore(); }
   // faixas de pedestre: listras ao longo da rua, de um meio-fio ao outro
