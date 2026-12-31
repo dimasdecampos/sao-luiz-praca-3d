@@ -56,7 +56,7 @@ const ler = () => { try { return Number(localStorage.getItem(CHAVE)) || 0; } cat
 // m: o que brinquedos.js empresta: { escala, teto, apoio, serve, ladeira, vao, bate, casas, longeDemais, paraDentro, pista, coreto, forro, centro, limites, dizer, ronco, fumo(), guia, carro(), praVaga, altura, casca, caixa, area }
 export function vooDoHelicoptero(m) {
   const PE = PATIM * m.escala, v = new THREE.Vector3(), w = new THREE.Vector3(), q4 = new THREE.Quaternion(); let q = null, cena = null, t = 0;
-  const e = { vx: 0, vy: 0, vz: 0, gira: 0, a: 0, va: 0, b: 0, vb: 0, forca: 0, tonto: 0, batidas: 0, calmo: 0, sob: false }; // a: bico para baixo; b: tombo; forca: a rotação da hélice, de 0 a 1
+  const e = { vx: 0, vy: 0, vz: 0, gira: 0, a: 0, va: 0, b: 0, vb: 0, forca: 0, tonto: 0, batidas: 0, calmo: 0, sob: false, bom: null, foge: 0, recua: 0, folga: 0 }; // bom: o último lugar livre por onde passou; foge: está voltando para lá; recua: acabou de bater e não obedece para a frente; folga: até poder ficar tonto de novo. a: bico para baixo; b: tombo; forca: a rotação da hélice, de 0 a 1
   const ima = { fora: false, L: 0, p: new THREE.Vector3(), v: new THREE.Vector3(), leva: null }, soltos = []; // leva e soltos: { pos, alto, vel, tipo, q ou malha }
   const botao = (nome, icone, texto) => { const b = document.createElement('button'); b.type = 'button'; b.className = `chip ${nome}`; b.hidden = true; rotular(b, icone, texto); m.caixa.append(b); return b; }, bIma = botao('voo-ima', 'ima', 'Ímã'), bEntregas = botao('voo-entregas', 'tempo', 'Entregas'); bIma.title = 'Ímã (E)';
   const placar = document.createElement('p'); placar.className = 'jogo-placar argolas-placar'; placar.hidden = true; m.casca.aqui.before(placar);
@@ -124,18 +124,36 @@ export function vooDoHelicoptero(m) {
   function bateu(x, y, z) { // o nome da coisa em que o corpo encosta com o meio em (x, y, z), ou null
     for (const [a, b] of [[0, 0], [.42, 0], [-.42, 0], [0, .42], [0, -.42]]) {
       const X = x + a, Z = z + b; if (m.casas.altura(X, Z) > y + .12) return m.casas.nome(X, Z) || 'na parede';
-      const s = m.vao(X, Z, e.sob); if (s && (e.sob ? y > s[1] || y < s[0] - 1 : y < s[0] - .75)) return 'no coreto';
+      const s = m.vao(X, Z, e.sob); if (s && (e.sob ? y > s[1] + .02 || y < s[0] - 1 : y < s[0] - .75)) return 'no coreto';
       const o = m.bate(X, y, Z, -Infinity, e.sob, false); if (o !== null) return o;
     }
     return null;
   }
+  // debaixo do telhado do coreto o teto só segura, sem quicar; com Subir apertado, ele escorrega para fora pelo vão entre as colunas e segue subindo
+  function sobTelhado(sobe, dt) {
+    const { pos } = q, { coreto } = m; if (!e.sob) return; let topo = Infinity; for (const [a, b] of [[0, 0], [.42, 0], [-.42, 0], [0, .42], [0, -.42], [e.vx * .3, e.vz * .3], [.9, 0], [-.9, 0], [0, .9], [0, -.9]]) { const l = m.vao(pos.x + a, pos.z + b, true); if (l) topo = Math.min(topo, l[1]); }
+    if (pos.y + Math.max(0, e.vy) * dt < topo - .06) return; if (pos.y > topo - .06) pos.y = Math.max(topo - .06, pos.y - dt * 4); e.vy = Math.min(e.vy, 0); if (!sobe) return;
+    const passo = Math.PI / 4, ang = Math.atan2(pos.z - coreto.z, pos.x - coreto.x), a = coreto.eixo + Math.round((ang - coreto.eixo) / passo) * passo, r = Math.max(Math.hypot(pos.x - coreto.x, pos.z - coreto.z), coreto.raio * .5) + 1, dx = coreto.x + Math.cos(a) * r - pos.x, dz = coreto.z + Math.sin(a) * r - pos.z, d = Math.hypot(dx, dz) || 1, k = Math.min(1, dt * 6);
+    e.vx += (dx / d * 4 - e.vx) * k; e.vz += (dz / d * 4 - e.vz) * k;
+  }
+  // preso ou batendo sem parar: desliza até o último lugar livre, sem bater em nada no caminho. Sempre termina num lugar de onde dá para voar
+  const fugir = () => {
+    e.foge = .01; e.vx = e.vy = e.vz = 0; e.fugas = e.tregua > 0 ? (e.fugas || 0) + 1 : 1; e.tregua = 8; if (e.fugas < 2) return;
+    const { pos } = q, s = Math.sin(q.rumo), c = Math.cos(q.rumo), teto = q.casa.y + m.teto; let y = pos.y + .5; for (; y < teto; y += .5) if (e.sob = y < m.coreto.piso + m.forro + .3, [0, 1.5, 3, 4.5].every(d => livreEmVolta(pos.x + s * d, y, pos.z + c * d) && livreEmVolta(pos.x + s * d, y + .8, pos.z + c * d))) break; // de novo no mesmo aperto: sobe até ter céu livre em cima e na frente
+    if (y < teto) { (e.bom ||= new THREE.Vector3()).set(pos.x, y, pos.z); }
+  };
+  const livreEmVolta = (x, y, z) => [[0, 0], [.7, 0], [-.7, 0], [0, .7], [0, -.7]].every(([a, b]) => bateu(x + a, y, z + b) === null);
+  function fugindo(dt) {
+    const { pos } = q; e.foge += dt; if (e.bom) { const d = v.subVectors(e.bom, pos).length(), passo = Math.min(d, dt * (3 + d * 3)); if (d > .02) pos.addScaledVector(v, passo / d); if (d - passo > .02) return; } else { pos.y += dt * 4; if (!livreEmVolta(pos.x, pos.y, pos.z) && pos.y < q.casa.y + m.teto) return; }
+    e.foge = 0; e.vx = e.vy = e.vz = 0; e.recua = .3;
+  }
   function quicar(nome) { // volta como bola de borracha, rodopiando
     const { pos } = q; let nx = 0, nz = 0; for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6, x = Math.sin(a), z = Math.cos(a); if (bateu(pos.x + x * .5, pos.y, pos.z + z * .5) === null) { nx += x; nz += z; } }
     let n = Math.hypot(nx, nz); const vel = Math.hypot(e.vx, e.vz, e.vy); if (n < .3) { nx = -e.vx; nz = -e.vz; n = Math.hypot(nx, nz) || 1; } nx /= n; nz /= n;
-    const d = e.vx * nx + e.vz * nz; if (d < 0) { e.vx -= 1.75 * d * nx; e.vz -= 1.75 * d * nz; } e.vx = e.vx * .8 + nx * 1.1; e.vz = e.vz * .8 + nz * 1.1; e.vy = Math.abs(e.vy) * .3 + .6;
+    const d = e.vx * nx + e.vz * nz; if (d < 0) { e.vx -= 1.75 * d * nx; e.vz -= 1.75 * d * nz; } e.vx = e.vx * .8 + nx * 1.1; e.vz = e.vz * .8 + nz * 1.1; e.vy = bateu(pos.x, pos.y + .35, pos.z) !== null && bateu(pos.x, pos.y - .3, pos.z) === null ? -Math.abs(e.vy) * .3 - .6 : Math.abs(e.vy) * .3 + .6; /* bateu por cima: volta para baixo */ if (e.batidas > .8) { e.vx *= .5; e.vz *= .5; } // batida atrás de batida: cada vez mais mansa
     if (vel > 1.6 && e.calmo <= 0) {
-      e.calmo = .35; e.batidas = Math.min(4, e.batidas + 1); const lado = Math.sign(e.vx * Math.cos(q.rumo) - e.vz * Math.sin(q.rumo)) || 1; e.roda = (e.roda || 0) + lado * Math.PI * 2 * (vel > 5 ? 2 : 1); e.va += (Math.random() - .5) * 5; e.vb -= lado * 5; m.ronco.tocar('boing'); m.fumo().soltar(v.copy(pos), .5);
-      if (e.batidas > 2.4) { e.tonto = TONTO; e.batidas = 0; m.dizer('Ficou tonto!', 2.5); } else m.dizer(nome ? `Boing! Bateu ${nome}.` : 'Boing!', 1.8);
+      e.calmo = .5; e.recua = .45; e.batidas = Math.min(4, e.batidas + 1); const lado = Math.sign(e.vx * Math.cos(q.rumo) - e.vz * Math.sin(q.rumo)) || 1; e.roda = (e.roda || 0) + lado * Math.PI * 2 * (vel > 5 ? 2 : 1); e.va += (Math.random() - .5) * 5; e.vb -= lado * 5; m.ronco.tocar('boing'); m.fumo().soltar(v.copy(pos), .5);
+      if (e.batidas > 2.4) { e.batidas = 0; fugir(); if (e.folga <= 0) { e.tonto = TONTO; e.folga = 10; m.dizer('Ficou tonto!', 2.5); } } else m.dizer(nome ? `Boing! Bateu ${nome}.` : 'Boing!', 1.8);
     }
   }
 
@@ -143,12 +161,12 @@ export function vooDoHelicoptero(m) {
     get ativo() { return !!q; }, get estado() { return e; }, ima, soltos, get entregas() { return entregas; }, comecar, mexerIma,
     montar(cena_) { cena = cena_; },
     entrar(quem, solo) { // de corda dada, ele sobe sozinho um pouco; de onde estava pousado, espera
-      q = quem; Object.assign(e, { vx: 0, vy: 0, vz: 0, gira: 0, a: 0, va: 0, b: 0, vb: 0, forca: solo ? .4 : 0, tonto: 0, batidas: 0, calmo: 0, sob: q.onde === 'palco', roda: 0, sobeSo: solo ? 0 : 1.7 }); q.solo = true; q.onde ||= 'praca'; cena.add(q.m.fio, q.m.ima); m.dizer('Subir e Descer mudam a altura. Solte tudo e ele para no ar.', 5);
+      q = quem; Object.assign(e, { vx: 0, vy: 0, vz: 0, gira: 0, a: 0, va: 0, b: 0, vb: 0, forca: solo ? .4 : 0, tonto: 0, batidas: 0, calmo: 0, sob: q.onde === 'palco', bom: null, foge: 0, recua: 0, folga: 0, fugas: 0, tregua: 0, roda: 0, sobeSo: solo ? 0 : 1.7 }); q.solo = true; q.onde ||= 'praca'; cena.add(q.m.fio, q.m.ima); m.dizer('Subir e Descer mudam a altura. Solte tudo e ele para no ar.', 5);
     },
     sair() { if (!q) return; largar(); parar(); ima.fora = false; ima.L = 0; q.m.fio.visible = q.m.ima.visible = false; bIma.hidden = bEntregas.hidden = true; q.pirueta = 0; q = null; },
     voar(dt, soTela) {
-      const L = m.guia.ler(soTela), { pos } = q, P = Math.min(dt, .05); e.calmo -= P; e.tonto = Math.max(0, e.tonto - P); e.batidas = Math.max(0, e.batidas - P * .45); e.sobeSo = Math.max(0, e.sobeSo - P);
-      const pesa = ima.leva ? .8 : 1, sobe = L.acelera || (e.sobeSo > 0 && e.sobeSo < 1.1), desce = L.desce && !sobe, frente = L.frente || 0; e.forca += ((e.tonto ? .25 : q.solo && !sobe ? .45 : 1) - e.forca) * Math.min(1, P * (e.tonto ? 5 : 2.6));
+      const L = m.guia.ler(soTela), { pos } = q, P = Math.min(dt, .05); e.calmo -= P; e.recua -= P; e.folga -= P; e.tregua = (e.tregua || 0) - P; e.tonto = Math.max(0, e.tonto - P); e.batidas = Math.max(0, e.batidas - P * .45); e.sobeSo = Math.max(0, e.sobeSo - P);
+      const pesa = ima.leva ? .8 : 1, sobe = L.acelera || (e.sobeSo > 0 && e.sobeSo < 1.1), desce = L.desce && !sobe, frente = e.recua > 0 ? Math.min(0, L.frente || 0) : L.frente || 0; e.forca += ((e.tonto ? .25 : q.solo && !sobe ? .45 : 1) - e.forca) * Math.min(1, P * (e.tonto ? 5 : 2.6));
       if (!m.vao(pos.x, pos.z, true)) e.sob = pos.y < m.coreto.piso + m.forro + .3;
       // o corpo é um pêndulo pendurado na hélice: a inclinação passa do ponto, volta, e é ela que o empurra
       const s = Math.sin(q.rumo), c = Math.cos(q.rumo), anda = e.vx * s + e.vz * c, lado = e.vx * c - e.vz * s; let qa = frente * INCLINADO * pesa, qb = -L.vira * Math.min(1, Math.abs(anda) / 4) * .42; if (!frente) qa = lim(-anda * .1, -.3, .3); // sem mandar, ele se freia sozinho
@@ -159,14 +177,16 @@ export function vooDoHelicoptero(m) {
       e.gira += (L.vira * GIRA * (q.solo ? .4 : e.tonto ? .3 : 1) - e.gira) * Math.min(1, P * 6); q.rumo += e.gira * P;
       if (!q.solo) {
         const f = FORCA * e.a * e.forca * pesa * P; e.vx += s * f - e.vx * ARRASTO * P; e.vz += c * f - e.vz * ARRASTO * P; const tira = lado * Math.min(1, P * 1.9); e.vx -= c * tira; e.vz += s * tira; // de lado ele escorrega um pouco antes de seguir o nariz
-        const quer = sobe ? SOBE * pesa : desce ? -CAI : Math.sin(t * 2.1) * .12; if (e.tonto) e.vy -= PESO * .55 * P; else e.vy += (quer - e.vy) * Math.min(1, P * (sobe || desce ? 3.2 : 4));
+        const quer = sobe ? SOBE * pesa : desce ? -CAI : Math.sin(t * 2.1) * .12; if (e.tonto) e.vy += (-.5 - e.vy) * Math.min(1, P * 3); else e.vy += (quer - e.vy) * Math.min(1, P * (sobe || desce ? 3.2 : 4));
         if (m.longeDemais(pos.x, pos.z)) { const g = m.paraDentro(pos.x, pos.z); e.vx += Math.sin(g) * 16 * P; e.vz += Math.cos(g) * 16 * P; if (!e.avisou) { e.avisou = true; m.dizer('O vento trouxe você de volta para a praça.', 3); } } else e.avisou = false;
       } else { const f = 1 - Math.min(1, P * 6); e.vx *= f; e.vz *= f; e.vy = 0; if (sobe && e.forca > .75) { q.solo = false; e.vy = 1.2; q.vMola = .8; } }
       // anda em passos curtos, para não atravessar parede em celular lento
-      const passos = Math.max(1, Math.ceil(Math.hypot(e.vx, e.vy, e.vz) * P / .15)); for (let i = 0; i < passos; i++) { const x = pos.x + e.vx * P / passos, y = pos.y + e.vy * P / passos, z = pos.z + e.vz * P / passos, o = bateu(x, y, z); if (o !== null && !q.solo) { const preso = bateu(pos.x, pos.y, pos.z) !== null; quicar(o); if (preso) pos.y += P * 3; /* já estava encostado: escapa por cima */ break; } pos.set(x, y, z); }
+      if (!q.solo && !e.foge) sobTelhado(sobe, P);
+      if (!q.solo && !e.foge && bateu(pos.x, pos.y, pos.z) !== null) fugir();
+      if (e.foge) fugindo(P); else { const passos = Math.max(1, Math.ceil(Math.hypot(e.vx, e.vy, e.vz) * P / .15)); for (let i = 0; i < passos; i++) { const x = pos.x + e.vx * P / passos, y = pos.y + e.vy * P / passos, z = pos.z + e.vz * P / passos, o = bateu(x, y, z); if (o !== null && !q.solo) { quicar(o); break; } pos.set(x, y, z); } if ((e.olha = (e.olha || 0) - P) < 0) { e.olha = .12; if (livreEmVolta(pos.x, pos.y, pos.z)) (e.bom ||= new THREE.Vector3()).copy(pos); } }
       const teto = q.casa.y + m.teto; if (pos.y > teto) { pos.y = teto; e.vy = Math.min(0, e.vy); }
       const ap = m.apoio(pos.x, pos.z, pos.y, e.sob), chao = ap.h + PE; if (q.solo) { if (chao < pos.y - .15) q.solo = false; else pos.y = chao; q.onde = ap.q; }
-      else if (pos.y <= chao) {
+      else if (!e.foge && pos.y <= chao) {
         const forte = -e.vy; pos.y = chao; q.vMola = -Math.min(1.8, .3 + Math.abs(e.vy) * .35);
         if (!m.serve(pos.x, pos.z, ap)) { e.vy = 2.4; if (e.calmo <= 0) { m.ronco.tocar('boing'); e.calmo = .5; } } // banco e canteiro são cama elástica
         else if (sobe) e.vy = Math.max(e.vy, .5); else if (forte > 2.2) { e.vy = forte * .42; m.ronco.pousou(); m.fumo().soltar(v.copy(pos).setY(pos.y - PE), .7); if (forte > 4.4) m.ronco.tocar('boing'); } // quica
