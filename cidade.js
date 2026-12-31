@@ -315,7 +315,9 @@ export async function criarCidade(area, avancar = async () => {}) {
   // a praça de perto: piso, calçadas, meio-fio, faixas, canteiros, árvores, bancos, postes e o busto
   await avancar(.1, 'Calçando a praça…');
   const cronometro = performance.now();
-  largo = montarPraca(cena, sup, d, { sol, rumoSol, celular, aniso: renderer.capabilities.getMaxAnisotropy(), cede: ruaB.cobre });
+  // no começo da R. Barão a malha larga do terreno já desce para baixo da rua e puxava o piso da praça junto (25 cm, e um tranco na emenda): ali vale a altura da rua
+  const supDaPraca = (x, z) => { const h = sup(x, z), [s, t] = daBarao(x, z); if (s < 11 || s > 26 || Math.abs(t) > 10) return h; const k = rampa(11, 13, s) * (1 - rampa(8, 10, Math.abs(t))); return h + Math.max(0, ruaB.fino(x, z) - h) * k; };
+  largo = montarPraca(cena, supDaPraca, d, { sol, rumoSol, celular, aniso: renderer.capabilities.getMaxAnisotropy(), cede: ruaB.cobre });
 
   // Aparelho devagar: a pessoa já anda com o que está em volta do boneco (a praça, o coreto e a Matriz), e o resto vem em camadas, do perto para o longe, saindo de
   // uma névoa que recua (ideia do usuário, 29/12/2026). ?camadas=1 ou 0 força (teste)
@@ -473,7 +475,7 @@ export async function criarCidade(area, avancar = async () => {}) {
   // ---------- o passeio: abre direto na praça; o personagem (sorteado na primeira vez, depois o salvo) se muda pelo botão 🧑 (painel.js) ----------
   aoMudar(() => { sol.castShadow = !!melhoria.sombras.value; refazerSombras(); });
   // cada pessoa na praça aparece só como o boneco do passeio (sala.js)
-  const piso = (x, z) => subir.altura(x, z) ?? (LADEIRA.foi && melhoria.rosario.value ? noRosario.altura(x, z) : null) ?? (BARAO.foi && melhoria.centro.value ? ruaB.altura(x, z) : null) ?? largo.altura(x, z);
+  const piso = (x, z) => { const e = subir.altura(x, z); if (e !== null && e !== undefined) return e; const a = LADEIRA.foi && melhoria.rosario.value ? noRosario.altura(x, z) : null, b = BARAO.foi && melhoria.centro.value ? ruaB.altura(x, z) : null; return a !== null && b !== null ? Math.max(a, b) /* na esquina da R. Floresta as duas folhas se sobrepõem: vale a de cima, a que se vê */ : a ?? b ?? largo.altura(x, z); };
   const aLuz = () => largo.rebater((x, z) => { const y = piso(x, z); return Number.isFinite(y) ? y : largo.altura(x, z); }); // a luz que o chão devolve às paredes (noite.js)
   // o cinema no coreto Elpídio dos Santos: projetor no meio e telão ao fundo, virado para a escada
   const CORETO = piso(elpidio.x, elpidio.y); // a altura do piso do coreto

@@ -14,7 +14,7 @@ export const CU = [.559, -.829], CR = [.829, .559], noCarvalho = (s, t) => [84.5
 export const daLadeira = (x, z) => { const [s, t] = doCarvalho(x, z), [a, b] = naRua(x, z); return s > -16 && s < 132 && t > -15 && b < -2 || a > -16 && a < 84 && b > 2 && b < 22; }; // e as da direita de quem sobe a ladeira: as do mapa ficavam dentro delas e apareciam pelos vãos
 
 // a folha do chão detalhado, em metros de rua (s, t)
-export const FOLHA = { s0: -14, s1: 168, t0: -46, t1: 36 };
+export const FOLHA = { s0: -19, s1: 168, t0: -46, t1: 36 };
 export const PRACA = 14, ADRO = 15.2; // o piso do largo e o do adro, acima do pé da ladeira
 
 // [x, z, altura acima do pé da ladeira]; w: largura, de guia a guia
@@ -26,7 +26,7 @@ export const RUAS = [
   { w: 6, p: [[67.5, 7.8, null], [77.2, -5.7, null], [84.5, -16.5, null], [89.5, -24, 1.35], [98.4, -37.2, 3], [110.6, -55.2, 5.4], [124.2, -75.6, 7.3], [135.2, -93.4, 9], [155.9, -124, 9.7]] }, // R. do Carvalho
   { w: 6, p: [[124.2, -75.6, 7.3], [135, -68.4, 9.9], [148, -61.5, 12], [154.4, -60.5, 13]] },
   { w: 7, p: [[154.4, -60.5, 13], [161.3, -70, 14], [172.6, -87.2, 15], [188, -110, 15.5], [196, -122, 15.7]] }, // Largo do Rosário
-  { w: 5.2, p: [[97.1, 41.7, null], [102.5, 44.5, -.1], [112.2, 49.5, 1.2], [127.3, 57.3, 3.2]] }, // R. Floresta, de pedra, para o morro
+  { w: 5.2, p: [[97.1, 41.7, null], [102.5, 44.5, -.3], [112.2, 49.5, 1.2], [127.3, 57.3, 3.2]] }, // R. Floresta, de pedra, para o morro
   { w: 6, p: [[154.4, -60.5, 13], [155, -48.7, 13.3], [156.5, -43.4, 13.5], [159.6, -37.5, 14], [165, -30, 14.5], [176, -20, 15]] }, // R. Pe. Rodolfo Komorek
 ];
 export const suave = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -34,7 +34,7 @@ const PRACA_VELHA = [1.5, 5], PERTO = 88, DAQUI = 104; // dos 88 aos 104 m do co
 const AFUNDA = .8; // o terreno grosso fica embaixo do chão detalhado
 
 // quanto (x, z) está dentro da folha, descontada a beira (0 a 1)
-const naFolha = (s, t, de, ate) => suave(de, ate, Math.min(s - FOLHA.s0, FOLHA.s1 - s, t - FOLHA.t0, FOLHA.t1 - t));
+const naFolha = (s, t, de, ate) => suave(de, ate, Math.min(s + 14 + 5 * suave(1, 5, t) /* na R. Floresta, até a parede da casa da esquina; em frente, a folha da R. Gioia chega antes */, FOLHA.s1 - s, t - FOLHA.t0, FOLHA.t1 - t));
 const aoLado = (x, z) => x + 15 * suave(9.5, 6.5, Math.abs(doCarvalho(x, z)[1])) * suave(5, -2, z); // na R. do Carvalho a folha emenda antes na da praça, que ali já vai sumindo
 export const cobre = (x, z) => { if (x < 68) return 0; const [s, t] = naRua(x, z); return naFolha(s, t, 0, 5) * suave(74, 82, Math.max(x, Math.min(82, aoLado(x, z) - 9))); }; // inteira antes de a da praça começar a sumir (80 m)
 
