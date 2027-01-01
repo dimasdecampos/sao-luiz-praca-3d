@@ -37,8 +37,9 @@ import { bonecoes } from './bonecoes.js';
 import { gigante, GIRO } from './gigante.js';
 import { pipoca } from './pipoca.js';
 import { brinquedos, dentro as noContorno } from './brinquedos.js';
-import { argolas } from './argolas.js';
-import { corridaDeRua } from './corrida.js';
+import { argolas, completou } from './argolas.js';
+import { caderninho } from './caderninho.js';
+import { corridaDeRua, correu } from './corrida.js';
 import { veloz } from './veloz.js';
 import { caca } from './saci.js';
 import { morroDoRosario, doLargo, noLargo, em, cobre, daLadeira, noCarvalho } from './ladeira-relevo.js';
@@ -561,7 +562,8 @@ export async function criarCidade(area, avancar = async () => {}) {
   clicaveis.push(cine.grupo, expo.grupo, regua.grupo);
   const eu = passeio(cena, { chao: piso, obstaculos: largo.obstaculos, bloqueio: largo.barra }, guardado() || sortear(), () => { ui.listar(); papo.listar(); },
     (id, n, texto, privado) => { if (n === GESTO + GIRO) { const g = gigantes?.dentro && ['joao', 'maria'].find(q => eu.donoDe(q) === id); if (g) gigantes.girar(g, true); return; } if (n >= GESTO) { if (!ui.mudo(id)) eu.gesto(id, n - GESTO); return; } if (!ui.mudo(id) && (texto || FRASES[n])) papo.falou(id, n, texto, privado); }, cine);
-  const papo = conversa(area, nomes, { topo: eu.topo, dizer: eu.dizer, falando: eu.falando, nome: id => (id === null ? eu.perfil.nome : eu.pessoas().find(p => p.id === id)?.nome), doca: casca, sozinho: () => ui.chamar(), pessoas: eu.pessoas, segredo: eu.segredo, denunciar: eu.denunciar });
+  let caderno = null; // caderninho.js
+  const papo = conversa(area, nomes, { topo: eu.topo, dizer: (...a) => { caderno?.fez('fala'); return eu.dizer(...a); }, falando: eu.falando, nome: id => (id === null ? eu.perfil.nome : eu.pessoas().find(p => p.id === id)?.nome), doca: casca, sozinho: () => ui.chamar(), pessoas: eu.pessoas, segredo: (...a) => { caderno?.fez('fala'); return eu.segredo(...a); }, denunciar: eu.denunciar });
   const vento = veloz(cena, camera);
   const naRua = corridaDeRua(cena, casca, { voo, eu, altura: (x, z) => piso(x, z), ruas: () => (BARAO.foi ? Promise.resolve() : melhoria.centro.value ? baraoPronta : null), chegarPerto: () => { livreCam.soltar(false); cine.sair(); return paradas.find(q => q.foto === 'carro').por(); } }); eu.aoCorrer = naRua.receber;
   let editando = false;
@@ -584,7 +586,7 @@ export async function criarCidade(area, avancar = async () => {}) {
   };
   // João Paulino e Maria Angu, com a chave só deles: ficam mesmo quando os bichos saem para o aparelho dar conta
   const osBonecoes = () => {
-    gigantes = bonecoes(cena, CENTRO, { chao: piso, naPraca: largo.naPraca, tapa: (vx, vz) => { if (!voo.dentro && !souXerife()) eu.tapa(vx, vz); } /* de xerife, ninguém o derruba */, gente: naPraca, ...(FILME && { relogio: () => horaDaFita }) });
+    gigantes = bonecoes(cena, CENTRO, { chao: piso, naPraca: largo.naPraca, tapa: (vx, vz) => { if (!voo.dentro && !souXerife()) { eu.tapa(vx, vz); caderno?.fez('tapa'); } } /* de xerife, ninguém o derruba */, gente: naPraca, ...(FILME && { relogio: () => horaDaFita }) });
     gigantes.moveis = MOVEIS.splice(0); gigantes.dentro = false; for (const { grupo } of gigantes.outros) cena.remove(grupo); return gigantes.outros.map(o => o.grupo);
   };
   const mostrarBonecoes = () => {
@@ -814,7 +816,7 @@ export async function criarCidade(area, avancar = async () => {}) {
     { nome: 'Dentro da Matriz', detalhe: 'A nave e o altar', foto: 'altar', por: async () => { if (!dentro) await (baixando || baixar()); if (dentro) return pular(ig.fora(ig.F - 12, 0), paraAltar); } },
   ];
   { // a ladeira e a igreja são montadas depois de abrir: quem chega antes espera um instante
-    const la = (nome, detalhe, foto, onde_, para) => paradas.splice(-2, 0, { nome, detalhe, foto, por: async () => { if (!LADEIRA.foi) { if (!melhoria.rosario.value) return; await avisar(.6, 'Calçando a ladeira…'); await rosarioPronto; aviso.hidden = true; } return pular(onde_, Math.atan2(para[0] - onde_[0], para[1] - onde_[1])); } });
+    const la = (nome, detalhe, foto, onde_, para) => paradas.splice(-2, 0, { nome, detalhe, foto, onde: onde_, por: async () => { if (!LADEIRA.foi) { if (!melhoria.rosario.value) return; await avisar(.6, 'Calçando a ladeira…'); await rosarioPronto; aviso.hidden = true; } return pular(onde_, Math.atan2(para[0] - onde_[0], para[1] - onde_[1])); } });
     la('Ladeira', 'A rua que sobe da praça', 'ladeira', em(1, 0), em(60, 0)); la('R. do Carvalho', 'A rua de baixo, ao lado', 'carvalho', noCarvalho(10, .5), noCarvalho(60, 0)); la('Rosário', 'A igreja no alto da ladeira', 'rosario', noLargo(-12.2, 1.2), noLargo(0, 0)); la('Jipe 4x4', 'Rodas grandes: sobe escada e degrau', 'jipe', noLargo(-22.4, -1), [vida.jipe.x, vida.jipe.z]);
     const noCentro = (nome, detalhe, foto, de, para) => paradas.splice(-2, 0, { nome, detalhe, foto, por: async () => { if (!BARAO.foi) { if (!melhoria.centro.value) return; await avisar(.6, 'Calçando a rua…'); await baraoPronta; aviso.hidden = true; } const [x, z] = emBarao(...de), [a, b] = emBarao(...para); return pular([x, z], Math.atan2(a - x, b - z)); } });
     noCentro('R. Barão do Paraitinga', 'As casas coloridas que saem da praça', 'barao', [22, 0], [60, 0]);
@@ -826,10 +828,21 @@ export async function criarCidade(area, avancar = async () => {}) {
   }
   // pela janela Lugares: o boneco aparece lá, com a câmera atrás dele; um clarão curto cobre a troca
   const troca = novo('div', 'troca', area); troca.hidden = true; troca.addEventListener('animationend', () => { troca.hidden = true; });
-  const cartoes = paradas.map(l => ({ ...l, foto: `img/lugares/${l.foto}.webp`, ir: async () => {
-    teclas.clear(); voo.descer(); cine.sair(); roda.fechar(); livreCam.soltar(false); abertura = null; const rumo = await l.por(); if (rumo === undefined) return;
+  const levar = async por => {
+    teclas.clear(); voo.descer(); cine.sair(); roda.fechar(); livreCam.soltar(false); abertura = null; const rumo = await por(); if (rumo === undefined) return;
     troca.hidden = false; desvio.set(0, 0, 0); controles.target.copy(eu.posicao).setY(eu.posicao.y + OLHOS); camera.position.copy(controles.target).add(v.set(-Math.sin(rumo) * 7, 1.6, -Math.cos(rumo) * 7).multiplyScalar(Math.max(1, livreCam.vezes * .5))); // com lente fechada, mais longe
-  } })); casca.lugares(cartoes);
+  };
+  const cartoes = paradas.map(l => ({ ...l, foto: `img/lugares/${l.foto}.webp`, ir: () => levar(l.por) })); casca.lugares(cartoes);
+  if (!FILME) { // o caderninho: o que há para fazer, com um atalho para cada coisa
+    const cartao = foto => cartoes.find(l => l.foto.endsWith(`/${foto}.webp`))?.ir, longeDe = (x, z) => Math.hypot(eu.posicao.x - x, eu.posicao.z - z), bicho = () => !!melhoria.bichos.value;
+    const aoLado = p => p && (() => levar(() => { for (const r of [2.4, 3, 1.8]) for (let i = 0; i < 12; i++) { const a = Math.atan2(CENTRO.x - p.x, CENTRO.z - p.z) + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * .52, x = p.x + Math.sin(a) * r, z = p.z + Math.cos(a) * r; if (passa(x, z) && [[0, 0], [.4, 0], [-.4, 0], [0, .4], [0, -.4]].every(([a_, b_]) => Number.isFinite(piso(x + a_, z + b_)))) return pular([x, z], Math.atan2(p.x - x, p.z - z)); } })); // de preferência do lado do coreto; canteiro cercado não tem piso
+    const ir = { pipoca: aoLado(carrinho), saci: aoLado(vida.saci), cao: aoLado(vida.cachorro), matriz: cartao('matriz'), rosario: cartao('rosario'), carro: cartao('carro'), corrida: cartao('carro'), aviao: cartao('aviao'), argolas: cartao('aviao'), heli: cartao('heli') };
+    const tem = { pipoca: () => bicho() && !!carrinho, saci: () => bicho() && !!vida.saci, cao: () => bicho() && !!vida.cachorro, rosario: () => !!melhoria.rosario.value, corrida: () => !!melhoria.centro.value, tapa: () => !!melhoria.bonecoes.value, bonecao: () => !!melhoria.bonecoes.value, carro: () => !!vida.carro, aviao: () => !!vida.aviao, argolas: () => !!vida.aviao, heli: () => !!vida.heli };
+    const noAlto = paradas.find(l => l.foto === 'rosario').onde;
+    caderno = caderninho(area, casca, { ir, tem: c => !tem[c] || tem[c](), ocupado: () => voo.dentro || gravando || editando || !!abertura || livreCam.solta || cine.vendo, ja: {
+      banco: () => eu.sentado, cao: () => bicho() && !!vida.cachorro && !voo.dentro && longeDe(vida.cachorro.x, vida.cachorro.z) < 2.8, pipoca: () => (animais.pipoca?.comeu || 0) >= 10, saci: () => jogoSaci.pegos > 0, matriz: () => longeDe(...PORTA) < 5,
+      rosario: () => LADEIRA.foi && longeDe(...noAlto) < 9, carro: () => voo.dentro && !voo.voa, aviao: () => voo.dentro && voo.em?.tipo === 'aviao', heli: () => voo.dentro && voo.em?.tipo === 'heli', argolas: completou, corrida: correu, bonecao: () => !!eu.gigante } });
+  }
   let video = null, gravando = false; // video.js
   // recarregou a página: o boneco continua onde estava, com a câmera no mesmo ângulo e sem a descida da abertura. Vale para esta aba; uma visita nova começa do começo
   const ONDE = 'jogo3d-onde';

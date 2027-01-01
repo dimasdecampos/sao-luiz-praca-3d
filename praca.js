@@ -15,7 +15,7 @@ import { bosque } from './arvores.js';
 import { jerivas } from './jerivas.js';
 import { porBancos } from './bancos.js';
 import { porLuminarias } from './luminarias.js';
-import { porFlores } from './flores.js';
+import { porFlores, porMoitas } from './flores.js';
 import { monumento, LADO } from './monumento.js';
 import { BRISA, vento } from './vento.js';
 import { ruido } from './nuvens.js';
@@ -515,7 +515,7 @@ export function praca(cena, sup, d, { sol, rumoSol, celular, aniso, cede = () =>
     const malhas = partes.filter(l => l.length).map(l => instancias(folhinhas, grama, l, false)); aoMudar(() => { for (const m of malhas) m.visible = !!melhoria.grama.value; }); // em quatro partes: a que está atrás da câmera não é desenhada
   }
   // canteiros do miolo da praça (Street View): arbustos redondos podados e touceiras de flores
-  const arbustos = [], flores = [], capins = [];
+  const arbustos = [], podados = [], flores = [], capins = []; // podados: os redondos, com as folhas por cima (flores.js)
   const vizinhos = [[1, 0], [-1, 0], [0, 1], [0, -1], [.7, .7], [-.7, .7], [.7, -.7], [-.7, -.7]];
   let sc = 33; const sorteC = () => (sc = (sc * 16807) % 2147483647) / 2147483647;
   const miolo = (x, z, d) => vizinhos.every(([dx, dz]) => canteiro(x + dx * d, z + dz * d));
@@ -528,7 +528,7 @@ export function praca(cena, sup, d, { sol, rumoSol, celular, aniso, cede = () =>
       const f = .8 + sorteC() * .7; capins.push([px, y, pz, sorteC() * 6, [f, f, f], ['#b58a4e', '#a97b45', '#8d9a4a', '#a3a552'][Math.floor(sorteC() * 4)]]);
     } else if (t < .24) { // arbusto redondo
       const rr = .38 + sorteC() * .26;
-      arbustos.push([px, y + rr * .45, pz, sorteC() * 6, [rr, rr * .72, rr], VERDES[Math.floor(sorteC() * 4)]]);
+      podados.push([px, y + rr * .45, pz, sorteC() * 6, [rr, rr * .72, rr], VERDES[Math.floor(sorteC() * 4)]]);
     } else { // touceira de flores com folhas
       const cor = FLORES[Math.floor(sorteC() * FLORES.length)];
       arbustos.push([px, y + .04, pz, sorteC() * 6, [.4, .15, .4], '#3d6a2a']); // o miolo escuro, por baixo das folhas (flores.js)
@@ -536,12 +536,14 @@ export function praca(cena, sup, d, { sol, rumoSol, celular, aniso, cede = () =>
     }
   }
   for (const [x, z, R, , , H] of DA_PRACINHA()) if (H < MOITA) arbustos.push([x, topo(x, z) + R * .5, z, x, [R * .85, R * .8, R * .85], '#35602a']); // o miolo das moitas, por baixo das folhas
-  instancias(folhas, new THREE.MeshLambertMaterial({ map: ramagem() }), arbustos);
+  for (const [l, d] of [[lixeiras, .6], [telas, .6], [postes, .3]]) for (const [x, , z] of l) for (let i = podados.length - 1; i >= 0; i--) if (Math.hypot(podados[i][0] - x, podados[i][2] - z) < d) podados.splice(i, 1); // nenhuma nasce dentro da lixeira
+  const miolos = podados.map(([x, y, z, g, e, cor]) => [x, y, z, g, e.map(v => v * .9), new THREE.Color(cor).multiplyScalar(.5)]); // o escuro por baixo das folhas dos redondos
+  instancias(folhas, new THREE.MeshLambertMaterial({ map: ramagem() }), [...arbustos, ...miolos]);
   const capim = new THREE.MeshLambertMaterial(); capim.onBeforeCompile = sh => { iluminar(sh, false); sh.uniforms.vento = vento; sh.vertexShader = BRISA + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
     transformed += brisa(instanceMatrix[3].xyz, .22 * position.y * position.y);`); };
   instancias(mergeGeometries(Array.from({ length: 16 }, (_, i) => new THREE.ConeGeometry(.045, 1, 3).translate(0, .5, 0).rotateX(.15 + (i % 4) * .22).rotateY(i * 2.4))), capim, capins);
   tufinhos();
-  porFlores(flores, FLORES, instancias, celular);
+  porFlores(flores, FLORES, instancias, celular); porMoitas(podados, instancias);
   porBancos(bancos, instancias); // de costas para os canteiros
 
   // as luminárias de duas lanternas, e os postes altos de refletores dos dois lados da entrada que dá para a Matriz
@@ -577,7 +579,7 @@ export function praca(cena, sup, d, { sol, rumoSol, celular, aniso, cede = () =>
   const giro2 = a => [Math.cos(a), -Math.sin(a)];
   escurecer([
     ...contornos.map(p => ({ p, vai: .5, f: .34 })), ...CANTEIROS.map(p => ({ p, vai: .8 })),
-    ...plantadas.map(([x, z]) => ({ x, z, r: .4, vai: 1.3, f: .55 })), ...arbustos.map(([x, , z, , [rr]]) => ({ x, z, r: rr * .8, vai: rr * .8, f: .42 })),
+    ...plantadas.map(([x, z]) => ({ x, z, r: .4, vai: 1.3, f: .55 })), ...[...arbustos, ...podados].map(([x, , z, , [rr]]) => ({ x, z, r: rr * .8, vai: rr * .8, f: .42 })),
     ...bancos.map(([x, , z, a]) => ({ p: planta(x, z, ...giro2(a), 1.5, .2), vai: .5, f: .4 })), ...postes.map(([x, , z]) => ({ x, z, r: .17, vai: .5, f: .5 })), ...altos.map(([x, , z]) => ({ x, z, r: .3, vai: .6, f: .5 })), ...[...lixeiras, ...telas].map(([x, , z]) => ({ x, z, r: .2, vai: .4 })),
     { p: planta(BUSTO.x, BUSTO.z, ...giro2(busto.rotation.y), LADO, LADO), vai: .8, f: .5 }, { p: planta(POLICIA.x, POLICIA.z, POLICIA.fz, -POLICIA.fx, POLICIA.larg, POLICIA.fundo), vai: 1.1, f: .5 },
   ]);

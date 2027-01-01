@@ -17,6 +17,7 @@ export const percurso = { pontos: PONTOS, metros: INTEIRA };
 const RUMO = Math.atan2(PONTOS[0][0] - VOLTA[0][0], PONTOS[0][1] - VOLTA[0][1]), lim = (v, a, b) => Math.max(a, Math.min(b, v)), giro = a => Math.atan2(Math.sin(a), Math.cos(a)), agora = () => performance.now();
 const vaga = i => { const d = 1.6 + Math.floor(i / 2) * 1.7, l = i % 2 ? -.6 : .6; return [VOLTA[0][0] - Math.sin(RUMO) * d + Math.cos(RUMO) * l, VOLTA[0][1] - Math.cos(RUMO) * d - Math.sin(RUMO) * l]; }; // dois a dois, atrás da linha
 const tempo = s => `${Math.floor(s / 60)}:${(Math.floor(s * 10) / 10 % 60).toFixed(1).padStart(4, '0').replace('.', ',')}`;
+export const correu = () => ler() > 0; // já terminou alguma corrida neste aparelho (caderninho.js)
 const ler = () => { try { return Number(localStorage.getItem(CHAVE)) || 0; } catch { return 0; } }, gravar = n => { try { localStorage.setItem(CHAVE, n); } catch { /* sem guardar */ } };
 const num = (v, m) => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= m, texto = v => typeof v === 'string' && v.length > 0 && v.length < 40;
 // quanto alguém já andou da volta: até o marco que falta, descontada a distância dele

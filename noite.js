@@ -71,7 +71,8 @@ export function iluminar(sh, volta) {
         #if JANELAS == 2
           acesa *= step(.5, fract(sin(floor(vMapUv.x) * 12.9898 + 1.) * 437.585));
         #endif
-        totalEmissiveRadiance += vec3(1., .66, .3) * acesa * noite * (1. - .85 * dot(diffuseColor.rgb, vec3(.3, .59, .11)));
+        vec3 vidraca = vec3(1., .66, .3) * (1. - .85 * dot(diffuseColor.rgb, vec3(.3, .59, .11))), dentro = diffuseColor.rgb * vec3(3.4, 2.7, 1.8); dentro = dentro / (1. + dentro * .9) + vec3(.07, .04, .015); // o que é branco não estoura
+        totalEmissiveRadiance += mix(vidraca, dentro, smoothstep(.3, .42, 1. - diffuseColor.a)) * acesa * noite;
       #endif
     }`);
 }
@@ -81,8 +82,8 @@ THREE.MeshLambertMaterial.prototype.onBeforeCompile = iluminar;
 const brilhos = [];
 export function brilho(material, dia, noite) { brilhos.push([material, dia, noite]); material.emissiveIntensity = dia; return material; }
 
-// marca na fachada (canvas) um vidro que acende à noite
-export function acender(g, x, y, w, h) { g.save(); g.globalCompositeOperation = 'destination-out'; g.fillStyle = 'rgba(0,0,0,.2)'; g.fillRect(x, y, w, h); g.restore(); }
+// marca na fachada (canvas) um vidro que acende à noite; loja: a porta aberta, em que a luz deixa ver o que há dentro
+export function acender(g, x, y, w, h, loja = false) { g.save(); g.globalCompositeOperation = 'destination-out'; g.fillStyle = loja ? 'rgba(0,0,0,.5)' : 'rgba(0,0,0,.2)'; g.fillRect(x, y, w, h); g.restore(); }
 
 // altura do sol em graus, pela hora do mundo (não depende do relógio local do aparelho)
 function sol_(ms) {

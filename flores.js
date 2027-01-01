@@ -54,6 +54,20 @@ function folhagem(detalhe) {
   return m.pronta();
 }
 
+const material = solto => {
+  const mat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
+  mat.onBeforeCompile = sh => {
+    iluminar(sh, false); sh.uniforms.vento = vento;
+    sh.vertexShader = BRISA + sh.vertexShader
+      .replace('#include <color_vertex>', '#include <color_vertex>\n  if (color.r > 1.9) vColor.rgb = color.rgb - vec3(2., 0., 0.); // o miolo e o cabinho têm cor própria')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+      ${solto ? 'transformed *= 1. + smoothstep(6., 30., distance(cameraPosition, instanceMatrix[3].xyz)); // de longe, um pouco maiores: não cintilam' : ''}
+      transformed += brisa(instanceMatrix[3].xyz, ${solto ? '.5' : '.07 * position.y'});`);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', 'float faceDirection = 1.; vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;'); // os dois lados com a mesma luz
+  };
+  mat.customProgramCacheKey = () => 'flores' + solto; return mat;
+};
+
 // touceiras: [x, y do chão, z, cor]; cores: a paleta das que nascem misturadas
 export function porFlores(touceiras, cores, instancias, celular) {
   let s = 57; const r = () => (s = (s * 16807) % 2147483647) / 2147483647, listas = { margarida: [], cinco: [], cravo: [] }, folhas = [], tom = new THREE.Color();
@@ -65,21 +79,27 @@ export function porFlores(touceiras, cores, instancias, celular) {
       listas[tipo].push([x + Math.sin(a) * t * raio * .95, y + alto * (1.28 - .75 * t * t) + .03 + r() * .05, z + Math.cos(a) * t * raio * .95, a + (r() - .5) * 1.4, tam, tom.getHex()]);
     }
   }
-  const material = solto => {
-    const mat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
-    mat.onBeforeCompile = sh => {
-      iluminar(sh, false); sh.uniforms.vento = vento;
-      sh.vertexShader = BRISA + sh.vertexShader
-        .replace('#include <color_vertex>', '#include <color_vertex>\n  if (color.r > 1.9) vColor.rgb = color.rgb - vec3(2., 0., 0.); // o miolo e o cabinho têm cor própria')
-        .replace('#include <begin_vertex>', `#include <begin_vertex>
-        ${solto ? 'transformed *= 1. + smoothstep(6., 30., distance(cameraPosition, instanceMatrix[3].xyz)); // de longe, um pouco maiores: não cintilam' : ''}
-        transformed += brisa(instanceMatrix[3].xyz, ${solto ? '.5' : '.07 * position.y'});`);
-      sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', 'float faceDirection = 1.; vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;'); // os dois lados com a mesma luz
-    };
-    mat.customProgramCacheKey = () => 'flores' + solto; return mat;
-  };
   const petalas = material(true), malhas = [[instancias(folhagem(true), material(false), folhas, false), folhagem]];
   for (const [tipo, l] of Object.entries(listas)) if (l.length) malhas.push([instancias(TIPOS[tipo](true), petalas, l, false), TIPOS[tipo]]);
   for (const m of malhas) { m[0].name = 'flores'; m.push([m[1](false), m[0].geometry]); soOsVistos(m[0], m[2][0], 45); }
   aoMudar(() => { for (const [m, , jogo] of malhas) m.geometry = jogo[melhoria.flores.value]; });
+}
+
+// as folhas de uma moita podada em bola, de raio 1: cada uma nasce na casca e se abre para fora e um pouco para cima; as de baixo, mais escuras
+function casca(detalhe) {
+  const m = malha(), N = detalhe ? 210 : 64, l0 = detalhe ? .25 : .42, w0 = detalhe ? .085 : .16;
+  for (let i = 0; i < N; i++) {
+    const y = 1 - 1.5 * (i + .5) / N, r = Math.sqrt(1 - y * y), a = i * GIRO, n = new THREE.Vector3(Math.cos(a) * r, y, Math.sin(a) * r), sorte = Math.sin(i * 12.9898) * 43758.5453 % 1, torto = sorte * 2.6;
+    const lado = new THREE.Vector3(-Math.sin(a), 0, Math.cos(a)), sobe = new THREE.Vector3().crossVectors(n, lado); if (sobe.y < 0) sobe.negate();
+    const vai = sobe.multiplyScalar(Math.cos(torto)).addScaledVector(lado, Math.sin(torto)).multiplyScalar(.8).addScaledVector(n, .62).normalize(), larga = new THREE.Vector3().crossVectors(vai, n).normalize();
+    const l = l0 * (1 + sorte * .3), pe = n.clone().multiplyScalar(.84 + sorte * .05), em = (s, k, alto) => pe.clone().addScaledVector(vai, l * k).addScaledVector(larga, s).addScaledVector(n, alto).toArray();
+    const claro = (.66 + .34 * (y + .5) / 1.5) * (.9 + (i % 5) * .06), C = v => [v * claro, v * claro, v * claro * .9], nor = [n.x, n.y * .8 + .35, n.z], p = em(0, 0, 0), e = em(-w0, .5, .03), d = em(w0, .5, .03), meio = em(0, .55, 0), ponta = em(0, 1, 0);
+    m.tri([p, e, meio], [C(.5), C(.92), C(.72)], nor); m.tri([p, meio, d], [C(.5), C(.72), C(1)], nor); m.tri([e, ponta, meio], [C(.92), C(1.2), C(.72)], nor); m.tri([meio, ponta, d], [C(.72), C(1.2), C(1)], nor);
+  }
+  return m.pronta();
+}
+// podados: a lista das moitas redondas (praca.js), por cima do miolo escuro
+export function porMoitas(podados, instancias) {
+  if (!podados.length) return; const perto = casca(true), simples = casca(false), m = instancias(perto, material(false), podados, false); m.name = 'moitas'; soOsVistos(m, simples, 16);
+  aoMudar(() => { m.geometry = melhoria.flores.value ? perto : simples; });
 }

@@ -116,7 +116,7 @@ export function festa({ m, folha: desenhos, andar, altura, no, eu, gente, rede, 
   ];
   const feitas = new Set([].concat(ler('jogo3d-caderninho', [])).filter(c => COISAS.some(o => o[0] === c))), pronto = () => `${feitas.size} de ${COISAS.length}`; let fogos = 0;
   function fez(qual) {
-    if (naCapa() || feitas.has(qual)) return; feitas.add(qual); gravar('jogo3d-caderninho', [...feitas]); op.querySelector('small').textContent = pronto(); const tudo = feitas.size === COISAS.length;
+    if (naCapa() || feitas.has(qual)) return; feitas.add(qual); gravar('jogo3d-caderninho', [...new Set([].concat(ler('jogo3d-caderninho', []), ...feitas))]); /* com as que só existem no 3D (caderninho.js) */ op.querySelector('small').textContent = pronto(); const tudo = feitas.size === COISAS.length;
     som.conquista(); fogos = tudo ? 9 : 1.2; avisar(tudo ? 'Caderninho completo! A praça toda é sua.' : `✔ ${COISAS.find(c => c[0] === qual)[1]} (${pronto()})`);
   }
   const caderno = casca.folha('caderninho', 'Caderninho da praça', null, 'folha-ajuda', null, () => {

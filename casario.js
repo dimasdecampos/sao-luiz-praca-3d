@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { acender } from './noite.js';
 import { anotar, fachadaEmRelevo, FUNDO } from './relevo.js';
 import { aguas, corDaCapa, materialDeTelha } from './telhados.js';
+import { dentroDaLoja } from './lojas.js';
 import { desgastar, marcarVao, tira, sorteio, semente } from './tempo.js';
 
 const ALTURA = 1.2; // um pouco mais altos, para acompanhar a igreja ampliada
@@ -19,6 +20,7 @@ let PX = 64; // pontos da textura por metro (as casas de rua afora usam menos: l
 // listras: a cor das ripas das portas; tijolinhos: a cor das juntas do barrado; metade: a cor da parede da metade direita; painel: um quadro claro em volta de cada vão; losango: o enfeite no alto da parede;
 // cobogo: o rendilhado em cima da porta; enxaimel: as ripas do oitão da frente; toldos: [primeiro vão, último, cor, texto, cor do texto, da faixa]; frontao: { h, cor, topo: 'telhas' | 'arco' | 'pilares', capa }, a platibanda;
 // aoLado: o que muda na lateral direita (cores, sacada)
+// loja: o ramo, para o que se vê pela porta aberta (lojas.js): doces, farmacia, roupa, bar, bazar, restaurante; sem isso, uma casa
 // gasto: quanto a pintura envelheceu (1: o normal). arco: vergas curvas; tri: frontões triangulares; sacada: cor do gradil; faixas: cores da cimalha
 // Em ladeira (lado.rua): a parede desce até a calçada, com o barrado reto em cima e torto embaixo, e cada porta começa na altura da rua ali. H: altura da parede, em metros;
 // emCima: as janelas de cima quando não seguem os vãos de baixo; larguraVao: a da porta larga de loja
@@ -30,17 +32,17 @@ export const casa = (larg, andares, parede, moldura, barrado, terreo, mais = {})
 const LADOS = [
   { a: [-3.4, -31.9], b: [35.6, -13.7], recuo: 0, de: -5.5, ate: 75.5, casas: [
     casa(10, 2, '#f7f4ec', '#8e2a28', '#8e2a28', 'GOO', { cima: 'JJJ', faixas: ['#d9a53c', '#4f7a45', '#8e2a28'], letreiro: { texto: '', fundo: '#e9d9b0', oval: true }, corpo: 20, telha: { tipo: 'clara', fundos: true, esq: true, dir: true } }),
-    casa(7, 1, '#ecebdd', '#63b57c', '#7d3a42', 'OJO', { letreiro: { texto: 'Delicious Cake', fundo: '#ecebdd', cor: '#5a2d4a' }, telha: { tipo: 'velha' } }),
+    casa(7, 1, '#ecebdd', '#63b57c', '#7d3a42', 'OJO', { loja: 'doces', letreiro: { texto: 'Delicious Cake', fundo: '#ecebdd', cor: '#5a2d4a' }, telha: { tipo: 'velha' } }),
     casa(6, 1, '#e8ac78', '#f1e6d6', '#a9664a', 'JP', { portas: '#e2dfd8', letreiro: { texto: 'FOTO SÃO LUÍS', fundo: '#33291c', cor: '#f2c63c' }, corpo: 12, telha: { tipo: 'laranja' } }),
     casa(8, 1, '#cfe4c1', '#ecd9d2', '#5f8a68', 'JJP', { corpo: 13, telha: { tipo: 'laranja' } }),
-    casa(8, 1, '#f3d481', '#24498f', '#a63f36', 'OO', { lampioes: true, letreiro: { texto: 'BAZAR SALLES', fundo: '#5a2b1c', cor: '#f6e7c4' }, corpo: 13, telha: { tipo: 'laranja', borda: '#3d62b5' }, puxados: [{ x: 0, L: 6.4, z: 13, D: 6, H: 5.6, telha: 'laranja' }] }),
+    casa(8, 1, '#f3d481', '#24498f', '#a63f36', 'OO', { loja: 'bazar', lampioes: true, letreiro: { texto: 'BAZAR SALLES', fundo: '#5a2b1c', cor: '#f6e7c4' }, corpo: 13, telha: { tipo: 'laranja', borda: '#3d62b5' }, puxados: [{ x: 0, L: 6.4, z: 13, D: 6, H: 5.6, telha: 'laranja' }] }),
     { larg: 3 }, // a travessa
     { larg: 3, muro: true }, // muro branco do jardim, com portão preto (Street View jul. 2025)
     // Casa da Cultura, reconstruída e inaugurada em 18/12/2026 (foto da inauguração, Brasilturis): branca nova, esquadrias marrons, telhado de barro novo
     casa(15, 1, '#f8f6f0', '#7b4a36', '#efede7', 'JJJAJJPP', { gasto: .3, portas: '#74452f', lampioes: true, corpo: 11, telha: { tipo: 'laranja' } }),
     casa(6.5, 1, '#e0a33e', '#7a3b22', '#8a5a2a', 'OOO', { corpo: 11, telha: { tipo: 'laranja' }, puxados: [{ x: 0, L: 4.6, z: 11, D: 14, H: 4.2, telha: 'laranja', fundos: true }] }), // lojinha laranja (Street View jul. 2025)
     // Farma Conde (Street View jul. 2025): quatro portas azuis com gradil em cima; embaixo três abertas e uma fechada
-    casa(9, 2, '#fbfbf7', '#2d4f9c', '#2d4f9c', 'OOOP', { sacada: '#33405c', portasEmCima: true, letreiro: { texto: 'FARMA CONDE', fundo: '#27306f', cor: '#ffffff' }, corpo: 13, telha: { tipo: 'clara', borda: '#2d4f9c' }, puxados: [{ x: .4, L: 6.4, z: 13, D: 8, H: 4.6, telha: 'clara', fundos: true }] }),
+    casa(9, 2, '#fbfbf7', '#2d4f9c', '#2d4f9c', 'OOOP', { sacada: '#33405c', portasEmCima: true, loja: 'farmacia', letreiro: { texto: 'FARMA CONDE', fundo: '#27306f', cor: '#ffffff' }, corpo: 13, telha: { tipo: 'clara', borda: '#2d4f9c' }, puxados: [{ x: .4, L: 6.4, z: 13, D: 8, H: 4.6, telha: 'clara', fundos: true }] }),
     { larg: 4.3, tapume: '#45423e' }, // lote vazio (Street View 2011 a 2025)
     // a casa amarela da esquina da R. do Carvalho, que caiu com a enchente de 2010 (hoje há ali uma construção parada). Da foto da enchente vêm a cor,
     // as molduras azul-acinzentadas, a quina branca e, na rua de cima, duas janelas e uma porta; a frente para a praça não aparece: repete as janelas
@@ -48,15 +50,15 @@ const LADOS = [
   ] },
   { a: [6.4, 43.7], b: [-34.0, 24.4], recuo: 0, de: -4, ate: 46.5, casas: [
     // Street View jul. 2025, da esquina para o Restaurante. Encanto Bar: três vãos, portas abertas embaixo
-    casa(11, 2, '#eef2e5', '#68ab38', '#68ab38', 'OOO', { sacada: '#5f7a58', alto: .92, letreiro: { texto: 'Encanto Bar', fundo: '#eef2e5', cor: '#4f8a3a', solto: true }, lateral: 'OPOOPOO', naLateral: { cima: 'JJJJJJJ', portasEmCima: false, sacada: null, madeira: '#eef4ea' }, corpo: 15, telha: { tipo: 'palha', esq: true, junto: 'S' } }),
+    casa(11, 2, '#eef2e5', '#68ab38', '#68ab38', 'OOO', { sacada: '#5f7a58', alto: .92, loja: 'bar', letreiro: { texto: 'Encanto Bar', fundo: '#eef2e5', cor: '#4f8a3a', solto: true }, lateral: 'OPOOPOO', naLateral: { cima: 'JJJJJJJ', portasEmCima: false, sacada: null, madeira: '#eef4ea' }, corpo: 15, telha: { tipo: 'palha', esq: true, junto: 'S' } }),
     // São Luiz Country: molduras marrom-claras, sacadas de ferro trabalhado; duas portas abertas e uma fechada
-    casa(11, 2, '#f6f5f0', '#b88a60', '#a39e92', 'OOP', { sacada: '#a07a5e', alto: .95, faixas: ['#94673d', '#d8c9a8', '#94673d'], letreiro: { texto: 'São Luiz Country', fundo: '#6b4a2e', cor: '#f1e3c8', oval: true }, corpo: 15, telha: { tipo: 'palha', junto: 'S' } }),
+    casa(11, 2, '#f6f5f0', '#b88a60', '#a39e92', 'OOP', { sacada: '#a07a5e', alto: .95, faixas: ['#94673d', '#d8c9a8', '#94673d'], loja: 'roupa', letreiro: { texto: 'São Luiz Country', fundo: '#6b4a2e', cor: '#f1e3c8', oval: true }, corpo: 15, telha: { tipo: 'palha', junto: 'S' } }),
     casa(16, 2, '#fcfbf7', '#da222b', '#aab4b5', 'GGAGG', { gasto: .45, sacada: '#da222b', letreiro: { texto: 'Santander', fundo: '#fcfbf7', cor: '#da222b' }, corpo: 15, telha: { tipo: 'clara' } }),
     // hoje tapume (Street View jul. 2025); desenhado como era nas fotos: verde-claro, cunhais verde-escuros, frontões verdes,
     // cinco sacadas de ferro em cima e portas brancas embaixo, com a de arco no meio
     casa(12, 2, '#cfe9c9', '#2f8a4c', '#2f7d46', 'PPAPP', { sacada: '#2a2f33', tri: true, portas: '#f2f2ec', cunhal: '#2e8b4e', faixas: ['#2e8b4e', '#e9f3e4', '#2e8b4e'], telha: { tipo: 'palha' } }),
     // na R. Barão do Paraitinga ele desce 24 m, com nove portas e nove sacadas (Street View ago. 2026)
-    casa(14, 2, '#f8efe9', '#9a4842', '#b4665e', 'OOAOO', { lateralDireita: 'OOPOOPOOP', aoLado: { sacadas: true, portasEmCima: true, parede: '#f3dfb4', paredeCima: '#fbf6ea', barrado: '#a5575a', portas: '#f4eee6', filete: '#ddd4c6' }, sacada: '#8d524e', faixas: ['#9a4842', '#d6a79c', '#9a4842'], letreiro: { texto: 'RESTAURANTE LANCHONETE E PIZZARIA', fundo: '#2a1c18', cor: '#f1e3c8' }, corpo: 24.2, fundo: 15, empena: '#b3aea6', telha: { tipo: 'clara', dir: true, D: 15 }, alaDireita: { L: 9.5, tipo: 'clara' } }),
+    casa(14, 2, '#f8efe9', '#9a4842', '#b4665e', 'OOAOO', { lateralDireita: 'OOPOOPOOP', aoLado: { sacadas: true, portasEmCima: true, parede: '#f3dfb4', paredeCima: '#fbf6ea', barrado: '#a5575a', portas: '#f4eee6', filete: '#ddd4c6' }, sacada: '#8d524e', faixas: ['#9a4842', '#d6a79c', '#9a4842'], loja: 'restaurante', letreiro: { texto: 'RESTAURANTE LANCHONETE E PIZZARIA', fundo: '#2a1c18', cor: '#f1e3c8' }, corpo: 24.2, fundo: 15, empena: '#b3aea6', telha: { tipo: 'clara', dir: true, D: 15 }, alaDireita: { L: 9.5, tipo: 'clara' } }),
   ] },
   { a: [-36.9, 2.6], b: [-22.9, -25.0], recuo: 0, de: -27.21, ate: 45, casas: [
     // à esquerda da Prefeitura, da esquina para ela (Street View 2026): o creme de arcos azul-esverdeados, o ocre de arcos,
@@ -74,12 +76,12 @@ const LADOS = [
     casa(14, 2, '#f1d076', '#3768b2', '#bd8a2e', 'OOAOO', { ogiva: true, sacada: '#2d4470', estandartes: '#7c2232', friso: true, corpo: 16, empena: '#b39da0', telha: { tipo: 'clara' }, puxados: [{ x: -2, L: 5.8, z: 16, D: 9, H: 7, telha: 'palha', fundos: true }] }),
     casa(11, 1, '#f3dacd', '#852b3a', '#a9525c', 'JJAJ', { faixas: ['#852b3a', '#c98a8e', '#852b3a'], corpo: 11, telha: { tipo: 'palha' }, puxados: [{ x: -.6, L: 5, z: 11, D: 7, H: 4, telha: 'palha', fundos: true, dir: true }] }),
     // Loja Salles (Street View ago. 2026): amarelo-claro, molduras azuis, barrado vermelho alto, duas portas largas abertas
-    casa(9, 2, '#f5e4ae', '#2f5fae', '#8b3a30', 'OO', { sacada: '#2f5fae', estandartes: '#86222c', letreiro: { texto: 'Loja Salles', fundo: '#f5e4ae', cor: '#9a2f26', solto: true, cursiva: true }, corpo: 11, telha: { tipo: 'laranja', dir: true }, puxados: [{ x: -.4, L: 5.4, z: 11, D: 7, H: 7.4, telha: 'laranja', fundos: true, dir: true }] }),
+    casa(9, 2, '#f5e4ae', '#2f5fae', '#8b3a30', 'OO', { sacada: '#2f5fae', estandartes: '#86222c', loja: 'roupa', letreiro: { texto: 'Loja Salles', fundo: '#f5e4ae', cor: '#9a2f26', solto: true, cursiva: true }, corpo: 11, telha: { tipo: 'laranja', dir: true }, puxados: [{ x: -.4, L: 5.4, z: 11, D: 7, H: 7.4, telha: 'laranja', fundos: true, dir: true }] }),
   ] },
   // O sobrado de esquina à direita da Matriz: a frente, com as lojas, olha para a praça; a lateral sobe a Rua Cônego Costa Bueno.
   // lateralLisa (foto aérea do Carnaval, mandada pelo usuário): parede lisa embaixo, sem porta nem sacada; só as janelas de cima e uma porta em arco, na parte alta da ladeira
   { a: [23.1, 38.6], b: [15.5, 54.9], recuo: 0, de: 0, ate: 18, elevacao: .62, casas: [
-    casa(18, 2, '#ece8de', '#a32f2b', '#b23a30', 'RROOJO', { sacada: '#8f857c', paredeCima: '#b9b19f', ogiva: true, lateral: 'JJPJJJJJ', lateralLisa: true, fundo: 22, toldo: '#f4f2ec', letreiro: { texto: 'SMIDI MAGAZINE', fundo: '#f4f2ec', cor: '#4a4440' }, telha: { tipo: 'velha', esq: true, dir: true, D: 14 }, ala: { L: 8.5, tipo: 'velha' } }),
+    casa(18, 2, '#ece8de', '#a32f2b', '#b23a30', 'RROOJO', { sacada: '#8f857c', paredeCima: '#b9b19f', ogiva: true, lateral: 'JJPJJJJJ', lateralLisa: true, fundo: 22, toldo: '#f4f2ec', loja: 'bazar', letreiro: { texto: 'SMIDI MAGAZINE', fundo: '#f4f2ec', cor: '#4a4440' }, telha: { tipo: 'velha', esq: true, dir: true, D: 14 }, ala: { L: 8.5, tipo: 'velha' } }),
   ] },
   // rua acima, do mesmo lado: casas térreas brancas de frente para a lateral da igreja
   { a: [81.4, 65.65], b: [32.6, 43], recuo: 0, de: 0, ate: 42.3, semVista: true, casas: [ // até onde acaba a lateral do sobrado de esquina
@@ -162,10 +164,8 @@ function vao(g, c, tipo, cx, w, topo, base, r) {
   } else if (tipo === 'A' && c.abertas) { // a loja aberta: o escuro de dentro, com as mercadorias, e as folhas contra a parede
     ret(g, x, y, w, h, '#2a1d16'); const cores = ['#d9a441', '#c4472f', '#3f8fa6', '#efe6d2', '#6b9a4d', '#d9739a']; for (let i = 0; i < 26; i++) ret(g, x + .1 + r() * (w - .3), y + .1 + r() * (h - .5), .08 + r() * .12, .1 + r() * .16, cores[Math.floor(r() * 6)]); acender(g, x, y, w, h);
     for (const l of [-1, 1]) { const d = .44, a = l < 0 ? x - .1 - d : x + w + .1; ret(g, a, y - .02, d, h, c.abertas); ret(g, a + d / 2 - .035, y - .02, .07, h, '#f8f3e6'); for (const k of [.3, .62]) ret(g, a, y + h * k, d, .03, 'rgba(0,0,0,.25)'); rel.barra(a, y - .02, d, h, .05); }
-  } else if (tipo === 'O') { // porta aberta: interior na sombra, com prateleiras e balcão
-    ret(g, x, y + .02, w, h, '#241b16');
-    for (let i = 1; i < 4; i++) { ret(g, x + .1, y + h * i / 5, w - .2, .05, '#6b533a'); for (let k = 0; k < 5; k++) ret(g, x + .16 + k * (w - .3) / 5, y + h * i / 5 - .18, .1, .18, ['#c9a45a', '#8f3b32', '#4d7a8a', '#d8d0bc', '#5f7d4a'][(k + i) % 5]); }
-    acender(g, x, y + .02, w, h - .9); ret(g, x, base - .85, w, .85, '#3a2a1f'); folhas(g, x, y, w * .16, h, m);
+  } else if (tipo === 'O') { // porta aberta: o que se vê lá dentro (lojas.js)
+    dentroDaLoja(g, x, y + .02, w, h, c.loja, Math.round(cx * 3)); acender(g, x, y + .02, w, h, true); folhas(g, x, y, w * .16, h, m);
   } else if (tipo === 'R') {
     ret(g, x, y, w, h, '#6f7073');
     for (let k = y + .1; k < y + h; k += .13) traco(g, x, k, x + w, k, 'rgba(0,0,0,.35)', .035);
