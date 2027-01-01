@@ -6,7 +6,7 @@ import { fundir } from './leve.js';
 import { CORES, esmalte, tintas, tela, flor, chave as fazChave, peca } from './lata.js';
 
 const K = .37, EIXO = 1.2, RR = .325, R = RR * K, LARGA = .155 * K, RODAS = [1, -1].flatMap(z => [-1, 1].map(l => ({ x: l * .648 * K, z: z * EIXO * K, raio: R, larga: LARGA, frente: z > 0, l, topo: .2 })));
-const JEITO = { corre: 7, voa: 10.6, forca: 6, degrau: .24, pulo: 3.8, mola: 210, freio: 7.5, curso: .07, tomba: .2, agarra: .88 }; // macio, que balança
+const JEITO = { corre: 7.5, voa: 11, forca: 6.8, degrau: .24, pulo: 3.8, mola: 210, freio: 7.5, curso: .07, tomba: .2, agarra: .95 }; // macio, que balança
 // a carroceria sem os para-lamas, da frente para trás: [z, altura no meio, meia largura, altura da cintura, embaixo]
 const CORPO = [[1.86, .45, .3, .4, .33], [1.83, .52, .37, .42, .31], [1.76, .61, .41, .46, .29], [1.6, .75, .45, .54, .28], [1.35, .875, .475, .62, .28], [1.05, .955, .54, .7, .28], [.8, 1, .6, .77, .28], [.7, 1.025, .615, .79, .28], [.62, 1.12, .625, .8, .28], [.5, 1.27, .635, .81, .28], [.38, 1.385, .64, .82, .28], [.25, 1.45, .643, .83, .28], [0, 1.495, .645, .83, .28], [-.2, 1.5, .645, .83, .28], [-.5, 1.465, .645, .83, .28], [-.8, 1.365, .635, .82, .28], [-1.1, 1.205, .6, .79, .28], [-1.4, .985, .535, .72, .28], [-1.6, .8, .46, .62, .29], [-1.78, .61, .42, .5, .3], [-1.86, .48, .37, .41, .31], [-1.9, .41, .3, .38, .33]];
 const lim = THREE.MathUtils.clamp;
@@ -43,9 +43,9 @@ const chapa = (borda, por) => { const cx = borda.reduce((a, p) => a + p[0], 0) /
 const fio = (pts, r, fechado = false) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(...p)), fechado, 'centripetal'), Math.min(90, pts.length * 3), r, 6, fechado);
 const entre = (a, b, n) => Array.from({ length: n + 1 }, (_, i) => a + (b - a) * i / n);
 
-export function fusca(mola) {
+export function fusca(mola, cor = CORES.fusca) {
   const g = new THREE.Group(), corpo = new THREE.Group(), fixo = new THREE.Group(), real = new THREE.Group(), { CROMO, LATAO, CREME, PRETO, PNEU } = tintas(), caixa = (a, b, c) => new THREE.BoxGeometry(a, b, c), deitado = (r, c, n = 14) => new THREE.CylinderGeometry(r, r, c, n).rotateZ(Math.PI / 2); real.scale.setScalar(K); fixo.add(real);
-  const COR = esmalte(CORES.fusca, .12, { side: THREE.DoubleSide }), VERMELHO = new THREE.MeshPhongMaterial({ color: '#c8141c', emissive: '#4a0408', shininess: 90 }), AMBAR = new THREE.MeshPhongMaterial({ color: '#f09a2a', emissive: '#3a2004', shininess: 90 }), FAROL = new THREE.MeshPhongMaterial({ color: '#f4f4ea', emissive: '#4a4836', shininess: 110 }), VIDRO = esmalte('#22333f', .28, { side: THREE.DoubleSide }), RISCO = new THREE.MeshLambertMaterial({ color: '#2f6286' });
+  const COR = esmalte(cor, .12, { side: THREE.DoubleSide }), VERMELHO = new THREE.MeshPhongMaterial({ color: '#c8141c', emissive: '#4a0408', shininess: 90 }), AMBAR = new THREE.MeshPhongMaterial({ color: '#f09a2a', emissive: '#3a2004', shininess: 90 }), FAROL = new THREE.MeshPhongMaterial({ color: '#f4f4ea', emissive: '#4a4836', shininess: 110 }), VIDRO = esmalte('#22333f', .28, { side: THREE.DoubleSide }), RISCO = new THREE.MeshLambertMaterial({ color: '#2f6286' });
   peca(real, carroceria(), COR); for (const l of [-1, 1]) for (const f of [true, false]) peca(real, paralama(l, f), COR);
   // vidros: porta, janela de trás, para-brisa e o vidro traseiro, com a borracha e o friso
   const vidro = (borda, por) => { peca(real, chapa(borda, por(.004)), VIDRO); peca(real, fio(borda.slice(0, -1).map(p => por(.004)(...p)), .015, true), PRETO); peca(real, fio(borda.slice(0, -1).map(p => por(.013)(...p)), .0065, true), CROMO); };

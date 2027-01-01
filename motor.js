@@ -44,6 +44,9 @@ export function motor(caixa) {
     const canta = ctx.createGain(), rola = ctx.createGain(), chia = ctx.createBufferSource(); canta.gain.value = rola.gain.value = 0; canta.connect(saida); rola.connect(saida); const passa = filtro('bandpass', 980, 2.2, canta), chao = filtro('lowpass', 240, .8, rola), risca = filtro('bandpass', 1700, .7, canta);
     chia.buffer = chiado; chia.loop = true; chia.connect(chao); const areia = ctx.createGain(); areia.gain.value = .7; chia.connect(areia).connect(risca); chia.start(); const a = onda('sawtooth', 760, passa, .5), b = onda('sawtooth', 787, passa, .4), treme = onda('sine', 17, a.frequency, 26); return { canta, rola, a, b, passa, fontes: [chia, a, b, treme] };
   }
+  // o carrinho e o jipe também trocam de marcha: o ronco sobe, cai na troca e sobe de novo
+  const LIMITE = [2.6, 5, 7.9, 12];
+  function marchar(s, dt, v, acelera) { s.marcha ??= 0; if (s.marcha < 3 && v > LIMITE[s.marcha]) { s.marcha++; s.troca = .16; } else if (s.marcha && v < LIMITE[s.marcha - 1] - .7) s.marcha--; s.troca = Math.max(0, (s.troca || 0) - dt); return s.troca ? .3 : .14 + .72 * v / LIMITE[s.marcha] + (acelera ? .2 : 0); }
   function girar(s, dt, v, acelera, vira) {
     if (s.marcha < 3 && v > MARCHAS[s.marcha]) { s.marcha++; s.troca = .2; } else if (s.marcha && v < MARCHAS[s.marcha - 1] - .6) s.marcha--;
     s.troca = Math.max(0, s.troca - dt); const parado = v < .25 && !acelera, alvo = parado ? 0 : s.troca ? .3 : (.22 + .78 * v / MARCHAS[s.marcha]) * (acelera ? 1 : .82); s.giro += (alvo - s.giro) * Math.min(1, dt * (s.troca ? 9 : 5)); const g = s.giro;
@@ -62,7 +65,7 @@ export function motor(caixa) {
     calar(sim) { calado = sim; botao.hidden = sim || !som; if (som) vai(som.saida.gain, sim ? 0 : 1, .12); }, // com o rádio tocando, o motor fica quieto (batidas e molas continuam)
     // vel em m/s; acelera: o pé no fundo; vira: de -1 a 1; dt em segundos
     quadro(dt, vel, acelera, vira = 0) {
-      if (!som) return; const v = Math.abs(vel); if (som.fusca) { girar(som, dt, v, !!acelera, vira); return; } const alvo = som.voa ? .35 + v / 10 * .55 + (acelera ? .15 : 0) : .12 + v / 8.2 * .7 + (acelera ? .25 : 0);
+      if (!som) return; const v = Math.abs(vel); if (som.fusca) { girar(som, dt, v, !!acelera, vira); return; } const alvo = som.voa ? .35 + v / 10 * .55 + (acelera ? .15 : 0) : som.heli ? .12 + v / 8.2 * .7 + (acelera ? .25 : 0) : marchar(som, dt, v, acelera);
       som.giro += (alvo - som.giro) * Math.min(1, dt * 5); const g = som.giro, f = som.base * (som.voa ? .75 + g * .7 : .8 + g * 1.7);
       som.tons.forEach((o, i) => vai(o.frequency, f * som.razao[i], .05)); vai(som.bate.frequency, som.heli ? 7 + g * 7 : som.voa ? 14 + g * 20 : 10 + g * 26, .05); vai(som.abafa.frequency, (som.voa ? 380 : 260) + g * 900);
       vai(som.vento.gain, som.voa ? .1 + v / 10 * .35 : Math.max(0, Math.abs(vira) * v / 6.5 - .35) * .5); if (som.voa) vai(som.sopro.frequency, 420 + v * 70); // no carrinho, o sopro é o pneu escorregando na curva

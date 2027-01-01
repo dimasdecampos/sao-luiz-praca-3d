@@ -1,4 +1,4 @@
-// A corrida de carrinho, de uma a quatro pessoas: sai da beira da praça, desce a R. Barão do Paraitinga, vai pela R. Domingues de Castro até os Quatro Cantos e volta pela
+// A corrida pelas ruas, de uma a quatro pessoas, no carrinho, no jipe ou no Fusca; quem larga sozinho corre contra três pilotos do jogo (rivais.js): sai da beira da praça, desce a R. Barão do Paraitinga, vai pela R. Domingues de Castro até os Quatro Cantos e volta pela
 // R. Monsenhor Ignácio Gioia. Cada aparelho dirige o seu carro e marca o seu tempo; os carros dos outros passam um pelo outro, sem bater.
 // O plano grátis do Supabase entrega 100 mensagens por segundo e 2 milhões por mês, contando uma por pessoa que recebe (e não pode ser estourado: é o mesmo do portal). Por isso:
 // o convite e o resultado vão pela sala do passeio (sala.js), bem de vez em quando; as posições, por um canal só de quem corre, poucas por segundo; e quem assiste recebe um resumo.
@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { rotular } from './icones.js';
 import { conectar, SUFIXO } from './presenca.js';
 import { emBarao, naGioia, CRUZA } from './barao.js';
+import { rivais, trajeto } from './rivais.js';
 
 const VAGAS = 4, CHAVE = 'praca-corrida-recorde', CONTA = 3.4, PASSOU = 4.6, SOME = 6, ESPERA = 180, SOBRA = 60, TUDO = 300; // segundos: da largada ao "já"; sem notícia de alguém; de sala de espera; depois do primeiro chegar; de corrida, no máximo
 const RITMO = [0, 1, 5, 4, 3.3], RESUMO = 1500, CORES = ['#1f74c9', '#1b9b5a', '#8b3fc0', '#e0b012']; // posições por segundo, conforme quantos correm; ms entre os resumos de quem assiste
@@ -31,13 +32,25 @@ export function corridaDeRua(cena, casca, { voo, eu, altura, ruas, chegarPerto }
   const botao = novo('button', 'chip corrida-botao'); botao.hidden = true; voo.caixa?.append(botao);
   let prova = null, chamado = null, some = 0, t = 0, canal = null, banco = null, malhas = null, ocupado = false, outra = null, mudos = new Set(); // prova: a minha corrida; chamado: a de outra pessoa, que posso aceitar; outra: a que estou só assistindo
   const carros = new Map(), livres = [], v = new THREE.Vector3(); // carros: id → { m, x, z, ... } os dos outros, na tela
-  const dizer = (s, q = 5) => { recado.textContent = s; recado.hidden = false; some = q; }, quem = id => { const n = nome(id); return n === 'Um visitante' ? 'um visitante' : n; }, nome = id => (id === eu.id ? 'Você' : eu.pessoas().find(p => p.id === id)?.nome || 'Um visitante'), noCarro = () => voo.dentro && voo.em?.qual === 'carro' /* só o carrinho corre: o jipe e o Fusca têm outra velocidade */;
+  const dizer = (s, q = 5) => { recado.textContent = s; recado.hidden = false; some = q; }, quem = id => { const n = nome(id); return n === 'Um visitante' ? 'um visitante' : n; }, nome = id => (id === eu.id ? 'Você' : eu.pessoas().find(p => p.id === id)?.nome || 'Um visitante'), noCarro = () => voo.dentro && voo.em?.tipo === 'carro';
+  const trilho = trajeto(VOLTA[0]), pilotos = rivais({ voo, cena, altura, trilho, vaga, rumo: RUMO }), soVale = () => prova?.q.length === 1, MARCAS = ANDADO.map(d => d / INTEIRA * trilho.metros); // MARCAS: a quantos metros do trilho fica cada marco
+  // o painel: o lugar, o tempo, a velocidade e a volta inteira numa barra, com todo mundo nela
+  const painel = novo('div', 'corrida-painel'), pLugar = novo('b', 'lugar', painel), pTempo = novo('span', 'tempo', painel), pVel = novo('span', 'vel', painel), barra = novo('div', 'barra', painel), pontos = new Map(); painel.hidden = true; painel.setAttribute('role', 'timer'); casca.aqui.before(painel);
+  const final = novo('div', 'corrida-final'), fTitulo = novo('h3', '', final), fLista = novo('ol', '', final), fNota = novo('p', '', final); final.hidden = true; final.setAttribute('role', 'status'); casca.base.parentElement.append(final);
+  function pintar(o, s, fim) {
+    const lugar = o.findIndex(q => q.id === eu.id) + 1, a = `${lugar}º`, b = tempo(fim ? prova.tempos.get(eu.id) : s), c = `${Math.round(Math.abs(voo.vel) * 10)} km/h`; if (pLugar.textContent !== a) { pLugar.textContent = a; pLugar.dataset.de = `/${o.length}`; if (prova.lugar && !fim && s > 3) { pLugar.classList.remove('subiu', 'caiu'); void pLugar.offsetWidth; pLugar.classList.add(lugar < prova.lugar ? 'subiu' : 'caiu'); } prova.lugar = lugar; } if (pTempo.textContent !== b) pTempo.textContent = b; if (pVel.textContent !== c) pVel.textContent = c;
+    for (const q of o) { let e = pontos.get(q.id); if (!e) { e = novo('i', q.id === eu.id ? 'eu' : '', barra); e.style.background = q.id === eu.id ? '' : q.cor || carros.get(q.id)?.m.cor || '#fff'; pontos.set(q.id, e); } e.style.left = `${(lim(q.f < Infinity ? 1 : q.d / (soVale() ? trilho.metros : INTEIRA), 0, 1) * 100).toFixed(1)}%`; } painel.hidden = false;
+  }
+  function mostrarFinal(o, nota) {
+    const meu = o.findIndex(q => q.id === eu.id); fTitulo.textContent = meu === 0 ? 'Vitória!' : meu > 0 ? `${meu + 1}º lugar` : 'Fim da corrida'; fLista.replaceChildren(...o.map((q, i) => { const li = document.createElement('li'), n = document.createElement('b'), s = document.createElement('span'); li.className = q.id === eu.id ? 'eu' : ''; n.textContent = `${i + 1}º ${q.nome || nome(q.id)}`; s.textContent = q.f < Infinity ? tempo(q.f) : 'não chegou'; li.append(n, s); return li; })); fNota.textContent = nota; fNota.hidden = !nota; final.classList.toggle('ganhou', meu === 0 && o.length > 1); final.hidden = false; recado.hidden = true;
+  }
+  const limparPainel = () => { painel.hidden = final.hidden = true; for (const e of pontos.values()) e.remove(); pontos.clear(); pLugar.textContent = ''; };
   const mandar = p => eu.correr({ ...p }), ativos = () => prova.q.filter(id => id === eu.id || !prova.fora.has(id));
 
   // ---------- os carros dos outros ----------
-  function carroDe(id) {
-    let c = carros.get(id); if (c) return c; if (carros.size >= VAGAS) return null;
-    const usadas = [...carros.values()].map(q => q.m.cor), cor = CORES.find(q => !usadas.includes(q)); let m = livres.find(q => q.cor === cor); if (m) livres.splice(livres.indexOf(m), 1); else { m = voo.fantasma(cor); m.cor = cor; cena.add(m.g); }
+  function carroDe(id, qual = '') {
+    let c = carros.get(id); if (c && qual && qual !== c.m.qual) { tirar(id); c = null; } if (c) return c; qual ||= 'carro'; if (carros.size >= VAGAS) return null;
+    const usadas = [...carros.values()].map(q => q.m.cor), cor = CORES.find(q => !usadas.includes(q)); let m = livres.find(q => q.cor === cor && q.qual === qual); if (m) livres.splice(livres.indexOf(m), 1); else { m = voo.fantasma(cor, qual); m.cor = cor; m.qual = qual; cena.add(m.g); }
     m.g.visible = true; c = { m, id, x: 0, z: 0, r: 0, v: 0, h: 0, novo: true, visto: agora(), quando: agora(), marco: 0, d: 0, lado: 0 }; carros.set(id, c); return c;
   }
   function tirar(id) { const c = carros.get(id); if (!c) return; c.m.g.visible = false; livres.push(c.m); carros.delete(id); const b = eu.boneco(id); if (b) { b.guiando = false; voo.crescer(b.grupo); } }
@@ -74,18 +87,18 @@ export function corridaDeRua(cena, casca, { voo, eu, altura, ruas, chegarPerto }
   const desligarCanal = () => { if (canal) banco.removeChannel(canal); canal = null; };
   function aoAndar(c, p) { // vem de fora: confere tudo antes de usar
     if (prova?.c !== c || !p || p.i === eu.id || !prova.q.includes(p.i) || !Array.isArray(p.p) || !num(p.p[0], 500) || !num(p.p[1], 500) || !num(p.r, 1e4) || !num(p.v, 25) || !num(p.h, 12) || !Number.isInteger(p.m) || p.m < 0 || p.m > PONTOS.length) return;
-    const q = carroDe(p.i); if (!q) return; prova.fora.delete(p.i); [q.px, q.pz] = p.p; q.pr = p.r; q.v = p.v; q.h = p.h; q.marco = p.m; q.quando = q.visto = agora(); if (num(p.f, 900) && p.f > 15 && p.m === PONTOS.length && !prova.tempos.has(p.i)) { prova.tempos.set(p.i, p.f); prova.primeiro ??= agora(); if (prova.fase === 'corre' && !prova.tempos.has(eu.id)) dizer(`${nome(p.i)} chegou em ${tempo(p.f)}!`, 4); }
+    const q = carroDe(p.i, ['carro', 'jipe', 'fusca'].includes(p.k) ? p.k : ''); if (!q) return; prova.fora.delete(p.i); [q.px, q.pz] = p.p; q.pr = p.r; q.v = p.v; q.h = p.h; q.marco = p.m; q.quando = q.visto = agora(); if (num(p.f, 900) && p.f > 15 && p.m === PONTOS.length && !prova.tempos.has(p.i)) { prova.tempos.set(p.i, p.f); prova.primeiro ??= agora(); if (prova.fase === 'corre' && !prova.tempos.has(eu.id)) dizer(`${nome(p.i)} chegou em ${tempo(p.f)}!`, 4); }
   }
   function avisarPosicao() {
     const quantos = ativos().length, acabou = prova.tempos.has(eu.id); if (!canal || quantos < 2 || agora() - prova.mandou < 1000 / (acabou ? 1 : RITMO[quantos])) return; prova.mandou = agora();
-    const { pos, vai, rumo } = voo.em, chao = altura(pos.x, pos.z), r = q => Math.round(q * 100) / 100; canal.send({ type: 'broadcast', event: 'p', payload: { i: eu.id, p: [r(pos.x), r(pos.z)], r: r(giro(Math.abs(voo.vel) > 1 ? vai ?? rumo : rumo)), v: r(lim(voo.vel, -25, 25)), h: Number.isFinite(chao) ? r(lim(pos.y - chao, 0, 10)) : 0, m: prova.marco, ...(acabou && { f: prova.tempos.get(eu.id) }) } });
+    const { pos, vai, rumo } = voo.em, chao = altura(pos.x, pos.z), r = q => Math.round(q * 100) / 100; canal.send({ type: 'broadcast', event: 'p', payload: { i: eu.id, p: [r(pos.x), r(pos.z)], r: r(giro(Math.abs(voo.vel) > 1 ? vai ?? rumo : rumo)), v: r(lim(voo.vel, -25, 25)), h: Number.isFinite(chao) ? r(lim(pos.y - chao, 0, 10)) : 0, m: prova.marco, k: voo.em.qual, ...(acabou && { f: prova.tempos.get(eu.id) }) } });
   }
 
   // ---------- chamar, entrar, largar ----------
-  const alinhar = () => { const i = prova.q.indexOf(eu.id), [x, z] = vaga(Math.max(0, i)); voo.por(x, z, RUMO); prova.posto = i; voo.prova = 'parado'; };
+  const alinhar = () => { const i = prova.q.indexOf(eu.id), so = soVale(), [x, z] = vaga(so ? VAGAS - 1 : Math.max(0, i)); /* contra os pilotos do jogo, larga atrás */ voo.por(x, z, RUMO); if (so) pilotos.alinhar(); else pilotos.guardar(); prova.posto = i; voo.prova = 'parado'; };
   function abrirProva(c, q, dono) { chamado = outra = null; limparCarros(); prova = { c, q, dono, fase: 'espera', desde: agora(), avisou: 0, mandou: 0, marco: 0, posto: -1, fora: new Set(), tempos: new Map(), primeiro: undefined }; if (!malhas) montar(); malhas.linha.visible = true; mostrarFila(); ligarCanal(c); }
-  function mostrarFila() { const outros = prova.q.filter(id => id !== eu.id); dizer(prova.dono === eu.id ? (outros.length ? `${outros.map(nome).join(', ')} ${outros.length > 1 ? 'vão' : 'vai'} correr. Toque em Largar!` : 'Chamei quem está na praça. Espere alguém entrar, ou largue sozinho.') : `Esperando ${quem(prova.dono)} dar a largada. ${prova.q.length} na linha.`, 1e6); }
-  function sairDaProva(aviso, s) { if (!prova) return; const p = prova; prova = null; voo.prova = null; desligarCanal(); limparCarros(); malhas.linha.visible = malhas.seta.visible = false; for (const a of malhas.arcos) a.visible = false; placar.hidden = conta.hidden = recado.hidden = true; if (aviso) dizer(aviso, s); if (p.fase !== 'fim') mandar({ t: p.dono === eu.id && p.fase === 'espera' ? 'cancela' : 'sai', c: p.c }); }
+  function mostrarFila() { const outros = prova.q.filter(id => id !== eu.id); dizer(prova.dono === eu.id ? (outros.length ? `${outros.map(nome).join(', ')} ${outros.length > 1 ? 'vão' : 'vai'} correr. Toque em Largar!` : 'Chamei quem está na praça. Espere alguém entrar, ou largue já contra três pilotos do jogo.') : `Esperando ${quem(prova.dono)} dar a largada. ${prova.q.length} na linha.`, 1e6); }
+  function sairDaProva(aviso, s) { if (!prova) return; const p = prova; prova = null; voo.prova = null; desligarCanal(); limparCarros(); pilotos.guardar(); limparPainel(); malhas.linha.visible = malhas.seta.visible = false; for (const a of malhas.arcos) a.visible = false; placar.hidden = conta.hidden = recado.hidden = true; if (aviso) dizer(aviso, s); if (p.fase !== 'fim') mandar({ t: p.dono === eu.id && p.fase === 'espera' ? 'cancela' : 'sai', c: p.c }); }
   async function irParaOCarro() {
     if (noCarro()) return true; if (eu.gigante) { dizer('Saia do bonecão para poder correr.'); return false; }
     if (voo.dentro) voo.descer(); await chegarPerto(); if (!voo.subir('carro')) return false;
@@ -103,10 +116,10 @@ export function corridaDeRua(cena, casca, { voo, eu, altura, ruas, chegarPerto }
     try { if (!await preparar()) return; if (!chamado || chamado.c !== q.c) { dizer('Essa corrida já largou ou foi cancelada.'); return; } q.pediu = agora(); mandar({ t: 'quero', c: q.c, para: q.dono }); dizer('Entrando na corrida…', 6); } finally { ocupado = false; }
   }
   function largar() { if (prova?.dono !== eu.id || prova.fase !== 'espera') return; mandar({ t: 'larga', c: prova.c, q: prova.q }); contar(); }
-  function contar() { prova.fase = 'larga'; prova.parte = agora() + CONTA * 1000; recado.hidden = true; prova.marco = 0; for (const id of prova.q) if (id !== eu.id) prova.fora.delete(id); }
+  function contar() { prova.fase = 'larga'; prova.parte = agora() + CONTA * 1000; dizer('Toque no Turbo quando aparecer o 1: largada perfeita!', CONTA); prova.marco = prova.longe = prova.semAvancar = 0; prova.lado = 0; for (const id of prova.q) if (id !== eu.id) prova.fora.delete(id); }
   aceitar.addEventListener('click', () => { aceitar.blur(); entrar(); }); recusar.addEventListener('click', () => { recusar.blur(); if (chamado) mudos.add(chamado.c); chamado = null; });
   botao.addEventListener('click', () => { botao.blur(); if (!prova || prova.fase === 'fim') { if (prova) sairDaProva(); chamar(); } else if (prova.fase === 'espera') largar(); else if (prova.fase === 'corre') voltarAPista(); });
-  function voltarAPista() { const i = prova.marco, [x, z] = VOLTA[i], [a, b] = PONTOS[Math.min(i, PONTOS.length - 1)]; voo.por(x, z, Math.atan2(a - x, b - z)); }
+  function voltarAPista() { const q = trilho.em(lim(prova.longe || 0, 0, Math.max(0, MARCAS[Math.min(prova.marco + 1, MARCAS.length - 1)] - 3))); voo.por(q.x, q.z, q.r); prova.semAvancar = 0; } // no ponto mais adiantado a que já chegou
 
   // o que chega pela sala. id: de quem (sala.js já conferiu que está na praça e não está bloqueado)
   function receber(id, p) {
@@ -118,7 +131,7 @@ export function corridaDeRua(cena, casca, { voo, eu, altura, ruas, chegarPerto }
       if (prova?.fase === 'espera' && prova.dono === eu.id && prova.q.length === 1 && id < eu.id) { sairDaProva(); chamado = { c: p.c, dono: id, q: lista, quando: agora() }; entrar(); return; } // os dois chamaram ao mesmo tempo: fica a corrida de um só
       if (prova && prova.fase !== 'fim' || mudos.has(p.c)) return; if (lista.length >= VAGAS && !lista.includes(eu.id)) { if (chamado?.c === p.c) chamado = null; return; }
       chamado = { ...(chamado?.c === p.c ? chamado : {}), c: p.c, dono: id, q: lista, quando: agora() };
-    } else if (p.t === 'quero' && minha && prova.dono === eu.id && prova.fase === 'espera') { if (!prova.q.includes(id) && prova.q.length < VAGAS) prova.q = [...prova.q, id]; prova.avisou = 0; mostrarFila(); }
+    } else if (p.t === 'quero' && minha && prova.dono === eu.id && prova.fase === 'espera') { if (!prova.q.includes(id) && prova.q.length < VAGAS) { prova.q = [...prova.q, id]; alinhar(); } prova.avisou = 0; mostrarFila(); }
     else if (p.t === 'larga') { if (minha && prova.dono === id && prova.fase === 'espera' && lista?.includes(eu.id)) { prova.q = lista; alinhar(); contar(); } else if (chamado?.c === p.c) { if (chamado.pediu) dizer('Essa corrida já largou. Chame a próxima!'); chamado = null; } }
     else if (p.t === 'cancela') { if (minha && prova.dono === id) { prova.fase = 'fim'; sairDaProva(`${nome(id)} cancelou a corrida.`); } else if (chamado?.c === p.c && chamado.dono === id) chamado = null; }
     else if (p.t === 'sai' && minha) saiu(id);
@@ -129,15 +142,16 @@ export function corridaDeRua(cena, casca, { voo, eu, altura, ruas, chegarPerto }
   }
   function saiu(id) {
     if (!prova || !prova.q.includes(id) || id === eu.id) return; tirar(id); const n = nome(id);
-    if (prova.fase === 'espera') { if (id === prova.dono) { prova.fase = 'fim'; sairDaProva('Quem chamou a corrida saiu.'); return; } if (prova.dono === eu.id) { prova.q = prova.q.filter(q => q !== id); prova.avisou = 0; mostrarFila(); } return; }
+    if (prova.fase === 'espera') { if (id === prova.dono) { prova.fase = 'fim'; sairDaProva('Quem chamou a corrida saiu.'); return; } if (prova.dono === eu.id) { prova.q = prova.q.filter(q => q !== id); alinhar(); prova.avisou = 0; mostrarFila(); } return; }
     if (!prova.fora.has(id) && !prova.tempos.has(id)) { prova.fora.add(id); if (prova.fase !== 'fim') dizer(`${n} saiu da corrida.`, 3); }
   }
   // a chegada: cada um com o seu tempo; quem não chegou fica por último
-  const ordem = () => [...prova.q].map((id, i) => ({ id, i, f: prova.tempos.get(id) ?? Infinity, d: id === eu.id ? quanto(prova.marco, voo.em.pos.x, voo.em.pos.z) : carros.has(id) ? quanto(carros.get(id).marco, carros.get(id).x, carros.get(id).z) : 0 })).sort((a, b) => a.f - b.f || b.d - a.d || a.i - b.i);
+  const meuMetro = () => { const { x, z } = voo.em.pos, m = prova.marco; if (m >= PONTOS.length) return trilho.metros; if (!m && (x - VOLTA[0][0]) * Math.sin(RUMO) + (z - VOLTA[0][1]) * Math.cos(RUMO) < 0) return -3.3; const d = trilho.onde(x, z, Math.max(0, MARCAS[m] - 12), Math.min(trilho.metros - 1, MARCAS[m + 1] + 6)), q = trilho.em(d); prova.lado = (x - q.x) * Math.cos(q.r) - (z - q.z) * Math.sin(q.r); return d; };
+  const ordem = () => soVale() && pilotos.ativos ? [{ id: eu.id, f: prova.tempos.get(eu.id) ?? Infinity, d: prova.metro ?? 0 }, ...pilotos.lista.map(c => ({ id: c.id, nome: c.nome, cor: c.cor, f: c.tempo ?? Infinity, d: c.d }))].sort((a, b) => a.f - b.f || b.d - a.d) : [...prova.q].map((id, i) => ({ id, i, f: prova.tempos.get(id) ?? Infinity, d: id === eu.id ? quanto(prova.marco, voo.em.pos.x, voo.em.pos.z) : carros.has(id) ? quanto(carros.get(id).marco, carros.get(id).x, carros.get(id).z) : 0 })).sort((a, b) => a.f - b.f || b.d - a.d || a.i - b.i);
   function encerrar() {
-    const o = ordem(), chegaram = o.filter(q => q.f < Infinity), meu = prova.tempos.get(eu.id); prova.fase = 'fim'; prova.acabou = agora(); voo.prova = null; placar.hidden = true; malhas.seta.visible = false; for (const a of malhas.arcos) a.visible = false;
-    if (ativos()[0] === eu.id && prova.q.length > 1 && chegaram.length) mandar({ t: 'fim', c: prova.c, r: chegaram.map(q => [q.id, q.f]) }); if (prova.q.length === 1) { mandar({ t: 'fim', c: prova.c, r: [[eu.id, meu || TUDO]] }); if (meu) dizer(`Volta completa em ${tempo(meu)}! ${prova.melhor ? 'É o seu recorde.' : `Seu recorde é ${tempo(ler())}.`}`, 12); return; }
-    dizer(`${chegaram[0]?.id === eu.id ? 'Você ganhou! ' : ''}${o.map((q, i) => (q.f < Infinity ? `${i + 1}º ${nome(q.id)} ${tempo(q.f)}` : `${nome(q.id)} não chegou`)).join(' · ')}`, 14);
+    const o = ordem(), chegaram = o.filter(q => q.f < Infinity), meu = prova.tempos.get(eu.id); prova.fase = 'fim'; prova.acabou = agora(); voo.prova = null; placar.hidden = true; malhas.seta.visible = false; for (const a of malhas.arcos) a.visible = false; painel.hidden = true;
+    if (ativos()[0] === eu.id && prova.q.length > 1 && chegaram.length) mandar({ t: 'fim', c: prova.c, r: chegaram.map(q => [q.id, q.f]) }); if (prova.q.length === 1) { mandar({ t: 'fim', c: prova.c, r: [[eu.id, meu || TUDO]] }); const s = (agora() - prova.parte) / 1000; mostrarFinal([{ id: eu.id, f: meu ?? Infinity }, ...pilotos.lista.map(c => ({ id: c.id, nome: c.nome, f: pilotos.chegada(c, s) }))].sort((a, b) => a.f - b.f), meu ? (prova.melhor ? 'Seu novo recorde!' : `Seu recorde: ${tempo(ler())}`) : ''); return; }
+    mostrarFinal(o, prova.melhor ? 'Seu novo recorde!' : '');
   }
 
   return {
@@ -154,24 +168,29 @@ export function corridaDeRua(cena, casca, { voo, eu, altura, ruas, chegarPerto }
           prova.q.forEach((id, i) => { if (id === eu.id) return; const c = carroDe(id), [x, z] = vaga(i); if (c) { c.px = x; c.pz = z; c.pr = RUMO; c.v = c.h = 0; c.quando = c.visto = g; } });
           if (prova.dono === eu.id) { if (g - prova.avisou > 4000) { prova.avisou = g; mandar({ t: 'chama', c: prova.c, q: prova.q }); } if (g - prova.desde > ESPERA * 1000) { sairDaProva('Ninguém largou, e a corrida foi cancelada.', 6); return; } } else if (g - prova.visto > 14000) { prova.fase = 'fim'; sairDaProva('Quem chamou a corrida perdeu a conexão.'); return; }
         } else if (prova.fase === 'larga') {
-          const falta = Math.ceil((prova.parte - g) / 1000), s = falta > 3 ? 'Preparar…' : `${Math.max(1, falta)}`; if (g >= prova.parte) { prova.fase = 'corre'; voo.prova = 'corre'; conta.textContent = 'Já!'; conta.hidden = false; voo.ronco.tocar('largou'); arrumar(); } else if (conta.hidden || conta.textContent !== s) { conta.textContent = s; conta.hidden = false; if (falta <= 3) voo.ronco.tocar('bipe'); }
+          const falta = Math.ceil((prova.parte - g) / 1000), s = falta > 3 ? 'Preparar…' : `${Math.max(1, falta)}`; if (g >= prova.parte) { prova.fase = 'corre'; voo.prova = 'corre'; { const l = voo.largou(); if (l === 'perfeita') dizer('Largada perfeita!', 2); else if (l) dizer('Turbo cedo demais!', 2); else recado.hidden = true; } conta.textContent = 'Já!'; conta.hidden = false; voo.ronco.tocar('largou'); arrumar(); } else if (conta.hidden || conta.textContent !== s) { conta.textContent = s; conta.hidden = false; if (falta <= 3) voo.ronco.tocar('bipe'); }
         } else if (prova.fase === 'corre') {
           const s = (g - prova.parte) / 1000, meu = prova.tempos.get(eu.id); if (s > 1 && !conta.hidden) conta.hidden = true;
+          prova.metro = meuMetro(); if (meu === undefined) { // perdido, entalado ou na contramão: avisa e, sem avançar por uns segundos, volta à pista sozinho
+            if (prova.metro > (prova.longe || 0) + 1.5) { prova.longe = prova.metro; prova.semAvancar = 0; } else if (Math.abs(voo.vel) > .3) { const era = prova.semAvancar; prova.semAvancar += dt; if (era < 2.2 && prova.semAvancar >= 2.2) dizer(Math.cos(trilho.em(prova.metro).r - voo.em.rumo) < 0 ? 'Contramão! Dê meia-volta.' : 'Siga a seta amarela.', 2.3); if (prova.semAvancar > 5) { voltarAPista(); dizer('De volta à pista!', 1.8); } }
+          }
+          if (soVale()) { pilotos.quadro(dt, s, { d: prova.metro, lado: prova.lado || 0, x: p.x, y: p.y, z: p.z, v: Math.abs(voo.vel) }); }
+          if (voo.vel > 4.5 && meu === undefined) { const sn = Math.sin(voo.em.rumo), cs = Math.cos(voo.em.rumo); let atras = false; for (const c of soVale() ? pilotos.lista : carros.values()) { const dx = c.x - p.x, dz = c.z - p.z, f = dx * sn + dz * cs; if (f > .6 && f < 5.5 && Math.abs(dx * cs - dz * sn) < .6 && c.v > 4) { atras = true; break; } } prova.cola = atras ? (prova.cola || 0) + dt : 0; if (prova.cola > .45 && voo.vacuo() && !(g - (prova.soprou || 0) < 6000)) { prova.soprou = g; dizer('Vácuo! Saia de trás e ultrapasse.', 1.8); } }
           if (meu === undefined) {
-            const [x, z] = PONTOS[prova.marco]; let passou = Math.hypot(p.x - x, p.z - z) < PASSOU; if (prova.marco === PONTOS.length - 1) passou = Math.hypot(p.x - x, p.z - z) < 7 && (p.x - x) * Math.sin(RUMO) + (p.z - z) * Math.cos(RUMO) >= 0; // a chegada é na linha
+            const [x, z] = PONTOS[prova.marco]; const perto = Math.hypot(p.x - x, p.z - z), r = trilho.em(MARCAS[prova.marco + 1]).r; let passou = perto < PASSOU || perto < 9 && (p.x - x) * Math.sin(r) + (p.z - z) * Math.cos(r) > 0; /* ao lado do arco, na mesma rua, também vale */ if (prova.marco === PONTOS.length - 1) passou = Math.hypot(p.x - x, p.z - z) < 7 && (p.x - x) * Math.sin(RUMO) + (p.z - z) * Math.cos(RUMO) >= 0; // a chegada é na linha
             if (passou) { prova.marco++; if (prova.marco === PONTOS.length) { prova.tempos.set(eu.id, Math.round(s * 100) / 100); prova.primeiro ??= g; prova.mandou = 0; const velho = ler(); prova.melhor = !velho || s < velho; if (prova.melhor) gravar(Math.round(s * 100) / 100); voo.ronco.tocar('largou'); if (ativos().some(id => !prova.tempos.has(id))) dizer(`Você chegou em ${tempo(s)}! Esperando os outros…`, 1e6); } else voo.ronco.tocar('bipe'); arrumar(); }
           }
-          const o = ordem(), lugar = o.findIndex(q => q.id === eu.id) + 1, fim = prova.tempos.has(eu.id), txt = `${prova.q.length > 1 ? `${lugar}º de ${prova.q.length} · ` : ''}${tempo(fim ? prova.tempos.get(eu.id) : s)}${fim ? '' : ` · faltam ${Math.max(0, Math.round((INTEIRA - quanto(prova.marco, p.x, p.z)) / 10) * 10)} m`}`; if (placar.textContent !== txt) placar.textContent = txt; placar.hidden = false;
+          const o = ordem(), lugar = o.findIndex(q => q.id === eu.id) + 1, fim = prova.tempos.has(eu.id); pintar(o, s, fim); const txt = `${prova.q.length > 1 ? `${lugar}º de ${prova.q.length} · ` : ''}${tempo(fim ? prova.tempos.get(eu.id) : s)}${fim ? '' : ` · faltam ${Math.max(0, Math.round((INTEIRA - quanto(prova.marco, p.x, p.z)) / 10) * 10)} m`}`; if (placar.textContent !== txt) placar.textContent = txt;
           if (ativos().every(id => prova.tempos.has(id)) || s > TUDO || (prova.primeiro && g - prova.primeiro > SOBRA * 1000)) encerrar();
-          else if (ativos()[0] === eu.id && g - (prova.resumiu || 0) > RESUMO && eu.pessoas().some(q => !prova.q.includes(q.id))) { prova.resumiu = g; mandar({ t: 'onde', c: prova.c, q: ordem().filter(q => !prova.fora.has(q.id)).map(q => { const c = q.id === eu.id ? { x: p.x, z: p.z, v: voo.vel } : carros.get(q.id) || { x: 0, z: 0, v: 0 }, [a, b, r] = naVolta(q.d); return [q.id, Math.round(q.d * 10) / 10, q.f < Infinity ? 0 : Math.round(lim(c.v, 0, 25) * 10) / 10, Math.round(lim((c.x - a) * Math.cos(r) - (c.z - b) * Math.sin(r), -3, 3) * 10) / 10]; }) }); }
+          else if (ativos()[0] === eu.id && g - (prova.resumiu || 0) > RESUMO && eu.pessoas().some(q => !prova.q.includes(q.id))) { prova.resumiu = g; mandar({ t: 'onde', c: prova.c, q: (soVale() ? [{ id: eu.id, f: Infinity, d: quanto(prova.marco, p.x, p.z) }] : ordem()).filter(q => !prova.fora.has(q.id)).map(q => { const c = q.id === eu.id ? { x: p.x, z: p.z, v: voo.vel } : carros.get(q.id) || { x: 0, z: 0, v: 0 }, [a, b, r] = naVolta(q.d); return [q.id, Math.round(q.d * 10) / 10, q.f < Infinity ? 0 : Math.round(lim(c.v, 0, 25) * 10) / 10, Math.round(lim((c.x - a) * Math.cos(r) - (c.z - b) * Math.sin(r), -3, 3) * 10) / 10]; }) }); }
         }
         if (prova.fase !== 'espera' && voo.em) avisarPosicao();
-        malhas.seta.visible = prova.fase === 'corre' && prova.marco < PONTOS.length; if (malhas.seta.visible) { const [x, z] = PONTOS[prova.marco]; malhas.seta.position.copy(p); malhas.seta.position.y += .72; malhas.seta.lookAt(x, malhas.seta.position.y, z); malhas.arcos[0].scale.setScalar(1 + Math.sin(t * 5) * .02); }
+        malhas.seta.visible = prova.fase === 'corre' && prova.marco < PONTOS.length; if (malhas.seta.visible) { const [x, z] = PONTOS[prova.marco]; malhas.seta.position.copy(p); malhas.seta.position.y += voo.em.qual === 'jipe' ? 1.05 : .8; malhas.seta.lookAt(x, malhas.seta.position.y, z); malhas.arcos[0].scale.setScalar(1 + Math.sin(t * 5) * .02); }
         if (prova.fase === 'fim' && g - prova.acabou > 15000) sairDaProva();
       }
       for (const c of [...carros.values()]) if (c.px !== undefined || c.assiste) desenhar(c, dt);
       const q = chamado && !prova && !ocupado && !chamado.pediu; convite.hidden = !q || voo.dentro; if (q) { const s = `Correr com ${quem(chamado.dono)}`; if (aceitar.dataset.s !== s) { aceitar.dataset.s = s; rotular(aceitar, 'tempo', s); } }
-      botao.hidden = !dirige || ocupado || (prova && (prova.fase === 'larga' || (prova.fase === 'espera' && prova.dono !== eu.id) || prova.tempos.has(eu.id) && prova.fase !== 'fim')); const rot = !prova ? (q ? 'Entrar na corrida' : 'Corrida') : prova.fase === 'fim' ? 'Correr de novo' : prova.fase === 'espera' ? (prova.q.length > 1 ? 'Largar!' : 'Largar sozinho') : 'Voltar à pista'; if (!botao.hidden && botao.dataset.s !== rot) { botao.dataset.s = rot; botao.classList.toggle('largar', prova?.fase === 'espera'); rotular(botao, prova?.fase === 'corre' ? 'desfazer' : 'tempo', rot); }
+      botao.hidden = !dirige || ocupado || (prova && (prova.fase === 'larga' || (prova.fase === 'espera' && prova.dono !== eu.id) || prova.tempos.has(eu.id) && prova.fase !== 'fim')); const rot = !prova ? (q ? 'Entrar na corrida' : 'Corrida') : prova.fase === 'fim' ? 'Correr de novo' : prova.fase === 'espera' ? (prova.q.length > 1 ? 'Largar!' : 'Largar contra 3') : 'Voltar à pista'; if (!botao.hidden && botao.dataset.s !== rot) { botao.dataset.s = rot; botao.classList.toggle('largar', prova?.fase === 'espera'); rotular(botao, prova?.fase === 'corre' ? 'desfazer' : 'tempo', rot); }
     },
   };
 }

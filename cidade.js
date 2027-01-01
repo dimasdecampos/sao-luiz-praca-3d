@@ -39,6 +39,7 @@ import { pipoca } from './pipoca.js';
 import { brinquedos, dentro as noContorno } from './brinquedos.js';
 import { argolas } from './argolas.js';
 import { corridaDeRua } from './corrida.js';
+import { veloz } from './veloz.js';
 import { caca } from './saci.js';
 import { morroDoRosario, doLargo, noLargo, em, cobre, daLadeira, noCarvalho } from './ladeira-relevo.js';
 import { guias } from './guias.js';
@@ -561,6 +562,7 @@ export async function criarCidade(area, avancar = async () => {}) {
   const eu = passeio(cena, { chao: piso, obstaculos: largo.obstaculos, bloqueio: largo.barra }, guardado() || sortear(), () => { ui.listar(); papo.listar(); },
     (id, n, texto, privado) => { if (n === GESTO + GIRO) { const g = gigantes?.dentro && ['joao', 'maria'].find(q => eu.donoDe(q) === id); if (g) gigantes.girar(g, true); return; } if (n >= GESTO) { if (!ui.mudo(id)) eu.gesto(id, n - GESTO); return; } if (!ui.mudo(id) && (texto || FRASES[n])) papo.falou(id, n, texto, privado); }, cine);
   const papo = conversa(area, nomes, { topo: eu.topo, dizer: eu.dizer, falando: eu.falando, nome: id => (id === null ? eu.perfil.nome : eu.pessoas().find(p => p.id === id)?.nome), doca: casca, sozinho: () => ui.chamar(), pessoas: eu.pessoas, segredo: eu.segredo, denunciar: eu.denunciar });
+  const vento = veloz(cena, camera);
   const naRua = corridaDeRua(cena, casca, { voo, eu, altura: (x, z) => piso(x, z), ruas: () => (BARAO.foi ? Promise.resolve() : melhoria.centro.value ? baraoPronta : null), chegarPerto: () => { livreCam.soltar(false); cine.sair(); return paradas.find(q => q.foto === 'carro').por(); } }); eu.aoCorrer = naRua.receber;
   let editando = false;
   const ui = painel(area, nomes, eu, { editando: sim => editar(sim), entrou: () => eu.entrar(), doca: casca, privado: id => papo.com(id), denunciar: id => papo.denunciar(id) }); opcaoXerife(casca, () => eu.xerife()); casca.opcao('info', 'Dados do mapa', 'De onde vieram as ruas e as casas', mostrarCreditos); if (GRAVAR) painelDeMelhorias(casca);
@@ -924,7 +926,7 @@ export async function criarCidade(area, avancar = async () => {}) {
   const emVolta = new THREE.Spherical(), daMira = new THREE.Vector3();
   function atrasDoBrinquedo(dt) {
     emVolta.setFromVector3(daMira.subVectors(camera.position, controles.target)); const falta = voo.em.rumo + Math.PI - emVolta.theta, f = Math.atan2(Math.sin(falta), Math.cos(falta)), paira = voo.em.tipo === 'heli' && voo.pilota;
-    emVolta.theta += paira ? (voo.heli.estado.manda && !voo.heli.estado.re ? THREE.MathUtils.clamp(f * .8, -.6, .6) * dt : 0) /* devagar, e só enquanto se manda ele andar: a alavanca vale pelo que se vê */ : f * (1 - Math.exp(-dt * 3.6)); emVolta.phi += ((voo.noPalco ? 1.32 : voo.noChao ? .95 : voo.noCoreto ? 1.51 : voo.voa ? 1.3 : 1.2) - emVolta.phi) * (1 - Math.exp(-dt * (voo.noCoreto ? 7 : 3))); // atravessando o coreto, a câmera se abaixa e passa pelo mesmo vão
+    emVolta.theta += paira ? (voo.heli.estado.manda && !voo.heli.estado.re ? THREE.MathUtils.clamp(f * .8, -.6, .6) * dt : 0) /* devagar, e só enquanto se manda ele andar: a alavanca vale pelo que se vê */ : f * (1 - Math.exp(-dt * 3.6)); emVolta.phi += ((voo.noPalco ? 1.32 : voo.noChao ? .95 : voo.noCoreto ? 1.51 : voo.voa ? 1.3 : 1.2 + .08 * vento.forca) - emVolta.phi) * (1 - Math.exp(-dt * (voo.noCoreto ? 7 : 3))); // atravessando o coreto, a câmera se abaixa e passa pelo mesmo vão
     camera.position.copy(controles.target).add(daMira.setFromSpherical(emVolta));
   }
 
@@ -1041,6 +1043,7 @@ export async function criarCidade(area, avancar = async () => {}) {
     if (camera.position.y < chao) camera.position.y = chao;
     eu.grupo.visible = livreCam.solta || camera.position.distanceTo(de) > (eu.grupo.visible ? .9 : 1.2); // com folga, para não piscar no limite; muito perto, o boneco some para não tapar a vista
     if (!gravando) { for (const q of pontos) q.quadro(dt, eu.posicao, livreCam.solta || editando); roda.quadro(camera, dt); }
+    { const c = livreCam.solta ? null : voo.correndo; if (c && vento.forca > .01) { camera.position.addScaledVector(v.subVectors(controles.target, camera.position), (camera.aspect < 1 ? .04 : .13) * vento.forca); } vento.quadro(dt, !!c, c ? { ...c, pancada: voo.pancada } : undefined); } // a sensação de velocidade (veloz.js)
     antesDaLente(); copas(); morros.quadro(camera, voo.dentro || livreCam.solta); renderer.render(cena, camera); especiais.quadro(camera); if (!gravando) roda.desenhar(camera);
     if (gravando) { camera.position.copy(escolhida); return; }
     fotografou(); papo.quadro(camera, eu.perto()); ui.quadro(camera);

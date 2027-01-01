@@ -6,13 +6,13 @@ import { CORES, esmalte, tintas, pintura, deLado, chave as fazChave, peca } from
 
 const R = .235, LARGA = .17, RODAS = [1, -1].flatMap(z => [-1, 1].map(l => ({ x: l * .35, z: z * .42, raio: R, larga: LARGA, frente: z > 0, l, topo: .56 })));
 // o que muda na hora de dirigir: velocidade, turbo, o degrau que sobe (o carrinho sobe .24), o pulo e a suspensão
-const JEITO = { corre: 6.9, voa: 10.2, forca: 6.3, degrau: .42, pulo: 3.6, mola: 190, freio: 7.2, curso: .2, tomba: .3, agarra: 1, sobeGuia: true }; // o único que sobe a guia: é 4x4
+const JEITO = { corre: 7.4, voa: 10.6, forca: 7.8, degrau: .42, pulo: 3.6, mola: 190, freio: 7.2, curso: .2, tomba: .3, agarra: 1, sobeGuia: true }; // o único que sobe a guia: é 4x4
 // um perfil visto de lado, [z, y], com a largura dada e as quinas arredondadas
 const bloco = (pts, larg, q = .02) => { const s = new THREE.Shape(pts.map(p => new THREE.Vector2(...p))); return new THREE.ExtrudeGeometry(s, { depth: larg - q * 2, bevelSize: q, bevelThickness: q, bevelSegments: 2, curveSegments: 6 }).translate(0, 0, q - larg / 2).rotateY(-Math.PI / 2); };
 
-export function jipe(mola) {
+export function jipe(mola, cor = CORES.jipe) {
   const g = new THREE.Group(), corpo = new THREE.Group(), fixo = new THREE.Group(), { CROMO, LATAO, IPE, CREME, AGUA, PRETO, PNEU, VIDRO } = tintas(), caixa = (a, b, c) => new THREE.BoxGeometry(a, b, c), tubo = (pts, r) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(...p)), false, 'catmullrom', .15), 22, r, 7), deitado = (r, c, n = 14) => new THREE.CylinderGeometry(r, r, c, n).rotateZ(Math.PI / 2), emPe = (r, c, n = 14) => new THREE.CylinderGeometry(r, r, c, n).rotateX(Math.PI / 2);
-  const flores = [[.36, .3, 26], [.45, .38, 34], [.54, .31, 24]]; flores.estica = .55; const LATA = esmalte('#ffffff', .09, { map: pintura(CORES.jipe, flores, .6) }), COR = esmalte(CORES.jipe, .09, { side: THREE.DoubleSide }), VERMELHO = new THREE.MeshPhongMaterial({ color: '#d3121c', emissive: '#4a0408', shininess: 90 }), FAROL = new THREE.MeshPhongMaterial({ color: '#fff6da', emissive: '#6b5a2a', shininess: 100 });
+  const flores = [[.36, .3, 26], [.45, .38, 34], [.54, .31, 24]]; flores.estica = .55; const LATA = esmalte('#ffffff', .09, { map: pintura(cor, flores, .6) }), COR = esmalte(cor, .09, { side: THREE.DoubleSide }), VERMELHO = new THREE.MeshPhongMaterial({ color: '#d3121c', emissive: '#4a0408', shininess: 90 }), FAROL = new THREE.MeshPhongMaterial({ color: '#fff6da', emissive: '#6b5a2a', shininess: 100 });
   const pinta = geo => deLado(geo, -.64, .64, .28, .62);
   peca(fixo, pinta(bloco([[-.6, .32], [.14, .32], [.14, .56], [.08, .57], [.02, .47], [-.16, .47], [-.22, .57], [-.6, .57]], .5)), LATA); // a caçamba, com a porta baixa
   peca(fixo, pinta(bloco([[.1, .32], [.6, .32], [.6, .535], [.1, .575]], .4)), LATA); // o capô
