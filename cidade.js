@@ -607,7 +607,7 @@ export async function criarCidade(area, avancar = async () => {}) {
     obra(grupos.centro).add(guias(2, PLANO), pisoDosRebaixos(2, ruaB.chao)); yield;
     const feita = yield* barao({ onde: obra(grupos.centro), rua: ruaB, aniso: renderer.capabilities.getMaxAnisotropy(), celular, sol, rumoSol });
     const outra = yield* domingues({ onde: obra(grupos.centro), rua: ruaB, aniso: renderer.capabilities.getMaxAnisotropy(), celular }), subida = yield* gioia({ onde: obra(grupos.centro), rua: ruaB, aniso: renderer.capabilities.getMaxAnisotropy(), celular }), passeio = yield* calcadao({ onde: obra(grupos.centro), rua: ruaB, aniso: renderer.capabilities.getMaxAnisotropy(), celular, sol, rumoSol }), daBaraoSo = feita.longe; // a R. Cel. Domingues de Castro, até os quatro cantos
-    for (const q of ['alvos', 'solidos', 'obstaculos', 'plantas']) feita[q].push(...outra[q], ...subida[q], ...passeio[q]); feita.longe = c => { daBaraoSo(c); outra.longe(c); subida.longe(c); passeio.longe(c); }; feita.outraMata = passeio.mata;
+    for (const q of ['alvos', 'solidos', 'obstaculos', 'plantas']) feita[q].push(...outra[q], ...subida[q], ...passeio[q]); feita.longe = c => { daBaraoSo(c); outra.longe(c); subida.longe(c); passeio.longe(c); }; feita.outraMata = passeio.mata; feita.bancos = passeio.bancos;
     clicaveis.push(...feita.alvos); solidos.push(...feita.solidos); largo.obstaculos.push(...feita.obstaculos); BARAO.obra = feita; for (const c of feita.plantas) montadas.push({ x: c.x, z: c.z, r: Math.hypot(c.L, c.D) / 2 });
   }
   const baraoPronta = new Promise(ok => { BARAO.pronta = () => { if (BARAO.foi || !BARAO.obra) return; BARAO.foi = true; for (const p of [...AREAS_DA_BARAO, ...AREAS_DA_DOMINGUES, ...AREAS_DA_GIOIA, ...AREAS_DO_CALCADAO]) ampliar(p); ok(); }; });
@@ -745,7 +745,7 @@ export async function criarCidade(area, avancar = async () => {}) {
     const livre = livreCam.solta, laDentro = dentro && (naIgreja(eu.posicao) || livre);
     const [toque] = mira.intersectObjects([...clicaveis, largo.chao, chaoCidade, ...(laDentro ? [dentro.grupo] : []), ...(livre ? [fachada] : [])], true);
     if (voo.dentro) return; // no aviãozinho não se anda
-    const banco = acharBanco(mira.ray, toque ? toque.distance + .5 : 300, laDentro ? [...largo.bancos, ...dentro.bancos] : largo.bancos);
+    const banco = acharBanco(mira.ray, toque ? toque.distance + .5 : 300, [...largo.bancos, ...(laDentro ? dentro.bancos : []), ...(BARAO.foi && melhoria.centro.value ? BARAO.obra.bancos : [])]);
     if (eu.gigante) { if (toque) eu.ir(toque.point.x, toque.point.z); } // bonecão não senta nem liga o telão
     else if (banco) eu.sentar(banco.b, banco.u);
     else if (toque && cine.eh(toque.object)) { if (cine.perto(eu.posicao) && !livre) cine.abrir(); else eu.ir(...cine.diante); }

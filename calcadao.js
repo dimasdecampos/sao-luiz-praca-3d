@@ -174,9 +174,14 @@ export function* calcadao({ onde, rua, aniso, celular, sol, rumoSol }) {
   // ---------- jerivás com os bancos em volta, árvores, bancos, mesas e guarda-sóis ----------
   const mata = bosque(onde, { sol, rumoSol }); ARVORES.forEach(([s, w, Rc, h, jeito], i) => { const [x, z] = no(s, w), { grossura } = mata.plantar({ x, y: chao(x, z), z, R: Rc, H: h, jeito, semente: 3100 + i * 23, chao }); obstaculos.push({ x, z, r: grossura + .3 }); const t = eixoM(s) + w; caixa(1.3, .06, 1.3, '#6a5a44', s, t); for (const [ds, dt, a, b] of [[-.68, 0, .1, 1.45], [.68, 0, .1, 1.45], [0, -.68, 1.45, .1], [0, .68, 1.45, .1]]) caixa(a, .1, b, '#c4bdae', s + ds, t + dt); }); yield;
   const palmas = JERIVAS.map(([s, H]) => { const [x, z] = no(s, 0); return { x, y: chao(x, z), z, H }; }); mata.pronto(); yield; jerivas(onde, palmas, mata.luz); yield;
+  // onde dá para sentar (passeio.js), como em praca.js; estes não têm encosto: a frente é para fora da palmeira ou para o coretinho
+  const bancos = [], senta = (s, t, fs, ft) => {
+    const [x, z] = emBarao(s, t), [qx, qz] = emBarao(s + fs, t + ft), frente = [qx - x, qz - z], giro_ = Math.atan2(...frente), eixo = [Math.cos(giro_), -Math.sin(giro_)], y = chao(x, z) + .46;
+    bancos.push({ c: [x, z], eixo, frente, y, meia: .85, uso: .55, assento(u) { const sx = x + eixo[0] * u, sz = z + eixo[1] * u, cx = sx + frente[0] * .95, cz = sz + frente[1] * .95; return { trilho: [[cx, cz], [sx, sz]], y, giro: giro_, chao: chao(cx, cz) }; } });
+  };
   const banco = (s, t, deitado, q = '#8f3b2c') => { const c = (l, h, d, m, ds, dt, y) => (deitado ? caixa(l, h, d, m, s + ds, t + dt, y) : caixa(d, h, l, m, s + dt, t + ds, y)); for (const d of [-.16, 0, .16]) c(1.7, .04, .12, q, 0, d, .42); for (const l of [-.7, .7]) c(.07, .42, .42, '#2c2c2e', l, 0, 0); };
-  for (const [s] of JERIVAS) { const t = eixoM(s); caixa(1, .12, 1, '#c4bdae', s, t); for (const l of [-1, 1]) { banco(s + l * .85, t, false); banco(s, t + l * .85, true); } barreira(s, t, 1.05); }
-  for (const [s, w] of [[27, 6.6], [37.6, 6.6], [23.4, 16.6], [41.4, 15.6]]) { banco(s, eixoM(s) + w, w < 8); barreira(s, eixoM(s) + w, .6); }
+  for (const [s] of JERIVAS) { const t = eixoM(s); caixa(1, .12, 1, '#c4bdae', s, t); for (const l of [-1, 1]) { banco(s + l * .85, t, false); senta(s + l * .85, t, l, 0); banco(s, t + l * .85, true); senta(s, t + l * .85, 0, l); } barreira(s, t, 1.05); }
+  for (const [s, w] of [[27, 6.6], [37.6, 6.6], [23.4, 16.6], [41.4, 15.6]]) { const t = eixoM(s) + w; banco(s, t, w < 8); senta(s, t, w < 8 ? 0 : Math.sign(CORETINHO.s - s), w < 8 ? Math.sign(CORETINHO.t - t) : 0); barreira(s, t, .6); }
   const mesa = (s, t, tampo, cadeira, sombra) => { caixa(.7, .05, .7, tampo, s, t, .7); caixa(.08, .7, .08, '#3a3634', s, t); for (const [ds, dt] of [[-.68, 0], [.68, 0]]) { caixa(.4, .05, .42, cadeira, s + ds, t + dt, .43); caixa(.05, .45, .42, cadeira, s + ds + Math.sign(ds) * .2, t + dt, .46); for (const l of [-.17, .17]) for (const k of [-.17, .17]) caixa(.04, .43, .04, cadeira, s + ds + l, t + dt + k); } if (sombra) { por(new THREE.CylinderGeometry(.025, .025, 2.3, 6), '#e6e4de', s, t, chao(...emBarao(s, t)) + 1.15); por(new THREE.ConeGeometry(1.25, .45, 8), sombra, s, t, chao(...emBarao(s, t)) + 2.35); } barreira(s, t, .75); };
   for (const s of [20.6, 24.2, 28.2, 31.6]) mesa(s, ladoA(s) + 1.25, '#f0c419', '#f0c419'); // as de plástico amarelo do Canto Bar
   for (const s of [81.4, 84.6, 88]) mesa(s, ladoB(s) - 1.35, '#a8683a', '#a8452f'); // as de madeira da Calçadaluzense
@@ -190,5 +195,5 @@ export function* calcadao({ onde, rua, aniso, celular, sol, rumoSol }) {
   const miudos = []; casas.relevos.children.forEach(o => o.traverse(x => { if (!x.isMesh) return; x.updateWorldMatrix(true, false); const b = x.boundingSphere || (x.geometry.computeBoundingSphere(), x.geometry.boundingSphere); miudos.push({ o: x, meio: b.center.clone().applyMatrix4(x.matrixWorld), ate: b.radius + (x.userData.afastar ? 45 : 130) }); }));
   for (const o of pinturas.children) miudos.push({ o, meio: o.position, ate: 60 });
   const longe = camera => { for (const m of miudos) { const perto = camera.position.distanceTo(m.meio) < m.ate; if (m.o.userData.afastar) m.o.userData.afastar(!perto); else m.o.visible = perto; } };
-  return { longe, alvos: [piso, soltas], solidos, obstaculos, plantas: casas.plantas, mata };
+  return { longe, alvos: [piso, soltas], solidos, obstaculos, plantas: casas.plantas, mata, bancos };
 }
