@@ -48,8 +48,9 @@ export function rampas({ limites, livre, altura, naPraca, coreto, evitar, ruas =
   return {
     get lista() { return lista; }, em,
     montar(c) { cena = c; },
-    // corrida: só as das ruas, que fazem parte da pista
-    mostrar(sim, corrida = false) { if (sim && !lista) { lista = [...escolher(), ...deRua]; for (const q of lista) if (!q.rua) q.g = desenhar(q); } ligadas = sim; soRuas = corrida; surge = sim && !corrida ? 0 : 1; if (lista) for (const q of lista) { const ve = sim && (q.rua ? pronta(q.dono) : !corrida); if (ve && !q.g) { q.y = altura(q.x, q.z); if (Number.isFinite(q.y)) q.g = desenhar(q); } if (q.g) { q.g.visible = ve; q.g.scale.y = 1; } } },
+    // corrida: só as das ruas, que fazem parte da pista, todas viradas para onde se corre. sentido(x, z): o rumo da prova ali, ou null fora do percurso
+    mostrar(sim, corrida = false, sentido = null) { for (const q of deRua) { q.giro0 ??= q.giro; const r = corrida && sentido ? sentido(q.x, q.z) : null, giro = r !== null && Math.cos(r - q.giro0) < 0 ? q.giro0 + Math.PI : q.giro0; if (giro !== q.giro) { q.giro = giro; q.s = Math.sin(giro); q.c = Math.cos(giro); if (q.g) { q.g.rotation.y = giro; q.g.rotation.x *= -1; } } }
+      if (sim && !lista) { lista = [...escolher(), ...deRua]; for (const q of lista) if (!q.rua) q.g = desenhar(q); } ligadas = sim; soRuas = corrida; surge = sim && !corrida ? 0 : 1; if (lista) for (const q of lista) { const ve = sim && (q.rua ? pronta(q.dono) : !corrida); if (ve && !q.g) { q.y = altura(q.x, q.z); if (Number.isFinite(q.y)) q.g = desenhar(q); } if (q.g) { q.g.visible = ve; q.g.scale.y = 1; } } },
     quadro(dt) { if (ligadas && surge < 1) { surge = Math.min(1, surge + dt * 2.5); for (const q of lista) q.g?.scale.set(1, Math.max(.02, surge), 1); } },
     altura(x, z) { const r = em(x, z); const h = altura(x, z); if (!r) return h; return r.q.coreto ? Math.max(Number.isFinite(h) ? h : -1e9, r.q.y + perfil(r.q, r.k)) : h + perfil(r.q, r.k); },
     // quanto se sobe por metro, indo para rumo

@@ -105,7 +105,7 @@ export function brinquedos(area, casca, { vagas, centro, limites, altura, livre,
     const q = em, g = eu().grupo, voador = q.tipo !== 'carro', ar = voador && (!q.solo || !desce()), c = Math.cos(q.rumo), s = Math.sin(q.rumo), fica = voador && !ar && { onde: q.onde, incl: q.incl, tombo: tomba, falta: FICA }, x = ar ? q.casa.x - Math.cos(q.giro) * 1.5 : q.pos.x + c * .7, z = ar ? q.casa.z + Math.sin(q.giro) * 1.5 : q.pos.z - s * .7;
     heli?.sair(); semTruque(q); q.vT = 0; q.emUso = false; modo = ''; em = entra = null; vel = subida = tomba = 0; q.s = q.ar = q.queda = null; q.solo = false; q.onde = ''; q.desce = 0; q.esterco = q.incl = q.turbo = 0; q.carga = 1; q.vai = undefined; for (const f of q.chamas) f.visible = false; pistas.mostrar(false); voltas?.mostrar(false); salto.hidden = true; if (ar) { q.vMola = -1.1; if (volta) ronco.pousou(); } volta = null; ronco.desligar(); levantar(); const rumo = q.rumo; if (fica) { q.ficou = { ...fica, x, z, rumo }; q.incl = fica.incl; q.tombo = fica.tombo; dizer(`O ${q.tipo === 'heli' ? 'helicóptero' : 'avião'} espera aqui por você.`, 4); } else praVaga(q); guia.desligar(); area.classList.remove('voando'); eu().guiando = false; g.rotation.x = g.rotation.z = 0; eu().pular(x, z, rumo); eu().marcas(true); magia = 1; aproximar(longe); // a câmera volta à distância de antes
   }
-  let pancada = 0 /* a força da batida deste quadro, para a câmera tremer */, ruas_ = '', prova = null; // na corrida (corrida.js): 'parado' na linha de largada, ou 'corre'
+  let pancada = 0 /* a força da batida deste quadro, para a câmera tremer */, ruas_ = '', sentido = null, prova = null; // na corrida (corrida.js): 'parado' na linha de largada, ou 'corre'
   acao.addEventListener('click', () => {
     acao.blur(); const voando = modo === 'voa' || modo === 'heli'; if (voando && em.queda) return; if (voando && em.solo && desce()) { sair(); return; }
     if (voando) {
@@ -365,9 +365,9 @@ export function brinquedos(area, casca, { vagas, centro, limites, altura, livre,
     },
     descer() { if (modo) sair(); },
     // para a corrida (corrida.js)
-    get dirige() { return modo === 'dirige'; }, get prova() { return prova; }, set prova(q) { if (!!q !== !!prova && modo === 'dirige') { pistas.mostrar(true, !!q); voltas?.mostrar(true); } prova = q; }, // correndo, só as rampas e os loopings das ruas
+    get dirige() { return modo === 'dirige'; }, get prova() { return prova; }, set prova(q) { if (!!q !== !!prova && modo === 'dirige') { pistas.mostrar(true, !!q, sentido); voltas?.mostrar(!q); } prova = q; }, set sentido(f) { sentido = f; }, // correndo, só as rampas das ruas, viradas para onde se corre, e nenhum looping
     subir(qual) { const q = lista.find(b => b.qual === qual); if (!q?.m || modo || eu().voando || !ligado()) return false; if (q.tipo === 'carro') praVaga(q); subirEm(q); return true; },
-    por(x, z, rumo) { if (modo !== 'dirige') return; em.pos.set(x, altura(x, z), z); em.rumo = em.vai = rumo; em.ar = em.s = null; em.deriva = 0; borracha?.soltar(); semTruque(em); em.incl = em.esterco = em.turbo = em.preso = 0; em.carga = 1; vel = 0; },
+    por(x, z, rumo) { if (modo !== 'dirige') return; em.pos.set(x, altura(x, z), z); em.rumo = em.vai = rumo; em.ar = em.s = em.loop = null; em.deriva = 0; borracha?.soltar(); semTruque(em); em.incl = em.esterco = em.turbo = em.preso = 0; em.carga = 1; vel = 0; },
     get pancada() { return pancada; }, get correndo() { return modo === 'dirige' && em ? { v: Math.abs(vel), vira: em.esterco, turbo: em.turbo > 0 || !!em.loop, rumo: em.rumo, x: em.pos.x, y: em.pos.y, z: em.pos.z } : null; },
     vacuo() { if (modo === 'dirige') { const novo = !em.vacuo; em.vacuo = 1.4; return novo; } return false; }, // atrás de outro carro: menos ar na frente
     largou() { // o "já": quem tocou no turbo no finzinho da contagem sai empurrado
@@ -383,7 +383,7 @@ export function brinquedos(area, casca, { vagas, centro, limites, altura, livre,
     crescer(g) { if (tamanhos.has(g)) { g.scale.setScalar(tamanhos.get(g)); g.rotation.x = g.rotation.z = 0; } },
     quadro(dt, cameraSolta) { sintonizar(); // depois de eu.andar: no brinquedo, quem manda na posição do boneco é ele
       if (!brilhos || !ligado()) { if (modo) sair(); if (k) { k = 0; tamanho(eu().grupo); } caixa.hidden = true; return; }
-      if (modo === 'dirige' && ruaPronta) { const q = `${ruaPronta(1)} ${ruaPronta(2)}`; if (q !== ruas_) { ruas_ = q; pistas.mostrar(true, !!prova); voltas.mostrar(true); } } /* a rua acabou de ser montada com a pessoa já dirigindo */
+      if (modo === 'dirige' && ruaPronta) { const q = `${ruaPronta(1)} ${ruaPronta(2)}`; if (q !== ruas_) { ruas_ = q; pistas.mostrar(true, !!prova, sentido); voltas.mostrar(!prova); } } /* a rua acabou de ser montada com a pessoa já dirigindo */
       pistas.quadro(dt); fumo.quadro(dt); borracha?.quadro(dt); if (!salto.hidden && (some -= dt) < 0) salto.hidden = true;
       t += dt; for (const q of lista) { if (q.pronta && q !== em && q.ali !== !!q.pronta()) { q.ali = !q.ali; q.m.g.visible = q.ali; if (q.ali) { q.casa.y = altura(q.casa.x, q.casa.z); praVaga(q); } } /* a rua dele acabou de ser montada */ if (q.ficou && q !== em && (q.ficou.falta -= dt) < 0 && Math.hypot(eu().posicao.x - q.pos.x, eu().posicao.z - q.pos.z) > 8) praVaga(q); }
       folego -= dt; if (em) girarTruque(em, dt); magia -= dt; const p = eu().posicao, antes = k, [perto, d] = maisPerto(p);
@@ -398,7 +398,7 @@ export function brinquedos(area, casca, { vagas, centro, limites, altura, livre,
         if (entra) { const f = suave(entra.t, ENCOLHE, ENCOLHE + PULA), pulo = Math.sin(f * Math.PI) * .5; g.position.lerpVectors(entra.g, v3.copy(g.position), f); g.position.y += pulo; p.lerpVectors(entra.de, v3.copy(p), f); if (f < .5) g.rotation.set(0, Math.atan2(em.pos.x - entra.de.x, em.pos.z - entra.de.z), 0); }
       }
       bRadio.hidden = modo !== 'voa' && modo !== 'heli' && modo !== 'dirige'; bEsporte.hidden = !no2d || modo !== 'voa'; bCamera.hidden = no2d || (modo !== 'voa' && modo !== 'heli' && modo !== 'dirige'); deitar.hidden = !podeDeitar || (modo !== 'voa' && modo !== 'heli' && modo !== 'dirige'); rotular(deitar, 'deitar', cheia ? 'Tela em pé' : 'Tela deitada');
-      caixa.hidden = !(((modo === 'voa' || modo === 'heli') && !em.queda) || modo === 'dirige' || (!modo && d < SOBE)); rotular(acao, modo ? 'baixo' : 'enviar', modo === 'voa' || modo === 'heli' ? (em.solo && desce() ? (modo === 'heli' ? 'Descer do helicóptero' : 'Descer do avião') : 'Voltar à vaga') : modo ? `Descer do ${em.nome}` : perto?.tipo === 'carro' ? `Dirigir o ${perto.nome}` : perto?.tipo === 'heli' ? 'Voar no helicóptero' : 'Voar no aviãozinho');
+      caixa.hidden = !(((modo === 'voa' || modo === 'heli') && !em.queda) || modo === 'dirige' || (!modo && d < SOBE)); rotular(acao, modo === 'dirige' && prova ? 'fechar' : modo ? 'baixo' : 'enviar', modo === 'voa' || modo === 'heli' ? (em.solo && desce() ? (modo === 'heli' ? 'Descer do helicóptero' : 'Descer do avião') : 'Voltar à vaga') : modo === 'dirige' && prova ? 'Sair da corrida' : modo ? `Descer do ${em.nome}` : perto?.tipo === 'carro' ? `Dirigir o ${perto.nome}` : perto?.tipo === 'heli' ? 'Voar no helicóptero' : 'Voar no aviãozinho');
     },
   };
 }

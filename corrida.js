@@ -34,6 +34,7 @@ export function corridaDeRua(cena, casca, { voo, eu, altura, ruas, chegarPerto }
   const carros = new Map(), livres = [], v = new THREE.Vector3(); // carros: id → { m, x, z, ... } os dos outros, na tela
   const dizer = (s, q = 5) => { recado.textContent = s; recado.hidden = false; some = q; }, quem = id => { const n = nome(id); return n === 'Um visitante' ? 'um visitante' : n; }, nome = id => (id === eu.id ? 'Você' : eu.pessoas().find(p => p.id === id)?.nome || 'Um visitante'), noCarro = () => voo.dentro && voo.em?.tipo === 'carro';
   const trilho = trajeto(VOLTA[0]), pilotos = rivais({ voo, cena, altura, trilho, vaga, rumo: RUMO }), soVale = () => prova?.q.length === 1, MARCAS = ANDADO.map(d => d / INTEIRA * trilho.metros); // MARCAS: a quantos metros do trilho fica cada marco
+  voo.sentido = (x, z) => { const d = trilho.onde(x, z, 0, trilho.metros - 1), q = trilho.em(d); return Math.hypot(q.x - x, q.z - z) < 6 ? q.r : null; };
   // o painel: o lugar, o tempo, a velocidade e a volta inteira numa barra, com todo mundo nela
   const painel = novo('div', 'corrida-painel'), pLugar = novo('b', 'lugar', painel), pTempo = novo('span', 'tempo', painel), pVel = novo('span', 'vel', painel), barra = novo('div', 'barra', painel), pontos = new Map(); painel.hidden = true; painel.setAttribute('role', 'timer'); casca.aqui.before(painel);
   const final = novo('div', 'corrida-final'), fTitulo = novo('h3', '', final), fLista = novo('ol', '', final), fNota = novo('p', '', final); final.hidden = true; final.setAttribute('role', 'status'); casca.base.parentElement.append(final);
@@ -155,7 +156,7 @@ export function corridaDeRua(cena, casca, { voo, eu, altura, ruas, chegarPerto }
   }
 
   return {
-    receber, percurso, get foco() { return ocupado || !!prova && prova.fase !== 'fim'; } /* o aparelho trabalha só para a pista */, get prova() { return prova; }, get chamado() { return chamado; }, carros, chamar, entrar, largar,
+    receber, percurso, abrirVista(p) { for (const c of pilotos.lista) c.g.visible = c.g.position.distanceTo(p) > 1.25; for (const c of carros.values()) c.m.g.visible = c.m.g.position.distanceTo(p) > 1.25; }, /* quem passa colado na câmera não tapa a pista */ get foco() { return ocupado || !!prova && prova.fase !== 'fim'; } /* o aparelho trabalha só para a pista */, get prova() { return prova; }, get chamado() { return chamado; }, carros, chamar, entrar, largar,
     quadro(dt) {
       t += dt; const g = agora(), dirige = voo.dirige; if (!recado.hidden && (some -= dt) < 0) recado.hidden = true;
       if (chamado && g - chamado.quando > 12000) { chamado = null; }
