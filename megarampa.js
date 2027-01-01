@@ -4,9 +4,9 @@ import * as THREE from 'three';
 import { fundir } from './leve.js';
 
 export const TRUQUES = 10; const AREA = [27, 12], ALTURA = 17, ESFRIA = 25; // até onde vale, para a frente e para o lado; a altura mínima; segundos sem truque que zeram a conta
-const LARGO = 3.2, INICIO = 10, LARGA = 14, BEIRA = 25.5, FUNDO = 39.5, PONTA = 43.5, PESO = 8; // onde a rampa começa, o carro espera, a descida começa (já depois do frontão), é mais baixa e acaba
-const NOS = [[INICIO, 25, 0], [BEIRA, 25, 0], [33, 14, -1.9], [FUNDO, 3.4, 0], [PONTA, 5.4, .84]]; // k, altura e inclinação
-const SALTO = { vx: 7.2, vy: 6 }, TURBO = { vx: 15, vy: 13 }, LADO = 1.9, DO_LADO = LARGO / 2 - .45; // o salto cai antes do coreto; com turbo, passa por cima dele e cai do outro lado da praça
+const LARGO = 3.2, INICIO = 10, LARGA = 19, BEIRA = 25.5, FUNDO = 39.5, PONTA = 44.5, PESO = 8; // onde a rampa começa, o carro espera, a descida começa (já depois do frontão), é mais baixa e acaba
+const NOS = [[INICIO, 25, 0], [BEIRA, 25, 0], [33, 14, -1.9], [FUNDO, 3.4, 0], [PONTA, 6.8, 1.03]]; // k, altura e inclinação
+const SALTO = { vx: 14.6, vy: 13 }, TURBO = { vx: 11.9, vy: 17 }, LADO = 1.9, DO_LADO = LARGO / 2 - .45; // o salto passa por cima do coreto e cai do outro lado da praça; com turbo, sobe até a altura das torres
 const lim = (v, a, b) => Math.min(b, Math.max(a, v));
 
 function trilho(k) { // altura e inclinação em k
@@ -17,7 +17,7 @@ function trilho(k) { // altura e inclinação em k
 // igreja: { x, z, fora(k, l), F }; altura(x, z): o chão; telhado(x, z): o alto das construções
 export function megaRampa({ igreja, altura, telhado }) {
   const [x1, z1] = igreja.fora(1, 0), [x0, z0] = igreja.fora(0, 0), ux = x1 - x0, uz = z1 - z0, rumo = Math.atan2(ux, uz), onde = (x, z) => [(x - x0) * ux + (z - z0) * uz, -(x - x0) * uz + (z - z0) * ux];
-  let g = null, conta = 0, ultima = -99, t = 0, nasce = 0;
+  let g = null, indo = null, conta = 0, ultima = -99, t = 0, nasce = 0;
 
   function letreiro() {
     const c = document.createElement('canvas'); c.width = 1024; c.height = 192; const p = c.getContext('2d'); p.fillStyle = '#c4142f'; p.fillRect(0, 0, 1024, 192); p.strokeStyle = '#f7c21a'; p.lineWidth = 14; p.strokeRect(12, 12, 1000, 168);
@@ -28,9 +28,10 @@ export function megaRampa({ igreja, altura, telhado }) {
     const face = (a, b, d, e, tinta) => { pos.push(...a, ...b, ...d, ...a, ...d, ...e); c.set(tinta); for (let i = 0; i < 6; i++) cor.push(c.r, c.g, c.b); }, M = LARGO / 2;
     for (let k = INICIO, n = 0; k < PONTA - .01; k += .5, n++) { // as tábuas, com faixas que apontam para baixo, e as bordas altas
       const a = trilho(k)[0], k2 = k + .5, b = trilho(k2)[0], listra = n % 6 === 0 && k > BEIRA - 3;
-      face(P(k, -M, a), P(k, M, a), P(k2, M, b), P(k2, -M, b), listra ? '#fff3c4' : n % 2 ? '#ff7a1a' : '#f56a10'); face(P(k, -M, a - .22), P(k2, -M, b - .22), P(k2, M, b - .22), P(k, M, a - .22), '#8a4a1c');
+      face(P(k, -M, a), P(k, M, a), P(k2, M, b), P(k2, -M, b), k > FUNDO + .9 ? '#1c63c9' : listra ? '#fff3c4' : n % 2 ? '#ff7a1a' : '#f56a10'); face(P(k, -M, a - .22), P(k2, -M, b - .22), P(k2, M, b - .22), P(k, M, a - .22), '#8a4a1c');
       for (const s of [-1, 1]) { const l = s * M, f = s * (M + .14), y = n % 2 ? '#1c63c9' : '#f7c21a'; face(P(k, l, a), P(k2, l, b), P(k2, l, b + .34), P(k, l, a + .34), y); face(P(k, f, a - .22), P(k2, f, b - .22), P(k2, f, b + .34), P(k, f, a + .34), y); face(P(k, l, a + .34), P(k2, l, b + .34), P(k2, f, b + .34), P(k, f, a + .34), '#fff1cf'); }
     }
+    for (const k of [41, 42.1, 43.2]) for (const s of [-1, 1]) { const q = (d, l) => P(k + d, s * l, trilho(k + d)[0] + .03); face(q(.55, 0), q(0, 1.15), q(.42, 1.15), q(.97, 0), '#ffd21f'); } // as setas da rampa de salto
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(cor, 3)); geo.computeVertexNormals();
     g.add(new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, emissive: '#241006' })));
     const ferro = new THREE.MeshLambertMaterial({ color: '#12a5a0' }), pau = (a, b, r = .09) => { const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), d = B.clone().sub(A), o = new THREE.Mesh(new THREE.CylinderGeometry(r, r, d.length(), 8), ferro); o.position.copy(A).addScaledVector(d, .5); o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); g.add(o); };
@@ -44,18 +45,22 @@ export function megaRampa({ igreja, altura, telhado }) {
   }
 
   return {
-    get pronta() { return !!g; }, get grupo() { return g; }, rumo, chegada: () => igreja.fora(56, 0),
+    get pronta() { return !!g; }, get grupo() { return g || indo; }, rumo, chegada: () => igreja.fora(56, 0),
     // um truque de helicóptero em p: quantos já foram aqui em cima, ou 0 se não vale
     truque(p) { const [k, l] = onde(p.x, p.z); if (g || p.y < ALTURA || Math.abs(k) > AREA[0] || Math.abs(l) > AREA[1]) return 0; if (t - ultima > ESFRIA) conta = 0; ultima = t; return ++conta; },
+    sumir() { if (!g) return; indo?.removeFromParent(); indo = g; g = null; conta = 0; }, // recolhe; com outros dez truques, volta
     erguer(cena) { nasce = 0; return desenhar(cena); },
-    quadro(dt) { t += dt; if (g && nasce < 1) { nasce = Math.min(1, nasce + dt / 1.6); const u = nasce - 1; g.scale.y = Math.max(.01, 1 + 2.2 * u * u * u + 1.2 * u * u); } }, // sobe, passa um pouco do ponto e assenta
-    lugar: () => ({ k: LARGA, l: 0, v: 0, y: 25, incl: 0, voa: false, turbo: false, truques: 0, t: 0 }),
+    quadro(dt) { t += dt; if (indo && (indo.scale.y -= dt * 1.4) < .02) { indo.removeFromParent(); indo.traverse(o => { o.geometry?.dispose(); o.material?.map?.dispose(); o.material?.dispose?.(); }); indo = null; } if (g && nasce < 1) { nasce = Math.min(1, nasce + dt / 1.6); const u = nasce - 1; g.scale.y = Math.max(.01, 1 + 2.2 * u * u * u + 1.2 * u * u); } }, // sobe, passa um pouco do ponto e assenta
+    // a tábua embaixo de (x, z), para quem está na altura y: { h, s: a inclinação, ux, uz: para onde ela desce, plana }, ou null (fora dela, ou passando por baixo)
+    piso(x, z, y) { if (!g || nasce < .9) return null; const [k, l] = onde(x, z); if (k < INICIO || k > PONTA || Math.abs(l) > LARGO / 2 + .1) return null; const [h, s] = trilho(k); return y > h - Math.max(.7, Math.abs(s) * .7) ? { h, s, ux, uz, plana: k < BEIRA } : null; },
+    vaga: () => igreja.fora(LARGA, 0), ALTO: 25,
+    lugar: p => ({ k: p ? lim(onde(p.x, p.z)[0], INICIO + 1, BEIRA - .5) : LARGA, l: 0, v: 0, y: 25, incl: 0, voa: false, turbo: false, truques: 0, t: 0 }),
     // um pedaço do caminho: anda(0 a 1), re e vira são o que a pessoa manda. Devolve 'caiu' quando chega perto do chão
     andar(m, dt, { anda, re, vira }, pos) {
       m.t += dt; if (!m.voa) {
         const [, s] = trilho(m.k), c = 1 / Math.hypot(1, s);
-        if (m.k < BEIRA) m.v += lim((re ? -3 : 7 * anda) - m.v, -12 * dt, 6 * dt); // em cima, quem manda é a pessoa
-        else if (m.k < FUNDO) m.v = lim(m.v - PESO * s * c * dt + (m.turbo ? 10 * dt : 0), 3, m.turbo ? 22 : 14);
+        if (m.k < BEIRA) m.v += lim((re ? -3 : 9 * anda) - m.v, -12 * dt, 9 * dt); // em cima, quem manda é a pessoa
+        else if (m.k < FUNDO) m.v = re && !m.turbo ? Math.max(0, m.v - 22 * dt) /* o freio segura o carro na descida */ : lim(m.v - 20 * s * c * dt + (m.turbo ? 22 * dt : 0), 1, m.turbo ? 38 : 26);
         else { const q = m.turbo ? TURBO : SALTO, v = Math.hypot(q.vx, q.vy); m.v += (v - m.v) * Math.min(1, dt * 9); }
         m.k += m.v * c * dt; if (m.k < INICIO + .8) { m.k = INICIO + .8; m.v = Math.max(0, m.v); } m.l = lim(m.l - vira * Math.min(2.2, Math.abs(m.v) * .5) * dt, -DO_LADO, DO_LADO);
         if (m.k >= PONTA) { m.k = PONTA; m.voa = true; Object.assign(m, m.turbo ? TURBO : SALTO); m.y = trilho(PONTA)[0]; } else { const [y, s2] = trilho(m.k); m.y = y; m.incl = Math.atan(s2); }

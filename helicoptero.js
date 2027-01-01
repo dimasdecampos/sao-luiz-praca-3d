@@ -84,10 +84,13 @@ export function vooDoHelicoptero(m) {
   function cairSoltos(dt) {
     for (let i = soltos.length; i--;) {
       const c = soltos[i]; if (c.q?.emUso) { soltos.splice(i, 1); continue; } c.vel.y -= PESO * dt; c.pos.addScaledVector(c.vel, dt); const chao = chaoDaCarga(c.pos.x, c.pos.z, c.pos.y + .3);
+      const r = m.rampa(c.pos); if (c.pos.y <= chao && r && c.vel.y > -4 && (Math.abs(r.s) > .15 || (!r.plana && Math.hypot(c.vel.x, c.vel.z) > 1))) { // na descida da megarrampa, a carga desliza até saltar da ponta
+        const v_ = Math.min(13, Math.max(0, c.vel.x * r.ux + c.vel.z * r.uz) - PESO * r.s / (1 + r.s * r.s) * dt); c.pos.y = chao; c.vel.set(r.ux * v_, Math.max(-3.9, v_ * r.s), r.uz * v_); if (c.q) { c.q.rumo = Math.atan2(r.ux, r.uz); c.q.incl = Math.atan(r.s); } if (v_ > .3) continue;
+      } else if (c.q && !r) c.q.incl = 0;
       if (c.pos.y > chao) continue; const forte = -c.vel.y; c.pos.y = chao; c.vel.x *= .55; c.vel.z *= .55;
       if (forte > 1.2) { c.vel.y = forte * .38; m.ronco.bateu(forte * .8); if (c.q) c.q.vsolta = -forte; if (forte > 3) m.fumo().soltar(v.copy(c.pos), .6); continue; }
       c.vel.set(0, 0, 0); soltos.splice(i, 1); if (c.q) { // o carrinho fica onde caiu, se der para andar com ele; num telhado ou canteiro, volta para a vaga
-        c.q.ar = null; c.q.s = null; if ((m.apoio(c.pos.x, c.pos.z, c.pos.y + .3, false).q === 'praca' && m.pista(c.pos.x, c.pos.z)) || (Math.abs(m.altura(c.pos.x, c.pos.z) - c.pos.y) < .2 && m.estrada?.(c.pos.x, c.pos.z))) { c.q.largado = 300; m.dizer(`O ${c.q.nome} ficou aqui: dá para dirigir!`, 4); } else { m.fumo().soltar(v.copy(c.pos), 1); m.praVaga(c.q); m.dizer(`O ${c.q.nome} voltou para a vaga.`, 3); }
+        c.q.ar = null; c.q.s = null; if (r?.plana) { c.q.incl = 0; c.q.largado = Infinity; m.dizer(`O ${c.q.nome} ficou na megarrampa! Toque em Saltar.`, 5); } else if ((m.apoio(c.pos.x, c.pos.z, c.pos.y + .3, false).q === 'praca' && m.pista(c.pos.x, c.pos.z)) || (Math.abs(m.altura(c.pos.x, c.pos.z) - c.pos.y) < .2 && m.estrada?.(c.pos.x, c.pos.z))) { c.q.largado = 300; m.dizer(`O ${c.q.nome} ficou aqui: dá para dirigir!`, 4); } else { m.fumo().soltar(v.copy(c.pos), 1); m.praVaga(c.q); m.dizer(`O ${c.q.nome} voltou para a vaga.`, 3); }
       } else if (entregas) chegou(c);
     }
   }
@@ -191,7 +194,7 @@ export function vooDoHelicoptero(m) {
         const forte = -e.vy; pos.y = chao; q.vMola = -Math.min(1.8, .3 + Math.abs(e.vy) * .35);
         if (!m.serve(pos.x, pos.z, ap)) { e.vy = 2.4; if (e.calmo <= 0) { m.ronco.tocar('boing'); e.calmo = .5; } } // banco e canteiro são cama elástica
         else if (sobe) e.vy = Math.max(e.vy, .5); else if (forte > 2.2) { e.vy = forte * .42; m.ronco.pousou(); m.fumo().soltar(v.copy(pos).setY(pos.y - PE), .7); if (forte > 4.4) m.ronco.tocar('boing'); } // quica
-        else if (desce || e.tonto) { q.solo = true; q.onde = ap.q; e.vy = 0; m.ronco.pousou(); m.dizer({ palco: 'Pousou no coreto!', cobertura: 'Pousou em cima do coreto!', telhado: 'Pousou no telhado!' }[ap.q] || 'Pousou!'); } else e.vy = .5;
+        else if (desce || e.tonto) { q.solo = true; q.onde = ap.q; e.vy = 0; m.ronco.pousou(); m.dizer(m.rampa(pos) ? 'Pousou na megarrampa! Toque em Subir no carrinho.' : { palco: 'Pousou no coreto!', cobertura: 'Pousou em cima do coreto!', telhado: 'Pousou no telhado!' }[ap.q] || 'Pousou!'); } else e.vy = .5;
       }
       if (!q.solo && pos.y - chao < 1.1 && e.forca > .6 && (e.po = (e.po || 0) - P) < 0) { e.po = .55; m.fumo().soltar(v.set(pos.x, chao - PE + .05, pos.z), .55); } // o vento da hélice levanta poeira
       q.noCoreto = e.sob && Math.hypot(pos.x - m.coreto.x, pos.z - m.coreto.z) < m.coreto.raio + 3; if (e.roda) { const d = Math.sign(e.roda) * Math.min(Math.abs(e.roda), P * (3 + Math.abs(e.roda) * 2.2)); e.roda -= d; q.pirueta = (q.pirueta || 0) + d; if (!e.roda) q.pirueta = 0; } // o rodopio é só do corpo: a câmera não roda junto

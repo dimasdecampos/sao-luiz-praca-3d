@@ -939,7 +939,7 @@ export async function criarCidade(area, avancar = async () => {}) {
   const emVolta = new THREE.Spherical(), daMira = new THREE.Vector3();
   function atrasDoBrinquedo(dt) {
     emVolta.setFromVector3(daMira.subVectors(camera.position, controles.target)); const falta = voo.em.rumo + Math.PI - emVolta.theta, f = Math.atan2(Math.sin(falta), Math.cos(falta)), paira = voo.em.tipo === 'heli' && voo.pilota;
-    emVolta.theta += paira && !voo.revela ? (voo.heli.estado.manda && !voo.heli.estado.re ? THREE.MathUtils.clamp(f * .8, -.6, .6) * dt : 0) /* devagar, e só enquanto se manda ele andar: a alavanca vale pelo que se vê */ : f * (1 - Math.exp(-dt * 3.6)); emVolta.phi += ((voo.mega ? THREE.MathUtils.clamp(1.22 + voo.mega.incl * 1.05, .42, 1.4) /* na megarrampa, a câmera fica por cima da tábua */ : voo.noPalco ? 1.32 : voo.noChao ? .95 : voo.noCoreto ? 1.51 : voo.voa ? 1.3 : camera.aspect < 1 ? 1.33 : 1.27 /* mostra o horizonte (ergue_) */) - emVolta.phi) * (1 - Math.exp(-dt * (voo.noCoreto || voo.mega ? 7 : 3))); // atravessando o coreto, a câmera se abaixa e passa pelo mesmo vão
+    emVolta.theta += paira && !voo.revela ? (voo.heli.estado.manda && !voo.heli.estado.re ? THREE.MathUtils.clamp(f * .8, -.6, .6) * dt : 0) /* devagar, e só enquanto se manda ele andar: a alavanca vale pelo que se vê */ : f * (1 - Math.exp(-dt * 3.6)); emVolta.phi += ((voo.mega ? THREE.MathUtils.clamp(1.22 + voo.mega.incl * 1.05, .42, 1.4) /* na megarrampa, a câmera fica por cima da tábua */ : voo.noPalco ? 1.32 : voo.noChao ? .95 : voo.noCoreto ? 1.51 : voo.voa ? 1.3 : camera.aspect < 1 ? 1.33 : 1.27 /* mostra o horizonte (ergue_) */) - emVolta.phi) * (1 - Math.exp(-dt * (voo.mega ? 12 : voo.noCoreto ? 7 : 3))); // atravessando o coreto, a câmera se abaixa e passa pelo mesmo vão
     camera.position.copy(controles.target).add(daMira.setFromSpherical(emVolta));
   }
 
@@ -1024,7 +1024,7 @@ export async function criarCidade(area, avancar = async () => {}) {
       passo.copy(eu.posicao).add(desvio).sub(v.set(CENTRO.x, 0, CENTRO.z)).setY(0).clampLength(0, voo.dentro ? LONGE_VOO + 60 : LADEIRA.foi || BARAO.foi ? 205 : 92).add(v); // não sai da praça nem da ladeira
       desvio.subVectors(passo, eu.posicao).setY(0); const h = piso(passo.x, passo.z), solo = Number.isFinite(h) ? h : largo.altura(passo.x, passo.z);
       passo.setY(desvio.lengthSq() > .01 ? Math.max(eu.posicao.y + OLHOS, solo + .5) : eu.posicao.y + OLHOS).sub(controles.target);
-      if (voo.dentro) { const k = 1 - Math.exp(-dt * 16); passo.set(passo.x * k, passo.y * (1 - Math.exp(-dt * (voo.mega ? 18 : 7))), passo.z * k); } else passo.multiplyScalar(Math.min(1, dt * 6)); // no brinquedo ela não fica para trás, e o degrau da guia não dá tranco
+      if (voo.dentro) { const k = 1 - Math.exp(-dt * (voo.mega ? 30 : 16)); passo.set(passo.x * k, passo.y * (1 - Math.exp(-dt * (voo.mega ? 30 : 7))), passo.z * k); } else passo.multiplyScalar(Math.min(1, dt * 6)); // no brinquedo ela não fica para trás, e o degrau da guia não dá tranco
       controles.target.add(passo); camera.position.add(passo);
     }
     // modo drone: afastar (pinça ou scroll) sobe até 140 m, e a câmera vai se inclinando para o chão conforme sobe
