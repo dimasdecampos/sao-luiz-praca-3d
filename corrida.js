@@ -193,7 +193,7 @@ export function corridaDeRua(cena, casca, { voo, eu, altura, ruas, chegarPerto }
       }
       for (const c of [...carros.values()]) if (c.px !== undefined || c.assiste) desenhar(c, dt);
       const q = chamado && !prova && !ocupado && !chamado.pediu; convite.hidden = !q || voo.dentro; if (q) { const s = `Correr com ${quem(chamado.dono)}`; if (aceitar.dataset.s !== s) { aceitar.dataset.s = s; rotular(aceitar, 'tempo', s); } }
-      botao.hidden = !dirige || ocupado || (prova && (prova.fase === 'larga' || (prova.fase === 'espera' && prova.dono !== eu.id) || prova.tempos.has(eu.id) && prova.fase !== 'fim')); const rot = !prova ? (q ? 'Entrar na corrida' : 'Corrida') : prova.fase === 'fim' ? 'Correr de novo' : prova.fase === 'espera' ? (prova.q.length > 1 ? 'Largar!' : 'Largar contra 3') : 'Voltar à pista'; if (!botao.hidden && botao.dataset.s !== rot) { botao.dataset.s = rot; botao.classList.toggle('largar', prova?.fase === 'espera'); rotular(botao, prova?.fase === 'corre' ? 'desfazer' : 'tempo', rot); }
+      botao.hidden = !dirige || !!voo.mega || ocupado || (prova && (prova.fase === 'larga' || (prova.fase === 'espera' && prova.dono !== eu.id) || prova.tempos.has(eu.id) && prova.fase !== 'fim')); const rot = !prova ? (q ? 'Entrar na corrida' : 'Corrida') : prova.fase === 'fim' ? 'Correr de novo' : prova.fase === 'espera' ? (prova.q.length > 1 ? 'Largar!' : 'Largar contra 3') : 'Voltar à pista'; if (!botao.hidden && botao.dataset.s !== rot) { botao.dataset.s = rot; botao.classList.toggle('largar', prova?.fase === 'espera'); rotular(botao, prova?.fase === 'corre' ? 'desfazer' : 'tempo', rot); }
     },
   };
 }

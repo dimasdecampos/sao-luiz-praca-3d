@@ -159,7 +159,7 @@ export function vooDoHelicoptero(m) {
   }
 
   return {
-    get ativo() { return !!q; }, get estado() { return e; }, ima, soltos, get entregas() { return entregas; }, comecar, mexerIma,
+    get ativo() { return !!q; }, get estado() { return e; }, ima, soltos, get entregas() { return entregas; }, comecar, mexerIma, festejar,
     montar(cena_) { cena = cena_; },
     entrar(quem, solo) { // de corda dada, ele sobe sozinho um pouco; de onde estava pousado, espera
       q = quem; Object.assign(e, { vx: 0, vy: 0, vz: 0, gira: 0, a: 0, va: 0, b: 0, vb: 0, forca: solo ? .4 : 0, tonto: 0, batidas: 0, calmo: 0, sob: q.onde === 'palco', bom: null, foge: 0, recua: 0, folga: 0, fugas: 0, tregua: 0, roda: 0, sobeSo: solo ? 0 : 1.7 }); q.solo = true; q.onde ||= 'praca'; cena.add(q.m.fio, q.m.ima); e.re = false; e.lado = e.manda = 0; m.dizer(m.toque ? 'Aponte a alavanca para onde quer ir. Solte tudo e ele para no ar.' : 'Setas: voar. Espaço: subir. Shift: descer. Solte tudo e ele para no ar.', 7);
@@ -174,7 +174,7 @@ export function vooDoHelicoptero(m) {
       if (e.tonto) { qa = Math.sin(t * 9) * .35; qb = Math.cos(t * 7) * .35; } if (q.solo) { const [f, l] = m.ladeira(s, c); qa = -Math.atan(f); qb = Math.atan(l); } else { qa += Math.sin(t * 1.7) * .02; qb += Math.sin(t * 1.3 + 1) * .025; }
       if (ima.leva) { barriga(w); qa += lim(((ima.p.x - w.x) * s + (ima.p.z - w.z) * c) * -.12, -.15, .15); qb += lim(((ima.p.x - w.x) * c - (ima.p.z - w.z) * s) * .14, -.18, .18); } // a carga puxa para o lado em que balança
       const n = Math.ceil(P / .01), h = P / n; for (let i = 0; i < n; i++) { e.va += ((qa - e.a) * MOLA_T - e.va * FREIO_T) * h; e.a += e.va * h; e.vb += ((qb - e.b) * MOLA_T - e.vb * FREIO_T) * h; e.b += e.vb * h; } e.a = lim(e.a, -.8, .8); e.b = lim(e.b, -.8, .8);
-      if (L.truque && !q.truque && !q.solo && !e.tonto) { if (ima.leva) { e.roda = (e.roda || 0) + (Math.sign(L.vira) || 1) * Math.PI * 2; } else { const deLado = Math.abs(L.vira) > .2, l = Math.sign(L.vira); m.truque(q, deLado ? 'rola' : 'laco', deLado ? -l : frente < -.2 ? -1 : 1, .8); if (deLado) { e.vx += c * l * 3.5; e.vz -= s * l * 3.5; } else { e.vx += s * 2.5 * (frente < -.2 ? -1 : 1); e.vz += c * 2.5 * (frente < -.2 ? -1 : 1); } } e.vy += 2.6; m.ronco.turbo(); m.aplauso(ima.leva ? 'Rodopio' : Math.abs(L.vira) > .2 ? 'Pirueta' : 'Cambalhota'); } // com carga, só rodopia
+      if (L.truque && !q.truque && !q.solo && !e.tonto) { if (ima.leva) { e.roda = (e.roda || 0) + (Math.sign(L.vira) || 1) * Math.PI * 2; } else { const deLado = Math.abs(L.vira) > .2, l = Math.sign(L.vira); m.truque(q, deLado ? 'rola' : 'laco', deLado ? -l : frente < -.2 ? -1 : 1, .8); if (deLado) { e.vx += c * l * 3.5; e.vz -= s * l * 3.5; } else { e.vx += s * 2.5 * (frente < -.2 ? -1 : 1); e.vz += c * 2.5 * (frente < -.2 ? -1 : 1); } } e.vy += 2.6; m.ronco.turbo(); m.aplauso(ima.leva ? 'Rodopio' : Math.abs(L.vira) > .2 ? 'Pirueta' : 'Cambalhota'); m.girou?.(); } // com carga, só rodopia
       e.gira += (L.vira * GIRA * (q.solo ? .4 : e.tonto ? .3 : 1) - e.gira) * Math.min(1, P * 6); q.rumo += e.gira * P;
       if (!q.solo) {
         const f = FORCA * e.a * e.forca * pesa * P; e.vx += s * f - e.vx * ARRASTO * P; e.vz += c * f - e.vz * ARRASTO * P; const tira = lado * Math.min(1, P * 1.9); e.vx -= c * tira; e.vz += s * tira; // de lado ele escorrega um pouco antes de seguir o nariz

@@ -3,14 +3,15 @@
 import { lembrar } from './carga.js';
 
 const ESCONDEU = 'jogo3d-sem-teclas', SETAS = ['↑', '↓', '←', '→'], RADIO = [['R'], 'Rádio da praça', { liga: '.voo-radio' }], CAMERA = [['C'], 'Soltar a câmera', { liga: '.voo-camera' }];
+const MEGA = [['M'], 'Megarrampa', { liga: '.voo-mega' }]; // só depois do segredo
 const SAIDAS = [[['Enter'], 'Falar'], [['F'], 'Tirar foto'], [['G'], 'Gestos']];
 // [teclas, o que fazem, { liga: o botão que diz se está ligado (escondido, a linha some); nivel: de onde vem a barrinha }]
 const turbo = onde => ({ nivel: () => parseFloat(document.querySelector(onde)?.style.getPropertyValue('--carga') || 100) }), gas = { nivel: () => +document.querySelector('.acelerador')?.getAttribute('aria-valuenow') || 0 };
 const MODOS = {
   pe: ['A pé', [[['W', 'A', 'S', 'D'], 'Andar (ou setas)'], [['Shift'], 'Correr'], [['Mouse'], 'Arraste para olhar'], ...SAIDAS]],
-  carro: ['Dirigindo', [[['↑', '←', '→'], 'Dirigir'], [['↓'], 'Frear e dar ré'], [['Espaço'], 'Turbo', turbo('.comando .cima')], [['Q'], 'Pular'], CAMERA, RADIO]],
+  carro: ['Dirigindo', [[['↑', '←', '→'], 'Dirigir'], [['↓'], 'Frear e dar ré'], [['Espaço'], 'Turbo', turbo('.comando .cima')], [['Q'], 'Pular'], MEGA, CAMERA, RADIO]],
   aviao: ['No avião', [[['←', '→'], 'Virar'], [['↓'], 'Subir'], [['↑'], 'Descer'], [['Espaço'], 'Acelerar', gas], [['Shift'], 'Desacelerar'], [['Q'], 'Pirueta'], CAMERA, RADIO]],
-  heli: ['No helicóptero', [[SETAS, 'Voar'], [['Espaço'], 'Subir'], [['Shift'], 'Descer'], [['Q'], 'Pirueta'], [['E'], 'Ímã', { liga: '.voo-ima' }], CAMERA, RADIO]],
+  heli: ['No helicóptero', [[SETAS, 'Voar'], [['Espaço'], 'Subir'], [['Shift'], 'Descer'], [['Q'], 'Pirueta'], [['E'], 'Ímã', { liga: '.voo-ima' }], MEGA, CAMERA, RADIO]],
   pe2d: ['A pé', [[['W', 'A', 'S', 'D'], 'Andar (ou setas)'], [['Shift'], 'Correr'], ...SAIDAS]],
   carro2d: ['Dirigindo', [[SETAS, 'Dirigir'], [['Mouse'], 'Segure para ir até lá'], [['Espaço'], 'Turbo', turbo('.mapa-manche .turbo')], RADIO]],
   aviao2d: ['No avião', [[SETAS, 'Voar'], [['Mouse'], 'Segure para ir até lá'], [['Espaço'], 'Subir'], [['Shift'], 'Descer'], [['E'], 'Modo Esporte', { liga: '.voo-esporte' }], RADIO]],

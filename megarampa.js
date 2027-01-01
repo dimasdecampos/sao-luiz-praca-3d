@@ -1,0 +1,69 @@
+// O segredo da Matriz: dez truques de helicóptero por cima dela e uma megarrampa sai do telhado, passa entre as torres e joga o carrinho na praça.
+// Tudo em linha reta, no eixo da igreja: k, metros do meio dela para a frente; l, para o lado. Quem chama é brinquedos.js.
+import * as THREE from 'three';
+import { fundir } from './leve.js';
+
+export const TRUQUES = 10; const AREA = [27, 12], ALTURA = 17, ESFRIA = 25; // até onde vale, para a frente e para o lado; a altura mínima; segundos sem truque que zeram a conta
+const LARGO = 3.2, INICIO = 10, LARGA = 14, BEIRA = 25.5, FUNDO = 39.5, PONTA = 43.5, PESO = 8; // onde a rampa começa, o carro espera, a descida começa (já depois do frontão), é mais baixa e acaba
+const NOS = [[INICIO, 25, 0], [BEIRA, 25, 0], [33, 14, -1.9], [FUNDO, 3.4, 0], [PONTA, 5.4, .84]]; // k, altura e inclinação
+const SALTO = { vx: 7.2, vy: 6 }, TURBO = { vx: 15, vy: 13 }, LADO = 1.9, DO_LADO = LARGO / 2 - .45; // o salto cai antes do coreto; com turbo, passa por cima dele e cai do outro lado da praça
+const lim = (v, a, b) => Math.min(b, Math.max(a, v));
+
+function trilho(k) { // altura e inclinação em k
+  let i = 0; while (i < NOS.length - 2 && k > NOS[i + 1][0]) i++; const [a, ya, sa] = NOS[i], [b, yb, sb] = NOS[i + 1], h = b - a, t = lim((k - a) / h, 0, 1), t2 = t * t, t3 = t2 * t;
+  return [(2 * t3 - 3 * t2 + 1) * ya + (t3 - 2 * t2 + t) * h * sa + (3 * t2 - 2 * t3) * yb + (t3 - t2) * h * sb, ((6 * t2 - 6 * t) * ya + (3 * t2 - 4 * t + 1) * h * sa + (6 * t - 6 * t2) * yb + (3 * t2 - 2 * t) * h * sb) / h];
+}
+
+// igreja: { x, z, fora(k, l), F }; altura(x, z): o chão; telhado(x, z): o alto das construções
+export function megaRampa({ igreja, altura, telhado }) {
+  const [x1, z1] = igreja.fora(1, 0), [x0, z0] = igreja.fora(0, 0), ux = x1 - x0, uz = z1 - z0, rumo = Math.atan2(ux, uz), onde = (x, z) => [(x - x0) * ux + (z - z0) * uz, -(x - x0) * uz + (z - z0) * ux];
+  let g = null, conta = 0, ultima = -99, t = 0, nasce = 0;
+
+  function letreiro() {
+    const c = document.createElement('canvas'); c.width = 1024; c.height = 192; const p = c.getContext('2d'); p.fillStyle = '#c4142f'; p.fillRect(0, 0, 1024, 192); p.strokeStyle = '#f7c21a'; p.lineWidth = 14; p.strokeRect(12, 12, 1000, 168);
+    p.fillStyle = '#fff1cf'; p.font = '900 118px system-ui, sans-serif'; p.textAlign = 'center'; p.textBaseline = 'middle'; p.fillText('MEGARRAMPA', 512, 102, 920); const m = new THREE.CanvasTexture(c); m.colorSpace = THREE.SRGBColorSpace; m.anisotropy = 4; return m;
+  }
+  function desenhar(cena) {
+    g = new THREE.Group(); g.name = 'megarrampa'; const pos = [], cor = [], c = new THREE.Color(), P = (k, l, y) => { const [x, z] = igreja.fora(k, l); return [x, y, z]; };
+    const face = (a, b, d, e, tinta) => { pos.push(...a, ...b, ...d, ...a, ...d, ...e); c.set(tinta); for (let i = 0; i < 6; i++) cor.push(c.r, c.g, c.b); }, M = LARGO / 2;
+    for (let k = INICIO, n = 0; k < PONTA - .01; k += .5, n++) { // as tábuas, com faixas que apontam para baixo, e as bordas altas
+      const a = trilho(k)[0], k2 = k + .5, b = trilho(k2)[0], listra = n % 6 === 0 && k > BEIRA - 3;
+      face(P(k, -M, a), P(k, M, a), P(k2, M, b), P(k2, -M, b), listra ? '#fff3c4' : n % 2 ? '#ff7a1a' : '#f56a10'); face(P(k, -M, a - .22), P(k2, -M, b - .22), P(k2, M, b - .22), P(k, M, a - .22), '#8a4a1c');
+      for (const s of [-1, 1]) { const l = s * M, f = s * (M + .14), y = n % 2 ? '#1c63c9' : '#f7c21a'; face(P(k, l, a), P(k2, l, b), P(k2, l, b + .34), P(k, l, a + .34), y); face(P(k, f, a - .22), P(k2, f, b - .22), P(k2, f, b + .34), P(k, f, a + .34), y); face(P(k, l, a + .34), P(k2, l, b + .34), P(k2, f, b + .34), P(k, f, a + .34), '#fff1cf'); }
+    }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(cor, 3)); geo.computeVertexNormals();
+    g.add(new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, emissive: '#241006' })));
+    const ferro = new THREE.MeshLambertMaterial({ color: '#12a5a0' }), pau = (a, b, r = .09) => { const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), d = B.clone().sub(A), o = new THREE.Mesh(new THREE.CylinderGeometry(r, r, d.length(), 8), ferro); o.position.copy(A).addScaledVector(d, .5); o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); g.add(o); };
+    const pes = []; for (const k of [11, 15, 19, 23, 29, 32.5, 36, 39.5, 43]) { const y = trilho(k)[0] - .2, l = M + .05, chao = s => { const [x, z] = igreja.fora(k, s * l), h = k < igreja.F ? telhado(x, z) : altura(x, z); if (k > 30) pes.push({ x, z, r: .2 }); return Number.isFinite(h) ? h - .2 : 0; }, e = chao(-1), d = chao(1); // no telhado ou no chão da escadaria
+      pau(P(k, -l, e), P(k, -l, y)); pau(P(k, l, d), P(k, l, y)); pau(P(k, -l, y - .1), P(k, l, y - .1), .07); for (let h = Math.max(e, d) + .6; h + 2.6 < y; h += 2.6) { pau(P(k, -l, h), P(k, l, h + 2.6), .045); pau(P(k, l, h), P(k, -l, h + 2.6), .045); } }
+    for (const s of [-1, 1]) pau(P(BEIRA - 3, s * (M + .1), 25), P(BEIRA - 3, s * (M + .1), 28.1), .08); // o arco com o nome, na hora de descer
+    fundir(g); const placa = new THREE.Mesh(new THREE.PlaneGeometry(3.5, .66), new THREE.MeshBasicMaterial({ map: letreiro(), side: THREE.DoubleSide })); placa.position.set(...P(BEIRA - 3, 0, 27.8)); placa.rotation.y = rumo + Math.PI; g.add(placa);
+    const B = 46, bandeiras = new THREE.InstancedMesh(new THREE.ShapeGeometry(new THREE.Shape([[-.13, 0], [.13, 0], [.13, -.34], [0, -.22], [-.13, -.34]].map(q => new THREE.Vector2(...q)))), new THREE.MeshLambertMaterial({ side: THREE.DoubleSide, emissive: '#1a1208' }), B * 2), m = new THREE.Object3D(); // as bandeirinhas da festa, dos dois lados
+    for (let i = 0; i < B * 2; i++) { const k = INICIO + .4 + Math.floor(i / 2) * (PONTA - INICIO - .8) / (B - 1), s = i % 2 ? 1 : -1; m.position.set(...P(k, s * (M + .18), trilho(k)[0] - .24)); m.rotation.set(0, rumo + Math.PI / 2, 0); m.updateMatrix(); bandeiras.setMatrixAt(i, m.matrix); bandeiras.setColorAt(i, c.set(['#f7c21a', '#c4142f', '#12a5a0', '#7b3fa0', '#ffffff'][Math.floor(i / 2) % 5])); } bandeiras.frustumCulled = false; g.add(bandeiras);
+    g.traverse(o => { if (o.isMesh) o.castShadow = o.receiveShadow = true; }); g.scale.y = .01; cena.add(g); return pes;
+  }
+
+  return {
+    get pronta() { return !!g; }, get grupo() { return g; }, rumo, chegada: () => igreja.fora(56, 0),
+    // um truque de helicóptero em p: quantos já foram aqui em cima, ou 0 se não vale
+    truque(p) { const [k, l] = onde(p.x, p.z); if (g || p.y < ALTURA || Math.abs(k) > AREA[0] || Math.abs(l) > AREA[1]) return 0; if (t - ultima > ESFRIA) conta = 0; ultima = t; return ++conta; },
+    erguer(cena) { nasce = 0; return desenhar(cena); },
+    quadro(dt) { t += dt; if (g && nasce < 1) { nasce = Math.min(1, nasce + dt / 1.6); const u = nasce - 1; g.scale.y = Math.max(.01, 1 + 2.2 * u * u * u + 1.2 * u * u); } }, // sobe, passa um pouco do ponto e assenta
+    lugar: () => ({ k: LARGA, l: 0, v: 0, y: 25, incl: 0, voa: false, turbo: false, truques: 0, t: 0 }),
+    // um pedaço do caminho: anda(0 a 1), re e vira são o que a pessoa manda. Devolve 'caiu' quando chega perto do chão
+    andar(m, dt, { anda, re, vira }, pos) {
+      m.t += dt; if (!m.voa) {
+        const [, s] = trilho(m.k), c = 1 / Math.hypot(1, s);
+        if (m.k < BEIRA) m.v += lim((re ? -3 : 7 * anda) - m.v, -12 * dt, 6 * dt); // em cima, quem manda é a pessoa
+        else if (m.k < FUNDO) m.v = lim(m.v - PESO * s * c * dt + (m.turbo ? 10 * dt : 0), 3, m.turbo ? 22 : 14);
+        else { const q = m.turbo ? TURBO : SALTO, v = Math.hypot(q.vx, q.vy); m.v += (v - m.v) * Math.min(1, dt * 9); }
+        m.k += m.v * c * dt; if (m.k < INICIO + .8) { m.k = INICIO + .8; m.v = Math.max(0, m.v); } m.l = lim(m.l - vira * Math.min(2.2, Math.abs(m.v) * .5) * dt, -DO_LADO, DO_LADO);
+        if (m.k >= PONTA) { m.k = PONTA; m.voa = true; Object.assign(m, m.turbo ? TURBO : SALTO); m.y = trilho(PONTA)[0]; } else { const [y, s2] = trilho(m.k); m.y = y; m.incl = Math.atan(s2); }
+      } else {
+        m.vy -= PESO * dt; m.y += m.vy * dt; m.k += m.vx * dt; m.l = lim(m.l - vira * 2 * dt, -LADO, LADO); m.v = m.vx; m.incl += (Math.atan2(m.vy, m.vx) * .7 - m.incl) * Math.min(1, dt * 5);
+      }
+      const [x, z] = igreja.fora(m.k, m.l); pos.set(x, m.y + (m.voa ? 0 : .03), z); if (!m.voa || m.vy > 0) return ''; const h = altura(x, z); return Number.isFinite(h) && m.y < h + 1 ? 'caiu' : '';
+    },
+    ponta: () => igreja.fora(PONTA, 0),
+  };
+}

@@ -80,7 +80,7 @@ h2 { margin: 0; font-size: 1.15rem; line-height: 1.25; font-weight: 800; letter-
 .voo-manche .chip.turbo.aceso { background: linear-gradient(90deg, #4fb4ff var(--carga, 100%), rgba(255,255,255,.72) var(--carga, 100%)); }
 @media (max-width: 560px) { .voo-manche { flex-wrap: wrap; } .aqui .voo-deitar span { display: none; } .aqui .voo-deitar { padding: 8px 14px; } }
 @media (max-width: 400px) { .voando .aqui .voo-acao .chip { font-size: .78rem !important; padding-inline: 7px !important; } .voando .aqui .voo-acao .chip.principal .icone { display: none; } }
-@media (max-width: 560px) { .aqui .voo-entregas span { display: none; } }
+@media (max-width: 560px) { .aqui .voo-entregas span { display: none; } .aqui .voo-acao:has(.voo-mega:not([hidden])) :is(.voo-entregas, .voo-ima) { display: none; } }
 @media (max-width: 560px), (orientation: landscape) and (max-height: 520px) { .voando :is(.voo-camera, .voo-radio) span { display: none; } }
 .voando .vista-nota { display: none; }
 /* pilotar: a mesma mesa no carrinho, no avião e no helicóptero (manche.js). Alavanca à esquerda; à direita, os dois botões numa peça só e a bolinha do truque */
