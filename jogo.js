@@ -1,4 +1,5 @@
 import { chegou, velocidade, rede, abrindo, lembrar } from './carga.js';
+import { teclas } from './teclas.js';
 
 const area = document.querySelector('#vista'), nota = document.querySelector('#nota');
 // a tela de abertura: o que está acontecendo, a barra e, se demorar, por quê
@@ -22,7 +23,7 @@ const passo = (v, t) => { montando = true; passar(.6 + v * .4); texto.textConten
 
 if (em2d) {
   clearInterval(relogio); texto.textContent = 'Abrindo a praça em 2D…'; barra.remove();
-  try { const { abrirMapa } = await import('./mapa.js'); await abrirMapa(area); } catch (e) { console.error(e); nota.textContent = 'A internet falhou ao abrir a praça. Recarregue a página.'; }
+  try { const { abrirMapa } = await import('./mapa.js'); await abrirMapa(area); teclas(area); } catch (e) { console.error(e); nota.textContent = 'A internet falhou ao abrir a praça. Recarregue a página.'; }
 } else try {
   const teste = document.createElement('canvas'), gl = teste.getContext('webgl2') || teste.getContext('webgl'); // antes de baixar e montar tudo à toa
   if (!gl) throw new Error('WebGL indisponível'); gl.getExtension('WEBGL_lose_context')?.loseContext();
@@ -31,7 +32,7 @@ if (em2d) {
   area.addEventListener('webglcontextlost', () => setTimeout(() => { if (document.hidden || voltou) return; contar(9); falhou(new Error('memória do 3D')); addEventListener('pagehide', () => abrindo(true)); }, 5000), true);
   let voltou = false; area.addEventListener('webglcontextrestored', () => { voltou = true; }, true);
   const { criarCidade } = await import('./cidade.js'); // aqui dentro: se a internet falhar ao baixar o jogo, o aviso aparece
-  await criarCidade(area, passo);
+  await criarCidade(area, passo); if (!document.body.classList.contains('filme')) teclas(area);
   clearInterval(relogio); abrindo(false); area.classList.remove('abrindo');
   nota.textContent = matchMedia('(pointer: coarse)').matches
     ? 'Toque no chão para andar. Arraste para olhar.' : 'Clique no chão para andar. Arraste para olhar em volta.'; // o resto está em Mais, Como jogar

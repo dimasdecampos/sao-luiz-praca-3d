@@ -935,11 +935,11 @@ export async function criarCidade(area, avancar = async () => {}) {
   let dtTeclas = 0;
   // dirigindo ou voando: a câmera se põe atrás do brinquedo, baixa, e faz a curva junto com ele. Quem arrasta olha em volta, e ela volta depois
   // no brinquedo, a câmera de trás não entra nas casas nem na igreja: chega mais perto dele, e volta aos poucos
-  let solta_ = 99, perto_ = 9, chega_ = 0; const naParede = (x, z) => !noContorno(AREA, x, z) || (!Number.isFinite(piso(x, z)) && Math.hypot(x - elpidio.x, z - elpidio.y) > elpidio.raio + 2);
+  let solta_ = 99, perto_ = 9, ergue_ = 0; const naParede = (x, z) => !noContorno(AREA, x, z) || (!Number.isFinite(piso(x, z)) && Math.hypot(x - elpidio.x, z - elpidio.y) > elpidio.raio + 2);
   const emVolta = new THREE.Spherical(), daMira = new THREE.Vector3();
   function atrasDoBrinquedo(dt) {
     emVolta.setFromVector3(daMira.subVectors(camera.position, controles.target)); const falta = voo.em.rumo + Math.PI - emVolta.theta, f = Math.atan2(Math.sin(falta), Math.cos(falta)), paira = voo.em.tipo === 'heli' && voo.pilota;
-    emVolta.theta += paira ? (voo.heli.estado.manda && !voo.heli.estado.re ? THREE.MathUtils.clamp(f * .8, -.6, .6) * dt : 0) /* devagar, e só enquanto se manda ele andar: a alavanca vale pelo que se vê */ : f * (1 - Math.exp(-dt * 3.6)); emVolta.phi += ((voo.noPalco ? 1.32 : voo.noChao ? .95 : voo.noCoreto ? 1.51 : voo.voa ? 1.3 : voo.prova ? 1.535 : 1.2) - emVolta.phi) * (1 - Math.exp(-dt * (voo.noCoreto ? 7 : 3))); // atravessando o coreto, a câmera se abaixa e passa pelo mesmo vão
+    emVolta.theta += paira ? (voo.heli.estado.manda && !voo.heli.estado.re ? THREE.MathUtils.clamp(f * .8, -.6, .6) * dt : 0) /* devagar, e só enquanto se manda ele andar: a alavanca vale pelo que se vê */ : f * (1 - Math.exp(-dt * 3.6)); emVolta.phi += ((voo.noPalco ? 1.32 : voo.noChao ? .95 : voo.noCoreto ? 1.51 : voo.voa ? 1.3 : camera.aspect < 1 ? 1.33 : 1.27 /* mostra o horizonte (ergue_) */) - emVolta.phi) * (1 - Math.exp(-dt * (voo.noCoreto ? 7 : 3))); // atravessando o coreto, a câmera se abaixa e passa pelo mesmo vão
     camera.position.copy(controles.target).add(daMira.setFromSpherical(emVolta));
   }
 
@@ -1056,8 +1056,9 @@ export async function criarCidade(area, avancar = async () => {}) {
     if (camera.position.y < chao) camera.position.y = chao;
     eu.grupo.visible = livreCam.solta || camera.position.distanceTo(de) > (eu.grupo.visible ? .9 : 1.2); // com folga, para não piscar no limite; muito perto, o boneco some para não tapar a vista
     if (!gravando) { for (const q of pontos) q.quadro(dt, eu.posicao, livreCam.solta || editando); roda.quadro(camera, dt); }
-    { const naProva = !!voo.prova && !livreCam.solta; chega_ += ((naProva && camera.aspect > 1 ? voo.em.qual === 'jipe' ? .22 : .34 : 0) - chega_) * (1 - Math.exp(-dt * 3)); if (chega_ > .003) camera.position.addScaledVector(v.subVectors(controles.target, camera.position), chega_); naRua.abrirVista(camera.position); } // na corrida com a tela deitada, o carro maior
-    { const c = livreCam.solta ? null : voo.correndo; if (c && vento.forca > .01 && !voo.prova) { camera.position.addScaledVector(v.subVectors(controles.target, camera.position), (camera.aspect < 1 ? .04 : .13) * vento.forca); } vento.quadro(dt, !!c, c ? { ...c, pancada: voo.pancada } : undefined); } // a sensação de velocidade (veloz.js)
+    naRua.abrirVista(camera.position);
+    { const c = livreCam.solta ? null : voo.correndo; if (c && vento.forca > .01) { camera.position.addScaledVector(v.subVectors(controles.target, camera.position), (camera.aspect < 1 ? .04 : .13) * vento.forca); } vento.quadro(dt, !!c, c ? { ...c, pancada: voo.pancada } : undefined); } // a sensação de velocidade (veloz.js)
+    { const passeia = voo.dentro && !voo.voa && !voo.noCoreto && !livreCam.solta ? 1 - THREE.MathUtils.smoothstep(distancia, 14, 26) : 0; ergue_ += (passeia - ergue_) * (1 - Math.exp(-dt * 3)); if (ergue_ > .003) { camera.position.y += .35 * ergue_; camera.rotateX((camera.aspect < 1 ? -.01 : .11) * ergue_); /* em pé, menos: o carro não pode descer para trás dos botões */ } } // dirigindo, na corrida também: a câmera um pouco mais alta e de cabeça erguida, com o horizonte e as casas inteiros no quadro; de longe, volta a olhar para o carro
     antesDaLente(); copas(); morros.quadro(camera, voo.dentro || livreCam.solta); renderer.render(cena, camera); especiais.quadro(camera); if (!gravando) roda.desenhar(camera);
     if (gravando) { camera.position.copy(escolhida); return; }
     fotografou(); papo.quadro(camera, eu.perto()); ui.quadro(camera);
