@@ -37,6 +37,7 @@ export function argolas(cena, casca, { voo, centro, limites, chao }) {
     if (!malhas) montar(); vez = 0; relogio = estouro = 0; antes.copy(voo.em.pos); arrumar(); dizer('Siga a seta e passe pela argola amarela. O tempo começa na primeira.');
   });
   return {
+    filmados: () => (malhas ? [...malhas, seta].map(grupo => ({ grupo, tudo: true })) : []), // para o vídeo (video.js)
     get vez() { return vez; }, get alvo() { return pontos[vez]; }, pontos,
     quadro(dt) {
       t += dt; if (!recado.hidden && (some -= dt) < 0) recado.hidden = true;

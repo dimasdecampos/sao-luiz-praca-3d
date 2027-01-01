@@ -97,9 +97,10 @@ export function escadas(cena, sup, matriz, escala, coreto) {
     const canto = a > 0 && b > 0, m = canto ? Math.hypot(a, b) : Math.max(a, b), [nk, nl] = canto ? [a / m, s * b / m] : a > b ? [1, 0] : [0, s], nx = ux * nk - uz * nl, nz = uz * nk + ux * nl;
     return { d: m, nx, nz, px: x - nx * m, pz: z - nz * m, escada: true };
   };
-  const comEscada = guias => ({ ...guias, barra(x, z, x2, z2, cabe) {
-    const g = guias.barra(x, z, x2, z2, cabe); if (g) return g; const q = ateEscada(x2, z2); if (!q) return null; const d0 = ateEscada(x, z)?.d ?? 9; if (d0 < 0) return null;
+  const escada = (x, z, x2, z2, cabe) => {
+    const q = ateEscada(x2, z2); if (!q) return null; const d0 = ateEscada(x, z)?.d ?? 9; if (d0 < 0) return null;
     q.falta = cabe(q.nx, q.nz) - q.d; return q.falta <= 0 || q.d > d0 - 1e-6 ? null : q;
-  } });
+  };
+  const comEscada = guias => ({ ...guias, escada, barra: (...passo) => guias.barra(...passo) || escada(...passo) });
   return { pes, comEscada, altura: (x, z) => noCoreto(x, z) ?? naMatriz(x, z), pecas, alturaIgreja: adro, naIgreja, igreja };
 }

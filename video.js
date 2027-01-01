@@ -32,27 +32,30 @@ function emPedacos() {
 
 export const podeFilmar = () => 'VideoEncoder' in self && 'VideoFrame' in self && (CEL || matchMedia('(pointer: fine)').matches);
 
-// ---------- os outros na fita: as pessoas da sala, os bonecões e os cachorros, como apareceram na filmagem ----------
+// ---------- os outros na fita: as pessoas da sala, os bonecões, os cachorros, os veículos e as rampas, como apareceram na filmagem ----------
 // só na memória, 30 vezes por segundo e só as juntas (uns 13 KB por segundo de cada um); entre uma anotação e outra, o movimento é completado
-const JUNTA = 10; // números por junta: lugar, giro e tamanho
+const JUNTA = 12; // números por junta: lugar, giro, tamanho, se aparece e a transparência (os dois últimos, só nas peças dos veículos)
 function novoElenco() {
   const t = [], atores = new Map(), q = new Quaternion(), p = new Vector3(); let i = 0, antes = null;
-  const juntas = grupo => { const l = []; grupo.traverse(o => { if (o.isGroup || o.isBone) l.push(o); }); return l; };
-  const ler = l => { const v = new Float32Array(l.length * JUNTA); l.forEach((o, n) => { n *= JUNTA; o.position.toArray(v, n); o.quaternion.toArray(v, n + 3); o.scale.toArray(v, n + 7); }); return v; };
-  const escrever = (l, v, w, k) => l.forEach((o, n) => { n *= JUNTA; o.position.fromArray(v, n).lerp(p.fromArray(w, n), k); o.quaternion.fromArray(v, n + 3).slerp(q.fromArray(w, n + 3), k); o.scale.fromArray(v, n + 7).lerp(p.fromArray(w, n + 7), k); });
+  const juntas = (grupo, tudo) => { const l = []; if (tudo === false) return [grupo]; grupo.traverse(o => { if (tudo || o.isGroup || o.isBone) l.push(o); }); return l; };
+  const some = o => o.material?.transparent ? o.material.opacity : 1, igual = (a, b) => { for (let n = 0; n < a.length; n++) if (a[n] !== b[n]) return false; return true; };
+  const ler = l => { const v = new Float32Array(l.length * JUNTA); l.forEach((o, n) => { n *= JUNTA; o.position.toArray(v, n); o.quaternion.toArray(v, n + 3); o.scale.toArray(v, n + 7); v[n + 10] = o.visible ? 1 : 0; v[n + 11] = some(o); }); return v; };
+  const escrever = (l, v, w, k, tudo) => l.forEach((o, n) => { if (tudo && n) { const m = (k < .5 ? v : w), j = n * JUNTA; o.visible = m[j + 10] > 0; if (o.material?.transparent) o.material.opacity = m[j + 11]; } n *= JUNTA; o.position.fromArray(v, n).lerp(p.fromArray(w, n), k); o.quaternion.fromArray(v, n + 3).slerp(q.fromArray(w, n + 3), k); o.scale.fromArray(v, n + 7).lerp(p.fromArray(w, n + 7), k); });
   return {
-    // outros: [{ grupo, depois() }]; depois: o que se acerta quando o grupo muda de lugar
+    // outros: [{ grupo, depois(), tudo, nunca }]; depois: o que se acerta quando o grupo muda de lugar; tudo: true, anota cada peça (os veículos), false, só o grupo (as rampas);
+    // nunca: fica fora do vídeo (as marcas de pneu e a fumaça, que não se anotam e ficariam paradas no ar)
     anotar(s, outros) {
       if (t.length && s - t[t.length - 1] < .03) return; const n = t.push(s) - 1;
-      for (const { grupo, depois } of outros) {
-        if (!atores.has(grupo)) atores.set(grupo, { depois, desde: n, partes: juntas(grupo), poses: [] });
-        const a = atores.get(grupo); if (grupo.visible) a.poses[n - a.desde] = ler(a.partes); // sem pose: não estava em cena
+      for (const { grupo, depois, tudo, nunca } of outros) {
+        if (nunca) continue; if (!atores.has(grupo)) atores.set(grupo, { depois, tudo, desde: n, partes: juntas(grupo, tudo), poses: [] });
+        const a = atores.get(grupo); if (!grupo.visible) continue; // sem pose: não estava em cena
+        const v = ler(a.partes), u = a.poses[n - a.desde - 1]; a.poses[n - a.desde] = u && igual(u, v) ? u : v; // parado, não gasta memória
       }
     },
     // antes de montar: quem saiu depois da filmagem volta à cena, e quem chegou depois espera escondido
     abrir(cena, outros) {
       antes = []; i = 0;
-      for (const [grupo, { partes }] of atores) { const saiu = !grupo.parent; antes.push({ grupo, partes, saiu, visto: grupo.visible, pose: ler(partes) }); if (saiu) cena.add(grupo); }
+      for (const [grupo, { partes, tudo }] of atores) { const saiu = !grupo.parent; antes.push({ grupo, partes, tudo, saiu, visto: grupo.visible, pose: ler(partes) }); if (saiu) cena.add(grupo); }
       for (const { grupo } of outros) if (!atores.has(grupo)) { antes.push({ grupo, visto: grupo.visible }); grupo.visible = false; }
     },
     por(s) {
@@ -60,14 +63,14 @@ function novoElenco() {
       const k = i < t.length - 1 ? Math.min(1, Math.max(0, (s - t[i]) / (t[i + 1] - t[i]))) : 0;
       for (const [grupo, a] of atores) {
         const v = a.poses[i - a.desde], w = i < t.length - 1 ? a.poses[i + 1 - a.desde] : v, perto = k < .5 ? v : w; grupo.visible = !!perto; if (!perto) continue;
-        if (v && w && Math.hypot(v[0] - w[0], v[1] - w[1], v[2] - w[2]) < SALTO) escrever(a.partes, v, w, k); else escrever(a.partes, perto, perto, 0);
+        if (v && w && Math.hypot(v[0] - w[0], v[1] - w[1], v[2] - w[2]) < SALTO) escrever(a.partes, v, w, k, a.tudo); else escrever(a.partes, perto, perto, 0, a.tudo);
         a.depois?.();
       }
     },
     // acabou (ou desistiu): todos voltam para onde estavam
     fechar() {
-      for (const { grupo, partes, saiu, visto, pose } of antes || []) {
-        grupo.visible = visto; if (!pose) continue; escrever(partes, pose, pose, 0); atores.get(grupo).depois?.();
+      for (const { grupo, partes, tudo, saiu, visto, pose } of antes || []) {
+        grupo.visible = visto; if (!pose) continue; escrever(partes, pose, pose, 0, tudo); atores.get(grupo).depois?.();
         if (saiu) { grupo.removeFromParent(); grupo.traverse(o => o.geometry?.dispose()); }
       }
       antes = null;
@@ -79,18 +82,18 @@ function novoElenco() {
 function novaFita(camera, corpo, circulo, telao) { // circulo: a fita das fotos e dos painéis em volta do boneco (circulo.js); telao: a do telão, que sobe e desce (projetor.js)
   const elenco = novoElenco();
   const partes = []; corpo.traverse(o => { if (o !== corpo) partes.push(o); });
-  const t = [], cam = [], giro = [], pe = [], rumo = [], pose = [], visto = [], nevoa = [], abertura = [], peixe = [], grande = []; // abertura, peixe e grande: a lente (o campo de visão, o olho de peixe e a grande angular)
+  const t = [], cam = [], giro = [], pe = [], rumo = [], tam = [], pose = [], visto = [], nevoa = [], abertura = [], peixe = [], grande = []; // abertura, peixe e grande: a lente (o campo de visão, o olho de peixe e a grande angular)
   const q = new Quaternion(), q2 = new Quaternion(), p = new Vector3();
-  let i = 0;
+  let i = 0, tamanho = null;
   // o trecho [i, i + 1] onde cai o segundo s, e quanto dele já passou
   const achar = s => { while (i < t.length - 2 && t[i + 1] <= s) i++; while (i > 0 && t[i] > s) i--; return Math.min(1, Math.max(0, (s - t[i]) / (t[i + 1] - t[i]))); };
   const corte = k => cam[k].distanceTo(cam[k + 1]) > SALTO || pe[k].distanceTo(pe[k + 1]) > SALTO;
   return {
-    circulo, telao, abrir(cena, outros) { elenco.abrir(cena, outros); telao.abrir(); }, fechar() { elenco.fechar(); telao.fechar(); },
+    circulo, telao, abrir(cena, outros) { tamanho = corpo.scale.clone(); elenco.abrir(cena, outros); telao.abrir(); }, fechar() { if (tamanho) corpo.scale.copy(tamanho); elenco.fechar(); telao.fechar(); },
     get dura() { return t.length > 1 ? t[t.length - 1] : 0; },
     anotar(s, fundo, outros) {
       if (t.length && s <= t[t.length - 1]) return; elenco.anotar(s, outros); circulo.anotar(s); telao.anotar(s);
-      t.push(s); cam.push(camera.position.clone()); giro.push(camera.quaternion.clone()); pe.push(corpo.position.clone()); rumo.push(corpo.quaternion.clone()); visto.push(corpo.visible); nevoa.push(fundo); abertura.push(camera.fov); peixe.push(camera.userData.peixe || 0); grande.push(camera.userData.grande || 0);
+      t.push(s); cam.push(camera.position.clone()); giro.push(camera.quaternion.clone()); pe.push(corpo.position.clone()); rumo.push(corpo.quaternion.clone()); tam.push(corpo.scale.clone()); /* nos veículos o boneco encolhe */ visto.push(corpo.visible); nevoa.push(fundo); abertura.push(camera.fov); peixe.push(camera.userData.peixe || 0); grande.push(camera.userData.grande || 0);
       const v = new Float32Array(partes.length * 7); partes.forEach((o, n) => { o.position.toArray(v, n * 7); o.quaternion.toArray(v, n * 7 + 3); }); pose.push(v);
     },
     // põe a câmera e o boneco onde estavam no segundo s; devolve a distância da neblina
@@ -107,7 +110,7 @@ function novaFita(camera, corpo, circulo, telao) { // circulo: a fita das fotos 
         g[0] += q.x * sinal; g[1] += q.y * sinal; g[2] += q.z * sinal; g[3] += q.w * sinal; soma += peso;
       }
       camera.position.divideScalar(soma); camera.fov = graus / soma; camera.userData.peixe = curvo / soma; camera.userData.grande = amplo / soma; camera.updateProjectionMatrix(); corpo.position.divideScalar(soma); camera.quaternion.set(...g).normalize(); i = a;
-      corpo.quaternion.slerpQuaternions(rumo[a], rumo[b], perto); corpo.visible = visto[perto < .5 ? a : b];
+      corpo.quaternion.slerpQuaternions(rumo[a], rumo[b], perto); corpo.scale.lerpVectors(tam[a], tam[b], perto); corpo.visible = visto[perto < .5 ? a : b];
       const v = pose[a], w = pose[b];
       partes.forEach((o, n) => { n *= 7; o.position.fromArray(v, n).lerp(p.fromArray(w, n), perto); o.quaternion.copy(q.fromArray(v, n + 3).slerp(q2.fromArray(w, n + 3), perto)); });
       return nevoa[a] + (nevoa[b] - nevoa[a]) * perto;

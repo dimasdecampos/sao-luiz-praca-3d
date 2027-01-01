@@ -8,6 +8,7 @@ export function veloz(cena, camera) {
   const riscos = new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0, depthWrite: false, fog: false })); riscos.frustumCulled = false; riscos.visible = false; riscos.renderOrder = 4; cena.add(riscos);
   const p = Array.from({ length: N }, () => ({ f: Math.random() * 16 - 3, a: Math.random() * 6.283, r: 1.5 + Math.random() * 2.6 })); let k = 0, torto = 0, susto = 0, t = 0;
   return {
+    riscos,
     get forca() { return k; },
     // antes de desenhar. v: m/s; vira: -1 a 1; turbo: ligado; pancada: a força da batida deste quadro
     quadro(dt, dirige, { v = 0, vira = 0, turbo = false, pancada = 0, rumo = 0, x = 0, y = 0, z = 0 } = {}) {

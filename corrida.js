@@ -157,6 +157,7 @@ export function corridaDeRua(cena, casca, { voo, eu, altura, ruas, chegarPerto }
   }
 
   return {
+    filmados: () => [...[...pilotos.lista.map(c => c.g), ...[...carros.values()].map(c => c.m.g)].map(grupo => ({ grupo, tudo: true })), ...(malhas ? [...malhas.arcos, malhas.linha, malhas.seta] : []).map(grupo => ({ grupo, tudo: false }))], // para o vídeo (video.js): os carros dos outros e os arcos
     receber, percurso, abrirVista(p) { for (const c of pilotos.lista) c.g.visible = c.g.position.distanceTo(p) > 1.25; for (const c of carros.values()) c.m.g.visible = c.m.g.position.distanceTo(p) > 1.25; }, /* quem passa colado na câmera não tapa a pista */ get foco() { return ocupado || !!prova && prova.fase !== 'fim'; } /* o aparelho trabalha só para a pista */, get prova() { return prova; }, get chamado() { return chamado; }, carros, chamar, entrar, largar,
     quadro(dt) {
       t += dt; const g = agora(), dirige = voo.dirige; if (!recado.hidden && (some -= dt) < 0) recado.hidden = true;

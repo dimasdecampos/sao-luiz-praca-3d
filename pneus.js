@@ -18,7 +18,7 @@ export function pneus(cena, altura) {
     pos.set([a.x - e[0], a.y, a.z - e[1], a.x + e[0], a.y, a.z + e[1], x - px, y, z - pz, x + px, y, z + pz], i * 12); nasceu[i] = t; forca[i] = q; for (let k = 0; k < 4; k++) cor.set([.007, .006, .006, tom(q)], i * 16 + k * 4); geo.attributes.position.needsUpdate = geo.attributes.color.needsUpdate = true; marcas.visible = true; antes.set(chave, { x, y, z, px, pz });
   }
   return {
-    marcas, marcar, soltar() { antes.clear(); },
+    marcas, desenhos: [marcas, bola, pontos], marcar, soltar() { antes.clear(); },
     fumaca(x, y, z, quanto, dt) { falta -= dt * quanto; if (falta > 0) return; falta = .05; const p = pufes[pufe++ % PUFES]; Object.assign(p, { t: 0, x, y: y + .04, z, vx: (Math.random() - .5) * .5, vz: (Math.random() - .5) * .5, r: .09 + Math.random() * .09 }); bola.visible = true; },
     faiscar(x, y, z, vx, vz, n) { for (let i = 0; i < n; i++) Object.assign(faiscas[faisca++ % FAISCAS], { t: 0, x, y, z, vx: vx * (.3 + Math.random() * .5) + (Math.random() - .5) * 1.6, vy: .5 + Math.random() * 1.5, vz: vz * (.3 + Math.random() * .5) + (Math.random() - .5) * 1.6 }); pontos.visible = true; },
     quadro(dt) {

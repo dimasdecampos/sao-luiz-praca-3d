@@ -1081,7 +1081,7 @@ export async function criarCidade(area, avancar = async () => {}) {
     if (gravador?.podeFilmar()) {
       const vista = { p: new THREE.Vector3(), a: new THREE.Vector3(), solta: false };
       video = gravador.filmadora(area, {
-        camera, livreCam, cena, outros: () => [...eu.outros(), ...animais.outros, ...(gigantes?.outros || [])], tela: renderer.domElement, corpo: () => eu.grupo, circulo: roda.fita, pintar: ceu.pintar,
+        camera, livreCam, cena, outros: () => [...eu.outros(), ...animais.outros, ...(gigantes?.outros || []), ...voo.filmados(), ...corrida.filmados(), ...naRua.filmados(), { grupo: vento.riscos, nunca: true }], tela: renderer.domElement, corpo: () => eu.grupo, circulo: roda.fita, pintar: ceu.pintar,
         telao: cine, pausar: sim => renderer.setAnimationLoop(sim ? null : rodar), // copiando o telão, a placa fica só para o vídeo
         preparar: async (material, fita) => { /* fita: a do telão, na filmagem */ cine.sair(); roda.fechar(); cine.dormir(true); cine.posar(material || await (fita || cine).cena()); },
         comecar(t, L, A) {
